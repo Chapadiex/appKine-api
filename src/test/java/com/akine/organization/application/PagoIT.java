@@ -178,10 +178,7 @@ class PagoIT {
 		Sesion s = altaCompleta("pago-sin-acceso");
 		cargarPrecios(s.organizationId());
 		// Pagada hace mas de 18 dias: SIN_ACCESO. El token se emitio antes, con el centro abierto.
-		jdbc.update("""
-				UPDATE subscription SET status = 'ACTIVA', prueba_hasta = NULL,
-				       pagado_hasta = now() - interval '19 days'
-				 WHERE organization_id = ?""", s.organizationId());
+		cerrarPorFaltaDePago(s.organizationId());
 
 		assertThat(get(rutaSuscripcion(s) + "/cotizacion?meses=1", s.token()).status()).isEqualTo(200);
 		Respuesta creado = post(rutaSuscripcion(s) + "/pagos", s.token(), "{\"meses\":1}",
@@ -196,6 +193,47 @@ class PagoIT {
 				.isEqualTo(404);
 		assertThat(get(rutaSuscripcion(s), s.token()).status()).as("incluso el resto de /subscription")
 				.isEqualTo(404);
+	}
+
+	@Test
+	void sinAcceso_adminSeleccionaContextoYSoloPuedePagar() {
+		Sesion s = altaCompleta("pago-selecciona");
+		cargarPrecios(s.organizationId());
+		cerrarPorFaltaDePago(s.organizationId());
+
+		String preContexto = login(s.email());
+		JsonNode contextos = get("/api/v1/me/contexts", preContexto).json();
+		assertThat(contextos).anySatisfy(c -> {
+			assertThat(c.get("organizationId").asLong()).isEqualTo(s.organizationId());
+			assertThat(c.get("sinAcceso").asBoolean()).as("el selector lo marca sin acceso").isTrue();
+		});
+		Respuesta seleccion = seleccionar(preContexto, s.organizationId(), s.consultorioId());
+		assertThat(seleccion.status()).as(seleccion.body()).isEqualTo(200);
+		String token = seleccion.texto("accessToken");
+
+		Respuesta creado = post(rutaSuscripcion(s) + "/pagos", token, "{\"meses\":1}", UUID.randomUUID().toString());
+		assertThat(creado.status()).as(creado.body()).isEqualTo(201);
+		assertThat(get("/api/v1/organizations/" + s.organizationId() + "/consultorios", token).status())
+				.as("con el contexto de solo pago, el resto sigue cerrado").isEqualTo(404);
+	}
+
+	@Test
+	void sinAcceso_sinTenantUpdateNoSelecciona() {
+		Sesion centro = altaCompleta("pago-centro");
+		Sesion otra = altaCompleta("pago-administrativo");
+		long cuenta = jdbc.queryForObject("SELECT id FROM cuenta WHERE email_normalizado = ?", Long.class,
+				otra.email().toLowerCase(Locale.ROOT));
+		jdbc.update("""
+				INSERT INTO membership (organization_id, account_id, role_code, valid_from, created_at, updated_at)
+				VALUES (?, ?, 'ADMINISTRATIVO', now() - interval '1 day', now(), now())""",
+				centro.organizationId(), cuenta);
+		assertThat(seleccionar(login(otra.email()), centro.organizationId(), centro.consultorioId()).status())
+				.as("con el centro abierto la membership alcanza").isEqualTo(200);
+		cerrarPorFaltaDePago(centro.organizationId());
+
+		Respuesta seleccion = seleccionar(login(otra.email()), centro.organizationId(), centro.consultorioId());
+
+		assertThat(seleccion.status()).as(seleccion.body()).isEqualTo(404);
 	}
 
 	// ------------------------------------------------------------------ apoyo
@@ -224,7 +262,7 @@ class PagoIT {
 				VALUES (3, 10.00, clock_timestamp() - interval '1 day', 1)""");
 	}
 
-	private record Sesion(long organizationId, String email, String token) {
+	private record Sesion(long organizationId, long consultorioId, String email, String token) {
 	}
 
 	private record Respuesta(int status, String body) {
@@ -249,17 +287,32 @@ class PagoIT {
 		assertThat(jdbc.update("UPDATE cuenta SET estado = 'ACTIVA' WHERE email_normalizado = ?",
 				email.toLowerCase(Locale.ROOT))).isEqualTo(1);
 
+		String preContexto = login(email);
+		JsonNode contexto = get("/api/v1/me/contexts", preContexto).json().get(0);
+		long organizationId = contexto.get("organizationId").asLong();
+		long consultorioId = contexto.get("consultorioId").asLong();
+		Respuesta seleccion = seleccionar(preContexto, organizationId, consultorioId);
+		assertThat(seleccion.status()).as(seleccion.body()).isEqualTo(200);
+		return new Sesion(organizationId, consultorioId, email, seleccion.texto("accessToken"));
+	}
+
+	private String login(String email) {
 		Respuesta login = post("/api/v1/auth/login", null,
 				"{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}", null);
 		assertThat(login.status()).as(login.body()).isEqualTo(200);
-		String preContexto = login.texto("accessToken");
+		return login.texto("accessToken");
+	}
 
-		JsonNode contexto = get("/api/v1/me/contexts", preContexto).json().get(0);
-		long organizationId = contexto.get("organizationId").asLong();
-		Respuesta seleccion = post("/api/v1/auth/context", preContexto, "{\"organizationId\":" + organizationId
-				+ ",\"consultorioId\":" + contexto.get("consultorioId").asLong() + "}", null);
-		assertThat(seleccion.status()).as(seleccion.body()).isEqualTo(200);
-		return new Sesion(organizationId, email, seleccion.texto("accessToken"));
+	private Respuesta seleccionar(String preContexto, long organizationId, long consultorioId) {
+		return post("/api/v1/auth/context", preContexto,
+				"{\"organizationId\":" + organizationId + ",\"consultorioId\":" + consultorioId + "}", null);
+	}
+
+	private void cerrarPorFaltaDePago(long organizationId) {
+		jdbc.update("""
+				UPDATE subscription SET status = 'ACTIVA', prueba_hasta = NULL,
+				       pagado_hasta = now() - interval '19 days'
+				 WHERE organization_id = ?""", organizationId);
 	}
 
 	private Respuesta get(String ruta, String token) {

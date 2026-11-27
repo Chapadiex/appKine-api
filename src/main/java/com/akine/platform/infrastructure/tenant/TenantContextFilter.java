@@ -362,19 +362,6 @@ public class TenantContextFilter extends OncePerRequestFilter {
 	}
 
 	/**
-	 * Distingue mutacion de negocio de lo que sigue permitido con la suscripcion suspendida.
-	 *
-	 * <p>El filtro no puede saber si un endpoint es "de negocio" o "de administracion" mirando
-	 * la firma, asi que la regla es gruesa y explicita: metodo de lectura -> permitido; y las
-	 * rutas de administracion de la suscripcion quedan escritas aca, porque son justamente las
-	 * que hacen falta para SALIR de la suspension. Sin esta excepcion, suspender una
-	 * organizacion la dejaria imposible de reactivar: la suspension se volveria terminal de
-	 * hecho, que es lo contrario de lo que dice RN-M01-002.
-	 *
-	 * <p>Cuando 01.03 traiga la evaluacion fina de permisos, esta heuristica se reemplaza por
-	 * una marca explicita del endpoint.
-	 */
-	/**
 	 * Pagar con el centro cerrado por falta de pago (27/11/2026, docs/diseno/AKINE-pago-mercadopago.md
 	 * §7). Un centro {@code SIN_ACCESO} no abre su contexto, salvo para las cuatro operaciones con
 	 * que se sale de ese estado: cotizar, crear el pago, listarlos y ver uno. La excepcion es
@@ -407,6 +394,19 @@ public class TenantContextFilter extends OncePerRequestFilter {
 		return "GET".equals(metodo) || ("POST".equals(metodo) && pagos && !conIntento);
 	}
 
+	/**
+	 * Distingue mutacion de negocio de lo que sigue permitido con la suscripcion suspendida.
+	 *
+	 * <p>El filtro no puede saber si un endpoint es "de negocio" o "de administracion" mirando
+	 * la firma, asi que la regla es gruesa y explicita: metodo de lectura -> permitido; y las
+	 * rutas de administracion de la suscripcion quedan escritas aca, porque son justamente las
+	 * que hacen falta para SALIR de la suspension. Sin esta excepcion, suspender una
+	 * organizacion la dejaria imposible de reactivar: la suspension se volveria terminal de
+	 * hecho, que es lo contrario de lo que dice RN-M01-002.
+	 *
+	 * <p>Cuando 01.03 traiga la evaluacion fina de permisos, esta heuristica se reemplaza por
+	 * una marca explicita del endpoint.
+	 */
 	private boolean esMutacionDeNegocio(HttpServletRequest request) {
 		if (METODOS_DE_LECTURA.contains(request.getMethod().toUpperCase(java.util.Locale.ROOT))) {
 			return false;
