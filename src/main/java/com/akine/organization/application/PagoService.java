@@ -241,7 +241,7 @@ public class PagoService {
 		intento.resueltoSinCobro(nota.strip(), ahora);
 		intentos.saveAndFlush(intento);
 		auditarResolucion(intento, AuditEvents.PAGO_RESUELTO_SIN_COBRO, actorAccountId, ahora,
-				Map.of("nota", nota.strip()));
+				Map.of("nota", nota.strip(), "pagoMpId", String.valueOf(intento.getPagoMpId())));
 		return vista(intento, ahora);
 	}
 

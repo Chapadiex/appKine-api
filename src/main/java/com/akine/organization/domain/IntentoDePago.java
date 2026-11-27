@@ -198,26 +198,18 @@ public class IntentoDePago extends TimestampedEntity {
 		this.resueltoEn = ahora;
 	}
 
-	/**
-	 * Un RECHAZADO que la plataforma cerro a mano ({@link #resueltoSinCobro}) y no uno que rechazo
-	 * Mercado Pago: lo distingue el motivo, que el rechazo de Mercado Pago nunca escribe. Si el
-	 * mismo pago aprobado se vuelve a notificar, no se reabre (spec §6.3).
-	 */
-	public boolean cerradoSinCobroPor(String pagoId) {
-		return estado == EstadoDeIntento.RECHAZADO && motivoRevision != null
-				&& pagoMpId != null && pagoMpId.equals(pagoId);
-	}
-
 	/** Mercado Pago todavia no acredito (efectivo, revision): manda Mercado Pago, no vence en AKINE. */
 	public void pendiente(String pagoId, String estadoMp, String detalle) {
 		informado(pagoId, estadoMp, detalle);
 		this.estado = EstadoDeIntento.PENDIENTE;
+		this.motivoRevision = null; // una nota de resolucion vieja no se queda pegada a un pago nuevo
 	}
 
 	/** Mercado Pago rechazo o cancelo el pago. */
 	public void rechazado(String pagoId, String estadoMp, String detalle, Instant ahora) {
 		informado(pagoId, estadoMp, detalle);
 		this.estado = EstadoDeIntento.RECHAZADO;
+		this.motivoRevision = null;
 		this.resueltoEn = ahora;
 	}
 

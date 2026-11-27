@@ -107,7 +107,11 @@ public class ProcesadorDePago {
 				return;
 			}
 			default -> {
-				if (intento.cerradoSinCobroPor(pago.pagoId())) {
+				if (intento.getEstado() == EstadoDeIntento.RECHAZADO && intentos.existeAuditoriaDePago(
+						intento.getOrganizationId(), intento.getId(),
+						AuditEvents.PAGO_RESUELTO_SIN_COBRO, pago.pagoId())) {
+					log.info("Aprobacion repetida de un pago que la plataforma cerro sin cobro: intento={} pago={}",
+							intento.getReferencia(), pago.pagoId());
 					return; // la plataforma ya lo resolvio sin cobro: una repeticion no lo reabre
 				}
 				// CREADO, PENDIENTE o RECHAZADO (un rechazo seguido de otro medio en la misma
@@ -141,7 +145,8 @@ public class ProcesadorDePago {
 	private void segundoPagoAprobado(IntentoDePago intento, PagoInformado pago, Instant ahora) {
 		// Mercado Pago repite las notificaciones y este camino no cambia el intento: sin esta marca
 		// cada repeticion sumaria otra fila y otro correo. Se mira con el intento tomado FOR UPDATE.
-		if (intentos.existeAvisoDeSegundoPago(intento.getId(), pago.pagoId())) {
+		if (intentos.existeAuditoriaDePago(intento.getOrganizationId(), intento.getId(),
+				AuditEvents.PAGO_A_REVISAR, pago.pagoId())) {
 			return;
 		}
 		String motivo = "segundo pago aprobado " + pago.pagoId() + " para un intento ya " + intento.getEstado();

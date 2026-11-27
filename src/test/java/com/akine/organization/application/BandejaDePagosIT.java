@@ -133,6 +133,11 @@ class BandejaDePagosIT {
 		EstadoDeIntento despues = procesador.procesar(
 				pago((String) fila.get("pago_mp_id"), "approved", total(intento).add(BigDecimal.ONE), intento));
 		assertThat(despues).isEqualTo(EstadoDeIntento.RECHAZADO);
+		// Un pago distinto si se procesa: no se descarta plata nueva.
+		assertThat(procesador.procesar(pago(pagoIdNuevo(), "approved", total(intento).add(BigDecimal.ONE), intento)))
+				.isEqualTo(EstadoDeIntento.A_REVISAR);
+		assertThat(jdbc.queryForObject("SELECT motivo_revision FROM intento_de_pago WHERE referencia = ?", String.class,
+				intento)).doesNotContain("Devuelto por fuera");
 	}
 
 	@Test
@@ -154,6 +159,25 @@ class BandejaDePagosIT {
 				 WHERE e.event_type = 'PAGO_A_REVISAR' AND e.entity_type = 'IntentoDePago'
 				   AND i.referencia = ? AND e.details ->> 'pagoMpId' = ?""", Integer.class, intento, segundo))
 				.as("una sola fila de auditoria").isEqualTo(1);
+	}
+
+	@Test
+	void centroConNombreSecretariaNoRompeElPago() {
+		Sesion s = centro("bandeja-secretaria");
+		jdbc.update("UPDATE organization SET name = 'Secretaría de Salud' WHERE id = ?", s.organizationId());
+		UUID intento = soporte.intentoCreado(s, 1);
+
+		EstadoDeIntento estado = procesador.procesar(
+				pago(pagoIdNuevo(), "approved", total(intento).add(BigDecimal.ONE), intento));
+
+		assertThat(estado).isEqualTo(EstadoDeIntento.A_REVISAR);
+		assertThat(estado(intento)).as("la transicion quedo confirmada aunque el nombre no pase el filtro")
+				.isEqualTo("A_REVISAR");
+		assertThat(avisos(intento)).as("el aviso sale igual, sin el nombre del centro").isPositive();
+		assertThat(jdbc.queryForObject("""
+				SELECT COUNT(*) FROM notification_outbox
+				 WHERE tipo = 'PAGO_A_REVISAR' AND clave_idempotente LIKE ? AND payload_sanitizado::text LIKE '%Secretar%'""",
+				Integer.class, "pago-a-revisar-" + intento + "-%")).isZero();
 	}
 
 	// ------------------------------------------------------------------ apoyo

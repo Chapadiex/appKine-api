@@ -27,10 +27,12 @@ public interface IntentoDePagoRepository
 	@Override
 	@Query(value = """
 			select exists (select 1 from audit_event
-			                where event_type = 'PAGO_A_REVISAR' and entity_type = 'IntentoDePago'
+			                where organization_id = :orgId and event_type = :evento and entity_type = 'IntentoDePago'
 			                  and entity_id = :intentoId and details ->> 'pagoMpId' = :pagoMpId)
 			""", nativeQuery = true)
-	boolean existeAvisoDeSegundoPago(@Param("intentoId") long intentoId, @Param("pagoMpId") String pagoMpId);
+	boolean existeAuditoriaDePago(@Param("orgId") long organizationId, @Param("intentoId") long intentoId,
+			@Param("evento") String evento,
+			@Param("pagoMpId") String pagoMpId);
 
 	/** Dos consultas y no una con {@code :estado is null}: PostgreSQL no tipa ese parametro nulo. */
 	@Override

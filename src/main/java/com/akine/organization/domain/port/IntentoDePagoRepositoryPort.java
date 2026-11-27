@@ -25,11 +25,11 @@ public interface IntentoDePagoRepositoryPort {
 	Optional<IntentoDePago> findByOrganizationIdAndIdempotencyKey(long organizationId, String idempotencyKey);
 
 	/**
-	 * Ya se aviso de este segundo pago aprobado: hay una fila {@code PAGO_A_REVISAR} del intento con
-	 * ese {@code pagoMpId}. Es la marca que evita duplicar el aviso cuando Mercado Pago repite la
+	 * Hay una fila de auditoria de ese evento ({@code PAGO_A_REVISAR} o {@code PAGO_RESUELTO_SIN_COBRO}) del intento con
+	 * ese {@code pagoMpId}. Es la marca que evita duplicar el aviso de un segundo pago, o reabrir un pago cerrado sin cobro, cuando Mercado Pago repite la
 	 * notificacion (el intento no cambia en un segundo pago, asi que no tiene otra).
 	 */
-	boolean existeAvisoDeSegundoPago(long intentoId, String pagoMpId);
+	boolean existeAuditoriaDePago(long organizationId, long intentoId, String evento, String pagoMpId);
 
 	/** Bandeja de la plataforma, los mas nuevos primero; {@code q} busca en el nombre del centro. */
 	Page<IntentoDePago> buscar(EstadoDeIntento estado, String q, Pageable pageable);
