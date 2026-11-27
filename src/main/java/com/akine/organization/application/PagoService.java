@@ -135,7 +135,9 @@ public class PagoService {
 	public IntentoDePagoView ver(long organizationId, UUID intentoId) {
 		exigirHabilitada();
 		IntentoDePago intento = leer(organizationId, intentoId);
-		EstadoDeIntento estado = intento.estadoEfectivo(Instant.now());
+		// El estado guardado, no el efectivo: un pago aprobado justo antes de que venza la
+		// preferencia se recoge igual al volver.
+		EstadoDeIntento estado = intento.getEstado();
 		if (estado != EstadoDeIntento.CREADO && estado != EstadoDeIntento.PENDIENTE) {
 			return IntentoDePagoView.de(intento, Instant.now());
 		}

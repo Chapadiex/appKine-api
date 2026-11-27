@@ -163,6 +163,28 @@ class ProcesadorDePagoIT {
 	}
 
 	@Test
+	void segundoPagoAprobadoQuedaAuditado() {
+		Sesion s = centro("mp-segundo");
+		UUID intento = soporte.intentoCreado(s, 1);
+		String primero = pagoIdNuevo();
+		String segundo = pagoIdNuevo();
+		procesador.procesar(pago(primero, "approved", total(intento), intento));
+
+		EstadoDeIntento estado = procesador.procesar(pago(segundo, "approved", total(intento), intento));
+
+		assertThat(estado).isEqualTo(EstadoDeIntento.APROBADO);
+		Map<String, Object> fila = intento(intento);
+		assertThat(fila.get("pago_mp_id")).as("no se pisa el primer pago").isEqualTo(primero);
+		assertThat(cobrosDe(intento)).isEqualTo(1);
+		assertThat(jdbc.queryForObject("""
+				SELECT COUNT(*) FROM audit_event
+				 WHERE event_type = 'PAGO_A_REVISAR' AND entity_type = 'IntentoDePago' AND entity_id = ?
+				   AND details ->> 'motivo' = ? AND details ->> 'pagoMpId' = ?""",
+				Integer.class, fila.get("id"), "segundo pago aprobado " + segundo + " para un intento ya APROBADO",
+				segundo)).isEqualTo(1);
+	}
+
+	@Test
 	void retornoSinNotificacionAprueba() {
 		Sesion s = centro("mp-retorno");
 		UUID intento = soporte.intentoCreado(s, 1);

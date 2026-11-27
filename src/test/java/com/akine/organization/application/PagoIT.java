@@ -189,6 +189,13 @@ class PagoIT {
 		assertThat(seleccion.status()).as(seleccion.body()).isEqualTo(404);
 	}
 
+	@Test
+	void preciosPublicosSinSesion() {
+		Respuesta respuesta = get("/api/v1/public/precios", null);
+
+		assertThat(respuesta.status()).as("la landing los lee sin token: " + respuesta.body()).isEqualTo(200);
+	}
+
 	// ------------------------------------------------------------------ apoyo
 
 	private static String rutaSuscripcion(Sesion s) {

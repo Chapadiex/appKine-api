@@ -126,8 +126,6 @@ public class SecurityConfig {
 			// Pedido de prueba gratis desde la landing (18/11/2026): quien lo manda todavia no
 			// tiene cuenta. Limitado por IP en RateLimitFilter.
 			"/api/v1/public/solicitudes-de-prueba",
-			// Precios vigentes de la suscripcion (27/11/2026): los muestra la landing, sin sesion.
-			"/api/v1/public/precios",
 			// Notificaciones de Mercado Pago (27/11/2026): las manda Mercado Pago, sin sesion. Limitada por
 			// IP en RateLimitFilter; lo que se procesa sale de volver a consultar el pago.
 			"/api/v1/public/mercadopago/notificaciones",
@@ -158,12 +156,15 @@ public class SecurityConfig {
 			"/api/v1/auth/logout");
 
 	/**
-	 * Lecturas publicas de identidad, solo {@code GET}. Hoy una: los terminos vigentes del alta
-	 * (DP-45), que la pantalla de registro lee antes de que exista ninguna cuenta. Visible para
+	 * Lecturas publicas de identidad, solo {@code GET}. Los terminos vigentes del alta
+	 * (DP-45), que la pantalla de registro lee antes de que exista ninguna cuenta, y los precios
+	 * de la landing (27/11/2026). Visible para
 	 * {@link OpenApiConfig} por la misma razon que {@link #RUTAS_PUBLICAS_DE_IDENTIDAD}.
 	 */
 	static final String[] RUTAS_PUBLICAS_GET_DE_IDENTIDAD = {
-			"/api/v1/terms"
+			"/api/v1/terms",
+			// Precios vigentes de la suscripcion (27/11/2026): los muestra la landing, sin sesion.
+			"/api/v1/public/precios"
 	};
 
 	/**

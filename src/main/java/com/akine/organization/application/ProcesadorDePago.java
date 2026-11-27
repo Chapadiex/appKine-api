@@ -95,16 +95,10 @@ public class ProcesadorDePago {
 
 	private void aprobado(IntentoDePago intento, PagoInformado pago, Instant ahora) {
 		switch (intento.getEstado()) {
-			case APROBADO -> {
+			case APROBADO, A_REVISAR, DEVUELTO -> {
 				if (!Objects.equals(intento.getPagoMpId(), pago.pagoId())) {
-					// Otro pago aprobado para un intento ya cobrado (dos pagos sobre la misma
-					// preferencia). No se pisa el primero: queda en el log para soporte.
-					log.warn("Segundo pago aprobado para un intento ya aprobado: intento={} cobrado={} nuevo={}",
-							intento.getReferencia(), intento.getPagoMpId(), pago.pagoId());
+					segundoPagoAprobado(intento, pago, ahora);
 				}
-				return;
-			}
-			case A_REVISAR, DEVUELTO -> {
 				return;
 			}
 			default -> {
@@ -126,6 +120,25 @@ public class ProcesadorDePago {
 		intento.aprobado(pago.pagoId(), pago.status(), pago.statusDetail(), cobro.id(), ahora);
 		intentos.saveAndFlush(intento);
 		auditar(intento, AuditEvents.PAGO_APROBADO, pago, Map.of("cobroId", String.valueOf(cobro.id())), ahora);
+	}
+
+	/**
+	 * Otro pago aprobado para un intento que ya tiene el suyo (la misma preferencia pagada dos
+	 * veces: volver atras en el checkout, o un efectivo pendiente que se acredita despues de una
+	 * tarjeta). El intento no cambia —no se pisa el primer pago—, pero la plata entro: queda una
+	 * fila {@code PAGO_A_REVISAR} para que la plataforma la vea. Junto con la transicion a
+	 * {@code A_REVISAR}, es uno de los dos puntos que avisan a la plataforma.
+	 */
+	private void segundoPagoAprobado(IntentoDePago intento, PagoInformado pago, Instant ahora) {
+		String motivo = "segundo pago aprobado " + pago.pagoId() + " para un intento ya " + intento.getEstado();
+		Map<String, String> detalles = new LinkedHashMap<>();
+		detalles.put("motivo", motivo);
+		detalles.put("monto", String.valueOf(pago.monto()));
+		detalles.put("moneda", String.valueOf(pago.moneda()));
+		auditar(intento, AuditEvents.PAGO_A_REVISAR, pago, detalles, ahora);
+		log.warn("Segundo pago aprobado para un intento con pago: intento={} estado={} registrado={} nuevo={} monto={} {}",
+				intento.getReferencia(), intento.getEstado(), intento.getPagoMpId(), pago.pagoId(), pago.monto(),
+				pago.moneda());
 	}
 
 	/** Por que un pago aprobado no puede registrarse como cobro, o {@code null} si puede. */
