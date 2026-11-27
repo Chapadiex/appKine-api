@@ -7,6 +7,7 @@ import com.akine.clinical.domain.EntradaClinica;
 import com.akine.clinical.domain.FichaDeIngreso;
 import com.akine.clinical.domain.EntradaClinicaVersion;
 import com.akine.clinical.domain.HistoriaClinica;
+import com.akine.clinical.domain.Diagnostico;
 import com.akine.clinical.domain.Ocupacion;
 import com.akine.clinical.domain.TipoAntecedente;
 
@@ -292,5 +293,17 @@ public final class ClinicalRepositoryPorts {
 		Optional<Ocupacion> buscarVisible(long organizationId, long id);
 
 		Optional<Ocupacion> buscarVisiblePorNormalizado(long organizationId, String normalizado);
+	}
+
+	/** Catalogo de diagnosticos: como las ocupaciones, globales (owner 0) mas los del centro. */
+	public interface DiagnosticoRepositoryPort {
+
+		Diagnostico saveAndFlush(Diagnostico diagnostico);
+
+		List<Diagnostico> visibles(long organizationId);
+
+		Optional<Diagnostico> buscarVisible(long organizationId, long id);
+
+		Optional<Diagnostico> buscarVisiblePorNormalizado(long organizationId, String normalizado);
 	}
 }

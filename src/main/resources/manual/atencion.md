@@ -6,7 +6,7 @@ rutas: ["/atencion/turnos/:turnoId", "/atencion/sesiones/:sesionId", "/atencion/
 permisos: [sesion:register]
 servicio: KINESIOLOGIA
 relacionadas: [agenda, recepcion-del-dia, atender-sin-turno, historias-clinicas, caso-clinico, glosario]
-palabras: [sesión, atender, registrar sesión, evolución, dolor, cerrar atención, nota de cierre, enmienda, dictado, tratamiento aplicado]
+palabras: [sesión, atender, diagnóstico, crear diagnóstico, seguir con el caso, registrar sesión, evolución, dolor, cerrar atención, nota de cierre, enmienda, dictado, tratamiento aplicado]
 ---
 
 ## Para qué sirve
@@ -27,11 +27,16 @@ aplicó, sus notas y el cierre. Se llega desde el turno o desde las sesiones de 
 
 1. En :icono[operacion]: **Atención → Agenda** o **Recepción del día**, abrí el turno del paciente.
 2. Tocá **Iniciar atención** (o **Abrir la atención** si ya estaba empezada).
-3. Si el paciente tiene casos clínicos activos, elegí en **Caso de esta atención** a cuál
-   pertenece, o **Sin caso**.
-4. Tocá **Iniciar atención**.
+3. Si el paciente tiene casos clínicos activos, la pantalla pregunta **¿Seguimos con este caso?**
+   (o **¿Con qué caso seguimos?** si hay varios). Cada tarjeta muestra el número del caso, la fecha
+   en que se abrió y su diagnóstico: elegí con cuál seguir, **Nuevo diagnóstico** si es otro
+   problema, o **Sin caso**.
+4. Si no tiene ninguno, pregunta **¿Querés crear un diagnóstico?**. Tocá **Sí, crear diagnóstico**,
+   buscá el diagnóstico en la lista y, si no está, elegí **Agregar «…»** para sumarlo al catálogo
+   del centro.
+5. Tocá **Iniciar atención** (o **Crear diagnóstico e iniciar**).
 
-Si la prestación exige un caso, no vas a poder seguir sin elegir uno. Mientras la atención siga
+Si la prestación exige un caso, no vas a poder seguir sin elegir o crear uno. Mientras la atención siga
 abierta, el caso se cambia desde **Caso y profesional de esta atención**; cerrada, ya no.
 
 ### Cargar la evaluación
@@ -110,8 +115,10 @@ enmendar.
 - **«Otra pestaña guardó antes que vos»**: la misma atención se guardó desde otro lado. Tu texto
   sigue en pantalla: tocá **Releer y comparar**, copiá lo que falte y tocá **Ya lo revisé**.
 - **«La atención ya estaba cerrada»**: alguien la cerró antes. Para corregirla, enmendala.
-- **Pide un caso y no hay ninguno**: tocá **Abrir un caso en la historia clínica del paciente** y
-  volvé a iniciar.
+- **Pide un caso y no hay ninguno**: tocá **Sí, crear diagnóstico** y cargalo ahí mismo; la
+  atención empieza dentro del caso nuevo.
+- **El diagnóstico que busco no está en la lista**: escribilo y elegí **Agregar «…»**. Queda en el
+  catálogo del centro para la próxima vez.
 - **No deja cerrar porque falta el precio**: la actividad no tiene precio particular cargado. Tocá
   **Cargar el precio de la actividad** o pedíselo a quien administra los servicios.
 - **No puedo escribir en esta atención**: es de otro profesional. Quien administra la sede puede usar
