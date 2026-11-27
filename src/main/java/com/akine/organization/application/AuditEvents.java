@@ -122,6 +122,11 @@ final class AuditEvents {
 	/** La plataforma registro un cobro de la suscripcion de un centro (19/11/2026). */
 	static final String SUBSCRIPTION_COBRO_REGISTRADO = "SUBSCRIPTION_COBRO_REGISTRADO";
 
+	/** La plataforma cargo una tanda de precios y descuentos de la suscripcion (27/11/2026). */
+	static final String PRECIOS_CAMBIADOS = "PRECIOS_CAMBIADOS";
+
+	static final String ENTITY_PRECIO = "Precio";
+
 	/** Llego un pedido de prueba gratis desde la landing. */
 	static final String SOLICITUD_PRUEBA_RECIBIDA = "SOLICITUD_PRUEBA_RECIBIDA";
 

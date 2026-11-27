@@ -35,6 +35,7 @@ import com.akine.organization.domain.exception.PedidoDeCambioDePlanNotFoundExcep
 import com.akine.organization.domain.exception.PedidoDePlanPendienteException;
 import com.akine.organization.domain.exception.PedidoExcedeLimitesException;
 import com.akine.organization.domain.exception.PedidoSinCambiosException;
+import com.akine.organization.domain.exception.PrecioNoDefinidoException;
 import com.akine.organization.domain.exception.SolicitudDePruebaNotFoundException;
 import com.akine.organization.domain.exception.SubscriptionSuspendedException;
 import com.akine.organization.domain.exception.TerminosDelPedidoException;
@@ -145,6 +146,20 @@ public class OrganizationProblemHandler {
 	@ExceptionHandler(PedidoDeCambioDePlanNotFoundException.class)
 	public ProblemDetail handlePedidoDeCambioDePlanNotFound(PedidoDeCambioDePlanNotFoundException exception) {
 		return noEncontrado();
+	}
+
+	/** Falta el precio de algo contratado: se publica cual, para que la plataforma sepa que cargar. */
+	@ExceptionHandler(PrecioNoDefinidoException.class)
+	public ProblemDetail handlePrecioNoDefinido(PrecioNoDefinidoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+				"Todavia no hay precio cargado para lo que contrato el centro.");
+		problem.setTitle("Precio no definido");
+		problem.setType(ProblemType.PRECIO_NO_DEFINIDO.uri());
+		problem.setProperty("concepto", exception.getConcepto().name());
+		if (exception.getCodigo() != null) {
+			problem.setProperty("codigo", exception.getCodigo());
+		}
+		return problem;
 	}
 
 	/** Ya hay un pedido de cambio de plan esperando respuesta: el centro lo ve o lo cancela. */

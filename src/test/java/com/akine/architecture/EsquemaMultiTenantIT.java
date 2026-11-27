@@ -84,6 +84,10 @@ class EsquemaMultiTenantIT {
 				"Cuelga de plan, que es global"));
 		EXCEPCIONES.put("plan_feature", new Excepcion(Forma.SIN_COLUMNA,
 				"Cuelga de plan, que es global"));
+		EXCEPCIONES.put("precio", new Excepcion(Forma.SIN_COLUMNA,
+				"Precios de la suscripcion que fija la plataforma: los ve todo centro, no son dato de un tenant"));
+		EXCEPCIONES.put("descuento_por_meses", new Excepcion(Forma.SIN_COLUMNA,
+				"Escalones de descuento de la suscripcion, globales como precio"));
 		EXCEPCIONES.put("cuenta", new Excepcion(Forma.SIN_COLUMNA,
 				"Identidad unica cross-tenant (ADR-0009). La cuenta precede al tenant y lo atraviesa"));
 		EXCEPCIONES.put("token_verificacion", new Excepcion(Forma.SIN_COLUMNA,

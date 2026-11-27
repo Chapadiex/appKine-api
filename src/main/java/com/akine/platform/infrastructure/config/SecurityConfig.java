@@ -126,6 +126,8 @@ public class SecurityConfig {
 			// Pedido de prueba gratis desde la landing (18/11/2026): quien lo manda todavia no
 			// tiene cuenta. Limitado por IP en RateLimitFilter.
 			"/api/v1/public/solicitudes-de-prueba",
+			// Precios vigentes de la suscripcion (27/11/2026): los muestra la landing, sin sesion.
+			"/api/v1/public/precios",
 			// Registro y activacion.
 			"/api/v1/auth/register",
 			"/api/v1/auth/activate",
