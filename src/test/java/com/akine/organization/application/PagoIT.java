@@ -1,36 +1,25 @@
 package com.akine.organization.application;
 
 import com.akine.TestcontainersConfiguration;
-import com.akine.organization.application.PasarelaDePago.PagoInformado;
-import com.akine.organization.application.PasarelaDePago.PreferenciaCreada;
-import com.akine.organization.application.PasarelaDePago.SolicitudDePreferencia;
+import com.akine.organization.application.PagoItSoporte.PasarelaFalsa;
+import com.akine.organization.application.PagoItSoporte.Respuesta;
+import com.akine.organization.application.PagoItSoporte.Sesion;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 
+import static com.akine.organization.application.PagoItSoporte.INIT_POINT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -46,55 +35,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 				"akine.pago.mercadopago.notification-url=https://akine.test/api/v1/public/mercadopago/notificaciones",
 				"akine.pago.mercadopago.public-web-url=https://akine.test"})
 @ActiveProfiles("local")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, PagoItSoporte.ConPasarelaFalsa.class})
 class PagoIT {
-
-	private static final String PASSWORD = "Sintetica-Akine-2026";
-	private static final JsonMapper JSON = JsonMapper.builder().build();
-	private static final String INIT_POINT = "https://mercadopago.test/checkout?pref=";
 
 	@LocalServerPort int puerto;
 	@Autowired JdbcTemplate jdbc;
 	@Autowired PasarelaFalsa pasarela;
 
-	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-
-	@TestConfiguration
-	static class ConPasarelaFalsa {
-
-		@Bean
-		@Primary
-		PasarelaFalsa pasarelaFalsa() {
-			return new PasarelaFalsa();
-		}
-	}
-
-	/** Anota lo que se le pidio y responde una preferencia sintetica. */
-	static class PasarelaFalsa implements PasarelaDePago {
-
-		final List<SolicitudDePreferencia> pedidas = new CopyOnWriteArrayList<>();
-
-		@Override
-		public PreferenciaCreada crearPreferencia(SolicitudDePreferencia solicitud) {
-			pedidas.add(solicitud);
-			String id = "pref-" + solicitud.referencia();
-			return new PreferenciaCreada(id, INIT_POINT + id);
-		}
-
-		@Override
-		public Optional<PagoInformado> consultarPago(String pagoId) {
-			return Optional.empty();
-		}
-
-		@Override
-		public Optional<PagoInformado> buscarPorReferencia(UUID referencia) {
-			return Optional.empty();
-		}
-	}
+	private PagoItSoporte soporte;
 
 	@BeforeEach
 	void limpiar() {
-		pasarela.pedidas.clear();
+		pasarela.limpiar();
+		soporte = new PagoItSoporte(puerto, jdbc);
 	}
 
 	@Test
@@ -239,7 +192,7 @@ class PagoIT {
 	// ------------------------------------------------------------------ apoyo
 
 	private static String rutaSuscripcion(Sesion s) {
-		return "/api/v1/organizations/" + s.organizationId() + "/subscription";
+		return PagoItSoporte.rutaSuscripcion(s);
 	}
 
 	private int intentosDe(long organizationId) {
@@ -247,65 +200,20 @@ class PagoIT {
 				Integer.class, organizationId);
 	}
 
-	/** Precios vigentes para el plan del centro, el segundo servicio y la IA, mas un escalon de 3 meses. */
 	private void cargarPrecios(long organizationId) {
-		String plan = jdbc.queryForObject("""
-				SELECT p.code FROM subscription s JOIN plan p ON p.id = s.plan_id WHERE s.organization_id = ?""",
-				String.class, organizationId);
-		jdbc.update("""
-				INSERT INTO precio (concepto, codigo, monto_mensual, vigente_desde, cargado_por) VALUES
-				  ('PLAN', ?, 30000.00, clock_timestamp() - interval '1 day', 1),
-				  ('SEGUNDO_SERVICIO', NULL, 12000.00, clock_timestamp() - interval '1 day', 1),
-				  ('ADICIONAL', 'IA', 8000.00, clock_timestamp() - interval '1 day', 1)""", plan);
-		jdbc.update("""
-				INSERT INTO descuento_por_meses (meses_desde, porcentaje, vigente_desde, cargado_por)
-				VALUES (3, 10.00, clock_timestamp() - interval '1 day', 1)""");
+		soporte.cargarPrecios(organizationId);
 	}
 
-	private record Sesion(long organizationId, long consultorioId, String email, String token) {
-	}
-
-	private record Respuesta(int status, String body) {
-
-		JsonNode json() {
-			return JSON.readTree(body);
-		}
-
-		String texto(String campo) {
-			JsonNode valor = json().get(campo);
-			return valor == null || valor.isNull() ? null : valor.asString();
-		}
-	}
-
-	/** Alta self-service, activacion, login y seleccion de contexto, por el camino real. */
 	private Sesion altaCompleta(String etiqueta) {
-		String email = etiqueta + "-" + UUID.randomUUID() + "@ejemplo.test";
-		Respuesta alta = post("/api/v1/auth/register", null, """
-				{"email":"%s","password":"%s","firstName":"Sintetica","lastName":"DePrueba",\
-				"organizationName":"Centro %s"}""".formatted(email, PASSWORD, etiqueta), UUID.randomUUID().toString());
-		assertThat(alta.status()).as(alta.body()).isEqualTo(202);
-		assertThat(jdbc.update("UPDATE cuenta SET estado = 'ACTIVA' WHERE email_normalizado = ?",
-				email.toLowerCase(Locale.ROOT))).isEqualTo(1);
-
-		String preContexto = login(email);
-		JsonNode contexto = get("/api/v1/me/contexts", preContexto).json().get(0);
-		long organizationId = contexto.get("organizationId").asLong();
-		long consultorioId = contexto.get("consultorioId").asLong();
-		Respuesta seleccion = seleccionar(preContexto, organizationId, consultorioId);
-		assertThat(seleccion.status()).as(seleccion.body()).isEqualTo(200);
-		return new Sesion(organizationId, consultorioId, email, seleccion.texto("accessToken"));
+		return soporte.altaCompleta(etiqueta);
 	}
 
 	private String login(String email) {
-		Respuesta login = post("/api/v1/auth/login", null,
-				"{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}", null);
-		assertThat(login.status()).as(login.body()).isEqualTo(200);
-		return login.texto("accessToken");
+		return soporte.login(email);
 	}
 
 	private Respuesta seleccionar(String preContexto, long organizationId, long consultorioId) {
-		return post("/api/v1/auth/context", preContexto,
-				"{\"organizationId\":" + organizationId + ",\"consultorioId\":" + consultorioId + "}", null);
+		return soporte.seleccionar(preContexto, organizationId, consultorioId);
 	}
 
 	private void cerrarPorFaltaDePago(long organizationId) {
@@ -316,39 +224,10 @@ class PagoIT {
 	}
 
 	private Respuesta get(String ruta, String token) {
-		HttpRequest.Builder builder = HttpRequest.newBuilder(uri(ruta)).GET();
-		if (token != null) {
-			builder.header("Authorization", "Bearer " + token);
-		}
-		return ejecutar(builder.build());
+		return soporte.get(ruta, token);
 	}
 
 	private Respuesta post(String ruta, String token, String cuerpo, String idempotencyKey) {
-		HttpRequest.Builder builder = HttpRequest.newBuilder(uri(ruta))
-				.header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString(cuerpo));
-		if (token != null) {
-			builder.header("Authorization", "Bearer " + token);
-		}
-		if (idempotencyKey != null) {
-			builder.header("Idempotency-Key", idempotencyKey);
-		}
-		return ejecutar(builder.build());
-	}
-
-	private URI uri(String ruta) {
-		return URI.create("http://localhost:" + puerto + ruta);
-	}
-
-	private Respuesta ejecutar(HttpRequest request) {
-		try {
-			HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-			return new Respuesta(response.statusCode(), response.body());
-		} catch (java.io.IOException e) {
-			throw new IllegalStateException("Fallo el request HTTP a " + request.uri(), e);
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Request interrumpido a " + request.uri(), e);
-		}
+		return soporte.post(ruta, token, cuerpo, idempotencyKey);
 	}
 }

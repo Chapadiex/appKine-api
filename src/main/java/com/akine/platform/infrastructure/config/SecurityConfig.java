@@ -128,6 +128,9 @@ public class SecurityConfig {
 			"/api/v1/public/solicitudes-de-prueba",
 			// Precios vigentes de la suscripcion (27/11/2026): los muestra la landing, sin sesion.
 			"/api/v1/public/precios",
+			// Notificaciones de Mercado Pago (27/11/2026): las manda Mercado Pago, sin sesion. Limitada por
+			// IP en RateLimitFilter; lo que se procesa sale de volver a consultar el pago.
+			"/api/v1/public/mercadopago/notificaciones",
 			// Registro y activacion.
 			"/api/v1/auth/register",
 			"/api/v1/auth/activate",

@@ -1,6 +1,7 @@
 package com.akine.organization.infrastructure.mercadopago;
 
 import com.akine.organization.application.PasarelaDePago;
+import com.akine.organization.application.VerificadorDeNotificacion;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -39,6 +40,15 @@ public class MercadoPagoConfig {
 	@ConditionalOnProperty(name = "akine.pago.mercadopago.enabled", havingValue = "false", matchIfMissing = true)
 	public PasarelaDePago pasarelaApagada() {
 		return new PasarelaApagada();
+	}
+
+	/**
+	 * Firma de las notificaciones. Sin {@code AKINE_MP_WEBHOOK_SECRET} la firma no se verifica y
+	 * la notificacion se procesa igual (spec §6.2: la seguridad real es volver a consultar el pago).
+	 */
+	@Bean
+	public VerificadorDeNotificacion firmaDeNotificacion(MercadoPagoProperties properties) {
+		return new FirmaDeNotificacion(properties.webhookSecret());
 	}
 
 	private static void exigir(String valor, String variable) {

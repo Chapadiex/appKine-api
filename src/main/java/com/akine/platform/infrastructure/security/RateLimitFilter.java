@@ -123,6 +123,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 			"/api/v1/auth/activation/resend",
 			// Pedido de prueba desde la landing: publico, y cada uno le llega a la plataforma.
 			"/api/v1/public/solicitudes-de-prueba",
+			// Notificaciones de Mercado Pago: publicas; cada una dispara una consulta a Mercado Pago.
+			"/api/v1/public/mercadopago/notificaciones",
 			// Invitacion a colaborar (M05). Las tres son publicas y las tres reciben un token:
 			// sin limite, probar tokens al azar contra `accept` es gratis. Que el espacio de
 			// busqueda sea enorme no reemplaza al limite —lo hace caro, no imposible— y ademas

@@ -1,0 +1,197 @@
+package com.akine.organization.application;
+
+import com.akine.organization.application.CobroDeSuscripcionService.CobroView;
+import com.akine.organization.application.PasarelaDePago.PagoInformado;
+import com.akine.organization.domain.EstadoDeIntento;
+import com.akine.organization.domain.IntentoDePago;
+import com.akine.organization.domain.Subscription;
+import com.akine.organization.domain.SubscriptionStatus;
+import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
+import com.akine.organization.domain.port.OrganizationRepositoryPort;
+import com.akine.organization.domain.port.SubscriptionRepositoryPort;
+import com.akine.platform.spi.audit.AuditEntry;
+import com.akine.platform.spi.audit.AuditTrail;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Aplica a un intento lo que Mercado Pago informa de un pago (27/11/2026, spec §5, §6.2 a §6.5).
+ *
+ * <p>Es la <b>unica</b> entrada: la notificacion y la busqueda del retorno del usuario pasan por
+ * aca. El primer paso es tomar el intento con {@code SELECT ... FOR UPDATE} en
+ * {@code READ_COMMITTED}: si llegan a la vez dos notificaciones repetidas y la lectura del retorno
+ * (spec §13.8), la primera registra el cobro y las otras releen {@code APROBADO} con el mismo
+ * {@code pago_mp_id} y no hacen nada. El unique de {@code pago_mp_id} es la red de seguridad.
+ *
+ * <p><b>Sin excepciones como control de flujo.</b> Antes de registrar el cobro se miran la
+ * suscripcion (tomada con su lock) y el centro: si no admiten el cobro el intento queda
+ * {@code A_REVISAR}. Dejar que {@code CobroNoAdmitidoException} cruce el proxy de
+ * {@code registrarPorPago} marcaria la transaccion para rollback y guardar {@code A_REVISAR}
+ * despues terminaria en {@code UnexpectedRollbackException}. Cualquier otra excepcion se propaga:
+ * la notificacion responde 500 y Mercado Pago reintenta.
+ */
+@Service
+public class ProcesadorDePago {
+
+	private static final Logger log = LoggerFactory.getLogger(ProcesadorDePago.class);
+
+	private final IntentoDePagoRepositoryPort intentos;
+	private final SubscriptionRepositoryPort subscriptions;
+	private final OrganizationRepositoryPort organizations;
+	private final CobroDeSuscripcionService cobros;
+	private final AuditTrail auditTrail;
+
+	public ProcesadorDePago(IntentoDePagoRepositoryPort intentos, SubscriptionRepositoryPort subscriptions,
+			OrganizationRepositoryPort organizations, CobroDeSuscripcionService cobros, AuditTrail auditTrail) {
+		this.intentos = intentos;
+		this.subscriptions = subscriptions;
+		this.organizations = organizations;
+		this.cobros = cobros;
+		this.auditTrail = auditTrail;
+	}
+
+	/**
+	 * Procesa un pago leido de la API de Mercado Pago (nunca del cuerpo de una notificacion).
+	 *
+	 * @return el estado guardado del intento despues de procesar, o {@code null} si ningun intento
+	 *         tiene ese {@code external_reference}
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public EstadoDeIntento procesar(PagoInformado pago) {
+		if (pago.referenciaExterna() == null) {
+			log.warn("Pago de Mercado Pago sin external_reference: pago={}", pago.pagoId());
+			return null;
+		}
+		Optional<IntentoDePago> encontrado = intentos.findByReferenciaForUpdate(pago.referenciaExterna());
+		if (encontrado.isEmpty()) {
+			log.warn("Pago de Mercado Pago sin intento: pago={} referencia={}", pago.pagoId(),
+					pago.referenciaExterna());
+			return null;
+		}
+		IntentoDePago intento = encontrado.get();
+		String status = pago.status() == null ? "" : pago.status().toLowerCase(Locale.ROOT);
+		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		switch (status) {
+			case "approved" -> aprobado(intento, pago, ahora);
+			case "pending", "in_process" -> pendiente(intento, pago);
+			case "rejected", "cancelled" -> rechazado(intento, pago, ahora);
+			case "refunded", "charged_back" -> devuelto(intento, pago, ahora);
+			default -> log.info("Estado de Mercado Pago sin efecto: intento={} pago={} status={}",
+					intento.getReferencia(), pago.pagoId(), pago.status());
+		}
+		return intento.getEstado();
+	}
+
+	private void aprobado(IntentoDePago intento, PagoInformado pago, Instant ahora) {
+		switch (intento.getEstado()) {
+			case APROBADO -> {
+				if (!Objects.equals(intento.getPagoMpId(), pago.pagoId())) {
+					// Otro pago aprobado para un intento ya cobrado (dos pagos sobre la misma
+					// preferencia). No se pisa el primero: queda en el log para soporte.
+					log.warn("Segundo pago aprobado para un intento ya aprobado: intento={} cobrado={} nuevo={}",
+							intento.getReferencia(), intento.getPagoMpId(), pago.pagoId());
+				}
+				return;
+			}
+			case A_REVISAR, DEVUELTO -> {
+				return;
+			}
+			default -> {
+				// CREADO, PENDIENTE o RECHAZADO (un rechazo seguido de otro medio en la misma
+				// preferencia): la plata entro y se procesa.
+			}
+		}
+		String motivo = motivoDeRevision(intento, pago);
+		if (motivo != null) {
+			intento.aRevisar(pago.pagoId(), pago.status(), pago.statusDetail(), motivo, ahora);
+			intentos.saveAndFlush(intento);
+			auditar(intento, AuditEvents.PAGO_A_REVISAR, pago, Map.of("motivo", motivo), ahora);
+			log.warn("Pago aprobado que queda a revisar: intento={} pago={} motivo={}",
+					intento.getReferencia(), pago.pagoId(), motivo);
+			return;
+		}
+		CobroView cobro = cobros.registrarPorPago(intento.getOrganizationId(), intento.getMeses(),
+				intento.getTotal(), intento.getId(), intento.getCreadoPor());
+		intento.aprobado(pago.pagoId(), pago.status(), pago.statusDetail(), cobro.id(), ahora);
+		intentos.saveAndFlush(intento);
+		auditar(intento, AuditEvents.PAGO_APROBADO, pago, Map.of("cobroId", String.valueOf(cobro.id())), ahora);
+	}
+
+	/** Por que un pago aprobado no puede registrarse como cobro, o {@code null} si puede. */
+	private String motivoDeRevision(IntentoDePago intento, PagoInformado pago) {
+		if (pago.monto() == null || pago.monto().compareTo(intento.getTotal()) != 0
+				|| !IntentoDePago.MONEDA.equals(pago.moneda())) {
+			return "Mercado Pago informo " + pago.monto() + " " + pago.moneda() + " y se cotizo "
+					+ intento.getTotal().toPlainString() + " " + intento.getMoneda();
+		}
+		if (organizations.findByIdAndActiveTrue(intento.getOrganizationId()).isEmpty()) {
+			return "El centro esta dado de baja";
+		}
+		// Con su lock, como el registro manual: el estado que se mira es el que se va a escribir.
+		Optional<Subscription> subscription = subscriptions.findByOrganizationIdForUpdate(intento.getOrganizationId());
+		if (subscription.isEmpty()) {
+			return "El centro no tiene suscripcion";
+		}
+		SubscriptionStatus estado = subscription.get().getStatus();
+		if (estado != SubscriptionStatus.PRUEBA && estado != SubscriptionStatus.ACTIVA) {
+			return "La suscripcion esta " + estado + ": la plataforma decide si registra el cobro";
+		}
+		return null;
+	}
+
+	private void pendiente(IntentoDePago intento, PagoInformado pago) {
+		EstadoDeIntento estado = intento.getEstado();
+		if (estado == EstadoDeIntento.CREADO || estado == EstadoDeIntento.PENDIENTE
+				|| estado == EstadoDeIntento.RECHAZADO) {
+			intento.pendiente(pago.pagoId(), pago.status(), pago.statusDetail());
+			intentos.saveAndFlush(intento);
+		}
+	}
+
+	private void rechazado(IntentoDePago intento, PagoInformado pago, Instant ahora) {
+		EstadoDeIntento estado = intento.getEstado();
+		boolean otroPagoPendiente = estado == EstadoDeIntento.PENDIENTE && intento.getPagoMpId() != null
+				&& !intento.getPagoMpId().equals(pago.pagoId());
+		if ((estado == EstadoDeIntento.CREADO || estado == EstadoDeIntento.PENDIENTE) && !otroPagoPendiente) {
+			intento.rechazado(pago.pagoId(), pago.status(), pago.statusDetail(), ahora);
+			intentos.saveAndFlush(intento);
+		}
+	}
+
+	private void devuelto(IntentoDePago intento, PagoInformado pago, Instant ahora) {
+		if (intento.getEstado() != EstadoDeIntento.APROBADO
+				|| !Objects.equals(intento.getPagoMpId(), pago.pagoId())) {
+			log.info("Devolucion sin efecto: intento={} estado={} pago={}", intento.getReferencia(),
+					intento.getEstado(), pago.pagoId());
+			return;
+		}
+		intento.devuelto(pago.status(), pago.statusDetail(), ahora);
+		intentos.saveAndFlush(intento);
+		auditar(intento, AuditEvents.PAGO_DEVUELTO, pago, Map.of(), ahora);
+		log.warn("Pago devuelto: intento={} pago={} status={}", intento.getReferencia(), pago.pagoId(), pago.status());
+	}
+
+	private void auditar(IntentoDePago intento, String evento, PagoInformado pago, Map<String, String> extra,
+			Instant ahora) {
+		Map<String, String> detalles = new LinkedHashMap<>();
+		detalles.put("intentoId", intento.getReferencia().toString());
+		detalles.put("pagoMpId", String.valueOf(pago.pagoId()));
+		detalles.put("estadoMp", String.valueOf(pago.status()));
+		detalles.put("total", intento.getTotal().toPlainString());
+		detalles.putAll(extra);
+		auditTrail.record(new AuditEntry(intento.getOrganizationId(), null, null, evento,
+				AuditEvents.ENTITY_INTENTO_DE_PAGO, intento.getId(), null, intento.getEstado().name(),
+				detalles, null, AuditEvents.correlationId(), ahora));
+	}
+}

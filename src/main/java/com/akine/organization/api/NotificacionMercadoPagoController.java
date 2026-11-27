@@ -1,0 +1,146 @@
+package com.akine.organization.api;
+
+import com.akine.organization.application.PasarelaDePago;
+import com.akine.organization.application.PasarelaDePago.PagoInformado;
+import com.akine.organization.application.ProcesadorDePago;
+import com.akine.organization.application.VerificadorDeNotificacion;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Instant;
+import java.util.Optional;
+
+/**
+ * Notificaciones de Mercado Pago (27/11/2026, spec §6.2). Publica, sin sesion y fuera del contexto
+ * de tenant; limitada por IP en {@code RateLimitFilter}.
+ *
+ * <p>Del cuerpo sólo se toman el tipo y el id del pago, que tambien pueden venir por query
+ * ({@code type}/{@code data.id} de los webhooks o {@code topic}/{@code id} de IPN). Lo que se
+ * procesa sale siempre de consultar el pago a Mercado Pago con el access token: una notificacion
+ * falsa sin firma solo provoca una consulta.
+ *
+ * <ul>
+ *   <li>pago en linea apagado → 404;</li>
+ *   <li>firma presente e invalida, o vieja → 401 y nada mas; sin firma → log y sigue;</li>
+ *   <li>otro tipo que {@code payment}, pago inexistente o intento desconocido → 200;</li>
+ *   <li>cualquier error inesperado → 500, para que Mercado Pago reintente.</li>
+ * </ul>
+ */
+@RestController
+@Tag(name = "Contratacion", description = "Plan, servicios, adicionales y prueba gratis de un centro")
+public class NotificacionMercadoPagoController {
+
+	static final String RUTA = "/api/v1/public/mercadopago/notificaciones";
+
+	private static final Logger log = LoggerFactory.getLogger(NotificacionMercadoPagoController.class);
+	private static final JsonMapper JSON = JsonMapper.builder().build();
+
+	private final PasarelaDePago pasarela;
+	private final VerificadorDeNotificacion firma;
+	private final ProcesadorDePago procesador;
+
+	public NotificacionMercadoPagoController(PasarelaDePago pasarela, VerificadorDeNotificacion firma,
+			ProcesadorDePago procesador) {
+		this.pasarela = pasarela;
+		this.firma = firma;
+		this.procesador = procesador;
+	}
+
+	@PostMapping(path = RUTA)
+	@Operation(
+			operationId = "recibirNotificacionDeMercadoPago",
+			summary = "Notificacion de pago de Mercado Pago",
+			description = """
+					Publica: la llama Mercado Pago. Valida x-signature si viene, consulta el pago con el \
+					access token y lo aplica al intento por external_reference. Idempotente. Con el pago \
+					en linea apagado responde 404.""")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Recibida (procesada o ignorada)"),
+			@ApiResponse(responseCode = "401", description = "Firma presente e invalida, o vencida"),
+			@ApiResponse(responseCode = "404", description = "Pago en linea apagado"),
+			@ApiResponse(responseCode = "500", description = "Error inesperado; Mercado Pago reintenta")})
+	public ResponseEntity<Void> recibir(
+			@RequestHeader(name = "x-signature", required = false) String xSignature,
+			@RequestHeader(name = "x-request-id", required = false) String xRequestId,
+			@RequestParam(name = "type", required = false) String type,
+			@RequestParam(name = "topic", required = false) String topic,
+			@RequestParam(name = "data.id", required = false) String dataId,
+			@RequestParam(name = "id", required = false) String id,
+			@RequestBody(required = false) String cuerpo) {
+		if (!pasarela.habilitada()) {
+			return ResponseEntity.notFound().build();
+		}
+		JsonNode json = leer(cuerpo);
+		String tipo = primero(type, topic, texto(json, "type"), texto(json, "topic"));
+		String pagoId = primero(dataId, id, json == null ? null : texto(json.get("data"), "id"));
+
+		if (xSignature == null || xSignature.isBlank()) {
+			log.warn("Notificacion de Mercado Pago sin firma: tipo={} pago={}", tipo, pagoId);
+		} else if (!firma.configurado()) {
+			log.warn("Notificacion de Mercado Pago firmada sin secreto configurado para verificarla: pago={}", pagoId);
+		} else if (!firma.valida(xSignature, xRequestId, pagoId, Instant.now())) {
+			log.warn("Notificacion de Mercado Pago con firma invalida: tipo={} pago={}", tipo, pagoId);
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+		}
+
+		// Los ids de pago de Mercado Pago son numericos: cualquier otra cosa no se consulta.
+		if (!"payment".equalsIgnoreCase(tipo) || pagoId == null || !pagoId.matches("\\d{1,30}")) {
+			return ResponseEntity.ok().build();
+		}
+		try {
+			Optional<PagoInformado> pago = pasarela.consultarPago(pagoId);
+			if (pago.isEmpty()) {
+				log.warn("Mercado Pago no conoce el pago notificado: pago={}", pagoId);
+				return ResponseEntity.ok().build();
+			}
+			procesador.procesar(pago.get());
+			return ResponseEntity.ok().build();
+		} catch (RuntimeException error) {
+			log.error("No se pudo procesar la notificacion de Mercado Pago: pago={}", pagoId, error);
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+		}
+	}
+
+	private static JsonNode leer(String cuerpo) {
+		if (cuerpo == null || cuerpo.isBlank()) {
+			return null;
+		}
+		try {
+			JsonNode json = JSON.readTree(cuerpo);
+			return json != null && json.isObject() ? json : null;
+		} catch (JacksonException e) {
+			return null;
+		}
+	}
+
+	private static String texto(JsonNode nodo, String campo) {
+		if (nodo == null) {
+			return null;
+		}
+		JsonNode valor = nodo.get(campo);
+		return valor == null || valor.isNull() || !valor.isValueNode() ? null : valor.asString();
+	}
+
+	private static String primero(String... valores) {
+		for (String valor : valores) {
+			if (valor != null && !valor.isBlank()) {
+				return valor.strip();
+			}
+		}
+		return null;
+	}
+}

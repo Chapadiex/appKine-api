@@ -37,6 +37,8 @@ public class IntentoDePago extends TimestampedEntity {
 
 	private static final int DETALLE_MAXIMO = 200;
 
+	private static final int ESTADO_MP_MAXIMO = 40;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -160,9 +162,60 @@ public class IntentoDePago extends TimestampedEntity {
 	/** No se pudo crear la preferencia: el intento termina RECHAZADO y se reintenta con otro. */
 	public void sinPreferencia(String detalle, Instant ahora) {
 		this.estado = EstadoDeIntento.RECHAZADO;
-		this.detalleEstadoMp = detalle == null || detalle.length() <= DETALLE_MAXIMO
-				? detalle : detalle.substring(0, DETALLE_MAXIMO);
+		this.detalleEstadoMp = recortar(detalle);
 		this.resueltoEn = ahora;
+	}
+
+	/** Mercado Pago aprobo el pago, los montos coinciden y el cobro quedo registrado. */
+	public void aprobado(String pagoId, String estadoMp, String detalle, long cobroId, Instant ahora) {
+		informado(pagoId, estadoMp, detalle);
+		this.estado = EstadoDeIntento.APROBADO;
+		this.cobroId = cobroId;
+		this.motivoRevision = null;
+		this.resueltoEn = ahora;
+	}
+
+	/** Aprobado en Mercado Pago pero sin cobro registrado: lo decide la plataforma (spec §6.3). */
+	public void aRevisar(String pagoId, String estadoMp, String detalle, String motivo, Instant ahora) {
+		informado(pagoId, estadoMp, detalle);
+		this.estado = EstadoDeIntento.A_REVISAR;
+		this.motivoRevision = recortar(motivo);
+		this.resueltoEn = ahora;
+	}
+
+	/** Mercado Pago todavia no acredito (efectivo, revision): manda Mercado Pago, no vence en AKINE. */
+	public void pendiente(String pagoId, String estadoMp, String detalle) {
+		informado(pagoId, estadoMp, detalle);
+		this.estado = EstadoDeIntento.PENDIENTE;
+	}
+
+	/** Mercado Pago rechazo o cancelo el pago. */
+	public void rechazado(String pagoId, String estadoMp, String detalle, Instant ahora) {
+		informado(pagoId, estadoMp, detalle);
+		this.estado = EstadoDeIntento.RECHAZADO;
+		this.resueltoEn = ahora;
+	}
+
+	/** Devuelto o con contracargo despues de aprobado. No toca {@code pagado_hasta} (spec §6.5). */
+	public void devuelto(String estadoMp, String detalle, Instant ahora) {
+		this.estadoMp = recortar(estadoMp, ESTADO_MP_MAXIMO);
+		this.detalleEstadoMp = recortar(detalle);
+		this.estado = EstadoDeIntento.DEVUELTO;
+		this.resueltoEn = ahora;
+	}
+
+	private void informado(String pagoId, String estadoMp, String detalle) {
+		this.pagoMpId = pagoId;
+		this.estadoMp = recortar(estadoMp, ESTADO_MP_MAXIMO);
+		this.detalleEstadoMp = recortar(detalle);
+	}
+
+	private static String recortar(String texto) {
+		return recortar(texto, DETALLE_MAXIMO);
+	}
+
+	private static String recortar(String texto, int maximo) {
+		return texto == null || texto.length() <= maximo ? texto : texto.substring(0, maximo);
 	}
 
 	public Set<Servicio> getServicios() {

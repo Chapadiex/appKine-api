@@ -127,7 +127,9 @@ public class TenantContextFilter extends OncePerRequestFilter {
 			"/api/v1/terms",
 			// 19/11/2026: los terminos de la propia cuenta. Se aceptan apenas se inicia sesion,
 			// antes de elegir sede: la aceptacion es de la persona, no de un tenant.
-			"/api/v1/me/terminos");
+			"/api/v1/me/terminos",
+			// 27/11/2026: las notificaciones de Mercado Pago son publicas y no son de ningun tenant.
+			"/api/v1/public/mercadopago/notificaciones");
 
 	/**
 	 * Prefijos exceptuados. Actuator y la documentacion del contrato son infraestructura, no

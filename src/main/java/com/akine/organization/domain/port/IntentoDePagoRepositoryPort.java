@@ -13,6 +13,12 @@ public interface IntentoDePagoRepositoryPort {
 
 	Optional<IntentoDePago> findByOrganizationIdAndReferencia(long organizationId, UUID referencia);
 
+	/**
+	 * El intento por su referencia publica, con {@code SELECT ... FOR UPDATE}: el punto de
+	 * serializacion de todo lo que procesa un pago de Mercado Pago (spec §6.2 paso 5).
+	 */
+	Optional<IntentoDePago> findByReferenciaForUpdate(UUID referencia);
+
 	Optional<IntentoDePago> findByOrganizationIdAndIdempotencyKey(long organizationId, String idempotencyKey);
 
 	/** Los ultimos intentos del centro, el mas nuevo primero. */

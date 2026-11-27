@@ -1,5 +1,6 @@
 package com.akine.organization.application;
 
+import com.akine.organization.application.PasarelaDePago.PagoInformado;
 import com.akine.organization.application.PasarelaDePago.PreferenciaCreada;
 import com.akine.organization.application.PasarelaDePago.SolicitudDePreferencia;
 import com.akine.organization.domain.EstadoDeIntento;
@@ -66,11 +67,14 @@ public class PagoService {
 	private final PasarelaDePago pasarela;
 	private final AccountIdentityDirectory cuentas;
 	private final AuditTrail auditTrail;
+	private final ProcesadorDePago procesador;
 	private final TransactionTemplate tx;
 
 	public PagoService(IntentoDePagoRepositoryPort intentos, SubscriptionRepositoryPort subscriptions,
 			ContratacionService contratacion, CotizadorDeSuscripcion cotizador, PasarelaDePago pasarela,
-			AccountIdentityDirectory cuentas, AuditTrail auditTrail, PlatformTransactionManager transactionManager) {
+			AccountIdentityDirectory cuentas, AuditTrail auditTrail, ProcesadorDePago procesador,
+			PlatformTransactionManager transactionManager) {
+		this.procesador = procesador;
 		this.intentos = intentos;
 		this.subscriptions = subscriptions;
 		this.contratacion = contratacion;
@@ -120,12 +124,36 @@ public class PagoService {
 		return pedirPreferencia(nuevo, actorAccountId);
 	}
 
-	/** Un intento del centro por su referencia publica. */
-	@Transactional(readOnly = true)
+	/**
+	 * Un intento del centro por su referencia publica (spec §6.4).
+	 *
+	 * <p>Si todavia esta {@code CREADO} o {@code PENDIENTE}, se busca el pago en Mercado Pago por
+	 * {@code external_reference} y se procesa por el mismo camino que la notificacion: el retorno
+	 * del usuario no depende de que la notificacion llegue. La busqueda va fuera de toda
+	 * transaccion, y si falla la lectura responde igual con lo que hay guardado.
+	 */
 	public IntentoDePagoView ver(long organizationId, UUID intentoId) {
 		exigirHabilitada();
-		return intentos.findByOrganizationIdAndReferencia(organizationId, intentoId)
-				.map(intento -> IntentoDePagoView.de(intento, Instant.now()))
+		IntentoDePago intento = leer(organizationId, intentoId);
+		EstadoDeIntento estado = intento.estadoEfectivo(Instant.now());
+		if (estado != EstadoDeIntento.CREADO && estado != EstadoDeIntento.PENDIENTE) {
+			return IntentoDePagoView.de(intento, Instant.now());
+		}
+		try {
+			Optional<PagoInformado> pago = pasarela.buscarPorReferencia(intentoId);
+			if (pago.isPresent() && intentoId.equals(pago.get().referenciaExterna())) {
+				procesador.procesar(pago.get());
+				intento = leer(organizationId, intentoId);
+			}
+		} catch (RuntimeException falla) {
+			log.warn("No se pudo consultar el pago en Mercado Pago al leer el intento: intento={} motivo={}",
+					intentoId, falla.getMessage());
+		}
+		return IntentoDePagoView.de(intento, Instant.now());
+	}
+
+	private IntentoDePago leer(long organizationId, UUID intentoId) {
+		return tx.execute(estado -> intentos.findByOrganizationIdAndReferencia(organizationId, intentoId))
 				.orElseThrow(() -> new IntentoDePagoNotFoundException("No existe el intento de pago " + intentoId));
 	}
 

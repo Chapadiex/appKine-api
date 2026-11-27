@@ -146,6 +146,15 @@ final class AuditEvents {
 	/** Un centro inicio un pago con Mercado Pago (27/11/2026): se creo el intento. */
 	static final String PAGO_INTENTO_CREADO = "PAGO_INTENTO_CREADO";
 
+	/** Mercado Pago aprobo el pago y se registro el cobro. */
+	static final String PAGO_APROBADO = "PAGO_APROBADO";
+
+	/** Aprobado en Mercado Pago sin cobro registrado: monto distinto o suscripcion que no lo admite. */
+	static final String PAGO_A_REVISAR = "PAGO_A_REVISAR";
+
+	/** Devolucion o contracargo de un pago aprobado. */
+	static final String PAGO_DEVUELTO = "PAGO_DEVUELTO";
+
 	static final String ENTITY_INTENTO_DE_PAGO = "IntentoDePago";
 
 	static final String ENTITY_ORGANIZATION = "Organization";
