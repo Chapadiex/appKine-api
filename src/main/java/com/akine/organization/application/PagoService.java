@@ -1,0 +1,234 @@
+package com.akine.organization.application;
+
+import com.akine.organization.application.PasarelaDePago.PreferenciaCreada;
+import com.akine.organization.application.PasarelaDePago.SolicitudDePreferencia;
+import com.akine.organization.domain.EstadoDeIntento;
+import com.akine.organization.domain.IntentoDePago;
+import com.akine.organization.domain.Subscription;
+import com.akine.organization.domain.SubscriptionCobro;
+import com.akine.organization.domain.SubscriptionStatus;
+import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
+import com.akine.organization.domain.exception.OrganizationNotFoundException;
+import com.akine.organization.domain.exception.PagoNoAdmitidoException;
+import com.akine.organization.domain.exception.PagoNoDisponibleException;
+import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
+import com.akine.organization.domain.port.SubscriptionRepositoryPort;
+import com.akine.platform.spi.audit.AuditEntry;
+import com.akine.platform.spi.audit.AuditTrail;
+import com.akine.platform.spi.identity.AccountIdentity;
+import com.akine.platform.spi.identity.AccountIdentityDirectory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * Pagar la suscripcion con Mercado Pago desde el centro (27/11/2026, spec §6.1 y §6.4).
+ *
+ * <h2>Tres transacciones cortas y la pasarela afuera</h2>
+ *
+ * <p>Crear el pago es: guardar el intento con la cotizacion congelada, pedir la preferencia a
+ * Mercado Pago y guardar lo que respondio. La llamada HTTP va <b>entre</b> dos transacciones y no
+ * dentro de una: no se retiene una conexion del pool durante hasta 15 s de red, y si Mercado Pago
+ * falla el intento queda RECHAZADO con el detalle en una transaccion propia que se confirma igual
+ * (una excepcion que cruza un {@code @Transactional} se llevaria puesta esa escritura).
+ *
+ * <h2>Idempotencia</h2>
+ *
+ * <p>Por {@code Idempotency-Key} y centro, con unique en la base: la misma clave devuelve el mismo
+ * intento y el mismo {@code initPoint}; con otra cantidad de meses es 409
+ * {@code idempotency-key-conflict}. Dos pedidos simultaneos con la misma clave chocan contra el
+ * unique y el perdedor relee el del ganador (READ COMMITTED, el default de PostgreSQL).
+ */
+@Service
+public class PagoService {
+
+	private static final Logger log = LoggerFactory.getLogger(PagoService.class);
+
+	private static final int CLAVE_MAXIMA = 100;
+
+	private final IntentoDePagoRepositoryPort intentos;
+	private final SubscriptionRepositoryPort subscriptions;
+	private final ContratacionService contratacion;
+	private final CotizadorDeSuscripcion cotizador;
+	private final PasarelaDePago pasarela;
+	private final AccountIdentityDirectory cuentas;
+	private final AuditTrail auditTrail;
+	private final TransactionTemplate tx;
+
+	public PagoService(IntentoDePagoRepositoryPort intentos, SubscriptionRepositoryPort subscriptions,
+			ContratacionService contratacion, CotizadorDeSuscripcion cotizador, PasarelaDePago pasarela,
+			AccountIdentityDirectory cuentas, AuditTrail auditTrail, PlatformTransactionManager transactionManager) {
+		this.intentos = intentos;
+		this.subscriptions = subscriptions;
+		this.contratacion = contratacion;
+		this.cotizador = cotizador;
+		this.pasarela = pasarela;
+		this.cuentas = cuentas;
+		this.auditTrail = auditTrail;
+		this.tx = new TransactionTemplate(transactionManager);
+	}
+
+	/** Intento recien creado (o el mismo, si la clave se repite) y la URL de Checkout Pro. */
+	public record PagoIniciado(UUID intentoId, String initPoint) {
+	}
+
+	/**
+	 * Crea el intento y la preferencia de Mercado Pago.
+	 *
+	 * @throws IntentoDePagoNotFoundException si el pago en linea esta apagado (404)
+	 * @throws PagoNoAdmitidoException        si la suscripcion esta SUSPENDIDA o CANCELADA guardada (409)
+	 * @throws com.akine.organization.domain.exception.PrecioNoDefinidoException si falta un precio (409)
+	 * @throws PagoNoDisponibleException      si Mercado Pago no respondio (502); el intento queda RECHAZADO
+	 * @throws IdempotencyKeyConflictException si la clave ya se uso con otra cantidad de meses (409)
+	 */
+	public PagoIniciado crear(long organizationId, int meses, long actorAccountId, String idempotencyKey) {
+		exigirHabilitada();
+		if (meses < 1 || meses > SubscriptionCobro.MESES_MAXIMOS) {
+			throw new IllegalArgumentException("Los meses van de 1 a " + SubscriptionCobro.MESES_MAXIMOS);
+		}
+		if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > CLAVE_MAXIMA) {
+			throw new IllegalArgumentException("El header Idempotency-Key es obligatorio, de hasta "
+					+ CLAVE_MAXIMA + " caracteres");
+		}
+		String clave = idempotencyKey.strip();
+
+		Optional<IntentoDePago> previo = leerPorClave(organizationId, clave);
+		if (previo.isPresent()) {
+			return repetido(previo.get(), meses, clave);
+		}
+		Nuevo nuevo;
+		try {
+			nuevo = tx.execute(estado -> guardarNuevo(organizationId, meses, actorAccountId, clave));
+		} catch (DataIntegrityViolationException carrera) {
+			// Otro pedido con la misma clave gano el unique entre la lectura y el insert.
+			IntentoDePago ganador = leerPorClave(organizationId, clave).orElseThrow(() -> carrera);
+			return repetido(ganador, meses, clave);
+		}
+		return pedirPreferencia(nuevo, actorAccountId);
+	}
+
+	/** Un intento del centro por su referencia publica. */
+	@Transactional(readOnly = true)
+	public IntentoDePagoView ver(long organizationId, UUID intentoId) {
+		exigirHabilitada();
+		return intentos.findByOrganizationIdAndReferencia(organizationId, intentoId)
+				.map(intento -> IntentoDePagoView.de(intento, Instant.now()))
+				.orElseThrow(() -> new IntentoDePagoNotFoundException("No existe el intento de pago " + intentoId));
+	}
+
+	/** Los ultimos intentos del centro, el mas nuevo primero. */
+	@Transactional(readOnly = true)
+	public List<IntentoDePagoView> listar(long organizationId) {
+		exigirHabilitada();
+		Instant ahora = Instant.now();
+		return intentos.findTop50ByOrganizationIdOrderByCreatedAtDescIdDesc(organizationId).stream()
+				.map(intento -> IntentoDePagoView.de(intento, ahora))
+				.toList();
+	}
+
+	private void exigirHabilitada() {
+		if (!pasarela.habilitada()) {
+			throw new IntentoDePagoNotFoundException("El pago en linea esta apagado en este despliegue");
+		}
+	}
+
+	private Optional<IntentoDePago> leerPorClave(long organizationId, String clave) {
+		return tx.execute(estado -> intentos.findByOrganizationIdAndIdempotencyKey(organizationId, clave));
+	}
+
+	private record Nuevo(IntentoDePago intento, String planNombre) {
+	}
+
+	private Nuevo guardarNuevo(long organizationId, int meses, long actorAccountId, String clave) {
+		Subscription subscription = subscriptions.findByOrganizationId(organizationId)
+				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+		// El estado GUARDADO, no el efectivo: una suspension manual de la plataforma frena el pago;
+		// una vencida por falta de pago (que tambien opera como SUSPENDIDA) es justo quien paga.
+		if (subscription.getStatus() == SubscriptionStatus.SUSPENDIDA
+				|| subscription.getStatus() == SubscriptionStatus.CANCELADA) {
+			throw new PagoNoAdmitidoException(subscription.getStatus());
+		}
+		ContratacionView vista = contratacion.ver(organizationId);
+		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		Cotizacion cotizacion = cotizador.cotizar(vista.planCode(), vista.servicios(), vista.adicionales(), meses, ahora);
+		IntentoDePago intento = intentos.saveAndFlush(new IntentoDePago(organizationId, subscription.getId(),
+				vista.planCode(), vista.servicios(), vista.adicionales(), meses, cotizacion.mensual(),
+				cotizacion.porcentajeDescuento(), cotizacion.total(), clave, actorAccountId, ahora));
+
+		Map<String, String> detalles = new LinkedHashMap<>();
+		detalles.put("intentoId", intento.getReferencia().toString());
+		detalles.put("meses", String.valueOf(meses));
+		detalles.put("total", intento.getTotal().toPlainString());
+		detalles.put("moneda", intento.getMoneda());
+		auditTrail.record(new AuditEntry(organizationId, null, actorAccountId, AuditEvents.PAGO_INTENTO_CREADO,
+				AuditEvents.ENTITY_INTENTO_DE_PAGO, intento.getId(), null, EstadoDeIntento.CREADO.name(),
+				detalles, null, AuditEvents.correlationId(), ahora));
+		return new Nuevo(intento, vista.planNombre());
+	}
+
+	private PagoIniciado pedirPreferencia(Nuevo nuevo, long actorAccountId) {
+		IntentoDePago intento = nuevo.intento();
+		int meses = intento.getMeses();
+		SolicitudDePreferencia solicitud = new SolicitudDePreferencia(intento.getReferencia(),
+				"AKINE — " + nuevo.planNombre() + " — " + meses + (meses == 1 ? " mes" : " meses"),
+				intento.getTotal(), intento.getMoneda(), intento.getExpiraEn(), emailDe(actorAccountId));
+		PreferenciaCreada preferencia;
+		try {
+			preferencia = pasarela.crearPreferencia(solicitud);
+		} catch (RuntimeException falla) {
+			String detalle = falla instanceof PagoNoDisponibleException
+					? falla.getMessage() : "Error inesperado al crear la preferencia";
+			log.warn("No se pudo crear la preferencia de Mercado Pago: intento={} motivo={}",
+					intento.getReferencia(), detalle);
+			actualizar(intento, i -> i.sinPreferencia(detalle, Instant.now()));
+			throw falla instanceof PagoNoDisponibleException noDisponible
+					? noDisponible : new PagoNoDisponibleException(detalle, falla);
+		}
+		actualizar(intento, i -> i.preferenciaCreada(preferencia.preferenciaId(), preferencia.initPoint()));
+		return new PagoIniciado(intento.getReferencia(), preferencia.initPoint());
+	}
+
+	private void actualizar(IntentoDePago leido, Consumer<IntentoDePago> cambio) {
+		tx.executeWithoutResult(estado -> {
+			IntentoDePago intento = intentos
+					.findByOrganizationIdAndReferencia(leido.getOrganizationId(), leido.getReferencia())
+					.orElseThrow();
+			cambio.accept(intento);
+			intentos.saveAndFlush(intento);
+		});
+	}
+
+	/** Un reintento con la misma clave: el mismo intento, si se pidio lo mismo. */
+	private static PagoIniciado repetido(IntentoDePago intento, int meses, String clave) {
+		if (intento.getMeses() != meses) {
+			throw new IdempotencyKeyConflictException(clave);
+		}
+		if (intento.getInitPoint() != null) {
+			return new PagoIniciado(intento.getReferencia(), intento.getInitPoint());
+		}
+		if (intento.getEstado() == EstadoDeIntento.RECHAZADO) {
+			throw new PagoNoDisponibleException(intento.getDetalleEstadoMp() == null
+					? "Mercado Pago no respondio" : intento.getDetalleEstadoMp());
+		}
+		// El primer pedido todavia esta esperando a Mercado Pago.
+		throw new PagoNoDisponibleException("El pago se esta creando; reintenta en unos segundos");
+	}
+
+	private String emailDe(long accountId) {
+		AccountIdentity identidad = cuentas.identidadesDe(List.of(accountId)).get(accountId);
+		return identidad == null ? null : identidad.email();
+	}
+}

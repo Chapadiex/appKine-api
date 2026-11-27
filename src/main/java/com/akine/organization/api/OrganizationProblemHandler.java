@@ -35,6 +35,9 @@ import com.akine.organization.domain.exception.PedidoDeCambioDePlanNotFoundExcep
 import com.akine.organization.domain.exception.PedidoDePlanPendienteException;
 import com.akine.organization.domain.exception.PedidoExcedeLimitesException;
 import com.akine.organization.domain.exception.PedidoSinCambiosException;
+import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
+import com.akine.organization.domain.exception.PagoNoAdmitidoException;
+import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import com.akine.organization.domain.exception.PrecioNoDefinidoException;
 import com.akine.organization.domain.exception.SolicitudDePruebaNotFoundException;
 import com.akine.organization.domain.exception.SubscriptionSuspendedException;
@@ -159,6 +162,32 @@ public class OrganizationProblemHandler {
 		if (exception.getCodigo() != null) {
 			problem.setProperty("codigo", exception.getCodigo());
 		}
+		return problem;
+	}
+
+	/** Intento de pago inexistente, de otro centro, o pago en linea apagado: 404 igual. */
+	@ExceptionHandler(IntentoDePagoNotFoundException.class)
+	public ProblemDetail handleIntentoDePagoNotFound(IntentoDePagoNotFoundException exception) {
+		return noEncontrado();
+	}
+
+	/** Suscripcion frenada por la plataforma: la pantalla dice "comunicate con AKINE". */
+	@ExceptionHandler(PagoNoAdmitidoException.class)
+	public ProblemDetail handlePagoNoAdmitido(PagoNoAdmitidoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("Pago no admitido");
+		problem.setType(ProblemType.PAGO_NO_ADMITIDO.uri());
+		problem.setProperty("estado", exception.getStatus().name());
+		return problem;
+	}
+
+	/** Mercado Pago no respondio: el detalle tecnico queda en el log y en el intento, no aca. */
+	@ExceptionHandler(PagoNoDisponibleException.class)
+	public ProblemDetail handlePagoNoDisponible(PagoNoDisponibleException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+				"El pago en linea no esta disponible en este momento. Reintenta en unos minutos.");
+		problem.setTitle("Pago no disponible");
+		problem.setType(ProblemType.PAGO_NO_DISPONIBLE.uri());
 		return problem;
 	}
 

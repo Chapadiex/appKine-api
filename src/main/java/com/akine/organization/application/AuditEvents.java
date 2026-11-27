@@ -143,6 +143,11 @@ final class AuditEvents {
 
 	static final String ENTITY_PEDIDO_PLAN = "PedidoDeCambioDePlan";
 
+	/** Un centro inicio un pago con Mercado Pago (27/11/2026): se creo el intento. */
+	static final String PAGO_INTENTO_CREADO = "PAGO_INTENTO_CREADO";
+
+	static final String ENTITY_INTENTO_DE_PAGO = "IntentoDePago";
+
 	static final String ENTITY_ORGANIZATION = "Organization";
 	static final String ENTITY_SUBSCRIPTION = "Subscription";
 	static final String ENTITY_MEMBERSHIP = "Membership";

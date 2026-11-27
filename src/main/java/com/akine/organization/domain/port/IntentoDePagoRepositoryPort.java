@@ -1,0 +1,20 @@
+package com.akine.organization.domain.port;
+
+import com.akine.organization.domain.IntentoDePago;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Intentos de pago con Mercado Pago (V55). */
+public interface IntentoDePagoRepositoryPort {
+
+	IntentoDePago saveAndFlush(IntentoDePago intento);
+
+	Optional<IntentoDePago> findByOrganizationIdAndReferencia(long organizationId, UUID referencia);
+
+	Optional<IntentoDePago> findByOrganizationIdAndIdempotencyKey(long organizationId, String idempotencyKey);
+
+	/** Los ultimos intentos del centro, el mas nuevo primero. */
+	List<IntentoDePago> findTop50ByOrganizationIdOrderByCreatedAtDescIdDesc(long organizationId);
+}
