@@ -77,6 +77,11 @@ public final class SanitizedPayload {
 			"consultorioDireccion",
 			"consultorioLatitud",
 			"consultorioLongitud",
+			// 26/11/2026: inicio y fin del turno o la clase en UTC, "yyyyMMdd'T'HHmmss'Z'", para que
+			// el template arme el enlace "agregar a Google Calendar". Dos instantes, nada mas: la URL
+			// la arma el template por la misma razon que "como llegar".
+			"calendarioInicio",
+			"calendarioFin",
 			// AKINE-08.08 (RF-M26-008): el aviso de un pase dice que producto es, cuando vence y
 			// cuanto saldo le queda. El nombre comercial del producto, no un dato clinico ni un id.
 			"productoNombre",

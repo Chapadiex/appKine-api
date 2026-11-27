@@ -51,6 +51,13 @@ public enum NotificationType {
 	CUPO_LIBERADO(false),
 
 	/**
+	 * Se inscribio a la persona en una clase y el lugar es suyo (26/11/2026). Dice fecha, hora y
+	 * sede, y trae el enlace para agendarla en Google Calendar. Como los demas avisos de clase, sin
+	 * el titulo (U-46 d). La inscripcion en lista de espera no lo manda: el lugar no es suyo todavia.
+	 */
+	INSCRIPCION_A_CLASE(false),
+
+	/**
 	 * Se reservo un turno a nombre de la persona (RF-M26-002, AKINE E-5). Comunica fecha, hora,
 	 * sede y servicio, y nada mas: ni profesional, ni nada clinico (RN-M26-002).
 	 */

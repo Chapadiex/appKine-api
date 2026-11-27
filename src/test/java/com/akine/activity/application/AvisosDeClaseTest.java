@@ -89,6 +89,25 @@ class AvisosDeClaseTest {
 				.containsKey("claseInicio");
 	}
 
+	@Test
+	@DisplayName("La inscripcion con lugar se avisa una vez, con los instantes para agendarla")
+	void inscripcion_a_clase() {
+		given(contactos.findAll(ORG_ID, List.of(500L))).willReturn(Map.of(
+				500L, new ContactoDePersona(500L, "ana@example.test", "Ana")));
+
+		avisos.avisarInscripcion(clase(), "Sede Centro", "UTC", inscripcion(7L, 500L));
+
+		ArgumentCaptor<NotificationEnqueueCommand> comando =
+				ArgumentCaptor.forClass(NotificationEnqueueCommand.class);
+		verify(outbox).enqueue(comando.capture());
+		assertThat(comando.getValue().tipo()).isEqualTo(NotificationType.INSCRIPCION_A_CLASE);
+		assertThat(comando.getValue().claveIdempotente()).isEqualTo("inscripcion-a-clase:7");
+		assertThat(comando.getValue().datosDeRender())
+				.doesNotContainKey("claseTitulo")
+				.containsKey("calendarioInicio")
+				.containsKey("calendarioFin");
+	}
+
 	/** Una inscripcion se promueve una sola vez: la clave es su id y nada mas. */
 	@Test
 	@DisplayName("El cupo liberado se avisa una vez por inscripcion promovida")

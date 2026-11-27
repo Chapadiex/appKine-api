@@ -80,6 +80,10 @@ public class AvisosDeTurno {
 	private static final DateTimeFormatter FORMATO =
 			DateTimeFormatter.ofPattern("dd/MM/yyyy 'a las' HH:mm");
 
+	/** Instante UTC en el formato que pide la plantilla de Google Calendar. */
+	static final DateTimeFormatter CALENDARIO =
+			DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(java.time.ZoneOffset.UTC);
+
 	/** Valor de las marcas {@code cambioProfesional} y {@code cambioEspacio}. */
 	private static final String SI = "si";
 
@@ -230,6 +234,12 @@ public class AvisosDeTurno {
 		datos.put("turnoInicio", FORMATO.format(turno.getInicio().atZone(zona)));
 		datos.put("consultorioNombre", sede.name());
 		datos.put("servicioNombre", servicioNombre);
+		// 26/11/2026: los instantes para el enlace "agregar a Google Calendar". Un turno cancelado no
+		// se agenda.
+		if (tipo != NotificationType.TURNO_CANCELADO) {
+			datos.put("calendarioInicio", CALENDARIO.format(turno.getInicio()));
+			datos.put("calendarioFin", CALENDARIO.format(turno.getFin()));
+		}
 		// V140: la direccion y las coordenadas de la sede, SOLO si la sede las publica. El snapshot ya
 		// viene filtrado por esa decision (null = no publicar), y el enlace "como llegar" lo arma el
 		// template: una URL aca la rechazaria el outbox, y esa regla sigue valiendo.

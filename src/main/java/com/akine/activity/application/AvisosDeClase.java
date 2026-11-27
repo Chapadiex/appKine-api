@@ -50,6 +50,10 @@ public class AvisosDeClase {
 	private static final DateTimeFormatter FORMATO =
 			DateTimeFormatter.ofPattern("dd/MM/yyyy 'a las' HH:mm");
 
+	/** Instante UTC en el formato que pide la plantilla de Google Calendar. */
+	private static final DateTimeFormatter CALENDARIO =
+			DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(java.time.ZoneOffset.UTC);
+
 	private final NotificationOutbox outbox;
 	private final ContactoDirectory contactos;
 
@@ -111,6 +115,27 @@ public class AvisosDeClase {
 				clase, sedeNombre, zonaHoraria);
 	}
 
+	/**
+	 * Avisa a quien acaba de quedar inscripto con lugar (26/11/2026), con el enlace para agendar la
+	 * clase en Google Calendar. La inscripcion en lista de espera no avisa: el lugar no es suyo.
+	 */
+	public void avisarInscripcion(
+			ClaseProgramada clase,
+			String sedeNombre,
+			String zonaHoraria,
+			InscripcionClase inscripcion) {
+
+		Map<Long, ContactoDePersona> contacto = contactos.findAll(
+				clase.getOrganizationId(), List.of(inscripcion.getPersonaId()));
+
+		encolar(
+				NotificationType.INSCRIPCION_A_CLASE,
+				contacto.get(inscripcion.getPersonaId()),
+				// Una inscripcion nace una sola vez: su id alcanza.
+				"inscripcion-a-clase:" + inscripcion.getId(),
+				clase, sedeNombre, zonaHoraria);
+	}
+
 	private void encolar(
 			NotificationType tipo,
 			ContactoDePersona contacto,
@@ -133,11 +158,26 @@ public class AvisosDeClase {
 				// del centro —"Rehabilitacion post-ACV"— y le cuenta un dato de salud a quien lea la
 				// casilla. Fecha, hora y sede alcanzan para que el inscripto sepa de que clase se
 				// habla; el detalle esta en el centro.
-				depurar(tipo, clase, Map.of(
-						"nombre", contacto.nombre() == null ? "" : contacto.nombre(),
-						"claseInicio", FORMATO.format(
-								clase.getInicio().atZone(ZoneId.of(zonaHoraria))),
-						"consultorioNombre", sedeNombre == null ? "" : sedeNombre))));
+				depurar(tipo, clase, datosDeRender(tipo, contacto, clase, sedeNombre, zonaHoraria))));
+	}
+
+	private static Map<String, String> datosDeRender(
+			NotificationType tipo,
+			ContactoDePersona contacto,
+			ClaseProgramada clase,
+			String sedeNombre,
+			String zonaHoraria) {
+		Map<String, String> datos = new LinkedHashMap<>();
+		datos.put("nombre", contacto.nombre() == null ? "" : contacto.nombre());
+		datos.put("claseInicio", FORMATO.format(clase.getInicio().atZone(ZoneId.of(zonaHoraria))));
+		datos.put("consultorioNombre", sedeNombre == null ? "" : sedeNombre);
+		// 26/11/2026: el enlace "agregar a Google Calendar" sólo cuando el lugar es suyo. Un cambio de
+		// clase puede ser una cancelacion, y no se agenda.
+		if (tipo != NotificationType.CLASE_MODIFICADA) {
+			datos.put("calendarioInicio", CALENDARIO.format(clase.getInicio()));
+			datos.put("calendarioFin", CALENDARIO.format(clase.getFin()));
+		}
+		return datos;
 	}
 
 	/**
