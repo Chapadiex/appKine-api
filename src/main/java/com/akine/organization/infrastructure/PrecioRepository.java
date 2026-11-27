@@ -21,6 +21,9 @@ import java.util.List;
 @Repository
 class PrecioRepository implements PrecioRepositoryPort {
 
+	/** Clave del advisory lock de cargas de precios (constante arbitraria, unica en el sistema). */
+	private static final long CLAVE_DE_CARGA = 5_501_001L;
+
 	private final JdbcClient jdbc;
 
 	PrecioRepository(JdbcTemplate jdbcTemplate) {
@@ -75,6 +78,22 @@ class PrecioRepository implements PrecioRepositoryPort {
 					.param("por", cargadoPor)
 					.update();
 		}
+	}
+
+	@Override
+	public void bloquearCargas() {
+		// Una sola tanda a la vez: serializa las cargas concurrentes hasta el fin de la transaccion.
+		jdbc.sql("SELECT pg_advisory_xact_lock(:clave)").param("clave", CLAVE_DE_CARGA).query().singleRow();
+	}
+
+	@Override
+	public boolean existeVigenteDesde(Instant vigenteDesde) {
+		return jdbc.sql("""
+						SELECT EXISTS (SELECT 1 FROM precio WHERE vigente_desde = :desde)
+						    OR EXISTS (SELECT 1 FROM descuento_por_meses WHERE vigente_desde = :desde)""")
+				.param("desde", Timestamp.from(vigenteDesde))
+				.query(Boolean.class)
+				.single();
 	}
 
 	@Override

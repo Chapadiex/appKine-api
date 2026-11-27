@@ -2,7 +2,9 @@ package com.akine.organization.application;
 
 import com.akine.organization.domain.ConceptoDePrecio;
 import com.akine.organization.domain.DescuentoPorMeses;
+import com.akine.organization.domain.Plan;
 import com.akine.organization.domain.Precio;
+import com.akine.organization.domain.port.PlanRepositoryPort;
 import com.akine.organization.domain.port.PrecioRepositoryPort;
 import com.akine.organization.spi.Adicional;
 import com.akine.platform.spi.audit.AuditEntry;
@@ -40,9 +42,12 @@ public class PrecioService {
 	private final ContratacionService contratacion;
 	private final AuditTrail auditTrail;
 
-	public PrecioService(PrecioRepositoryPort precios, CotizadorDeSuscripcion cotizador,
+	private final PlanRepositoryPort planes;
+
+	public PrecioService(PrecioRepositoryPort precios, PlanRepositoryPort planes, CotizadorDeSuscripcion cotizador,
 			ContratacionService contratacion, AuditTrail auditTrail) {
 		this.precios = precios;
+		this.planes = planes;
 		this.cotizador = cotizador;
 		this.contratacion = contratacion;
 		this.auditTrail = auditTrail;
@@ -62,11 +67,22 @@ public class PrecioService {
 	 */
 	@Transactional
 	public PreciosVigentes cargar(CargaDePrecios carga, long actorAccountId) {
-		Instant desde = (carga.vigenteDesde() != null ? carga.vigenteDesde() : Instant.now())
+		Instant ahora = Instant.now();
+		Instant desde = (carga.vigenteDesde() != null ? carga.vigenteDesde() : ahora)
 				.truncatedTo(ChronoUnit.MICROS);
+		if (desde.isBefore(ahora.minus(1, ChronoUnit.MINUTES))) {
+			throw new IllegalArgumentException(
+					"La vigencia no puede ser anterior a ahora: un precio retroactivo cambiaria cotizaciones pasadas");
+		}
 		List<Precio> nuevosPrecios = validarPrecios(carga.precios(), desde);
+		exigirTandaCompleta(nuevosPrecios);
 		List<DescuentoPorMeses> nuevosEscalones = validarEscalones(carga.escalones(), desde);
 
+		// Una sola tanda a la vez, y una vigencia no se comparte con otra tanda.
+		precios.bloquearCargas();
+		if (precios.existeVigenteDesde(desde)) {
+			throw new IllegalArgumentException("Ya hay una tanda de precios con esa vigencia: elegi otro instante");
+		}
 		precios.insertarTanda(nuevosPrecios, nuevosEscalones, actorAccountId);
 
 		Map<String, String> detalles = new LinkedHashMap<>();
@@ -131,6 +147,30 @@ public class PrecioService {
 			salida.add(new Precio(p.concepto(), codigo, monto.setScale(2), desde));
 		}
 		return salida;
+	}
+
+	/** La tanda lleva exactamente un precio por cada plan ofrecido, el segundo servicio y la IA. */
+	private void exigirTandaCompleta(List<Precio> cargados) {
+		Set<String> esperados = new HashSet<>();
+		for (Plan plan : planes.findAllByActiveTrueOrderByCodeAsc()) {
+			if (plan.isOfrecido()) {
+				esperados.add(ConceptoDePrecio.PLAN + "|" + plan.getCode());
+			}
+		}
+		esperados.add(ConceptoDePrecio.SEGUNDO_SERVICIO + "|null");
+		esperados.add(ConceptoDePrecio.ADICIONAL + "|" + Adicional.IA.name());
+		Set<String> recibidos = new HashSet<>();
+		for (Precio p : cargados) {
+			recibidos.add(p.concepto() + "|" + p.codigo());
+		}
+		Set<String> faltan = new java.util.TreeSet<>(esperados);
+		faltan.removeAll(recibidos);
+		Set<String> sobran = new java.util.TreeSet<>(recibidos);
+		sobran.removeAll(esperados);
+		if (!faltan.isEmpty() || !sobran.isEmpty()) {
+			throw new IllegalArgumentException("La tanda tiene que traer un precio por cada plan ofrecido, el "
+					+ "segundo servicio y la IA. Faltan: " + faltan + ". Sobran: " + sobran);
+		}
 	}
 
 	private static void validarCodigo(ConceptoDePrecio concepto, String codigo) {

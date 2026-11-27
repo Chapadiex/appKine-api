@@ -18,6 +18,12 @@ public interface PrecioRepositoryPort {
 	/** Inserta una tanda completa (cada fila trae su {@code vigenteDesde}), en la transaccion en curso. */
 	void insertarTanda(List<Precio> precios, List<DescuentoPorMeses> escalones, long cargadoPor);
 
+	/** Toma el lock de cargas (de transaccion): una sola tanda a la vez. */
+	void bloquearCargas();
+
+	/** Si ya hay precios o escalones con ese {@code vigenteDesde}. */
+	boolean existeVigenteDesde(Instant vigenteDesde);
+
 	/** Todas las filas de precio, la de {@code vigenteDesde} mas nuevo primero. */
 	List<Precio> historialDePrecios();
 
