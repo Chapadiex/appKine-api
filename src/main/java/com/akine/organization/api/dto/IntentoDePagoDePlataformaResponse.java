@@ -1,0 +1,33 @@
+package com.akine.organization.api.dto;
+
+import com.akine.organization.application.IntentoDePagoDePlataformaView;
+import com.akine.organization.domain.EstadoDeIntento;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+
+@Schema(description = "Un intento de pago visto desde la plataforma")
+public record IntentoDePagoDePlataformaResponse(
+		@Schema(description = "Referencia publica del intento") UUID referencia,
+		@Schema(example = "7") long organizationId,
+		@Schema(example = "Centro Movimiento") String nombreCentro,
+		@Schema(description = "Estado del intento") EstadoDeIntento estado,
+		@Schema(example = "BASE") String planCode,
+		@Schema(example = "3") int meses,
+		@Schema(description = "Total cotizado, congelado al crear el intento", example = "135000.00") BigDecimal total,
+		@Schema(example = "ARS") String moneda,
+		@Schema(description = "Por que esta a revisar, o la nota con que se resolvio sin cobro") String motivoRevision,
+		@Schema(description = "Id del pago en Mercado Pago") String pagoMpId,
+		@Schema(description = "Ultimo estado informado por Mercado Pago") String estadoMp,
+		@Schema(description = "Cobro registrado por este pago, si lo hay") Long cobroId,
+		@Schema(description = "Cuando se creo") Instant creadoEn,
+		@Schema(description = "Cuando se resolvio") Instant resueltoEn) {
+
+	public static IntentoDePagoDePlataformaResponse from(IntentoDePagoDePlataformaView v) {
+		return new IntentoDePagoDePlataformaResponse(v.referencia(), v.organizationId(), v.nombreCentro(),
+				v.estado(), v.planCode(), v.meses(), v.total(), v.moneda(), v.motivoRevision(), v.pagoMpId(),
+				v.estadoMp(), v.cobroId(), v.creadoEn(), v.resueltoEn());
+	}
+}

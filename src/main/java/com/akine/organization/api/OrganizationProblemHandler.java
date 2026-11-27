@@ -36,6 +36,7 @@ import com.akine.organization.domain.exception.PedidoDePlanPendienteException;
 import com.akine.organization.domain.exception.PedidoExcedeLimitesException;
 import com.akine.organization.domain.exception.PedidoSinCambiosException;
 import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
+import com.akine.organization.domain.exception.IntentoNoARevisarException;
 import com.akine.organization.domain.exception.PagoNoAdmitidoException;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import com.akine.organization.domain.exception.PrecioNoDefinidoException;
@@ -169,6 +170,15 @@ public class OrganizationProblemHandler {
 	@ExceptionHandler(IntentoDePagoNotFoundException.class)
 	public ProblemDetail handleIntentoDePagoNotFound(IntentoDePagoNotFoundException exception) {
 		return noEncontrado();
+	}
+
+	/** La plataforma quiso resolver un pago que ya no esta a revisar (otro admin o una notificacion llego antes). */
+	@ExceptionHandler(IntentoNoARevisarException.class)
+	public ProblemDetail handleIntentoNoARevisar(IntentoNoARevisarException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("El pago ya no esta a revisar");
+		problem.setType(ProblemType.CONFLICT.uri());
+		return problem;
 	}
 
 	/** Suscripcion frenada por la plataforma: la pantalla dice "comunicate con AKINE". */

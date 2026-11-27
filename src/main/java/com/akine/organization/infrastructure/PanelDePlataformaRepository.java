@@ -49,6 +49,9 @@ class PanelDePlataformaRepository implements PanelDePlataformaPort {
 		Long cambiosDePlan = jdbc.queryForObject(
 				"SELECT COUNT(*) FROM pedido_de_cambio_de_plan WHERE estado = 'PENDIENTE'", Long.class);
 
+		Long pagos = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM intento_de_pago WHERE estado = 'A_REVISAR'", Long.class);
+
 		List<PanelDePlataforma.PruebaQueTermina> pruebas = jdbc.query(
 				"SELECT o.id, o.name, s.prueba_hasta" + CENTROS_VIGENTES
 						+ " AND s.status = 'PRUEBA' AND s.prueba_hasta <= ?"
@@ -80,6 +83,7 @@ class PanelDePlataformaRepository implements PanelDePlataformaPort {
 				cuantos);
 
 		return new PanelDePlataforma(centros, pedidos == null ? 0 : pedidos, pruebas, recientes,
-				ultimosPedidos, cambios, cambiosDePlan == null ? 0 : cambiosDePlan);
+				ultimosPedidos, cambios, cambiosDePlan == null ? 0 : cambiosDePlan,
+				pagos == null ? 0 : pagos);
 	}
 }

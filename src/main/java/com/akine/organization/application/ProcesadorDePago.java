@@ -9,10 +9,12 @@ import com.akine.organization.domain.SubscriptionStatus;
 import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
 import com.akine.organization.domain.port.OrganizationRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionRepositoryPort;
+import com.akine.organization.spi.PagoARevisar;
 import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,9 +53,12 @@ public class ProcesadorDePago {
 	private final OrganizationRepositoryPort organizations;
 	private final CobroDeSuscripcionService cobros;
 	private final AuditTrail auditTrail;
+	private final ApplicationEventPublisher eventos;
 
 	public ProcesadorDePago(IntentoDePagoRepositoryPort intentos, SubscriptionRepositoryPort subscriptions,
-			OrganizationRepositoryPort organizations, CobroDeSuscripcionService cobros, AuditTrail auditTrail) {
+			OrganizationRepositoryPort organizations, CobroDeSuscripcionService cobros, AuditTrail auditTrail,
+			ApplicationEventPublisher eventos) {
+		this.eventos = eventos;
 		this.intentos = intentos;
 		this.subscriptions = subscriptions;
 		this.organizations = organizations;
@@ -102,6 +107,9 @@ public class ProcesadorDePago {
 				return;
 			}
 			default -> {
+				if (intento.cerradoSinCobroPor(pago.pagoId())) {
+					return; // la plataforma ya lo resolvio sin cobro: una repeticion no lo reabre
+				}
 				// CREADO, PENDIENTE o RECHAZADO (un rechazo seguido de otro medio en la misma
 				// preferencia): la plata entro y se procesa.
 			}
@@ -111,6 +119,7 @@ public class ProcesadorDePago {
 			intento.aRevisar(pago.pagoId(), pago.status(), pago.statusDetail(), motivo, ahora);
 			intentos.saveAndFlush(intento);
 			auditar(intento, AuditEvents.PAGO_A_REVISAR, pago, Map.of("motivo", motivo), ahora);
+			avisar(intento, motivo);
 			log.warn("Pago aprobado que queda a revisar: intento={} pago={} motivo={}",
 					intento.getReferencia(), pago.pagoId(), motivo);
 			return;
@@ -130,12 +139,18 @@ public class ProcesadorDePago {
 	 * {@code A_REVISAR}, es uno de los dos puntos que avisan a la plataforma.
 	 */
 	private void segundoPagoAprobado(IntentoDePago intento, PagoInformado pago, Instant ahora) {
+		// Mercado Pago repite las notificaciones y este camino no cambia el intento: sin esta marca
+		// cada repeticion sumaria otra fila y otro correo. Se mira con el intento tomado FOR UPDATE.
+		if (intentos.existeAvisoDeSegundoPago(intento.getId(), pago.pagoId())) {
+			return;
+		}
 		String motivo = "segundo pago aprobado " + pago.pagoId() + " para un intento ya " + intento.getEstado();
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("motivo", motivo);
 		detalles.put("monto", String.valueOf(pago.monto()));
 		detalles.put("moneda", String.valueOf(pago.moneda()));
 		auditar(intento, AuditEvents.PAGO_A_REVISAR, pago, detalles, ahora);
+		avisar(intento, motivo);
 		log.warn("Segundo pago aprobado para un intento con pago: intento={} estado={} registrado={} nuevo={} monto={} {}",
 				intento.getReferencia(), intento.getEstado(), intento.getPagoMpId(), pago.pagoId(), pago.monto(),
 				pago.moneda());
@@ -192,7 +207,16 @@ public class ProcesadorDePago {
 		intento.devuelto(pago.status(), pago.statusDetail(), ahora);
 		intentos.saveAndFlush(intento);
 		auditar(intento, AuditEvents.PAGO_DEVUELTO, pago, Map.of(), ahora);
+		avisar(intento, "Mercado Pago informo el pago " + pago.pagoId() + " como " + pago.status());
 		log.warn("Pago devuelto: intento={} pago={} status={}", intento.getReferencia(), pago.pagoId(), pago.status());
+	}
+
+	/** Le avisa a la plataforma, en la misma transaccion: si el cambio no se guarda, el aviso tampoco. */
+	private void avisar(IntentoDePago intento, String motivo) {
+		String nombre = organizations.findById(intento.getOrganizationId()).map(o -> o.getName())
+				.orElse("Centro " + intento.getOrganizationId());
+		eventos.publishEvent(new PagoARevisar(intento.getOrganizationId(), nombre, intento.getReferencia(),
+				motivo, intento.getEstado().name()));
 	}
 
 	private void auditar(IntentoDePago intento, String evento, PagoInformado pago, Map<String, String> extra,

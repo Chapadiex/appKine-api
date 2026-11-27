@@ -44,13 +44,14 @@ class PanelDePlataformaControllerTest {
 				List.of(new PanelDePlataforma.PruebaQueTermina(7, "Centro Norte", CUANDO)),
 				List.of(new PanelDePlataforma.CentroReciente(7, "Centro Norte", "PRUEBA", CUANDO)),
 				List.of(new PanelDePlataforma.PedidoReciente(5, "Estudio Pilates", "Ana Gomez", "PENDIENTE", CUANDO)),
-				List.of(new PanelDePlataforma.CambioDeSuscripcion(7, "Centro Norte", "PRUEBA", "ACTIVA", CUANDO)), 1));
+				List.of(new PanelDePlataforma.CambioDeSuscripcion(7, "Centro Norte", "PRUEBA", "ACTIVA", CUANDO)), 1, 2));
 
 		mockMvc.perform(get("/api/v1/platform/resumen").with(ApiActors.platformAdmin(1L)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.centros.total").value(12))
 				.andExpect(jsonPath("$.centros.pruebaPorVencer").value(1))
 				.andExpect(jsonPath("$.pedidosPendientes").value(2))
+				.andExpect(jsonPath("$.pagosARevisar").value(2))
 				.andExpect(jsonPath("$.pruebasQueTerminan[0].nombre").value("Centro Norte"))
 				.andExpect(jsonPath("$.ultimosCentros[0].estado").value("PRUEBA"))
 				.andExpect(jsonPath("$.ultimosPedidos[0].persona").value("Ana Gomez"))

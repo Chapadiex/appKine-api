@@ -155,6 +155,12 @@ final class AuditEvents {
 	/** Devolucion o contracargo de un pago aprobado. */
 	static final String PAGO_DEVUELTO = "PAGO_DEVUELTO";
 
+	/** La plataforma registro el cobro de un pago que estaba a revisar. */
+	static final String PAGO_COBRO_REGISTRADO = "PAGO_COBRO_REGISTRADO";
+
+	/** La plataforma cerro un pago a revisar sin registrar cobro. */
+	static final String PAGO_RESUELTO_SIN_COBRO = "PAGO_RESUELTO_SIN_COBRO";
+
 	static final String ENTITY_INTENTO_DE_PAGO = "IntentoDePago";
 
 	static final String ENTITY_ORGANIZATION = "Organization";

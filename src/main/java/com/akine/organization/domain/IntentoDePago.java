@@ -183,6 +183,31 @@ public class IntentoDePago extends TimestampedEntity {
 		this.resueltoEn = ahora;
 	}
 
+	/** La plataforma registro el cobro de un intento A_REVISAR (spec §6.3). */
+	public void cobroRegistradoPorLaPlataforma(long cobroId, Instant ahora) {
+		this.estado = EstadoDeIntento.APROBADO;
+		this.cobroId = cobroId;
+		this.motivoRevision = null;
+		this.resueltoEn = ahora;
+	}
+
+	/** La plataforma cerro un intento A_REVISAR sin registrar cobro; la nota queda como motivo. */
+	public void resueltoSinCobro(String nota, Instant ahora) {
+		this.estado = EstadoDeIntento.RECHAZADO;
+		this.motivoRevision = recortar(nota);
+		this.resueltoEn = ahora;
+	}
+
+	/**
+	 * Un RECHAZADO que la plataforma cerro a mano ({@link #resueltoSinCobro}) y no uno que rechazo
+	 * Mercado Pago: lo distingue el motivo, que el rechazo de Mercado Pago nunca escribe. Si el
+	 * mismo pago aprobado se vuelve a notificar, no se reabre (spec §6.3).
+	 */
+	public boolean cerradoSinCobroPor(String pagoId) {
+		return estado == EstadoDeIntento.RECHAZADO && motivoRevision != null
+				&& pagoMpId != null && pagoMpId.equals(pagoId);
+	}
+
 	/** Mercado Pago todavia no acredito (efectivo, revision): manda Mercado Pago, no vence en AKINE. */
 	public void pendiente(String pagoId, String estadoMp, String detalle) {
 		informado(pagoId, estadoMp, detalle);

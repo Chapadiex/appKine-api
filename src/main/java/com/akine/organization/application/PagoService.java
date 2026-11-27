@@ -8,11 +8,14 @@ import com.akine.organization.domain.IntentoDePago;
 import com.akine.organization.domain.Subscription;
 import com.akine.organization.domain.SubscriptionCobro;
 import com.akine.organization.domain.SubscriptionStatus;
+import com.akine.organization.domain.exception.CobroNoAdmitidoException;
 import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
+import com.akine.organization.domain.exception.IntentoNoARevisarException;
 import com.akine.organization.domain.exception.OrganizationNotFoundException;
 import com.akine.organization.domain.exception.PagoNoAdmitidoException;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
+import com.akine.organization.domain.port.OrganizationRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionRepositoryPort;
 import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
@@ -21,13 +24,17 @@ import com.akine.platform.spi.identity.AccountIdentityDirectory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,12 +75,17 @@ public class PagoService {
 	private final AccountIdentityDirectory cuentas;
 	private final AuditTrail auditTrail;
 	private final ProcesadorDePago procesador;
+	private final CobroDeSuscripcionService cobros;
+	private final OrganizationRepositoryPort organizations;
 	private final TransactionTemplate tx;
 
 	public PagoService(IntentoDePagoRepositoryPort intentos, SubscriptionRepositoryPort subscriptions,
 			ContratacionService contratacion, CotizadorDeSuscripcion cotizador, PasarelaDePago pasarela,
 			AccountIdentityDirectory cuentas, AuditTrail auditTrail, ProcesadorDePago procesador,
+			CobroDeSuscripcionService cobros, OrganizationRepositoryPort organizations,
 			PlatformTransactionManager transactionManager) {
+		this.cobros = cobros;
+		this.organizations = organizations;
 		this.procesador = procesador;
 		this.intentos = intentos;
 		this.subscriptions = subscriptions;
@@ -167,6 +179,96 @@ public class PagoService {
 		return intentos.findTop50ByOrganizationIdOrderByCreatedAtDescIdDesc(organizationId).stream()
 				.map(intento -> IntentoDePagoView.de(intento, ahora))
 				.toList();
+	}
+
+
+	// --- Bandeja de la plataforma (spec §6.3, §8) ---------------------------------------------------
+
+	/** Bandeja global, los mas nuevos primero. No depende de que el pago este habilitado: es consulta. */
+	@Transactional(readOnly = true)
+	public Page<IntentoDePagoDePlataformaView> listarParaPlataforma(
+			EstadoDeIntento estado, String q, Pageable pageable) {
+		var pagina = intentos.buscar(estado, q, pageable);
+		Map<Long, String> nombres = new HashMap<>();
+		organizations.findAllById(pagina.map(IntentoDePago::getOrganizationId).toList())
+				.forEach(o -> nombres.put(o.getId(), o.getName()));
+		Instant ahora = Instant.now();
+		return pagina.map(i -> IntentoDePagoDePlataformaView.de(i, nombres.getOrDefault(i.getOrganizationId(),
+				"Centro " + i.getOrganizationId()), ahora));
+	}
+
+	@Transactional(readOnly = true)
+	public long cantidadARevisar() {
+		return intentos.countByEstado(EstadoDeIntento.A_REVISAR);
+	}
+
+	/**
+	 * Registra el cobro de un intento A_REVISAR con los meses y el total congelados. El intento se
+	 * toma FOR UPDATE en READ_COMMITTED, como lo hace el procesador, para no pisarse con una
+	 * notificacion; el estado de la suscripcion se mira antes de escribir y no se usa la excepcion
+	 * de {@code registrarPorPago} como control de flujo.
+	 *
+	 * @throws com.akine.organization.domain.exception.CobroNoAdmitidoException suscripcion SUSPENDIDA
+	 *         o CANCELADA guardada: la plataforma la reactiva primero (409 de siempre)
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public IntentoDePagoDePlataformaView registrarCobroDeIntento(UUID referencia, long actorAccountId) {
+		IntentoDePago intento = aRevisar(referencia);
+		Subscription subscription = subscriptions.findByOrganizationIdForUpdate(intento.getOrganizationId())
+				.orElseThrow(() -> new OrganizationNotFoundException(intento.getOrganizationId()));
+		if (subscription.getStatus() != SubscriptionStatus.PRUEBA
+				&& subscription.getStatus() != SubscriptionStatus.ACTIVA) {
+			throw new CobroNoAdmitidoException(intento.getOrganizationId(), subscription.getStatus());
+		}
+		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		CobroDeSuscripcionService.CobroView cobro = cobros.registrarPorPago(intento.getOrganizationId(),
+				intento.getMeses(), intento.getTotal(), intento.getId(), actorAccountId);
+		intento.cobroRegistradoPorLaPlataforma(cobro.id(), ahora);
+		intentos.saveAndFlush(intento);
+		auditarResolucion(intento, AuditEvents.PAGO_COBRO_REGISTRADO, actorAccountId, ahora,
+				Map.of("cobroId", String.valueOf(cobro.id())));
+		return vista(intento, ahora);
+	}
+
+	/** Cierra un intento A_REVISAR sin cobro: queda RECHAZADO y la nota explica por que. */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public IntentoDePagoDePlataformaView resolverSinCobro(UUID referencia, String nota, long actorAccountId) {
+		if (nota == null || nota.isBlank() || nota.strip().length() > 200) {
+			throw new IllegalArgumentException("La nota es obligatoria y admite hasta 200 caracteres");
+		}
+		IntentoDePago intento = aRevisar(referencia);
+		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		intento.resueltoSinCobro(nota.strip(), ahora);
+		intentos.saveAndFlush(intento);
+		auditarResolucion(intento, AuditEvents.PAGO_RESUELTO_SIN_COBRO, actorAccountId, ahora,
+				Map.of("nota", nota.strip()));
+		return vista(intento, ahora);
+	}
+
+	private IntentoDePago aRevisar(UUID referencia) {
+		IntentoDePago intento = intentos.findByReferenciaForUpdate(referencia)
+				.orElseThrow(() -> new IntentoDePagoNotFoundException("No existe el intento de pago " + referencia));
+		if (intento.getEstado() != EstadoDeIntento.A_REVISAR) {
+			throw new IntentoNoARevisarException(intento.getEstado());
+		}
+		return intento;
+	}
+
+	private IntentoDePagoDePlataformaView vista(IntentoDePago intento, Instant ahora) {
+		String nombre = organizations.findById(intento.getOrganizationId()).map(o -> o.getName())
+				.orElse("Centro " + intento.getOrganizationId());
+		return IntentoDePagoDePlataformaView.de(intento, nombre, ahora);
+	}
+
+	private void auditarResolucion(IntentoDePago intento, String evento, long actorAccountId, Instant ahora,
+			Map<String, String> extra) {
+		Map<String, String> detalles = new LinkedHashMap<>();
+		detalles.put("intentoId", intento.getReferencia().toString());
+		detalles.put("total", intento.getTotal().toPlainString());
+		detalles.putAll(extra);
+		auditTrail.record(new AuditEntry(intento.getOrganizationId(), null, actorAccountId, evento,
+				AuditEvents.ENTITY_INTENTO_DE_PAGO, intento.getId(), EstadoDeIntento.A_REVISAR.name(),
+				intento.getEstado().name(), detalles, null, AuditEvents.correlationId(), ahora));
 	}
 
 	private void exigirHabilitada() {
