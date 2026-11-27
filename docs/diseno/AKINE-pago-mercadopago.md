@@ -1,5 +1,6 @@
 # AKINE — Precios y pago de la suscripción con Mercado Pago
 
+- **Estado (27/11/2026):** implementado en el backend (migración `V55`, contrato `0.200.0`; **ambos provisorios, se confirman al rebasear**: `origin/main` sigue en 0.197.0/V51). Falta la web y la prueba manual (`docs/qa/pago-mercadopago.md`).
 - **Fecha:** 27/11/2026
 - **Rama:** `akine-pago-mp` (worktree `wt-API-PAGO`); la web va en su rama espejo con el mismo nombre.
 - **Base:** `main` en contrato **0.197.0**, última migración **V51**.
@@ -331,3 +332,21 @@ centro de la plataforma con invitación al dueño. Por eso `intento_de_pago.orga
   pantallas del centro; landing).
 - Textos de pantallas y del correo a la plataforma.
 - El intervalo de consulta del retorno (§6.4).
+
+## 15. Decisiones tomadas durante la implementación (27/11/2026)
+
+1. **Un pago aprobado o pendiente que llega para un intento `RECHAZADO` se procesa.** Una tarjeta rechazada y
+   luego reintentada sobre la misma preferencia es el caso normal, así que `RECHAZADO` no es terminal para
+   pagos de Mercado Pago. Sólo se ignora el mismo `pagoMpId` que la plataforma ya resolvió sin cobro.
+2. **Un error inesperado al registrar el cobro responde 500**, para que Mercado Pago reintente. No pasa a
+   `A_REVISAR`.
+3. **Un segundo pago aprobado (otro `pagoMpId`) sobre un intento ya `APROBADO`, `A_REVISAR` o `DEVUELTO`** deja
+   el intento intacto, escribe una auditoría `PAGO_A_REVISAR` y avisa por email a la plataforma, sin repetir
+   el aviso para el mismo `pagoMpId`.
+4. **Centro `SIN_ACCESO`:** un administrador con `tenant:update` puede elegir ese contexto y refrescarlo; ese
+   contexto sólo llega a las cuatro rutas de pago; `/me/contexts` lo marca `sinAcceso: true` y la web muestra el
+   modo «sólo pago».
+5. **La carga de precios** se serializa (advisory lock), tiene que estar completa (todos los planes activos,
+   segundo servicio e IA) y no puede ser retroactiva (más de un minuto en el pasado).
+6. **El email a la plataforma sale después del commit** y nunca rompe el procesamiento del pago.
+7. **El nombre de auditoría es `PAGO_INTENTO_CREADO`** (no `PAGO_INICIADO`).

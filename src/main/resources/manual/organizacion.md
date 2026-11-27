@@ -82,6 +82,31 @@ Al apagar una función, su pantalla desaparece del menú para todo el centro. En
 modelos** podés tocar **Cargar en memoria** para que la primera pregunta no espere, y **Probar**
 para ver cuánto tarda en responder.
 
+### Pagar la suscripción con Mercado Pago
+
+1. Tocá la pestaña **Suscripción**.
+2. En la tarjeta **Pagar**, elegí cuántos **Meses** querés pagar, de 1 a 12.
+3. Mirá el **Desglose**: el precio mensual de cada cosa que tenés contratada, el descuento por
+   cantidad de meses y el **Total**. Los precios ya incluyen el IVA.
+4. Tocá **Pagar con Mercado Pago**. Se abre Mercado Pago en otra pantalla.
+5. Pagá con tarjeta, dinero en cuenta o efectivo, y volvé a AKINE con el botón de Mercado Pago.
+
+Al volver, la pantalla muestra cómo quedó el pago:
+
+- **Aprobado**: el pago se acreditó y la suscripción ya figura pagada hasta la nueva fecha.
+- **Pendiente de acreditación**: por ejemplo, un pago en efectivo que todavía no llegó. Cuando
+  Mercado Pago lo acredite, se registra solo; no hace falta que vuelvas a pagar.
+- **Rechazado**: Mercado Pago no aceptó el pago. Tocá **Reintentar** y probá con otro medio.
+
+> [!consejo]
+> Si pagás durante la prueba gratis, no perdés los días que te quedan: la suscripción se suma a
+> continuación.
+
+> [!importante]
+> Si el centro quedó **sin acceso** por falta de pago, quien administra el centro igual puede
+> entrar, y solo ve la pantalla de **Suscripción** para pagar. El resto del sistema se habilita
+> cuando el pago se acredita.
+
 ### Pedir un cambio de plan
 
 1. Tocá la pestaña **Suscripción**.
@@ -132,6 +157,7 @@ atención queda como se registró.
 - **Suspendida**: el centro queda en solo lectura hasta que se reactive. Nada se borra.
 - **Cancelada** o **Dada de baja**: el centro ya no opera. Solo se puede consultar.
 - **En prueba** (suscripción): el centro está en la prueba gratis y opera normalmente.
+- **Pagado hasta** (suscripción): hasta qué día está cubierto el centro. Cada pago lo extiende.
 - **Prueba vencida**: terminó la prueba. Se puede consultar y exportar, pero no cargar nada nuevo
   hasta elegir un plan.
 - **Apagada para el centro** (función de IA): el centro la apagó; su pantalla no se ve.
@@ -146,6 +172,12 @@ atención queda como se registró.
 - **No veo las pestañas Marca ni Inteligencia artificial**: hacen falta permisos para editar la
   organización. Pedíselo a quien administra el centro. Lo mismo pasa con **Auditoría** y
   **Política de enmienda**, que tienen su propio permiso.
+- **Dice «El pago en línea no está disponible»**: la plataforma todavía no cargó los precios, o el
+  pago con Mercado Pago no está activado en esta instalación. Pedí el pago a la administración de
+  AKINE, que lo registra a mano.
+- **Pagué y no figura**: si el pago quedó **Pendiente de acreditación**, esperá a que Mercado Pago
+  lo acredite. Si pasó más tiempo del esperado, la administración de AKINE lo ve en su bandeja de
+  pagos y lo revisa.
 - **«La política cambió mientras la editabas»**: otra persona la guardó antes. Volvé a cargar la
   pantalla y repetí el cambio.
 - **«El motor no responde»**: el programa que corre los modelos no está levantado. Las funciones
