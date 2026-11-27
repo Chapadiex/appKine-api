@@ -110,6 +110,7 @@ class CobroDeSuscripcionControllerTest {
 
 	private static CobroView cobro() {
 		return new CobroView(12L, Instant.parse("2026-11-19T15:00:00Z"), Instant.parse("2027-02-19T15:00:00Z"), 3,
-				"Transferencia", 1L, Instant.parse("2026-11-19T15:00:00Z"));
+				"Transferencia", 1L, Instant.parse("2026-11-19T15:00:00Z"),
+				com.akine.organization.domain.OrigenDeCobro.MANUAL, null, null);
 	}
 }

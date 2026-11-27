@@ -35,3 +35,11 @@ CREATE TABLE descuento_por_meses
     CONSTRAINT ck_descuento_por_meses_porcentaje CHECK (porcentaje BETWEEN 0 AND 50),
     CONSTRAINT uq_descuento_por_meses_desde UNIQUE (meses_desde, vigente_desde)
 );
+
+-- El cobro conoce su origen: manual (plataforma) o Mercado Pago. intento_id sin FK hasta que
+-- exista intento_de_pago (se agrega junto con esa tabla).
+ALTER TABLE subscription_cobro
+    ADD COLUMN origen varchar(20) DEFAULT 'MANUAL' NOT NULL,
+    ADD COLUMN total numeric(12, 2),
+    ADD COLUMN intento_id bigint,
+    ADD CONSTRAINT ck_subscription_cobro_origen CHECK (origen IN ('MANUAL', 'MERCADO_PAGO'));
