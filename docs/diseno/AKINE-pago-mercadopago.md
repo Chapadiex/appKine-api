@@ -1,6 +1,6 @@
 # AKINE — Precios y pago de la suscripción con Mercado Pago
 
-- **Estado (27/11/2026):** implementado en el backend (migración `V55`, contrato `0.200.0`; **ambos provisorios, se confirman al rebasear**: `origin/main` sigue en 0.197.0/V51). Falta la web y la prueba manual (`docs/qa/pago-mercadopago.md`).
+- **Estado (27/11/2026):** implementado en el backend (migración `V55`, contrato `0.200.0`; **ambos provisorios, se confirman al rebasear**: `origin/main` sigue en 0.197.0/V51). Ver §15 (decisiones al implementar). Falta la web y la prueba manual (`docs/qa/pago-mercadopago.md`).
 - **Fecha:** 27/11/2026
 - **Rama:** `akine-pago-mp` (worktree `wt-API-PAGO`); la web va en su rama espejo con el mismo nombre.
 - **Base:** `main` en contrato **0.197.0**, última migración **V51**.
@@ -121,7 +121,7 @@ Tabla `intento_de_pago` (dueña `organization`, con `organization_id`):
   - `CREADO` → al crear la preferencia.
   - `PENDIENTE` → Mercado Pago informa `pending`/`in_process` (efectivo sin acreditar, revisión de MP).
   - `APROBADO` → informa `approved`, montos coinciden y el cobro se registró. Terminal salvo `DEVUELTO`.
-  - `RECHAZADO` → `rejected`/`cancelled`. Terminal: se reintenta con un intento nuevo.
+  - `RECHAZADO` → `rejected`/`cancelled`. Terminal: se reintenta con un intento nuevo (corregido en §15.1: un pago aprobado o pendiente posterior sobre el mismo intento sí se procesa).
   - `VENCIDO` → `CREADO` sin novedades pasado `expira_en` (la preferencia vence a las 48 h; el efectivo en
     `PENDIENTE` no vence en AKINE: manda Mercado Pago). Se calcula al leer, igual que el estado de la
     suscripción; no hay tarea.
@@ -175,8 +175,9 @@ Si la creación de la preferencia falla, el intento queda `RECHAZADO` con `detal
    `cobro_id`. No se usa el `CobroNoAdmitidoException` como control de flujo: una excepción de runtime que
    cruza el proxy `@Transactional` marca la transacción para rollback y guardar `A_REVISAR` después termina
    en `UnexpectedRollbackException` (trampa ya pagada en este proyecto).
+   Un segundo pago aprobado con otro `pago_mp_id` sobre un intento ya cerrado no lo cambia (§15.3).
 7. Responde `200` siempre que la notificación fue auténtica, aunque haya quedado a revisar. Un error
-   inesperado responde `500` para que Mercado Pago reintente (reintenta con backoff).
+   inesperado responde `500` para que Mercado Pago reintente (reintenta con backoff; ver §15.2: no pasa a `A_REVISAR`).
 
 ### 6.3 Cuándo queda a revisar
 
@@ -185,7 +186,7 @@ Si la creación de la preferencia falla, el intento queda `RECHAZADO` con `detal
   la plataforma decide.
 - Cualquier otro rechazo del registro del cobro.
 
-Al quedar `A_REVISAR` (o `DEVUELTO`), `organization` publica un evento nuevo en `organization.spi`
+Al quedar `A_REVISAR` (o `DEVUELTO`; el correo sale después del commit y no rompe el pago, §15.6), `organization` publica un evento nuevo en `organization.spi`
 (`PagoARevisar`) y un listener en `identity` encola el correo a los administradores de plataforma con un
 `NotificationType` nuevo, igual que `AvisosDeCobro` y `AvisosDePruebaGratis`. `organization` no depende de
 `notification` (cerraría un ciclo); la arista `identity → organization.spi` ya existe.
