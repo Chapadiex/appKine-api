@@ -39,7 +39,8 @@ class CancelacionEnLoteServiceTest {
 
 	private final CicloDeTurnoService ciclo = mock(CicloDeTurnoService.class);
 	private final TurnoRepositoryPort turnos = mock(TurnoRepositoryPort.class);
-	private final CancelacionEnLoteService service = new CancelacionEnLoteService(ciclo, turnos);
+	private final AvisosDeTurno avisos = org.mockito.Mockito.mock(AvisosDeTurno.class);
+	private final CancelacionEnLoteService service = new CancelacionEnLoteService(ciclo, turnos, avisos);
 	private final OperatingActor actor = new OperatingActor(40L, false, ORG_ID, SEDE_ID);
 
 	@Test

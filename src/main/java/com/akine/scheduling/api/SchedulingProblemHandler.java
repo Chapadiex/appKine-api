@@ -23,6 +23,7 @@ import com.akine.scheduling.domain.exception.RecepcionNotAccessibleException;
 import com.akine.scheduling.domain.exception.RecursoOcupadoException;
 import com.akine.scheduling.domain.exception.TransicionDeRecepcionNoPermitidaException;
 import com.akine.scheduling.domain.exception.SlotCompletoException;
+import com.akine.scheduling.domain.exception.SobreturnoTopeAlcanzadoException;
 import com.akine.scheduling.domain.exception.SlotNoDisponibleException;
 import com.akine.scheduling.domain.exception.TransicionDeTurnoNoPermitidaException;
 import com.akine.scheduling.domain.exception.TurnoConAtencionException;
@@ -234,6 +235,16 @@ public class SchedulingProblemHandler {
 		problem.setType(SLOT_COMPLETO);
 		problem.setTitle("El turno ya no tiene cupo");
 		problem.setProperty("cupoTotal", exception.getCupoTotal());
+		return problem;
+	}
+
+	@ExceptionHandler(SobreturnoTopeAlcanzadoException.class)
+	public ProblemDetail handleSobreturnoTope(SobreturnoTopeAlcanzadoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(ProblemType.SOBRETURNO_TOPE_ALCANZADO.uri());
+		problem.setTitle("El horario no admite mas sobreturnos");
+		problem.setProperty("tope", exception.getTope());
 		return problem;
 	}
 

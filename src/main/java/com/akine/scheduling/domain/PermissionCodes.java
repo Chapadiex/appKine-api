@@ -26,6 +26,9 @@ public final class PermissionCodes {
 	 */
 	public static final String AGENDA_EXCEPCIONES = "agenda:excepciones";
 
+	/** Configurar la agenda de la sede. En {@code scheduling}, la politica de agenda (V56). */
+	public static final String AGENDA_HORARIO = "agenda:horario";
+
 	private PermissionCodes() {
 	}
 }

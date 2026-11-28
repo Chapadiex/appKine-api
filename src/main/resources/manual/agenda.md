@@ -98,11 +98,28 @@ Es el mismo turno: conserva paciente, caso, plan e historial. Si estaba confirma
    **Vacaciones**, **Capacitación**, **Personal**, **Institucional** u **Otro**.
 3. Completá **Fecha desde** y **Fecha hasta**, y las horas o **Todo el día**.
 4. Tocá **Revisar**. Si hay turnos en ese período, se listan.
-5. Elegí qué hacer con ellos: **Reprogramar turnos**, cancelarlos con **Cancelar en lote**, o
-   **Crear bloqueo igualmente**.
+5. Elegí qué hacer con ellos: **Reprogramar turnos**, marcarlos y resolverlos todos juntos (ver
+   abajo), o **Crear bloqueo igualmente**.
 
 Si creás el bloqueo con turnos adentro, esos turnos **no se cancelan**: quedan marcados **A
 reubicar** hasta que los muevas o los canceles.
+
+### Resolver los turnos de un profesional que falta
+
+1. Cargá la ausencia con :icono[candado]: **Bloquear** y tocá **Revisar**: se listan los turnos
+   afectados.
+2. Marcá los turnos (o la casilla de arriba para marcarlos todos).
+3. En **Qué hacer con los elegidos** elegí **Pasar a otro profesional** o **Cancelar**.
+4. Si los pasás, elegí en **A quién** un profesional o **Cualquiera con lugar**. Cada turno conserva
+   su hora y queda con alguien que atiende ese servicio y está libre.
+5. Elegí el **Motivo** y tocá **Pasar en lote** o **Cancelar en lote**.
+
+Cada fila muestra lo que pasó. **Sin lugar** quiere decir que nadie más puede a esa hora: ese turno
+no se tocó y hay que moverlo de hora o cancelarlo.
+
+> [!importante]
+> El aviso al paciente sale por correo. La columna **Aviso** dice **Correo enviado** o **Sin
+> correo**, con el teléfono de la ficha: a esos pacientes hay que llamarlos.
 
 ## Qué significa cada estado
 

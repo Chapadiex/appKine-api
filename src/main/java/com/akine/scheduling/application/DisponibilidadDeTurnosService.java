@@ -335,6 +335,7 @@ public class DisponibilidadDeTurnosService {
 			revalidador.evaluarSinLock(sobreturno);
 			return true;
 		} catch (SlotNoDisponibleException | SlotCompletoException | RecursoOcupadoException
+				| com.akine.scheduling.domain.exception.SobreturnoTopeAlcanzadoException
 				| com.akine.scheduling.domain.exception.EspacioNoElegibleException rechazo) {
 			return false;
 		}

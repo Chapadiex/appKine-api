@@ -140,6 +140,19 @@ public class AvisosDeTurno {
 		return contactos.findAll(organizationId, List.of(personaId)).get(personaId);
 	}
 
+	/**
+	 * A donde va el aviso de esa persona, con la misma regla que {@link #encolar}: con correo se encola,
+	 * sin correo no se avisa. Lo usan las operaciones en lote para decirle a la recepcion a quien hay que
+	 * llamar (RQ-CAL-02).
+	 */
+	public AvisoAlPaciente destinoDe(long organizationId, long personaId) {
+		ContactoDePersona contacto = contactoDe(organizationId, personaId);
+		if (contacto != null && contacto.notificable()) {
+			return new AvisoAlPaciente(AvisoAlPaciente.ENCOLADO, null);
+		}
+		return new AvisoAlPaciente(AvisoAlPaciente.SIN_CORREO, contacto == null ? null : contacto.telefono());
+	}
+
 	/** RF-M26-003, cancelacion. */
 	public void avisarCancelacion(Turno turno, ConsultorioSnapshot sede, String servicioNombre) {
 		encolar(NotificationType.TURNO_CANCELADO,

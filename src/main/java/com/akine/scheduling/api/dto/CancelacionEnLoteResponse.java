@@ -42,7 +42,9 @@ public record CancelacionEnLoteResponse(
 			String detalle,
 
 			@Schema(description = "El turno despues del intento. Ausente si no existe en la sede o no es accesible")
-			TurnoResponse turno) {
+			TurnoResponse turno,
+			@Schema(description = "Solo en CANCELADO: que paso con el aviso al paciente")
+			AvisoAlPacienteResponse aviso) {
 	}
 
 	public static CancelacionEnLoteResponse de(List<ResultadoDeItem> resultados) {
@@ -50,7 +52,8 @@ public record CancelacionEnLoteResponse(
 		return new CancelacionEnLoteResponse(resultados.size() - rechazados, rechazados,
 				resultados.stream()
 						.map(r -> new ResultadoResponse(r.turnoId(), r.resultado(), r.problemType(), r.detalle(),
-								r.turno() == null ? null : TurnoResponse.de(r.turno())))
+								r.turno() == null ? null : TurnoResponse.de(r.turno()),
+								AvisoAlPacienteResponse.de(r.aviso())))
 						.toList());
 	}
 }
