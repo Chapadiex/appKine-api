@@ -63,16 +63,22 @@ final class PagoItSoporte {
 		final List<SolicitudDePreferencia> pedidas = new CopyOnWriteArrayList<>();
 		final Map<String, PagoInformado> pagos = new ConcurrentHashMap<>();
 		final Map<UUID, PagoInformado> porReferencia = new ConcurrentHashMap<>();
+		/** Si esta puesta, crear la preferencia o buscar por referencia la lanza (Mercado Pago caido). */
+		volatile RuntimeException falla;
 
 		void limpiar() {
 			pedidas.clear();
 			pagos.clear();
 			porReferencia.clear();
+			falla = null;
 		}
 
 		@Override
 		public PreferenciaCreada crearPreferencia(SolicitudDePreferencia solicitud) {
 			pedidas.add(solicitud);
+			if (falla != null) {
+				throw falla;
+			}
 			String id = "pref-" + solicitud.referencia();
 			return new PreferenciaCreada(id, INIT_POINT + id);
 		}
@@ -84,6 +90,9 @@ final class PagoItSoporte {
 
 		@Override
 		public Optional<PagoInformado> buscarPorReferencia(UUID referencia) {
+			if (falla != null) {
+				throw falla;
+			}
 			return Optional.ofNullable(porReferencia.get(referencia));
 		}
 	}

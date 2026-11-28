@@ -200,6 +200,21 @@ class ProcesadorDePagoIT {
 		assertThat(cobrosDe(intento)).isEqualTo(1);
 	}
 
+	/** Lo que no es de un intento, o un status sin efecto, no cambia nada. */
+	@Test
+	void pagosQueNoAplican() {
+		Sesion s = centro("mp-no-aplica");
+		UUID intento = soporte.intentoCreado(s, 1);
+
+		assertThat(procesador.procesar(pago(pagoIdNuevo(), "approved", total(intento), null))).isNull();
+		assertThat(procesador.procesar(pago(pagoIdNuevo(), "approved", total(intento), UUID.randomUUID()))).isNull();
+		assertThat(procesador.procesar(pago(pagoIdNuevo(), "authorized", total(intento), intento)))
+				.isEqualTo(EstadoDeIntento.CREADO);
+		assertThat(procesador.procesar(pago(pagoIdNuevo(), "refunded", total(intento), intento)))
+				.as("devolucion de un pago que no es el del intento").isEqualTo(EstadoDeIntento.CREADO);
+		assertThat(cobrosDe(intento)).isZero();
+	}
+
 	/** Tarjeta rechazada y otro medio aprobado en la misma preferencia: el retorno lo acredita. */
 	@Test
 	void retornoTrasRechazoYAprobacionAcredita() {

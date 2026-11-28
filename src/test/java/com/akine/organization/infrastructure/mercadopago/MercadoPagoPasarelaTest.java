@@ -175,6 +175,31 @@ class MercadoPagoPasarelaTest {
 				.hasMessageContaining("AKINE_MP_ACCESS_TOKEN");
 	}
 
+	@Test
+	@DisplayName("Apagado, la pasarela no habilita nada y no consulta")
+	void apagada() {
+		PasarelaDePago apagada = new MercadoPagoConfig().pasarelaApagada();
+
+		assertThat(apagada.habilitada()).isFalse();
+		assertThat(apagada.consultarPago("1")).isEmpty();
+		assertThat(apagada.buscarPorReferencia(REFERENCIA)).isEmpty();
+		assertThatThrownBy(() -> apagada.crearPreferencia(new SolicitudDePreferencia(REFERENCIA, "t", BigDecimal.TEN,
+				"ARS", Instant.parse("2026-11-28T15:00:00Z"), null))).isInstanceOf(PagoNoDisponibleException.class);
+	}
+
+	@Test
+	@DisplayName("Un cuerpo que no es objeto o un pago sin id es pago-no-disponible")
+	void cuerposQueNoSirven() {
+		servidor.expect(once(), requestTo(BASE + "/v1/payments/1"))
+				.andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+		servidor.expect(once(), requestTo(BASE + "/v1/payments/2"))
+				.andRespond(withSuccess("{\"status\":\"approved\"}", MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> pasarela.consultarPago("1")).isInstanceOf(PagoNoDisponibleException.class);
+		assertThatThrownBy(() -> pasarela.consultarPago("2")).isInstanceOf(PagoNoDisponibleException.class)
+				.hasMessageContaining("sin id");
+	}
+
 	private static MercadoPagoProperties propiedades() {
 		return new MercadoPagoProperties(true, BASE, "TEST-token", "secreto",
 				"https://api.akine.test/notificaciones", "https://akine.test", Duration.ofSeconds(1),

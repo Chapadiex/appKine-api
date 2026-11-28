@@ -189,6 +189,37 @@ class PagoIT {
 		assertThat(seleccion.status()).as(seleccion.body()).isEqualTo(404);
 	}
 
+	/** Mercado Pago caido: 502, el intento queda RECHAZADO y la misma clave vuelve a dar 502 sin otro intento. */
+	@Test
+	void mercadoPagoCaido_502YElIntentoQuedaRechazado() {
+		Sesion s = altaCompleta("pago-mp-caido");
+		cargarPrecios(s.organizationId());
+		pasarela.falla = new IllegalStateException("conexion rechazada");
+		String clave = UUID.randomUUID().toString();
+
+		Respuesta creado = post(rutaSuscripcion(s) + "/pagos", s.token(), "{\"meses\":1}", clave);
+
+		assertThat(creado.status()).as(creado.body()).isEqualTo(502);
+		assertThat(creado.texto("type")).endsWith("pago-no-disponible");
+		Map<String, Object> fila = jdbc.queryForMap(
+				"SELECT referencia, estado, detalle_estado_mp FROM intento_de_pago WHERE organization_id = ?",
+				s.organizationId());
+		assertThat(fila.get("estado")).isEqualTo("RECHAZADO");
+		assertThat(fila.get("detalle_estado_mp")).isEqualTo("Error inesperado al crear la preferencia");
+
+		Respuesta repetido = post(rutaSuscripcion(s) + "/pagos", s.token(), "{\"meses\":1}", clave);
+		assertThat(repetido.status()).as(repetido.body()).isEqualTo(502);
+		assertThat(intentosDe(s.organizationId())).isEqualTo(1);
+
+		// Leer un intento abierto con Mercado Pago caido responde con lo guardado.
+		pasarela.falla = null;
+		UUID abierto = soporte.intentoCreado(s, 1);
+		pasarela.falla = new IllegalStateException("conexion rechazada");
+		Respuesta visto = get(rutaSuscripcion(s) + "/pagos/" + abierto, s.token());
+		assertThat(visto.status()).as(visto.body()).isEqualTo(200);
+		assertThat(visto.texto("estado")).isEqualTo("CREADO");
+	}
+
 	@Test
 	void preciosPublicosSinSesion() {
 		Respuesta respuesta = get("/api/v1/public/precios", null);

@@ -47,8 +47,29 @@ class FirmaDeNotificacionTest {
 		assertThat(firma.verificar("ts=" + ts + ",v1=00ff", REQUEST, PAGO, AHORA)).isEqualTo(Resultado.INVALIDA);
 	}
 
+	@Test
+	void firmasQueNoSeVerifican() throws Exception {
+		long ts = AHORA.getEpochSecond();
+		assertThat(new FirmaDeNotificacion(" ").configurado()).isFalse();
+		assertThat(new FirmaDeNotificacion(null).verificar("ts=" + ts + ",v1=" + hmac(ts), REQUEST, PAGO, AHORA))
+				.isEqualTo(Resultado.INVALIDA);
+		assertThat(firma.verificar("basura,ts=" + ts, REQUEST, PAGO, AHORA)).isEqualTo(Resultado.INVALIDA);
+		assertThat(firma.verificar(null, REQUEST, PAGO, AHORA)).isEqualTo(Resultado.INVALIDA);
+	}
+
+	@Test
+	void tsEnMilisegundosOQueNoEsNumero() throws Exception {
+		long ms = AHORA.toEpochMilli();
+		assertThat(firma.verificar("ts=" + ms + ",v1=" + hmac(ms), REQUEST, PAGO, AHORA)).isEqualTo(Resultado.VALIDA);
+		assertThat(firma.verificar("ts=abc,v1=" + hmac("abc"), REQUEST, PAGO, AHORA)).isEqualTo(Resultado.VENCIDA);
+	}
+
 	/** El vector se calcula aca, con el manifiesto que documenta Mercado Pago. */
 	private static String hmac(long ts) throws Exception {
+		return hmac(String.valueOf(ts));
+	}
+
+	private static String hmac(String ts) throws Exception {
 		Mac mac = Mac.getInstance("HmacSHA256");
 		mac.init(new SecretKeySpec(SECRETO.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
 		String manifiesto = "id:" + PAGO + ";request-id:" + REQUEST + ";ts:" + ts + ";";

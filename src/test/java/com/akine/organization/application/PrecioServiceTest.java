@@ -111,6 +111,50 @@ class PrecioServiceTest {
 				.isLessThanOrEqualTo(new BigDecimal("9999999999.99"));
 	}
 
+	/** Cada dato invalido de la tanda es 400 con su mensaje, y nada llega a la base. */
+	@Test
+	void datosInvalidos_400() {
+		planesOfrecidos("BASE");
+		PrecioNuevo plan = precio(ConceptoDePrecio.PLAN, "BASE");
+		PrecioNuevo segundo = precio(ConceptoDePrecio.SEGUNDO_SERVICIO, null);
+		PrecioNuevo ia = precio(ConceptoDePrecio.ADICIONAL, "IA");
+		List<EscalonNuevo> escalones = List.of(new EscalonNuevo(3, BigDecimal.ONE));
+
+		rechaza(new CargaDePrecios(List.of(), escalones, null), "Falta cargar los precios");
+		rechaza(carga(null, new PrecioNuevo(null, null, BigDecimal.TEN)), "Falta el concepto");
+		rechaza(carga(null, plan, plan, segundo, ia), "repetido");
+		rechaza(carga(null, plan, precio(ConceptoDePrecio.SEGUNDO_SERVICIO, "X"), ia), "no lleva codigo");
+		rechaza(carga(null, precio(ConceptoDePrecio.PLAN, null), segundo, ia), "codigo del plan");
+		rechaza(carga(null, plan, segundo, precio(ConceptoDePrecio.ADICIONAL, "OTRO")), "Adicional desconocido");
+		rechaza(new CargaDePrecios(List.of(plan, segundo, ia), List.of(new EscalonNuevo(1, BigDecimal.ONE)), null),
+				"entre 2 y 12");
+		rechaza(new CargaDePrecios(List.of(plan, segundo, ia), List.of(new EscalonNuevo(3, new BigDecimal("51"))),
+				null), "de 0 a 50");
+		rechaza(new CargaDePrecios(List.of(plan, segundo, ia),
+				List.of(new EscalonNuevo(3, BigDecimal.ONE), new EscalonNuevo(3, BigDecimal.TEN)), null), "repetido");
+		verify(precios, never()).insertarTanda(any(), any(), anyLong());
+	}
+
+	@Test
+	void sinEscalones_dejaUnEscalonEnCero() {
+		planesOfrecidos("BASE");
+
+		PrecioService.PreciosVigentes cargados = service.cargar(new CargaDePrecios(List.of(
+				precio(ConceptoDePrecio.PLAN, "BASE"), precio(ConceptoDePrecio.SEGUNDO_SERVICIO, null),
+				precio(ConceptoDePrecio.ADICIONAL, "IA")), null, null), 1L);
+
+		assertThat(cargados.escalones()).singleElement().satisfies(e -> {
+			assertThat(e.mesesDesde()).isEqualTo(2);
+			assertThat(e.porcentaje()).isZero();
+		});
+	}
+
+	private void rechaza(CargaDePrecios carga, String mensaje) {
+		assertThatThrownBy(() -> service.cargar(carga, 1L))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining(mensaje);
+	}
+
 	@Test
 	void vigenciaYaCargada_400() {
 		planesOfrecidos("BASE");

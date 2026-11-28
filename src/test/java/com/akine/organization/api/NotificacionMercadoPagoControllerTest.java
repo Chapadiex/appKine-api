@@ -98,6 +98,32 @@ class NotificacionMercadoPagoControllerTest {
 	}
 
 	@Test
+	@DisplayName("Firmada sin secreto configurado, pago que Mercado Pago no conoce: 200 sin procesar")
+	void sinSecretoYPagoDesconocido_200() throws Exception {
+		given(firma.configurado()).willReturn(false);
+		given(pasarela.consultarPago("123")).willReturn(Optional.empty());
+
+		mockMvc.perform(post(RUTA).param("topic", "payment").param("id", "123").header("x-signature", "ts=1,v1=abc")
+						.contentType(MediaType.APPLICATION_JSON).content("no es json"))
+				.andExpect(status().isOk());
+
+		verify(firma, never()).verificar(any(), any(), any(), any());
+		verifyNoInteractions(procesador);
+	}
+
+	@Test
+	@DisplayName("Error inesperado al procesar: 500 para que Mercado Pago reintente")
+	void errorInesperado_500() throws Exception {
+		PagoInformado pago = new PagoInformado("123", "approved", null, BigDecimal.TEN, "ARS", UUID.randomUUID());
+		given(pasarela.consultarPago("123")).willReturn(Optional.of(pago));
+		given(procesador.procesar(pago)).willThrow(new IllegalStateException("base caida"));
+
+		mockMvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"type\":\"payment\",\"data\":{\"id\":\"123\"}}"))
+				.andExpect(status().isInternalServerError());
+	}
+
+	@Test
 	@DisplayName("Otro tipo que payment: 200 sin procesar")
 	void otroTipo_200() throws Exception {
 		mockMvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON)
