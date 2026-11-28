@@ -282,6 +282,11 @@ public enum ProblemType {
 	 */
 	RECURSO_OCUPADO("recurso-ocupado"),
 	/**
+	 * La franja ya tiene todos los sobreturnos que la sede admite (politica de agenda, V56). Lleva
+	 * {@code tope}; con {@code 0} la sede no admite sobreturnos y la pantalla no ofrece la accion.
+	 */
+	SOBRETURNO_TOPE_ALCANZADO("sobreturno-tope-alcanzado"),
+	/**
 	 * El plan no tiene sesiones por programar para esa prestacion. Lleva {@code pendientes} y
 	 * {@code pedidas}: la pantalla dice cuantas quedan en vez de "no se puede".
 	 */

@@ -50,6 +50,15 @@ Con la casilla marcada, los feriados se descuentan del horario de todos los prof
 > Para abrir **un** feriado puntual no apagues la política: cargá una apertura de sede para ese
 > día en **Cierres y aperturas**.
 
+### Decidir cuántos sobreturnos admite la sede
+
+1. Entrá a **Calendario de la sede** y buscá **Sobreturnos**.
+2. Elegí **Sin tope**, **No admitir sobreturnos** o **Hasta** una cantidad por horario.
+3. Tocá **Guardar**.
+
+Vale para los sobreturnos nuevos; los que ya están dados no cambian. Cuando un horario llega al
+tope, la agenda deja de ofrecer **Crear sobreturno** para ese horario.
+
 ### Cargar un cierre o una licencia
 
 ![El formulario Cargar un cierre o una apertura, con el tipo, el motivo, el alcance, las fechas y el botón Cargar la excepción marcados](captura:calendario-de-la-sede/cargar-cierre)

@@ -48,10 +48,12 @@ public class CancelacionEnLoteService {
 
 	private final CicloDeTurnoService ciclo;
 	private final TurnoRepositoryPort turnos;
+	private final AvisosDeTurno avisos;
 
-	public CancelacionEnLoteService(CicloDeTurnoService ciclo, TurnoRepositoryPort turnos) {
+	public CancelacionEnLoteService(CicloDeTurnoService ciclo, TurnoRepositoryPort turnos, AvisosDeTurno avisos) {
 		this.ciclo = ciclo;
 		this.turnos = turnos;
+		this.avisos = avisos;
 	}
 
 	/** Un turno a cancelar, con la version que el cliente leyo. */
@@ -65,8 +67,14 @@ public class CancelacionEnLoteService {
 	 * @param problemType el {@code type} que habria recibido la cancelacion suelta; solo en
 	 *                    {@code RECHAZADO}
 	 * @param turno       el turno despues del intento; ausente si no existe o no es accesible
+	 * @param aviso       que paso con el aviso al paciente; solo en {@code CANCELADO} (RQ-CAL-02)
 	 */
-	public record ResultadoDeItem(long turnoId, String resultado, String problemType, String detalle, TurnoView turno) {
+	public record ResultadoDeItem(
+			long turnoId, String resultado, String problemType, String detalle, TurnoView turno, AvisoAlPaciente aviso) {
+
+		public ResultadoDeItem(long turnoId, String resultado, String problemType, String detalle, TurnoView turno) {
+			this(turnoId, resultado, problemType, detalle, turno, null);
+		}
 
 		public boolean ok() {
 			return !"RECHAZADO".equals(resultado);
@@ -107,7 +115,8 @@ public class CancelacionEnLoteService {
 		try {
 			TurnoView cancelado = ciclo.cancelar(
 					actor, consultorioId, item.turnoId(), motivo, origen, item.expectedVersion());
-			return new ResultadoDeItem(item.turnoId(), "CANCELADO", null, null, cancelado);
+			return new ResultadoDeItem(item.turnoId(), "CANCELADO", null, null, cancelado,
+					avisos.destinoDe(actor.contextOrganizationId(), cancelado.personaId()));
 		} catch (ConsultorioNoAccesibleException sedeAjena) {
 			// Sede ajena: es del lote entero, no de un item. 404, igual que la cancelacion suelta.
 			throw sedeAjena;

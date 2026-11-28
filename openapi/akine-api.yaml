@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.197.0
+  version: 0.201.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -2680,6 +2680,118 @@ paths:
       summary: La agenda de la sede para operar
       tags:
       - Disponibilidad
+  /api/v1/consultorios/{consultorioId}/agenda/politica:
+    get:
+      description: Cuantos sobreturnos admite una misma franja. `maxSobreturnosPorFranja`
+        ausente = sin tope; `0` = la sede no admite sobreturnos. Una sede que nunca
+        la guardo responde sin tope y con `version` 0. Exige `turno:read`.
+      operationId: verPoliticaDeAgenda
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeAgenda"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeAgenda"
+          description: La politica vigente
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `turno:read`
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+      summary: Ver la politica de agenda de la sede
+      tags:
+      - Turnos
+    put:
+      description: |-
+        Fija cuantos sobreturnos admite una misma franja: ausente = sin tope, `0` = ninguno, hasta 20. Vale desde el proximo sobreturno; los que ya existen no se tocan. Con el tope alcanzado, reservar un sobreturno responde 409 `sobreturno-tope-alcanzado`.
+
+        Exige `agenda:horario` con alcance de sede u organizacion; con alcance propio, 403. Queda en la auditoria.
+      operationId: cambiarPoliticaDeAgenda
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CambiarPoliticaDeAgenda"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeAgenda"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeAgenda"
+          description: La politica como quedo
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Tope fuera de 0 a 20, o sin version"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `agenda:horario` sobre la sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La version quedo vieja (`concurrent-modification`)
+      summary: Cambiar la politica de agenda de la sede
+      tags:
+      - Turnos
   /api/v1/consultorios/{consultorioId}/aranceles/efectivo:
     get:
       description: |-
@@ -15824,6 +15936,69 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: La sede no existe o es de otro tenant
       summary: Turnos de una persona en la sede
+      tags:
+      - Turnos
+  /api/v1/consultorios/{consultorioId}/turnos/reasignacion-en-lote:
+    post:
+      description: |-
+        Para los turnos de un profesional que falta. Cada turno se mueve **por separado**, con los mismos controles, evento, auditoria y aviso (`TURNO_REPROGRAMADO`) que `reprogramarTurno`: el destino tiene que estar habilitado para el servicio, atender a esa hora y tener lugar.
+
+        `profesionalesDestino` va en orden de preferencia: cada turno queda con el primero que puede. Un turno sin lugar con ninguno vuelve `SIN_LUGAR` y **no se toca**. Un rechazo no deshace los demas. Cada turno reasignado dice si el aviso al paciente quedo en cola o si no tiene correo.
+
+        Hasta 200 turnos por pedido. Exige `turno:manage` con alcance de sede: con alcance propio los items vuelven `RECHAZADO` con `forbidden`.
+      operationId: reasignarTurnosEnLote
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasignarTurnosEnLote"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReasignacionEnLote"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ReasignacionEnLote"
+          description: Un resultado por turno
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Lote vacio o de mas de 200, sin profesionales de destino o\
+            \ sin motivo"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+      summary: "Pasar varios turnos a otro profesional, a la misma hora"
       tags:
       - Turnos
   /api/v1/consultorios/{consultorioId}/turnos/{turnoId}:
@@ -32285,6 +32460,24 @@ components:
           type: integer
           format: int64
           example: 77
+    AvisoAlPaciente:
+      type: object
+      description: "El aviso sale por correo. Sin correo en la ficha no se avisa:\
+        \ la recepcion tiene que llamar, y para eso viaja el telefono."
+      properties:
+        estado:
+          type: string
+          description: "ENCOLADO: el correo quedo en la cola de envio. SIN_CORREO:\
+            \ la ficha no tiene correo y no se aviso."
+          enum:
+          - ENCOLADO
+          - SIN_CORREO
+          example: SIN_CORREO
+        telefono:
+          type: string
+          description: "Solo en SIN_CORREO: el telefono de la ficha. Ausente si tampoco\
+            \ tiene"
+          example: "3515550101"
     BajaDeAdjuntoClinicoRequest:
       type: object
       description: Baja logica de un adjunto clinico. El contenido se sigue descargando
@@ -32839,6 +33032,28 @@ components:
           description: "ULTIMO dia en que rige, INCLUSIVE. Null reabre la vigencia\
             \ sin fin"
           example: 2027-02-28
+      required:
+      - expectedVersion
+    CambiarPoliticaDeAgenda:
+      type: object
+      description: "La politica de agenda de la sede, completa."
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: Version que devolvio la ultima lectura (0 si nunca se guardo)
+          example: 0
+          minimum: 0
+        maxSobreturnosPorFranja:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Sobreturnos que admite una misma franja. Ausente = sin tope;
+            0 = ninguno.
+          example: 2
+          maximum: 20
+          minimum: 0
       required:
       - expectedVersion
     CambioDeAgenda:
@@ -45991,6 +46206,27 @@ components:
           description: Version para bloqueo optimista. Es la expectedVersion del cambio
             de plan
           example: 0
+    PoliticaDeAgenda:
+      type: object
+      description: Lo que la sede decide sobre su agenda.
+      properties:
+        consultorioId:
+          type: integer
+          format: int64
+          example: 20
+        maxSobreturnosPorFranja:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Sobreturnos que admite una misma franja. Ausente = sin tope;
+            0 = ninguno.
+          example: 2
+        version:
+          type: integer
+          format: int64
+          description: Version para el proximo cambio. 0 si nunca se guardo.
+          example: 1
     PoliticaDeEnmienda:
       type: object
       description: Dias desde el cierre en que una sesion se puede enmendar. Rige
@@ -46679,6 +46915,7 @@ components:
       - https://akine.app/problems/slot-no-disponible
       - https://akine.app/problems/slot-completo
       - https://akine.app/problems/recurso-ocupado
+      - https://akine.app/problems/sobreturno-tope-alcanzado
       - https://akine.app/problems/plan-sin-sesiones
       - https://akine.app/problems/contexto-clinico-invalido
       - https://akine.app/problems/espacio-no-elegible
@@ -47304,6 +47541,65 @@ components:
       required:
       - expectedVersion
       - motivo
+    ReasignacionEnLote:
+      type: object
+      description: Que paso con cada turno del lote. Un turno sin lugar o rechazado
+        no se toca ni deshace los demas.
+      properties:
+        reasignados:
+          type: integer
+          format: int32
+          description: Cuantos quedaron con otro profesional
+          example: 4
+        rechazados:
+          type: integer
+          format: int32
+          description: Cuantos se rechazaron por otro motivo
+          example: 0
+        resultados:
+          type: array
+          description: "Un resultado por turno, en el orden del pedido; un id repetido\
+            \ aparece una vez"
+          items:
+            $ref: "#/components/schemas/ResultadoDeReasignacionEnLote"
+        sinLugar:
+          type: integer
+          format: int32
+          description: Cuantos no tuvieron lugar con ningun profesional de destino
+          example: 1
+    ReasignarTurnosEnLote:
+      type: object
+      description: "Turnos a pasar a otro profesional sin cambiar la hora, cada uno\
+        \ con la version que se leyo."
+      properties:
+        items:
+          type: array
+          description: "Los turnos, de 1 a 200"
+          items:
+            $ref: "#/components/schemas/TurnoAReasignarEnLote"
+          maxItems: 200
+          minItems: 0
+        motivo:
+          type: string
+          description: Por que se pasan. **Obligatorio** (DP-04).
+          example: Licencia del profesional
+          maxLength: 300
+          minLength: 0
+        profesionalesDestino:
+          type: array
+          description: "Profesionales de destino (membership de la sede), en orden\
+            \ de preferencia. Cada turno queda con el primero que tiene lugar a esa\
+            \ hora. De 1 a 20."
+          items:
+            type: integer
+            format: int64
+            exclusiveMinimum: 0
+          maxItems: 20
+          minItems: 0
+      required:
+      - items
+      - motivo
+      - profesionalesDestino
     Recepcion:
       type: object
       description: "Recepcion de un turno: llegada, validacion administrativa, espera\
@@ -49104,6 +49400,9 @@ components:
       type: object
       description: Lo que paso con un turno del lote
       properties:
+        aviso:
+          $ref: "#/components/schemas/AvisoAlPaciente"
+          description: "Solo en CANCELADO: que paso con el aviso al paciente"
         detalle:
           type: string
           description: "Solo en RECHAZADO: explicacion legible"
@@ -49180,6 +49479,44 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ItemDeLoteDeAsistencia"
+    ResultadoDeReasignacionEnLote:
+      type: object
+      description: Lo que paso con un turno del lote
+      properties:
+        aviso:
+          $ref: "#/components/schemas/AvisoAlPaciente"
+          description: "Solo en REASIGNADO: que paso con el aviso al paciente"
+        detalle:
+          type: string
+          description: "En SIN_LUGAR y RECHAZADO: explicacion legible"
+        problemType:
+          type: string
+          description: "En SIN_LUGAR, el del ultimo profesional probado (slot-no-disponible,\
+            \ slot-completo, recurso-ocupado). En RECHAZADO, el que habria recibido\
+            \ la reprogramacion suelta (not-found, forbidden, turno-con-atencion,\
+            \ turno-transicion-no-permitida, concurrent-modification, validation-error)"
+        profesionalAnteriorId:
+          type: integer
+          format: int64
+          description: "Solo en REASIGNADO: el profesional que lo tenia"
+          example: 71
+        resultado:
+          type: string
+          description: "REASIGNADO: quedo con otro profesional, a la misma hora. SIN_LUGAR:\
+            \ ningun profesional de destino puede a esa hora; el turno no se toco.\
+            \ RECHAZADO: no se movio por otro motivo; ver problemType."
+          enum:
+          - REASIGNADO
+          - SIN_LUGAR
+          - RECHAZADO
+          example: REASIGNADO
+        turno:
+          $ref: "#/components/schemas/Turno"
+          description: El turno despues del intento. Ausente si no existe en la sede
+        turnoId:
+          type: integer
+          format: int64
+          example: 4100
     ResultadoDeVenta:
       type: object
       description: "El pase vendido y su deuda, sin cobro."
@@ -51696,6 +52033,25 @@ components:
             \ o marcar ausencia."
           example: 0
     TurnoACancelarEnLote:
+      type: object
+      description: Un turno del lote
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: Version que devolvio la ultima lectura del turno
+          example: 0
+          minimum: 0
+        turnoId:
+          type: integer
+          format: int64
+          description: Id del turno
+          example: 4100
+          exclusiveMinimum: 0
+      required:
+      - expectedVersion
+      - turnoId
+    TurnoAReasignarEnLote:
       type: object
       description: Un turno del lote
       properties:
