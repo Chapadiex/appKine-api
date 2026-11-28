@@ -697,6 +697,17 @@ public class BillingProblemHandler {
 		return problem;
 	}
 
+	@ExceptionHandler(com.akine.billing.domain.exception.SaldoNoSeDaDeBajaException.class)
+	public ProblemDetail handleSaldoNoSeDaDeBaja(
+			com.akine.billing.domain.exception.SaldoNoSeDaDeBajaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(com.akine.platform.spi.problem.ProblemType.CONFLICT.uri());
+		problem.setTitle("La deuda no admite la baja de su saldo");
+		problem.setProperty("estado", exception.getEstado());
+		return problem;
+	}
+
 	@ExceptionHandler(ItemNoDebitableException.class)
 	public ProblemDetail handleItemNoDebitable(ItemNoDebitableException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(

@@ -133,6 +133,50 @@ public interface PresentacionRepository
 			@Param("organizationId") long organizationId,
 			@Param("financiadorId") long financiadorId);
 
+	@Override
+	@Query("""
+			SELECT COALESCE(SUM(p.totalRetenido), 0) FROM Presentacion p
+			 WHERE p.organizationId = :organizationId
+			   AND p.financiadorId = :financiadorId
+			   AND p.estado <> com.akine.billing.domain.EstadoPresentacion.ANULADA
+			   AND p.deletedAt IS NULL
+			""")
+	BigDecimal sumarRetenido(
+			@Param("organizationId") long organizationId,
+			@Param("financiadorId") long financiadorId);
+
+	@Override
+	@Query("""
+			SELECT p FROM Presentacion p
+			 WHERE p.organizationId = :organizationId
+			   AND p.financiadorId = :financiadorId
+			   AND p.estado IN (com.akine.billing.domain.EstadoPresentacion.PRESENTADA,
+			                    com.akine.billing.domain.EstadoPresentacion.FACTURADA)
+			   AND p.saldo > 0
+			   AND p.deletedAt IS NULL
+			 ORDER BY p.confirmadaEn ASC, p.id ASC
+			""")
+	List<Presentacion> findConSaldoDelFinanciador(
+			@Param("organizationId") long organizationId,
+			@Param("financiadorId") long financiadorId);
+
+	/** V59. Misma forma y mismas condiciones que el cobro y el debito, sobre otra columna. */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query(value = """
+			UPDATE presentacion
+			   SET total_retenido = total_retenido + :importe,
+			       saldo          = saldo - :importe
+			 WHERE id = :presentacionId
+			   AND organization_id = :organizationId
+			   AND estado IN ('PRESENTADA', 'FACTURADA')
+			   AND saldo >= :importe
+			""", nativeQuery = true)
+	@Override
+	int registrarRetencion(
+			@Param("organizationId") long organizationId,
+			@Param("presentacionId") long presentacionId,
+			@Param("importe") BigDecimal importe);
+
 	/** RF-M21-007. Ver el puerto: cero filas es la respuesta, no un error tecnico. */
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query(value = """

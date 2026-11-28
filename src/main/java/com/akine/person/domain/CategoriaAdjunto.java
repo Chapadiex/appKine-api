@@ -15,7 +15,7 @@ package com.akine.person.domain;
  * catalogo no previo — mismo criterio que {@code TipoDocumento.OTRO}. Lo que NO existe es una
  * categoria que signifique "clinico".
  *
- * <p>Los tres ultimos valores los agrego {@code V58}, que reemplaza el {@code CHECK} entero.
+ * <p>Los tres ultimos valores los agrego {@code V61}, que reemplaza el {@code CHECK} entero.
  *
  * <p>La lista esta duplicada en el {@code CHECK} de {@code V40}. Es deliberado y es el mismo
  * patron que {@code espacio.tipo} y {@code servicio.naturaleza}: la base tiene que rechazar por

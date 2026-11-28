@@ -1,7 +1,7 @@
 # AKINE — Recepción: cobro antes de atender y documento oficial de la prestación
 
-> Estado: en implementación, rama `akine-recepcion-cobro` (28/11/2026). Reserva **`V57`**, **`V58`** y
-> contrato **0.202.0**. Requerimientos: `AKINE/REQUERIMIENTOS-faltantes-27-11.md` §5 (RQ-REC-01 a 13).
+> Estado: en implementación, rama `akine-recepcion-cobro` (28/11/2026). Reserva **`V60`**, **`V61`** y
+> contrato **0.204.0**. Requerimientos: `AKINE/REQUERIMIENTOS-faltantes-27-11.md` §5 (RQ-REC-01 a 13).
 
 ## 1. Por qué
 
@@ -21,7 +21,7 @@ recién después se atiende**. El sistema hacía tres cosas distintas:
 | Documento de la obra social | Se adjunta **directo a la prestación**; **una sola copia**, compartida con el legajo |
 | Prestación sin documento | **Sólo avisa**: no bloquea atender ni presentar |
 
-## 3. Cobro previo por centro (`V57`)
+## 3. Cobro previo por centro (`V60`)
 
 `organization_recepcion.cobro_previo`, una fila por centro, sin fila = `APAGADO`:
 
@@ -62,7 +62,7 @@ El cobro sigue siendo el anticipo de E-6 (`turnoId` en el registro de cobro) y s
 cierre— la diferencia queda como saldo a favor o como deuda del paciente, que ya se ven en sus pagos
 (RQ-REC-05 queda cubierto sin código nuevo).
 
-## 5. Documento oficial de la prestación (`V58`)
+## 5. Documento oficial de la prestación (`V61`)
 
 - El archivo va a `adjunto_administrativo` (tres categorías nuevas: `ORDEN_MEDICA`, `BONO`,
   `PLANILLA_ASISTENCIA`). **No hay un tercer almacén.**

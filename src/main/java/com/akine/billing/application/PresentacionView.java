@@ -40,7 +40,8 @@ public record PresentacionView(
 		String motivoAnulacion,
 		Instant creadaEn,
 		long version,
-		List<PresentacionItemView> items) {
+		List<PresentacionItemView> items,
+		BigDecimal totalRetenido) {
 
 	public static PresentacionView de(Presentacion presentacion, String financiadorNombre) {
 		return de(presentacion, financiadorNombre, null);
@@ -71,6 +72,7 @@ public record PresentacionView(
 				presentacion.getMotivoAnulacion(),
 				presentacion.getCreadaEn(),
 				presentacion.getVersion(),
-				items);
+				items,
+				presentacion.getTotalRetenido());
 	}
 }

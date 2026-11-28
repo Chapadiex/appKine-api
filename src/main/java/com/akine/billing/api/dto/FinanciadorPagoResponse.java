@@ -48,12 +48,16 @@ public record FinanciadorPagoResponse(
 		Long movimientoCajaId,
 
 		@Schema(example = "2026-09-18T14:02:00Z")
-		Instant registradoEn) {
+		Instant registradoEn,
+
+		@Schema(description = "Lo comparten las partes de un mismo ingreso repartido entre varias "
+				+ "liquidaciones. Ausente en un pago suelto.", nullable = true)
+		java.util.UUID ingresoId) {
 
 	public static FinanciadorPagoResponse de(FinanciadorPagoView vista) {
 		return new FinanciadorPagoResponse(
 				vista.id(), vista.presentacionId(), vista.financiadorId(), vista.importe(),
 				vista.moneda(), vista.medio().name(), vista.fechaPago(), vista.referencia(),
-				vista.movimientoCajaId(), vista.registradoEn());
+				vista.movimientoCajaId(), vista.registradoEn(), vista.ingresoId());
 	}
 }

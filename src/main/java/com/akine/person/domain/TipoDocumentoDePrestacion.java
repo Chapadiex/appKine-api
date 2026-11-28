@@ -5,7 +5,7 @@ package com.akine.person.domain;
  *
  * <p>Cada tipo se guarda en el legajo con una {@link CategoriaAdjunto}: el archivo es uno solo y
  * tambien se ve entre los documentos del paciente. La lista esta repetida en el {@code CHECK} de
- * {@code V58}.
+ * {@code V61}.
  */
 public enum TipoDocumentoDePrestacion {
 

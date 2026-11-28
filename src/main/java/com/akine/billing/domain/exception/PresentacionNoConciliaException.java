@@ -28,7 +28,7 @@ public class PresentacionNoConciliaException extends RuntimeException {
 
 	public PresentacionNoConciliaException(long presentacionId, BigDecimal residual) {
 		super("La presentacion " + presentacionId + " tiene " + residual
-				+ " sin explicar: falta registrar el debito o el pago");
+				+ " sin explicar: falta registrar el pago, el debito o la retencion");
 		this.presentacionId = presentacionId;
 		this.residual = residual;
 	}

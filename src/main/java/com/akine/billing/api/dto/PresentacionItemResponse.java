@@ -94,6 +94,15 @@ public record PresentacionItemResponse(
 				+ "por coma", example = "AUT-2026-0042", nullable = true)
 		String autorizacionNumero,
 
+		@Schema(description = "Lo que la obra social pago por este renglon (0.203.0). Se conoce al cerrar "
+				+ "la liquidacion: lo presentado menos su debito. Cero mientras no se cierre.", example = "8500.00")
+		BigDecimal importePagado,
+
+		@Schema(description = "Lo que todavia se espera cobrar por este renglon: lo presentado menos su "
+				+ "debito, mientras la liquidacion no se cierre. Cero una vez cerrada, debitado o anulado.",
+				example = "0.00")
+		BigDecimal importePendiente,
+
 		@Schema(description = "Si la sesion tiene el documento oficial de la obra social (orden, "
 				+ "autorizacion, bono o planilla). Es un aviso y nunca bloquea la liquidacion. "
 				+ "Nulo cuando no se calculo: solo viene en el detalle del lote",
@@ -108,6 +117,21 @@ public record PresentacionItemResponse(
 				vista.incluidoEn(), vista.version(), vista.pacienteNombre(),
 				vista.pacienteDocumento(), vista.numeroAfiliado(), vista.planNombre(),
 				vista.practicaCodigo(), vista.practicaNombre(), vista.autorizacionNumero(),
-				vista.documentoOficial());
+				pagadoDe(vista), pendienteDe(vista), vista.documentoOficial());
+	}
+
+	/** El pago no se imputa por renglon: se deduce al cerrar (decision del 28/11/2026). */
+	private static BigDecimal pagadoDe(PresentacionItemView vista) {
+		return switch (vista.estado()) {
+			case ACEPTADO, ACEPTADO_PARCIAL -> vista.importePresentado().subtract(vista.importeDebitado());
+			default -> BigDecimal.ZERO.setScale(2);
+		};
+	}
+
+	private static BigDecimal pendienteDe(PresentacionItemView vista) {
+		return switch (vista.estado()) {
+			case INCLUIDO, DEBITADO_PARCIAL -> vista.importePresentado().subtract(vista.importeDebitado());
+			default -> BigDecimal.ZERO.setScale(2);
+		};
 	}
 }
