@@ -58,6 +58,10 @@ La orden y la autorización que exigía el convenio son obligatorias para presen
 vencida o sin número de afiliado es sólo un aviso: no impide confirmar, pero el financiador puede
 debitar esa prestación.
 
+Las prestaciones que no tienen adjunto el documento de la obra social llevan la marca **Sin
+documento**, y arriba de la tabla se indica cuántas son. Es un aviso: podés presentar igual. El
+documento se adjunta desde la recepción o desde la atención.
+
 ### Registrar la factura del lote (opcional)
 
 1. Abrí el lote presentado.

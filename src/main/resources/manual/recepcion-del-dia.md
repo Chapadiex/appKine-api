@@ -5,7 +5,7 @@ grupo: Atención
 rutas: ["/agenda/recepcion"]
 permisos: [turno:read]
 relacionadas: [agenda, atender-sin-turno, atencion, caja-diaria, ficha-de-la-persona, clases]
-palabras: [check-in, llegada, mostrador, sala de espera, quién viene hoy, registrar llegada, validar cobertura, llamar paciente, particular, prepago]
+palabras: [check-in, llegada, mostrador, sala de espera, quién viene hoy, registrar llegada, validar cobertura, llamar paciente, particular, prepago, cobrar antes de atender, coseguro, orden médica, documento de la obra social, bono, foto de la orden]
 ---
 
 ## Para qué sirve
@@ -71,11 +71,39 @@ puede abrir igual.
 > Anular dice que el check-in fue un error y la llegada no vale. Queda en el historial y no se
 > puede anular dos veces.
 
-### Cobrar un prepago
+### Cobrar antes de atender
 
-Si la prestación exige un anticipo, la fila muestra **Prepago pendiente**. Tocá **Registrar
-prepago** para ir al cobro. Se puede cobrar antes de que llegue el paciente. El prepago avisa,
-pero no impide atender.
+Si el centro cobra antes de atender, la fila muestra lo que falta cobrar: **Particular** con el
+precio del centro, o **Coseguro** cuando la llegada se validó con cobertura. El coseguro es el
+precio del centro menos lo que paga la obra social.
+
+1. Tocá **Cobrar** en la fila; antes de validar la llegada está en el menú **⋯**. Se abre el cobro con el importe ya cargado.
+2. Registrá el cobro. La fila pasa a **Cobrado**.
+
+Se puede cobrar antes de que llegue el paciente. Si al cerrar la sesión el importe resulta otro,
+la diferencia queda como saldo a favor o como deuda del paciente.
+
+Qué pasa si no se cobra lo decide el centro en **Organización → Recepción**:
+
+- **Avisar**: la fila lo muestra y deja seguir.
+- **Obligatorio**: al tocar **Pasar a espera** aparece **Falta cobrar antes de pasar a la sala de
+  espera**. Tocá **Cobrar ahora**, o **Pasar sin cobrar** si administrás la sede: pide un motivo
+  y queda en el historial.
+
+### Adjuntar el documento de la obra social
+
+Es el papel que trae el paciente: la orden médica, la autorización, un bono o la planilla de
+asistencia.
+
+1. En el menú **⋯** de la fila, tocá **Documento de la obra social**.
+2. Elegí el tipo y tocá **Elegir archivo** o **Sacar foto**. Se aceptan PDF, PNG y JPEG.
+3. Tocá **Adjuntar**.
+
+Queda pegado a esa prestación y también aparece en los documentos del paciente: es el mismo
+archivo, no una copia. El profesional puede adjuntarlo desde la pantalla de atención.
+
+> [!importante]
+> Que falte el documento avisa, pero no impide atender ni presentar a la obra social.
 
 Cancelar, reprogramar o ver el historial se hace desde **Ver el turno**, en el menú **⋯**.
 
@@ -102,4 +130,9 @@ La columna **Turno** es la reserva; la columna **Recepción** es el paso en el m
   **Limpiar filtros** los saca.
 - **Las horas dicen «UTC»**: no se pudo averiguar la zona horaria de la sede. Avisá a quien
   administra el centro.
+- **«Falta cobrar antes de pasar a la sala de espera»**: el centro tiene el cobro como
+  obligatorio. Cobrá, o pedile a quien administra la sede que autorice el paso sin cobro.
+- **El coseguro no es el que esperaba**: sale del precio del centro y de lo que paga el plan del
+  paciente. Revisá los precios del plan, y si el paciente ya usó las sesiones del mes se cobra
+  como particular.
 - **Un paciente viene sin turno**: tocá **Atender sin turno** arriba a la derecha.
