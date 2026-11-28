@@ -2,6 +2,8 @@ package com.akine.person.application;
 
 import com.akine.organization.spi.PermissionDecision;
 import com.akine.organization.spi.PermissionGuard;
+import com.akine.organization.spi.LimitCode;
+import com.akine.organization.spi.PlanGate;
 import com.akine.person.domain.PerfilPaciente;
 import com.akine.person.domain.Persona;
 import com.akine.person.domain.TipoDocumento;
@@ -31,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
@@ -69,6 +72,9 @@ class PerfilPacienteServiceTest {
 	@Mock
 	private PersonSupportAccessAuditor supportAccessAuditor;
 
+	@Mock
+	private PlanGate planGate;
+
 	private PerfilPacienteService service;
 
 	private final OperatingActor delMostrador =
@@ -79,7 +85,7 @@ class PerfilPacienteServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new PerfilPacienteService(
-				personas, perfiles, permissionGuard, auditTrail, supportAccessAuditor);
+				personas, perfiles, permissionGuard, auditTrail, supportAccessAuditor, planGate);
 		given(permissionGuard.requirePermission(any()))
 				.willReturn(PermissionDecision.concedida("ORGANIZACION", false));
 		given(personas.findByIdAndOrganizationId(PERSONA_ID, ORG_ID))
@@ -102,6 +108,8 @@ class PerfilPacienteServiceTest {
 		assertThat(fila.getValue().previousState()).isEqualTo("SIN_PERFIL");
 		assertThat(fila.getValue().newState()).isEqualTo("PACIENTE");
 		assertThat(fila.getValue().reason()).isEqualTo("inicia rehabilitacion");
+		verify(planGate).evaluateCreationAndLock(eq(ORG_ID),
+				eq(LimitCode.MAX_PACIENTES), any());
 	}
 
 	@Test
@@ -119,6 +127,7 @@ class PerfilPacienteServiceTest {
 		assertThat(vista.perfilPacienteId()).isEqualTo(PERFIL_ID);
 		verify(perfiles, never()).saveAndFlush(any());
 		verifyNoInteractions(auditTrail);
+		verifyNoInteractions(planGate);
 	}
 
 	@Test

@@ -2,9 +2,14 @@ package com.akine.organization.application;
 
 import com.akine.organization.domain.port.ConsultorioRepositoryPort;
 import com.akine.organization.domain.port.MembershipRepositoryPort;
+import com.akine.organization.spi.ConteoDeUsoDelPlan;
 import com.akine.organization.spi.LimitCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Cuenta los recursos activos de un tenant para cada limite del catalogo.
@@ -29,12 +34,20 @@ public class TenantUsageCounter {
 
 	private final ConsultorioRepositoryPort consultorioRepository;
 	private final MembershipRepositoryPort membershipRepository;
+	private final Map<LimitCode, ConteoDeUsoDelPlan> conteosDeOtrosModulos;
 
 	public TenantUsageCounter(
 			ConsultorioRepositoryPort consultorioRepository,
-			MembershipRepositoryPort membershipRepository) {
+			MembershipRepositoryPort membershipRepository,
+			List<ConteoDeUsoDelPlan> conteosDeOtrosModulos) {
 		this.consultorioRepository = consultorioRepository;
 		this.membershipRepository = membershipRepository;
+		this.conteosDeOtrosModulos = new EnumMap<>(LimitCode.class);
+		for (ConteoDeUsoDelPlan conteo : conteosDeOtrosModulos) {
+			if (this.conteosDeOtrosModulos.put(conteo.limite(), conteo) != null) {
+				throw new IllegalStateException("Dos conteos para el limite " + conteo.limite());
+			}
+		}
 	}
 
 	/**
@@ -53,6 +66,19 @@ public class TenantUsageCounter {
 					membershipRepository.countByOrganizationIdAndActiveTrue(organizationId);
 			case MAX_PROFESIONALES ->
 					membershipRepository.contarProfesionalesActivos(organizationId);
+			case MAX_PACIENTES -> deOtroModulo(limit, organizationId);
 		};
+	}
+
+	/**
+	 * El conteo que aporta el modulo propietario de la tabla. Sin implementacion falla: un cero
+	 * silencioso dejaria el limite abierto.
+	 */
+	private long deOtroModulo(LimitCode limit, long organizationId) {
+		ConteoDeUsoDelPlan conteo = conteosDeOtrosModulos.get(limit);
+		if (conteo == null) {
+			throw new IllegalStateException("Ningun modulo cuenta el limite " + limit);
+		}
+		return conteo.contar(organizationId);
 	}
 }

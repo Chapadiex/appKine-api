@@ -373,6 +373,8 @@ choquen:
    incluía con tope en Centro; el usuario lo simplificó).
 4. Los planes se muestran como **Inicial / Consultorio / Centro** (códigos `BASE` / `CRECIMIENTO` / `RED`
    sin cambio; sólo cambia `plan.name`).
+5. **Tope de pacientes activos** (perfil de paciente vigente, `MAX_PACIENTES`): Inicial 20, Consultorio 60, Centro
+   sin tope; se aplica al activar un perfil (409 `plan-limit-exceeded`) y cuenta como exceso al bajar de plan.
 
 ### 16.1 Modelo (V55, que no se publicó todavía, se edita)
 

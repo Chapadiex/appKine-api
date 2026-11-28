@@ -1,7 +1,9 @@
 package com.akine.person.application;
 
+import com.akine.organization.spi.LimitCode;
 import com.akine.organization.spi.PermissionDecision;
 import com.akine.organization.spi.PermissionGuard;
+import com.akine.organization.spi.PlanGate;
 import com.akine.person.domain.PerfilPaciente;
 import com.akine.person.domain.Persona;
 import com.akine.person.domain.exception.PersonaInactivaException;
@@ -14,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -68,19 +71,22 @@ public class PerfilPacienteService {
 	private final PermissionGuard permissionGuard;
 	private final AuditTrail auditTrail;
 	private final PersonSupportAccessAuditor supportAccessAuditor;
+	private final PlanGate planGate;
 
 	public PerfilPacienteService(
 			PersonaRepositoryPort personas,
 			PerfilPacienteRepositoryPort perfiles,
 			PermissionGuard permissionGuard,
 			AuditTrail auditTrail,
-			PersonSupportAccessAuditor supportAccessAuditor) {
+			PersonSupportAccessAuditor supportAccessAuditor,
+			PlanGate planGate) {
 
 		this.personas = personas;
 		this.perfiles = perfiles;
 		this.permissionGuard = permissionGuard;
 		this.auditTrail = auditTrail;
 		this.supportAccessAuditor = supportAccessAuditor;
+		this.planGate = planGate;
 	}
 
 	/**
@@ -95,9 +101,16 @@ public class PerfilPacienteService {
 	 * perfil anterior fue dado de baja— si es una activacion legitima, y el unique lo permite
 	 * porque lleva {@code deleted_key}. Es el caso borde "perfil dado de baja" que la etapa lista.
 	 *
+	 * <p><b>Tope de pacientes del plan (28/11/2026).</b> Un perfil NUEVO ocupa cupo de
+	 * {@code MAX_PACIENTES}: el gate bloquea la suscripcion y recien entonces cuenta los perfiles
+	 * vigentes, asi dos activaciones simultaneas no pasan el tope. Por eso la transaccion va en
+	 * READ COMMITTED (el conteo tiene que ver lo que el bloqueo dejo pasar) y quien la abra antes
+	 * —la derivacion desde una clase, el alta por el asistente— tiene que abrirla igual. El
+	 * re-pedido idempotente de un perfil que ya existe no pasa por el gate: no ocupa un lugar nuevo.
+	 *
 	 * @return el perfil, sea el recien creado o el que ya existia
 	 */
-	@Transactional
+	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public PersonaView activar(OperatingActor actor, long personaId, String motivo) {
 		PermissionDecision decision = AutorizacionDePadron.exigirGestionDelPadron(
 				permissionGuard, actor, "Activar perfil de paciente");
@@ -116,6 +129,9 @@ public class PerfilPacienteService {
 			log.debug("Perfil de paciente ya vigente: personaId={}", personaId);
 			return PersonaView.de(persona, yaExistente.get());
 		}
+
+		planGate.evaluateCreationAndLock(organizationId, LimitCode.MAX_PACIENTES,
+				() -> perfiles.contarVigentes(organizationId));
 
 		Instant ahora = Instant.now();
 		PerfilPaciente perfil = new PerfilPaciente(

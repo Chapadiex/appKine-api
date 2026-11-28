@@ -381,7 +381,8 @@ public class PersonaController {
 			@ApiResponse(responseCode = "404", description = "No existe, o es de otra organizacion",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "409", description = "La persona esta dada de baja",
+			@ApiResponse(responseCode = "409", description = "La persona esta dada de baja, o el plan no admite mas pacientes activos "
+					+ "(plan-limit-exceeded, limitCode MAX_PACIENTES)",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public PersonaResponse activarPerfil(

@@ -129,9 +129,9 @@ podés tocar **Cancelar el pedido**. Si lo aprueba, el cambio se aplica solo; si
 motivo.
 
 > [!importante]
-> Si bajás a un plan con menos sedes o profesionales de los que tenés, el panel te avisa cuántos
-> sobran. Podés enviar el pedido, pero no se aprueba hasta que cierres sedes o des de baja
-> profesionales. Si dejás un servicio, por ejemplo Actividades, sus pantallas quedan en **solo
+> Si bajás a un plan con menos sedes, profesionales o pacientes activos de los que tenés, el panel
+> te avisa cuántos sobran. Podés enviar el pedido, pero no se aprueba hasta que cierres sedes, des
+> de baja profesionales o desactives perfiles de paciente. Si dejás un servicio, por ejemplo Actividades, sus pantallas quedan en **solo
 > lectura**: podés consultar todo, pero no cargar ni cambiar nada.
 
 ### Consultar la auditoría

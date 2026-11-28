@@ -2,21 +2,26 @@ package com.akine.organization.application;
 
 import com.akine.organization.domain.port.ConsultorioRepositoryPort;
 import com.akine.organization.domain.port.MembershipRepositoryPort;
+import com.akine.organization.spi.ConteoDeUsoDelPlan;
 import com.akine.organization.spi.LimitCode;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.util.List;
+
 import static com.akine.organization.application.Fixtures.ORG_ID;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 
 /**
  * Conteo de recursos activos del tenant para cada limite del catalogo.
@@ -35,8 +40,17 @@ class TenantUsageCounterTest {
 	@Mock
 	private MembershipRepositoryPort membershipRepository;
 
-	@InjectMocks
+	@Mock
+	private ConteoDeUsoDelPlan conteoDePacientes;
+
 	private TenantUsageCounter usageCounter;
+
+	@BeforeEach
+	void setUp() {
+		lenient().when(conteoDePacientes.limite()).thenReturn(LimitCode.MAX_PACIENTES);
+		usageCounter = new TenantUsageCounter(
+				consultorioRepository, membershipRepository, List.of(conteoDePacientes));
+	}
 
 	@Test
 	@DisplayName("MAX_CONSULTORIOS cuenta las sedes activas del tenant")
@@ -72,7 +86,22 @@ class TenantUsageCounterTest {
 		given(consultorioRepository.countByOrganizationIdAndActiveTrue(ORG_ID)).willReturn(4L);
 		given(membershipRepository.countByOrganizationIdAndActiveTrue(ORG_ID)).willReturn(4L);
 		given(membershipRepository.contarProfesionalesActivos(ORG_ID)).willReturn(4L);
+		given(conteoDePacientes.contar(ORG_ID)).willReturn(4L);
 
 		assertThat(usageCounter.count(limite, ORG_ID)).isEqualTo(4L);
+	}
+
+	@Test
+	@DisplayName("MAX_PACIENTES lo cuenta el modulo propietario; sin conteo registrado falla")
+	void max_pacientes_lo_cuenta_otro_modulo() {
+		given(conteoDePacientes.contar(ORG_ID)).willReturn(21L);
+
+		assertThat(usageCounter.count(LimitCode.MAX_PACIENTES, ORG_ID)).isEqualTo(21L);
+		assertThatThrownBy(() -> new TenantUsageCounter(consultorioRepository, membershipRepository, List.of())
+				.count(LimitCode.MAX_PACIENTES, ORG_ID))
+				.isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> new TenantUsageCounter(consultorioRepository, membershipRepository,
+				List.of(conteoDePacientes, conteoDePacientes)))
+				.isInstanceOf(IllegalStateException.class);
 	}
 }

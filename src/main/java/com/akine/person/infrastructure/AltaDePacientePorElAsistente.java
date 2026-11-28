@@ -27,6 +27,7 @@ import com.akine.person.domain.exception.PersonaPosibleDuplicadoException;
 import com.akine.person.domain.port.PersonRepositoryPorts.PersonaRepositoryPort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
@@ -66,6 +67,9 @@ class AltaDePacientePorElAsistente implements AccionDelAsistente {
 		this.perfiles = perfiles;
 		this.padron = padron;
 		this.transaccion = new TransactionTemplate(transacciones);
+		// READ COMMITTED: el perfil pasa por el tope de pacientes del plan (PlanGate exige ver lo
+		// que el bloqueo de la suscripcion dejo pasar).
+		this.transaccion.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 	}
 
 	@Override

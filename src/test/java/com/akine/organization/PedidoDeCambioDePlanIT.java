@@ -1,6 +1,7 @@
 package com.akine.organization;
 
 import com.akine.TestcontainersConfiguration;
+import com.akine.testsupport.InsertarConId;
 import com.akine.identity.application.AltaDeCentroPlataformaService;
 import com.akine.organization.application.ContratacionService;
 import com.akine.organization.application.ConsultorioAltaCommand;
@@ -188,6 +189,39 @@ class PedidoDeCambioDePlanIT {
 		assertThatThrownBy(() -> pedidos.aprobar(bajada.id(), bajada.version(), PLATAFORMA))
 				.isInstanceOf(PedidoExcedeLimitesException.class);
 		assertThat(contratacion.ver(org).planCode()).isEqualTo("CRECIMIENTO");
+	}
+
+	@Test
+	@DisplayName("bajar con mas pacientes activos que el tope: exceso de MAX_PACIENTES y no se aprueba")
+	void bajar_de_plan_con_exceso_de_pacientes() {
+		long org = altaEnPrueba();
+		PedidoDeCambioDePlanView subida = pedidos.pedir(org, "CRECIMIENTO", EnumSet.of(Servicio.KINESIOLOGIA),
+				EnumSet.noneOf(Adicional.class), null, ADMIN_DEL_CENTRO);
+		pedidos.aprobar(subida.id(), subida.version(), PLATAFORMA);
+		for (int i = 0; i < 21; i++) {
+			long persona = InsertarConId.insertar(jdbc, """
+					INSERT INTO persona (organization_id, apellido, nombre, apellido_clave, nombre_clave,
+					                     created_at, updated_at)
+					VALUES (?, 'Sintetica', 'Paciente', 'SINTETICA', 'PACIENTE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+					""", org);
+			jdbc.update("""
+					INSERT INTO perfil_paciente (organization_id, persona_id, activado_en, activado_por,
+					                             created_at, updated_at)
+					VALUES (?, ?, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+					""", org, persona, ADMIN_DEL_CENTRO);
+		}
+
+		PedidoDeCambioDePlanView bajada = pedidos.pedir(org, "BASE", EnumSet.of(Servicio.KINESIOLOGIA),
+				EnumSet.noneOf(Adicional.class), null, ADMIN_DEL_CENTRO);
+
+		assertThat(bajada.excesos()).singleElement().satisfies(e -> {
+			assertThat(e.limitCode()).isEqualTo(LimitCode.MAX_PACIENTES);
+			assertThat(e.tope()).isEqualTo(20);
+			assertThat(e.uso()).isEqualTo(21);
+		});
+		assertThatThrownBy(() -> pedidos.aprobar(bajada.id(), bajada.version(), PLATAFORMA))
+				.isInstanceOf(PedidoExcedeLimitesException.class);
+		assertThat(contratacion.ver(org).maxPacientes()).isEqualTo(60);
 	}
 
 	@Test

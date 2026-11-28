@@ -134,3 +134,15 @@ ALTER TABLE subscription_cobro
 UPDATE plan SET name = 'Inicial', updated_at = CURRENT_TIMESTAMP WHERE code = 'BASE';
 UPDATE plan SET name = 'Consultorio', updated_at = CURRENT_TIMESTAMP WHERE code = 'CRECIMIENTO';
 UPDATE plan SET name = 'Centro', updated_at = CURRENT_TIMESTAMP WHERE code = 'RED';
+
+-- Tope de pacientes (28/11/2026, spec §16): personas con un perfil de paciente vigente
+-- (LimitCode.MAX_PACIENTES). Inicial 20, Consultorio 60, Centro sin tope (NULL, como en V44).
+-- Un centro que ya supera el tope sigue operando: solo no puede activar perfiles nuevos.
+INSERT INTO plan_limit (plan_id, limit_code, limit_value, active, created_at, updated_at)
+SELECT p.id, l.codigo, l.valor, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+  FROM plan p
+  JOIN (VALUES
+      ('BASE', 'MAX_PACIENTES', 20),
+      ('CRECIMIENTO', 'MAX_PACIENTES', 60),
+      ('RED', 'MAX_PACIENTES', NULL::integer)
+  ) AS l (plan_code, codigo, valor) ON l.plan_code = p.code;

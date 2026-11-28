@@ -27985,7 +27985,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: La persona esta dada de baja
+          description: "La persona esta dada de baja, o el plan no admite mas pacientes\
+            \ activos (plan-limit-exceeded, limitCode MAX_PACIENTES)"
       summary: Activar el perfil clinico de una persona
       tags:
       - Personas
@@ -35980,6 +35981,12 @@ components:
           - SUSPENDIDA
           - CANCELADA
           example: PRUEBA
+        maxPacientes:
+          type: integer
+          format: int32
+          description: Tope de pacientes activos del plan (personas con perfil de
+            paciente vigente); ausente = sin tope
+          example: 60
         maxProfesionales:
           type: integer
           format: int32
@@ -40924,6 +40931,7 @@ components:
           - MAX_CONSULTORIOS
           - MAX_MIEMBROS_ACTIVOS
           - MAX_PROFESIONALES
+          - MAX_PACIENTES
           example: MAX_CONSULTORIOS
         tope:
           type: integer
@@ -43008,6 +43016,7 @@ components:
           - MAX_CONSULTORIOS
           - MAX_MIEMBROS_ACTIVOS
           - MAX_PROFESIONALES
+          - MAX_PACIENTES
           example: MAX_CONSULTORIOS
         currentUsage:
           type: integer
@@ -46350,6 +46359,7 @@ components:
           - MAX_CONSULTORIOS
           - MAX_MIEMBROS_ACTIVOS
           - MAX_PROFESIONALES
+          - MAX_PACIENTES
           example: MAX_CONSULTORIOS
         unlimited:
           type: boolean
