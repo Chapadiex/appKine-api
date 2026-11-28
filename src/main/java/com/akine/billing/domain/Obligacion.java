@@ -201,6 +201,19 @@ public class Obligacion {
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
 
+	/** Parte de la deuda del financiador dada de baja con motivo (V59). {@code null} si no hubo baja. */
+	@Column(name = "saldo_dado_de_baja", precision = 12, scale = 2)
+	private BigDecimal saldoDadoDeBaja;
+
+	@Column(name = "baja_motivo", length = 280)
+	private String bajaMotivo;
+
+	@Column(name = "baja_en")
+	private Instant bajaEn;
+
+	@Column(name = "baja_por_cuenta_id")
+	private Long bajaPorCuentaId;
+
 	@Version
 	@Column(name = "version", nullable = false)
 	private long version;
@@ -474,6 +487,41 @@ public class Obligacion {
 	}
 
 	/** {@code true} si todavia se le puede imputar un cobro. Lo consume AKINE-07.02. */
+	/**
+	 * Da de baja lo que queda de una deuda del financiador que ya se cobro en parte (V59, RQ-LIQ-06).
+	 *
+	 * <p>Es la salida del resto de un debito parcial que el centro decide no volver a presentar. No es
+	 * una anulacion —la prestacion existio y una parte se cobro—: la deuda queda saldada y se guarda
+	 * cuanto se resigno, por que y quien. Una deuda sin ningun cobro se anula con {@link #anular}.
+	 *
+	 * @return el importe dado de baja
+	 */
+	public BigDecimal darDeBajaElSaldo(String motivo, Instant occurredAt, long cuentaId) {
+		if (responsable != Responsable.FINANCIADOR) {
+			throw new com.akine.billing.domain.exception.SaldoNoSeDaDeBajaException(
+					id, estado.name(), "no es la deuda de un financiador");
+		}
+		if (estado != EstadoObligacion.PARCIAL || saldo.signum() <= 0) {
+			throw new com.akine.billing.domain.exception.SaldoNoSeDaDeBajaException(
+					id, estado.name(), "solo se da de baja el resto de una deuda cobrada en parte");
+		}
+		if (motivo == null || motivo.isBlank()) {
+			throw new IllegalArgumentException("El motivo de la baja es obligatorio");
+		}
+		BigDecimal resignado = saldo;
+		this.saldoDadoDeBaja = resignado;
+		this.bajaMotivo = motivo.strip();
+		this.bajaEn = occurredAt;
+		this.bajaPorCuentaId = cuentaId;
+		this.saldo = BigDecimal.ZERO.setScale(importeOriginal.scale());
+		this.estado = EstadoObligacion.PAGADA;
+		return resignado;
+	}
+
+	public BigDecimal getSaldoDadoDeBaja() {
+		return saldoDadoDeBaja;
+	}
+
 	public boolean admiteCobro() {
 		return estado == EstadoObligacion.PENDIENTE || estado == EstadoObligacion.PARCIAL;
 	}

@@ -30,4 +30,7 @@ public interface FinanciadorPagoRepositoryPort {
 	 * lote se arme en una sede.
 	 */
 	BigDecimal totalPagadoPorFinanciador(long organizationId, long financiadorId);
+
+	/** Los ultimos pagos de ese financiador en toda la organizacion, del mas nuevo al mas viejo (V59). */
+	List<FinanciadorPago> findUltimosDelFinanciador(long organizationId, long financiadorId, int limite);
 }

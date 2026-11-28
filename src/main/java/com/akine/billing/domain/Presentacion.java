@@ -112,6 +112,10 @@ public class Presentacion {
 	@Column(name = "total_cobrado", nullable = false, precision = 12, scale = 2)
 	private BigDecimal totalCobrado;
 
+	/** Retenciones y descuentos de la obra social (V59). Lo mueve un UPDATE nativo, como los otros totales. */
+	@Column(name = "total_retenido", nullable = false, precision = 12, scale = 2)
+	private BigDecimal totalRetenido = BigDecimal.ZERO.setScale(2);
+
 	@Column(name = "saldo", nullable = false, precision = 12, scale = 2)
 	private BigDecimal saldo;
 
@@ -309,6 +313,10 @@ public class Presentacion {
 
 	public BigDecimal getTotalCobrado() {
 		return totalCobrado;
+	}
+
+	public BigDecimal getTotalRetenido() {
+		return totalRetenido;
 	}
 
 	public BigDecimal getSaldo() {

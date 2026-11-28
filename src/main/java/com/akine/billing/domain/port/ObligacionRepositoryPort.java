@@ -107,4 +107,10 @@ public interface ObligacionRepositoryPort {
 	List<Obligacion> findElegiblesParaPresentar(
 			long organizationId, long consultorioId, long financiadorId,
 			Instant desde, Instant hasta, int limite, int desplazamiento);
+
+	/**
+	 * Lo que ese financiador debe y todavia no esta en ninguna liquidacion viva, en toda la
+	 * organizacion (V59): una fila con la suma de saldos y la cantidad de prestaciones.
+	 */
+	List<Object[]> resumirSinPresentarDelFinanciador(long organizationId, long financiadorId);
 }
