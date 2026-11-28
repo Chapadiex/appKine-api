@@ -37,11 +37,23 @@ public record PrepagoDeRecepcionResponse(
 
 		@Schema(description = "Lo que el anticipo todavia no imputo ni reintegro. Al cerrar la "
 				+ "sesion se imputa solo a la deuda del paciente", example = "8500.00")
-		BigDecimal saldoAFavor) {
+		BigDecimal saldoAFavor,
+
+		@Schema(description = "Que se cobra cuando esta PENDIENTE: `PARTICULAR` (precio del centro) "
+				+ "o `COSEGURO` (precio del centro menos lo que paga la obra social, cotizado con "
+				+ "la cobertura validada en la recepcion).",
+				allowableValues = {PrepagoView.PARTICULAR, PrepagoView.COSEGURO},
+				example = "COSEGURO")
+		String concepto,
+
+		@Schema(description = "El centro exige el cobro y todavia falta: pasar a la sala de espera "
+				+ "responde 409 `cobro-previo-pendiente`.", example = "false",
+				requiredMode = Schema.RequiredMode.REQUIRED)
+		boolean obligatorio) {
 
 	public static PrepagoDeRecepcionResponse de(PrepagoView vista) {
 		return vista == null ? null : new PrepagoDeRecepcionResponse(
 				vista.estado(), vista.importeSugerido(), vista.moneda(), vista.cobroId(),
-				vista.importe(), vista.saldoAFavor());
+				vista.importe(), vista.saldoAFavor(), vista.concepto(), vista.obligatorio());
 	}
 }

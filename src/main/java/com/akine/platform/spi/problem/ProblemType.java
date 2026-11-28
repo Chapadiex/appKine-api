@@ -338,6 +338,12 @@ public enum ProblemType {
 	 * la pantalla refresca la recepcion, no el turno.
 	 */
 	RECEPCION_TRANSICION_NO_PERMITIDA("recepcion-transicion-no-permitida"),
+	/**
+	 * El centro exige cobrar antes de atender y el turno no tiene anticipo (409, RQ-REC-04). Lleva
+	 * {@code importeSugerido} y {@code moneda} cuando se pudieron calcular. Se resuelve cobrando, o
+	 * repitiendo el pedido con {@code motivoSinCobro} quien administra la sede.
+	 */
+	COBRO_PREVIO_PENDIENTE("cobro-previo-pendiente"),
 
 	// --- Atencion (M14) --------------------------------------------------------------------
 	/**
