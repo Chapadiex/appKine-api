@@ -18,7 +18,7 @@ import java.time.Instant;
 
 /** Precios de la suscripcion para la landing (27/11/2026), sin sesion. */
 @RestController
-@Tag(name = "Contratacion", description = "Plan, servicios, adicionales y prueba gratis de un centro")
+@Tag(name = "Pagos", description = "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del centro y de la plataforma")
 public class PrecioPublicoController {
 
 	private final PrecioService precios;

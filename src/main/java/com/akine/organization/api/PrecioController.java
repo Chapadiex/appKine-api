@@ -35,7 +35,7 @@ import java.util.List;
  * 403 y no 404 a quien no es de plataforma.
  */
 @RestController
-@Tag(name = "Contratacion", description = "Plan, servicios, adicionales y prueba gratis de un centro")
+@Tag(name = "Pagos", description = "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del centro y de la plataforma")
 public class PrecioController {
 
 	private final PrecioService precios;

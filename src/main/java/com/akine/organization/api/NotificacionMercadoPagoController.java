@@ -43,7 +43,7 @@ import java.util.Optional;
  * </ul>
  */
 @RestController
-@Tag(name = "Contratacion", description = "Plan, servicios, adicionales y prueba gratis de un centro")
+@Tag(name = "Pagos", description = "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del centro y de la plataforma")
 public class NotificacionMercadoPagoController {
 
 	static final String RUTA = "/api/v1/public/mercadopago/notificaciones";

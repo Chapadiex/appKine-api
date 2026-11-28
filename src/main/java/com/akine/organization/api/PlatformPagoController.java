@@ -37,7 +37,7 @@ import java.util.UUID;
  */
 @RestController
 @RequestMapping(path = "/api/v1/platform/pagos", produces = MediaType.APPLICATION_JSON_VALUE)
-@Tag(name = "Pagos de la plataforma", description = "Pagos con Mercado Pago que la plataforma tiene que mirar")
+@Tag(name = "Pagos", description = "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del centro y de la plataforma")
 public class PlatformPagoController {
 
 	private final PagoService service;

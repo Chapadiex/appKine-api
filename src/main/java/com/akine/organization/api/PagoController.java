@@ -37,7 +37,7 @@ import java.util.UUID;
  * que deja pasar con el centro sin acceso por falta de pago. Todas exigen {@code tenant:update}.
  */
 @RestController
-@Tag(name = "Contratacion", description = "Plan, servicios, adicionales y prueba gratis de un centro")
+@Tag(name = "Pagos", description = "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del centro y de la plataforma")
 public class PagoController {
 
 	private static final String BASE = "/api/v1/organizations/{orgId}/subscription/pagos";
