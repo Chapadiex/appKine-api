@@ -86,7 +86,7 @@ class PresentacionCsvTest {
 				debitado ? Instant.parse("2026-10-02T12:00:00Z") : null,
 				personaId, 77L, fecha, "Sesion \"kinesiologia\", rodilla",
 				Instant.parse("2026-10-01T12:00:00Z"), 1L,
-				null, null, null, null, null, null, null);
+				null, null, null, null, null, null, null, null);
 	}
 
 	private static PresentacionView lote(Integer numero, List<PresentacionItemView> items) {

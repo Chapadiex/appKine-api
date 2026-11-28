@@ -92,7 +92,13 @@ public record PresentacionItemResponse(
 
 		@Schema(description = "Numero de la autorizacion que consumio la sesion; varias separadas "
 				+ "por coma", example = "AUT-2026-0042", nullable = true)
-		String autorizacionNumero) {
+		String autorizacionNumero,
+
+		@Schema(description = "Si la sesion tiene el documento oficial de la obra social (orden, "
+				+ "autorizacion, bono o planilla). Es un aviso y nunca bloquea la liquidacion. "
+				+ "Nulo cuando no se calculo: solo viene en el detalle del lote",
+				example = "true", nullable = true)
+		Boolean documentoOficial) {
 
 	public static PresentacionItemResponse de(PresentacionItemView vista) {
 		return new PresentacionItemResponse(
@@ -101,6 +107,7 @@ public record PresentacionItemResponse(
 				vista.personaId(), vista.sesionId(), vista.fechaPrestacion(), vista.concepto(),
 				vista.incluidoEn(), vista.version(), vista.pacienteNombre(),
 				vista.pacienteDocumento(), vista.numeroAfiliado(), vista.planNombre(),
-				vista.practicaCodigo(), vista.practicaNombre(), vista.autorizacionNumero());
+				vista.practicaCodigo(), vista.practicaNombre(), vista.autorizacionNumero(),
+				vista.documentoOficial());
 	}
 }

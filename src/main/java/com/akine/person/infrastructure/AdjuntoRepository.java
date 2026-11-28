@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,6 +38,18 @@ public interface AdjuntoRepository
 			@Param("organizationId") Long organizationId,
 			@Param("personaId") Long personaId,
 			@Param("adjuntoId") Long adjuntoId);
+
+	@Override
+	@Query("""
+			SELECT a FROM AdjuntoAdministrativo a
+			 WHERE a.organizationId = :organizationId
+			   AND a.personaId = :personaId
+			   AND a.id IN :adjuntoIds
+			""")
+	List<AdjuntoAdministrativo> buscarVariosDeLaPersona(
+			@Param("organizationId") Long organizationId,
+			@Param("personaId") Long personaId,
+			@Param("adjuntoIds") Collection<Long> adjuntoIds);
 
 	@Override
 	@Query("""
