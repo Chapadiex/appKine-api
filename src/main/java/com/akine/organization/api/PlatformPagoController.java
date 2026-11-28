@@ -86,7 +86,8 @@ public class PlatformPagoController {
 			description = """
 					Registra el cobro con los meses y el total del intento y lo pasa a APROBADO. Si la \
 					suscripcion esta SUSPENDIDA o CANCELADA, 409 subscription-suspended: se reactiva primero. \
-					Si el intento ya no esta a revisar, 409 conflict. Reservado a la administracion de plataforma.""")
+					Si el intento ya no esta a revisar, o Mercado Pago ya informo el pago devuelto o con contracargo, \
+					409 conflict. Reservado a la administracion de plataforma.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Cobro registrado",
 					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -97,7 +98,7 @@ public class PlatformPagoController {
 			@ApiResponse(responseCode = "404", description = "No existe el intento",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "409", description = "Suscripcion que no admite cobro, o intento ya resuelto",
+			@ApiResponse(responseCode = "409", description = "Suscripcion que no admite cobro, intento ya resuelto o pago devuelto en Mercado Pago",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<IntentoDePagoDePlataformaResponse> registrarCobro(

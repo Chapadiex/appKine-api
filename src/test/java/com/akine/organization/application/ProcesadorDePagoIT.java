@@ -5,6 +5,7 @@ import com.akine.organization.application.PagoItSoporte.PasarelaFalsa;
 import com.akine.organization.application.PagoItSoporte.Respuesta;
 import com.akine.organization.application.PagoItSoporte.Sesion;
 import com.akine.organization.domain.EstadoDeIntento;
+import com.akine.organization.domain.exception.PagoDevueltoEnMercadoPagoException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,10 +21,10 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
-
 import static com.akine.organization.application.PagoItSoporte.pago;
 import static com.akine.organization.application.PagoItSoporte.pagoIdNuevo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Procesar el pago de Mercado Pago (27/11/2026, spec §5, §6.2 a §6.5): por la notificacion
@@ -45,6 +46,7 @@ class ProcesadorDePagoIT {
 	@Autowired JdbcTemplate jdbc;
 	@Autowired PasarelaFalsa pasarela;
 	@Autowired ProcesadorDePago procesador;
+	@Autowired PagoService pagos;
 
 	private PagoItSoporte soporte;
 
@@ -196,6 +198,40 @@ class ProcesadorDePagoIT {
 		assertThat(visto.texto("estado")).isEqualTo("APROBADO");
 		assertThat(visto.json().get("cobroId").isNull()).isFalse();
 		assertThat(cobrosDe(intento)).isEqualTo(1);
+	}
+
+	/** Tarjeta rechazada y otro medio aprobado en la misma preferencia: el retorno lo acredita. */
+	@Test
+	void retornoTrasRechazoYAprobacionAcredita() {
+		Sesion s = centro("mp-rechazo-retorno");
+		UUID intento = soporte.intentoCreado(s, 1);
+		assertThat(procesador.procesar(pago(pagoIdNuevo(), "rejected", total(intento), intento)))
+				.isEqualTo(EstadoDeIntento.RECHAZADO);
+		pasarela.porReferencia.put(intento, pago(pagoIdNuevo(), "approved", total(intento), intento));
+
+		Respuesta visto = soporte.get(PagoItSoporte.rutaSuscripcion(s) + "/pagos/" + intento, s.token());
+
+		assertThat(visto.status()).as(visto.body()).isEqualTo(200);
+		assertThat(visto.texto("estado")).isEqualTo("APROBADO");
+		assertThat(cobrosDe(intento)).isEqualTo(1);
+	}
+
+	/** Devolucion de un pago a revisar: sin cobro que revertir, queda a la vista y bloquea registrarlo. */
+	@Test
+	void devolucionDeUnPagoARevisarBloqueaElCobro() {
+		Sesion s = centro("mp-revisar-devuelto");
+		UUID intento = soporte.intentoCreado(s, 1);
+		String pagoId = pagoIdNuevo();
+		procesador.procesar(pago(pagoId, "approved", total(intento).add(BigDecimal.ONE), intento));
+
+		EstadoDeIntento estado = procesador.procesar(pago(pagoId, "refunded", total(intento), intento));
+
+		assertThat(estado).isEqualTo(EstadoDeIntento.A_REVISAR);
+		assertThat(intento(intento).get("estado_mp")).isEqualTo("refunded");
+		assertThatThrownBy(() -> pagos.registrarCobroDeIntento(intento, 1L))
+				.isInstanceOf(PagoDevueltoEnMercadoPagoException.class)
+				.hasMessageContaining("refunded");
+		assertThat(cobrosDe(intento)).isZero();
 	}
 
 	// ------------------------------------------------------------------ apoyo

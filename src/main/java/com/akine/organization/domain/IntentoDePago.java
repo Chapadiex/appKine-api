@@ -221,6 +221,15 @@ public class IntentoDePago extends TimestampedEntity {
 		this.resueltoEn = ahora;
 	}
 
+	/**
+	 * Devolucion o contracargo de un pago A_REVISAR, que no tiene cobro: no cambia el estado, sólo
+	 * deja a la vista lo que informo Mercado Pago (y con eso se bloquea registrar el cobro).
+	 */
+	public void devolucionInformada(String estadoMp, String detalle) {
+		this.estadoMp = recortar(estadoMp, ESTADO_MP_MAXIMO);
+		this.detalleEstadoMp = recortar(detalle);
+	}
+
 	private void informado(String pagoId, String estadoMp, String detalle) {
 		this.pagoMpId = pagoId;
 		this.estadoMp = recortar(estadoMp, ESTADO_MP_MAXIMO);

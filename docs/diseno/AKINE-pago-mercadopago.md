@@ -156,8 +156,9 @@ Si la creación de la preferencia falla, el intento queda `RECHAZADO` con `detal
 `POST /api/v1/public/mercadopago/notificaciones`, sin autenticación, fuera del contexto de tenant.
 
 1. **Firma:** valida `x-signature` (`ts=…,v1=…`) con HMAC-SHA256 del manifiesto
-   `id:<data.id>;request-id:<x-request-id>;ts:<ts>;` y el secreto del webhook. Firma presente e inválida, o
-   `ts` con más de 5 minutos → `401` y nada más. Comparación en tiempo constante. **Sin cabecera de firma**
+   `id:<data.id>;request-id:<x-request-id>;ts:<ts>;` y el secreto del webhook. HMAC que no coincide → `401` y nada
+   más; HMAC correcto con `ts` de más de 5 minutos se trata como sin firma (los reintentos de §15.2 conservan el
+   `ts` original). Comparación en tiempo constante. **Sin cabecera de firma**
    se procesa igual, con log de advertencia: la seguridad real es el paso 3 (nunca se usa el cuerpo, se
    vuelve a consultar el pago con el access token), así que una notificación falsa sólo provoca una consulta.
    **A verificar con credenciales de prueba al empezar:** que las notificaciones de la `notification_url`

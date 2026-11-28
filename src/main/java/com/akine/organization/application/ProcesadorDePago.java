@@ -107,9 +107,7 @@ public class ProcesadorDePago {
 				return;
 			}
 			default -> {
-				if (intento.getEstado() == EstadoDeIntento.RECHAZADO && intentos.existeAuditoriaDePago(
-						intento.getOrganizationId(), intento.getId(),
-						AuditEvents.PAGO_RESUELTO_SIN_COBRO, pago.pagoId())) {
+				if (resueltoSinCobroPorLaPlataforma(intento, pago.pagoId())) {
 					log.info("Aprobacion repetida de un pago que la plataforma cerro sin cobro: intento={} pago={}",
 							intento.getReferencia(), pago.pagoId());
 					return; // la plataforma ya lo resolvio sin cobro: una repeticion no lo reabre
@@ -185,6 +183,13 @@ public class ProcesadorDePago {
 
 	private void pendiente(IntentoDePago intento, PagoInformado pago) {
 		EstadoDeIntento estado = intento.getEstado();
+		if (resueltoSinCobroPorLaPlataforma(intento, intento.getPagoMpId())) {
+			// No se pisa el pago que la plataforma cerro ni su nota: un pago nuevo que se apruebe
+			// despues entra por aprobado(), que lo procesa porque es otro pagoMpId.
+			log.info("Pago pendiente para un intento que la plataforma cerro sin cobro: intento={} cerrado={} nuevo={}",
+					intento.getReferencia(), intento.getPagoMpId(), pago.pagoId());
+			return;
+		}
 		if (estado == EstadoDeIntento.CREADO || estado == EstadoDeIntento.PENDIENTE
 				|| estado == EstadoDeIntento.RECHAZADO) {
 			intento.pendiente(pago.pagoId(), pago.status(), pago.statusDetail());
@@ -203,6 +208,15 @@ public class ProcesadorDePago {
 	}
 
 	private void devuelto(IntentoDePago intento, PagoInformado pago, Instant ahora) {
+		if (intento.getEstado() == EstadoDeIntento.A_REVISAR && Objects.equals(intento.getPagoMpId(), pago.pagoId())) {
+			// Sin cobro no hay nada que revertir, pero la bandeja tiene que verlo: registrar el cobro
+			// de ese intento queda bloqueado (PagoService.registrarCobroDeIntento).
+			intento.devolucionInformada(pago.status(), pago.statusDetail());
+			intentos.saveAndFlush(intento);
+			log.warn("Pago a revisar devuelto en Mercado Pago, sin efecto sobre cobros: intento={} pago={} status={}",
+					intento.getReferencia(), pago.pagoId(), pago.status());
+			return;
+		}
 		if (intento.getEstado() != EstadoDeIntento.APROBADO
 				|| !Objects.equals(intento.getPagoMpId(), pago.pagoId())) {
 			log.info("Devolucion sin efecto: intento={} estado={} pago={}", intento.getReferencia(),
@@ -214,6 +228,23 @@ public class ProcesadorDePago {
 		auditar(intento, AuditEvents.PAGO_DEVUELTO, pago, Map.of(), ahora);
 		avisar(intento, "Mercado Pago informo el pago " + pago.pagoId() + " como " + pago.status());
 		log.warn("Pago devuelto: intento={} pago={} status={}", intento.getReferencia(), pago.pagoId(), pago.status());
+	}
+
+	/** {@code refunded} o {@code charged_back}: Mercado Pago devolvio la plata. */
+	static boolean esDevolucion(String estadoMp) {
+		return estadoMp != null && switch (estadoMp.toLowerCase(Locale.ROOT)) {
+			case "refunded", "charged_back" -> true;
+			default -> false;
+		};
+	}
+
+	/**
+	 * La plataforma cerro el intento sin cobro con ese pago. Se mira la fila de auditoria, no el
+	 * estado: es la marca que queda aunque el intento cambie despues.
+	 */
+	private boolean resueltoSinCobroPorLaPlataforma(IntentoDePago intento, String pagoMpId) {
+		return pagoMpId != null && intentos.existeAuditoriaDePago(intento.getOrganizationId(), intento.getId(),
+				AuditEvents.PAGO_RESUELTO_SIN_COBRO, pagoMpId);
 	}
 
 	/** Le avisa a la plataforma, en la misma transaccion: si el cambio no se guarda, el aviso tampoco. */

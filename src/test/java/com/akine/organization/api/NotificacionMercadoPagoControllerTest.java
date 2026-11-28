@@ -3,6 +3,9 @@ package com.akine.organization.api;
 import com.akine.organization.application.PasarelaDePago;
 import com.akine.organization.application.ProcesadorDePago;
 import com.akine.organization.application.VerificadorDeNotificacion;
+import com.akine.organization.application.VerificadorDeNotificacion.Resultado;
+import com.akine.organization.application.PasarelaDePago.PagoInformado;
+import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -13,6 +16,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -54,13 +61,39 @@ class NotificacionMercadoPagoControllerTest {
 	@Test
 	@DisplayName("Firma presente e invalida: 401 y no se consulta el pago")
 	void firmaInvalida_401() throws Exception {
-		given(firma.valida(anyString(), any(), any(), any())).willReturn(false);
+		given(firma.verificar(anyString(), any(), any(), any())).willReturn(Resultado.INVALIDA);
 
 		mockMvc.perform(post(RUTA).param("type", "payment").param("data.id", "123")
 						.header("x-signature", "ts=1,v1=abc").header("x-request-id", "r-1"))
 				.andExpect(status().isUnauthorized());
 
 		verify(pasarela, never()).consultarPago(anyString());
+		verifyNoInteractions(procesador);
+	}
+
+	@Test
+	@DisplayName("Firma con HMAC correcto y ts viejo (reintento de Mercado Pago): se procesa igual")
+	void firmaVencida_seProcesa() throws Exception {
+		given(firma.verificar(anyString(), any(), any(), any())).willReturn(Resultado.VENCIDA);
+		PagoInformado pago = new PagoInformado("123", "approved", "accredited", new BigDecimal("1000.00"), "ARS",
+				UUID.randomUUID());
+		given(pasarela.consultarPago("123")).willReturn(Optional.of(pago));
+
+		mockMvc.perform(post(RUTA).param("type", "payment").param("data.id", "123")
+						.header("x-signature", "ts=1,v1=abc").header("x-request-id", "r-1"))
+				.andExpect(status().isOk());
+
+		verify(procesador).procesar(pago);
+	}
+
+	@Test
+	@DisplayName("Mercado Pago no responde al consultar el pago: 500 para que reintente")
+	void mercadoPagoCaido_500() throws Exception {
+		given(pasarela.consultarPago("123")).willThrow(new PagoNoDisponibleException("Mercado Pago respondio 503"));
+
+		mockMvc.perform(post(RUTA).param("type", "payment").param("data.id", "123"))
+				.andExpect(status().isInternalServerError());
+
 		verifyNoInteractions(procesador);
 	}
 

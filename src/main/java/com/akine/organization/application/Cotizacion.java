@@ -9,7 +9,7 @@ import java.util.List;
  * @param mensual             suma de lo contratado, por mes
  * @param subtotal            {@code mensual x meses}
  * @param porcentajeDescuento el del mayor escalon {@code <= meses}; cero si no hay
- * @param descuento           {@code subtotal x porcentaje / 100}, sin redondear
+ * @param descuento           {@code subtotal - total}, a centavos: el desglose suma justo
  * @param total               {@code subtotal - descuento}, a centavos HALF_UP: lo que se cobra
  */
 public record Cotizacion(

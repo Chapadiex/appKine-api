@@ -98,6 +98,9 @@ class CotizadorDeSuscripcionTest {
 
 		// 99999.99 x 0.95 = 94999.9905
 		assertThat(c.total().toPlainString()).isEqualTo("94999.99");
+		// El descuento es lo que falta para el total redondeado: el desglose suma al centavo.
+		assertThat(c.descuento().toPlainString()).isEqualTo("5000.00");
+		assertThat(c.subtotal().subtract(c.descuento())).isEqualByComparingTo(c.total());
 	}
 
 	@Test

@@ -34,7 +34,11 @@ import java.util.TreeMap;
 @Service
 public class PrecioService {
 
-	private static final BigDecimal MONTO_MAXIMO = new BigDecimal("9999999999.99");
+	/**
+	 * Tope de un precio mensual: tres lineas (plan, segundo servicio, IA) por 12 meses tienen que
+	 * entrar en el {@code NUMERIC(12,2)} del total del intento y del cobro.
+	 */
+	static final BigDecimal MONTO_MAXIMO = new BigDecimal("277777777.77");
 	private static final BigDecimal PORCENTAJE_MAXIMO = BigDecimal.valueOf(50);
 
 	private final PrecioRepositoryPort precios;
@@ -138,7 +142,8 @@ public class PrecioService {
 			if (monto == null || monto.signum() <= 0 || monto.compareTo(MONTO_MAXIMO) > 0
 					|| monto.stripTrailingZeros().scale() > 2) {
 				throw new IllegalArgumentException("El precio de " + p.concepto()
-						+ (codigo == null ? "" : " " + codigo) + " tiene que ser mayor a cero, con hasta dos decimales");
+						+ (codigo == null ? "" : " " + codigo) + " tiene que ser mayor a cero y hasta "
+						+ MONTO_MAXIMO.toPlainString() + ", con hasta dos decimales");
 			}
 			if (!vistos.add(p.concepto() + "|" + codigo)) {
 				throw new IllegalArgumentException("El precio de " + p.concepto()

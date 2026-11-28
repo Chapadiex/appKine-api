@@ -7,6 +7,7 @@ import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.domain.SubscriptionStatus;
 import com.akine.organization.domain.exception.CobroNoAdmitidoException;
 import com.akine.organization.domain.exception.IntentoNoARevisarException;
+import com.akine.organization.domain.exception.PagoDevueltoEnMercadoPagoException;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -86,6 +87,18 @@ class PlatformPagoControllerTest {
 		mockMvc.perform(post(RUTA + "/" + REFERENCIA + "/registrar-cobro").with(ApiActors.platformAdmin(1L)))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.type").value(org.hamcrest.Matchers.endsWith("conflict")));
+	}
+
+	@Test
+	@DisplayName("Registrar el cobro de un pago devuelto en Mercado Pago es 409 con el detalle")
+	void registrar_cobro_de_pago_devuelto_es_409() throws Exception {
+		given(service.registrarCobroDeIntento(REFERENCIA, 1L))
+				.willThrow(new PagoDevueltoEnMercadoPagoException("123", "refunded"));
+
+		mockMvc.perform(post(RUTA + "/" + REFERENCIA + "/registrar-cobro").with(ApiActors.platformAdmin(1L)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.title").value("Pago devuelto en Mercado Pago"))
+				.andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("refunded")));
 	}
 
 	@Test

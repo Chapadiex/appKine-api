@@ -4,6 +4,7 @@ import com.akine.organization.application.PasarelaDePago;
 import com.akine.organization.application.PasarelaDePago.PagoInformado;
 import com.akine.organization.application.ProcesadorDePago;
 import com.akine.organization.application.VerificadorDeNotificacion;
+import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -35,7 +36,8 @@ import java.util.Optional;
  *
  * <ul>
  *   <li>pago en linea apagado → 404;</li>
- *   <li>firma presente e invalida, o vieja → 401 y nada mas; sin firma → log y sigue;</li>
+ *   <li>firma presente con HMAC invalido → 401 y nada mas; sin firma, o con un {@code ts} viejo
+ *       (los reintentos de Mercado Pago conservan el original) → log y sigue;</li>
  *   <li>otro tipo que {@code payment}, pago inexistente o intento desconocido → 200;</li>
  *   <li>cualquier error inesperado → 500, para que Mercado Pago reintente.</li>
  * </ul>
@@ -70,7 +72,7 @@ public class NotificacionMercadoPagoController {
 					en linea apagado responde 404.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Recibida (procesada o ignorada)"),
-			@ApiResponse(responseCode = "401", description = "Firma presente e invalida, o vencida"),
+			@ApiResponse(responseCode = "401", description = "Firma presente con HMAC invalido"),
 			@ApiResponse(responseCode = "404", description = "Pago en linea apagado"),
 			@ApiResponse(responseCode = "500", description = "Error inesperado; Mercado Pago reintenta")})
 	public ResponseEntity<Void> recibir(
@@ -92,9 +94,19 @@ public class NotificacionMercadoPagoController {
 			log.warn("Notificacion de Mercado Pago sin firma: tipo={} pago={}", tipo, pagoId);
 		} else if (!firma.configurado()) {
 			log.warn("Notificacion de Mercado Pago firmada sin secreto configurado para verificarla: pago={}", pagoId);
-		} else if (!firma.valida(xSignature, xRequestId, pagoId, Instant.now())) {
-			log.warn("Notificacion de Mercado Pago con firma invalida: tipo={} pago={}", tipo, pagoId);
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+		} else {
+			switch (firma.verificar(xSignature, xRequestId, pagoId, Instant.now())) {
+				case INVALIDA -> {
+					log.warn("Notificacion de Mercado Pago con firma invalida: tipo={} pago={}", tipo, pagoId);
+					return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+				}
+				// Un reintento de Mercado Pago conserva el ts original (spec §15.2): se trata como sin
+				// firma y sigue, porque lo que protege es volver a consultar el pago.
+				case VENCIDA -> log.warn("Notificacion de Mercado Pago con firma vencida (reintento): tipo={} pago={}",
+						tipo, pagoId);
+				case VALIDA -> {
+				}
+			}
 		}
 
 		// Los ids de pago de Mercado Pago son numericos: cualquier otra cosa no se consulta.
@@ -109,6 +121,11 @@ public class NotificacionMercadoPagoController {
 			}
 			procesador.procesar(pago.get());
 			return ResponseEntity.ok().build();
+		} catch (PagoNoDisponibleException error) {
+			// Solo el mensaje: la causa de Spring trae el cuerpo de la respuesta de Mercado Pago.
+			log.error("Mercado Pago no respondio al procesar la notificacion: pago={} motivo={}", pagoId,
+					error.getMessage());
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 		} catch (RuntimeException error) {
 			log.error("No se pudo procesar la notificacion de Mercado Pago: pago={}", pagoId, error);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();

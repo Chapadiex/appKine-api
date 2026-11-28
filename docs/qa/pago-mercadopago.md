@@ -65,11 +65,11 @@ SELECT * FROM subscription WHERE organization_id = :org;
 2. En el log del backend (o en el inspector del túnel) confirmar que la notificación `POST .../notificaciones`
    trae los headers **`x-signature`** (`ts=...,v1=...`) y **`x-request-id`**, y que el backend responde `200`.
 3. Reenviar la misma notificación sin cambios: el cobro **no** se duplica (idempotencia por pago).
-4. Reenviar una con `x-signature` alterado: se rechaza y no cambia nada.
+4. Reenviar una con `x-signature` alterado (HMAC que no coincide): `401` y no cambia nada.
 5. Reintentos de Mercado Pago: si el backend responde con error (5xx), Mercado Pago reintenta con intervalos
-   crecientes. La firma incluye `ts` y se acepta sólo dentro de una **ventana de 5 minutos**: una notificación
-   reenviada a mano pasada esa ventana se rechaza por `ts` vencido aunque la firma sea válida. Para repetir
-   una vieja, reenviarla desde el panel de Mercado Pago (que firma de nuevo).
+   crecientes y conserva el `ts` original. Una firma con HMAC correcto y `ts` de más de 5 minutos **no** se
+   rechaza: se trata como sin firma (advertencia «firma vencida» en el log) y se procesa igual, porque lo que
+   protege es volver a consultar el pago.
 
 ## 3. Casos
 
@@ -121,7 +121,8 @@ el centro recupera el acceso (refrescar el contexto).
   `precio-no-definido`.
 - Flag apagada: las rutas de pago y la notificación responden 404.
 - Segundo pago aprobado (otro `pago_mp_id`) sobre un intento ya aprobado: el intento no cambia, se audita
-  `PAGO_A_REVISAR` y la plataforma recibe un email (uno por `pago_mp_id`).
+  `PAGO_A_REVISAR` y la plataforma recibe un email (uno por `pago_mp_id`). La plataforma lo resuelve por fuera:
+  registra un cobro manual por esos meses o devuelve el segundo pago desde el panel de Mercado Pago.
 - Aislamiento: con el token de un `ORG_ADMIN` de otro centro, `GET /organizations/{orgA}/subscription/pagos` y
   `.../pagos/{intentoId}` de A responden 404.
 

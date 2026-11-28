@@ -133,6 +133,13 @@ class BandejaDePagosIT {
 		EstadoDeIntento despues = procesador.procesar(
 				pago((String) fila.get("pago_mp_id"), "approved", total(intento).add(BigDecimal.ONE), intento));
 		assertThat(despues).isEqualTo(EstadoDeIntento.RECHAZADO);
+		// Un pago nuevo pendiente no pisa el pago cerrado ni la nota de la plataforma.
+		assertThat(procesador.procesar(pago(pagoIdNuevo(), "pending", total(intento), intento)))
+				.isEqualTo(EstadoDeIntento.RECHAZADO);
+		Map<String, Object> trasPendiente = jdbc.queryForMap(
+				"SELECT pago_mp_id, motivo_revision FROM intento_de_pago WHERE referencia = ?", intento);
+		assertThat(trasPendiente.get("pago_mp_id")).isEqualTo(fila.get("pago_mp_id"));
+		assertThat(trasPendiente.get("motivo_revision")).isEqualTo("Devuelto por fuera");
 		// Un pago distinto si se procesa: no se descarta plata nueva.
 		assertThat(procesador.procesar(pago(pagoIdNuevo(), "approved", total(intento).add(BigDecimal.ONE), intento)))
 				.isEqualTo(EstadoDeIntento.A_REVISAR);

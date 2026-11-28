@@ -1,5 +1,6 @@
 package com.akine.organization.infrastructure.mercadopago;
 
+import com.akine.organization.application.VerificadorDeNotificacion.Resultado;
 import org.junit.jupiter.api.Test;
 
 import javax.crypto.Mac;
@@ -22,7 +23,7 @@ class FirmaDeNotificacionTest {
 	@Test
 	void firmaCorrecta() throws Exception {
 		long ts = AHORA.getEpochSecond();
-		assertThat(firma.valida("ts=" + ts + ",v1=" + hmac(ts), REQUEST, PAGO, AHORA)).isTrue();
+		assertThat(firma.verificar("ts=" + ts + ",v1=" + hmac(ts), REQUEST, PAGO, AHORA)).isEqualTo(Resultado.VALIDA);
 	}
 
 	@Test
@@ -30,13 +31,20 @@ class FirmaDeNotificacionTest {
 		long ts = AHORA.getEpochSecond();
 		String v1 = hmac(ts);
 		String cambiada = (v1.charAt(0) == 'a' ? 'b' : 'a') + v1.substring(1);
-		assertThat(firma.valida("ts=" + ts + ",v1=" + cambiada, REQUEST, PAGO, AHORA)).isFalse();
+		assertThat(firma.verificar("ts=" + ts + ",v1=" + cambiada, REQUEST, PAGO, AHORA)).isEqualTo(Resultado.INVALIDA);
 	}
 
 	@Test
-	void tsDeHaceSeisMinutosNoValida() throws Exception {
+	/** Un reintento de Mercado Pago conserva el ts original: no es 401, se trata como sin firma (spec §15.2). */
+	void tsDeHaceSeisMinutosConHmacCorrectoEstaVencida() throws Exception {
 		long ts = AHORA.minusSeconds(6 * 60).getEpochSecond();
-		assertThat(firma.valida("ts=" + ts + ",v1=" + hmac(ts), REQUEST, PAGO, AHORA)).isFalse();
+		assertThat(firma.verificar("ts=" + ts + ",v1=" + hmac(ts), REQUEST, PAGO, AHORA)).isEqualTo(Resultado.VENCIDA);
+	}
+
+	@Test
+	void tsViejoConHmacIncorrectoEsInvalida() {
+		long ts = AHORA.minusSeconds(6 * 60).getEpochSecond();
+		assertThat(firma.verificar("ts=" + ts + ",v1=00ff", REQUEST, PAGO, AHORA)).isEqualTo(Resultado.INVALIDA);
 	}
 
 	/** El vector se calcula aca, con el manifiesto que documenta Mercado Pago. */

@@ -12,6 +12,7 @@ import com.akine.organization.domain.exception.CobroNoAdmitidoException;
 import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
 import com.akine.organization.domain.exception.IntentoNoARevisarException;
 import com.akine.organization.domain.exception.OrganizationNotFoundException;
+import com.akine.organization.domain.exception.PagoDevueltoEnMercadoPagoException;
 import com.akine.organization.domain.exception.PagoNoAdmitidoException;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
@@ -139,7 +140,8 @@ public class PagoService {
 	/**
 	 * Un intento del centro por su referencia publica (spec §6.4).
 	 *
-	 * <p>Si todavia esta {@code CREADO} o {@code PENDIENTE}, se busca el pago en Mercado Pago por
+	 * <p>Si todavia esta {@code CREADO} o {@code PENDIENTE}, o {@code RECHAZADO} con preferencia (una
+	 * tarjeta rechazada y otro medio aprobado en la misma preferencia), se busca el pago en Mercado Pago por
 	 * {@code external_reference} y se procesa por el mismo camino que la notificacion: el retorno
 	 * del usuario no depende de que la notificacion llegue. La busqueda va fuera de toda
 	 * transaccion, y si falla la lectura responde igual con lo que hay guardado.
@@ -149,8 +151,7 @@ public class PagoService {
 		IntentoDePago intento = leer(organizationId, intentoId);
 		// El estado guardado, no el efectivo: un pago aprobado justo antes de que venza la
 		// preferencia se recoge igual al volver.
-		EstadoDeIntento estado = intento.getEstado();
-		if (estado != EstadoDeIntento.CREADO && estado != EstadoDeIntento.PENDIENTE) {
+		if (!puedeCambiarEnMercadoPago(intento)) {
 			return IntentoDePagoView.de(intento, Instant.now());
 		}
 		try {
@@ -164,6 +165,18 @@ public class PagoService {
 					intentoId, falla.getMessage());
 		}
 		return IntentoDePagoView.de(intento, Instant.now());
+	}
+
+	/**
+	 * Lo que un pago de Mercado Pago todavia puede cambiar. Un RECHAZADO sin preferencia no llego a
+	 * Mercado Pago; uno que la plataforma cerro sin cobro lo protege {@link ProcesadorDePago}.
+	 */
+	private static boolean puedeCambiarEnMercadoPago(IntentoDePago intento) {
+		return switch (intento.getEstado()) {
+			case CREADO, PENDIENTE -> true;
+			case RECHAZADO -> intento.getPreferenciaId() != null;
+			default -> false;
+		};
 	}
 
 	private IntentoDePago leer(long organizationId, UUID intentoId) {
@@ -210,10 +223,15 @@ public class PagoService {
 	 *
 	 * @throws com.akine.organization.domain.exception.CobroNoAdmitidoException suscripcion SUSPENDIDA
 	 *         o CANCELADA guardada: la plataforma la reactiva primero (409 de siempre)
+	 * @throws PagoDevueltoEnMercadoPagoException si Mercado Pago ya informo el pago devuelto o con
+	 *         contracargo (409)
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public IntentoDePagoDePlataformaView registrarCobroDeIntento(UUID referencia, long actorAccountId) {
 		IntentoDePago intento = aRevisar(referencia);
+		if (ProcesadorDePago.esDevolucion(intento.getEstadoMp())) {
+			throw new PagoDevueltoEnMercadoPagoException(intento.getPagoMpId(), intento.getEstadoMp());
+		}
 		Subscription subscription = subscriptions.findByOrganizationIdForUpdate(intento.getOrganizationId())
 				.orElseThrow(() -> new OrganizationNotFoundException(intento.getOrganizationId()));
 		if (subscription.getStatus() != SubscriptionStatus.PRUEBA

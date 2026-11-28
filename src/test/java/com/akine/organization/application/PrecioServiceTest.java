@@ -16,6 +16,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -93,6 +94,21 @@ class PrecioServiceTest {
 				precio(ConceptoDePrecio.SEGUNDO_SERVICIO, null), precio(ConceptoDePrecio.ADICIONAL, "IA")), 1L))
 				.isInstanceOf(IllegalArgumentException.class);
 		verify(precios, never()).insertarTanda(any(), any(), anyLong());
+	}
+
+	/** Tres lineas por 12 meses tienen que entrar en el NUMERIC(12,2) del total. */
+	@Test
+	void precioPorEncimaDelTope_400() {
+		planesOfrecidos("BASE");
+		PrecioNuevo enorme = new PrecioNuevo(ConceptoDePrecio.PLAN, "BASE",
+				PrecioService.MONTO_MAXIMO.add(new BigDecimal("0.01")));
+
+		assertThatThrownBy(() -> service.cargar(carga(null, enorme,
+				precio(ConceptoDePrecio.SEGUNDO_SERVICIO, null), precio(ConceptoDePrecio.ADICIONAL, "IA")), 1L))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("277777777.77");
+		assertThat(PrecioService.MONTO_MAXIMO.multiply(BigDecimal.valueOf(36)))
+				.isLessThanOrEqualTo(new BigDecimal("9999999999.99"));
 	}
 
 	@Test

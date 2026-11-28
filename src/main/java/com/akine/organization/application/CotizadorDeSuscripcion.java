@@ -66,8 +66,10 @@ public class CotizadorDeSuscripcion {
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
 		BigDecimal subtotal = mensual.multiply(BigDecimal.valueOf(meses));
 		BigDecimal porcentaje = porcentajeDeDescuento(precios.escalonesVigentes(instante), meses);
-		BigDecimal descuento = subtotal.multiply(porcentaje).divide(CIEN);
-		BigDecimal total = subtotal.subtract(descuento).setScale(2, RoundingMode.HALF_UP);
+		BigDecimal total = subtotal.subtract(subtotal.multiply(porcentaje).divide(CIEN))
+				.setScale(2, RoundingMode.HALF_UP);
+		// El descuento sale del total ya redondeado: subtotal - descuento = total, al centavo.
+		BigDecimal descuento = subtotal.subtract(total).setScale(2, RoundingMode.UNNECESSARY);
 		return new Cotizacion(mensual, subtotal, porcentaje, descuento, total, desglose);
 	}
 

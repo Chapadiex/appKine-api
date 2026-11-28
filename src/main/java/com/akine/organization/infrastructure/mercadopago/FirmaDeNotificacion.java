@@ -1,6 +1,7 @@
 package com.akine.organization.infrastructure.mercadopago;
 
 import com.akine.organization.application.VerificadorDeNotificacion;
+import com.akine.organization.application.VerificadorDeNotificacion.Resultado;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -18,9 +19,9 @@ import java.util.Locale;
  * <p>{@code x-signature} trae {@code ts=<ts>,v1=<hmac>}; el HMAC-SHA256 se calcula con el secreto
  * del webhook sobre el manifiesto {@code id:<data.id>;request-id:<x-request-id>;ts:<ts>;}. Como
  * indica Mercado Pago, un valor que falta se saca del manifiesto, y un {@code data.id}
- * alfanumerico va en minusculas. La comparacion es en tiempo constante y un {@code ts} a mas de
- * 5 minutos de {@code ahora} (en cualquier sentido) se rechaza: una notificacion capturada no se
- * puede reenviar mas tarde.
+ * alfanumerico va en minusculas. La comparacion es en tiempo constante. Un HMAC correcto con un
+ * {@code ts} a mas de 5 minutos de {@code ahora} es {@link Resultado#VENCIDA} y no invalida: Mercado
+ * Pago reintenta con el {@code ts} original, y la proteccion real es volver a consultar el pago.
  */
 public final class FirmaDeNotificacion implements VerificadorDeNotificacion {
 
@@ -41,9 +42,9 @@ public final class FirmaDeNotificacion implements VerificadorDeNotificacion {
 	}
 
 	@Override
-	public boolean valida(String xSignature, String xRequestId, String dataId, Instant ahora) {
+	public Resultado verificar(String xSignature, String xRequestId, String dataId, Instant ahora) {
 		if (secreto == null || xSignature == null) {
-			return false;
+			return Resultado.INVALIDA;
 		}
 		String ts = null;
 		String v1 = null;
@@ -60,8 +61,8 @@ public final class FirmaDeNotificacion implements VerificadorDeNotificacion {
 				v1 = valor;
 			}
 		}
-		if (ts == null || v1 == null || !dentroDeLaTolerancia(ts, ahora)) {
-			return false;
+		if (ts == null || v1 == null) {
+			return Resultado.INVALIDA;
 		}
 		StringBuilder manifiesto = new StringBuilder();
 		if (dataId != null && !dataId.isBlank()) {
@@ -73,8 +74,11 @@ public final class FirmaDeNotificacion implements VerificadorDeNotificacion {
 		manifiesto.append("ts:").append(ts).append(';');
 		byte[] esperada = hmac(manifiesto.toString());
 		byte[] recibida = v1.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.US_ASCII);
-		return MessageDigest.isEqual(HexFormat.of().formatHex(esperada).getBytes(StandardCharsets.US_ASCII),
-				recibida);
+		if (!MessageDigest.isEqual(HexFormat.of().formatHex(esperada).getBytes(StandardCharsets.US_ASCII),
+				recibida)) {
+			return Resultado.INVALIDA;
+		}
+		return dentroDeLaTolerancia(ts, ahora) ? Resultado.VALIDA : Resultado.VENCIDA;
 	}
 
 	private static boolean dentroDeLaTolerancia(String ts, Instant ahora) {

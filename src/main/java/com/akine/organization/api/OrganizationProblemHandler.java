@@ -37,6 +37,7 @@ import com.akine.organization.domain.exception.PedidoExcedeLimitesException;
 import com.akine.organization.domain.exception.PedidoSinCambiosException;
 import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
 import com.akine.organization.domain.exception.IntentoNoARevisarException;
+import com.akine.organization.domain.exception.PagoDevueltoEnMercadoPagoException;
 import com.akine.organization.domain.exception.PagoNoAdmitidoException;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import com.akine.organization.domain.exception.PrecioNoDefinidoException;
@@ -177,6 +178,15 @@ public class OrganizationProblemHandler {
 	public ProblemDetail handleIntentoNoARevisar(IntentoNoARevisarException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
 		problem.setTitle("El pago ya no esta a revisar");
+		problem.setType(ProblemType.CONFLICT.uri());
+		return problem;
+	}
+
+	/** El pago a revisar ya fue devuelto en Mercado Pago: no hay plata para registrar el cobro. */
+	@ExceptionHandler(PagoDevueltoEnMercadoPagoException.class)
+	public ProblemDetail handlePagoDevuelto(PagoDevueltoEnMercadoPagoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("Pago devuelto en Mercado Pago");
 		problem.setType(ProblemType.CONFLICT.uri());
 		return problem;
 	}

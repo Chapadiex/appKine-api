@@ -83,7 +83,7 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 			cuerpo.put("payer", Map.of("email", solicitud.emailDelPagador()));
 		}
 
-		JsonNode respuesta = llamar("crear la preferencia", () -> restClient.post()
+		JsonNode respuesta = llamar("crear la preferencia", false, () -> restClient.post()
 				.uri("/checkout/preferences")
 				.contentType(MediaType.APPLICATION_JSON)
 				.body(cuerpo)
@@ -100,25 +100,16 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 
 	@Override
 	public Optional<PagoInformado> consultarPago(String pagoId) {
-		JsonNode pago;
-		try {
-			pago = llamar("consultar el pago", () -> restClient.get()
-					.uri("/v1/payments/{id}", pagoId)
-					.retrieve()
-					.body(JsonNode.class));
-		} catch (PagoNoDisponibleException falla) {
-			if (falla.getCause() instanceof RestClientResponseException respuesta
-					&& respuesta.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {
-				return Optional.empty();
-			}
-			throw falla;
-		}
-		return Optional.of(pagoInformado(pago));
+		JsonNode pago = llamar("consultar el pago", true, () -> restClient.get()
+				.uri("/v1/payments/{id}", pagoId)
+				.retrieve()
+				.body(JsonNode.class));
+		return pago == null ? Optional.empty() : Optional.of(pagoInformado(pago));
 	}
 
 	@Override
 	public Optional<PagoInformado> buscarPorReferencia(UUID referencia) {
-		JsonNode busqueda = llamar("buscar el pago", () -> restClient.get()
+		JsonNode busqueda = llamar("buscar el pago", false, () -> restClient.get()
 				.uri(uri -> uri.path("/v1/payments/search")
 						.queryParam("external_reference", referencia.toString())
 						.queryParam("sort", "date_created")
@@ -133,7 +124,14 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 		return Optional.of(pagoInformado(resultados.get(0)));
 	}
 
-	private static JsonNode llamar(String que, Supplier<JsonNode> llamada) {
+	/**
+	 * Hace la llamada y traduce toda falla a {@link PagoNoDisponibleException} <b>sin causa</b>: el
+	 * mensaje de una {@link RestClientResponseException} incluye el cuerpo de la respuesta, que puede
+	 * traer datos del pagador, y una causa encadenada termina en cualquier log con traza.
+	 *
+	 * @param noEncontradoEsVacio un 404 devuelve {@code null} en vez de fallar
+	 */
+	private static JsonNode llamar(String que, boolean noEncontradoEsVacio, Supplier<JsonNode> llamada) {
 		try {
 			JsonNode respuesta = llamada.get();
 			if (respuesta == null || !respuesta.isObject()) {
@@ -141,13 +139,16 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 			}
 			return respuesta;
 		} catch (RestClientResponseException falla) {
+			if (noEncontradoEsVacio && falla.getStatusCode().isSameCodeAs(HttpStatus.NOT_FOUND)) {
+				return null;
+			}
 			// Solo el codigo: el cuerpo puede traer datos del pagador.
 			log.warn("Mercado Pago respondio {} al {}", falla.getStatusCode().value(), que);
 			throw new PagoNoDisponibleException(
-					"Mercado Pago respondio " + falla.getStatusCode().value() + " al " + que, falla);
+					"Mercado Pago respondio " + falla.getStatusCode().value() + " al " + que);
 		} catch (RestClientException falla) {
 			log.warn("Mercado Pago no respondio al {}: {}", que, falla.getClass().getSimpleName());
-			throw new PagoNoDisponibleException("Mercado Pago no respondio al " + que, falla);
+			throw new PagoNoDisponibleException("Mercado Pago no respondio al " + que);
 		}
 	}
 
