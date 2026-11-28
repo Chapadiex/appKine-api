@@ -2,11 +2,11 @@
 id: presentaciones
 titulo: Presentaciones a financiadores
 grupo: Economía
-rutas: ["/presentaciones", "/presentaciones/:presentacionId"]
+rutas: ["/presentaciones", "/presentaciones/:presentacionId", "/presentaciones/obras-sociales/:financiadorId"]
 permisos: [cobro:register]
 servicio: KINESIOLOGIA
 relacionadas: [financiadores, convenios, cuenta-corriente, caja-diaria, reportes]
-palabras: [lote, presentar a la obra social, facturar prepaga, débito, rechazo, liquidación del financiador, conciliar, pagada, pendientes de presentar, reparo, observación, obra social]
+palabras: [ingreso de la obra social, retención, descuento, estado de cuenta, cuánto me debe, antigüedad, dar de baja saldo, lote, presentar a la obra social, facturar prepaga, débito, rechazo, liquidación del financiador, conciliar, pagada, pendientes de presentar, reparo, observación, obra social]
 ---
 
 ## Para qué sirve
@@ -74,12 +74,62 @@ debitar esa prestación.
 ### Registrar el pago y marcar el lote como pagado
 
 1. En **Pago del financiador**, completá el **Importe**, el **Medio**, la **Fecha del pago** y, si
-   querés, la **Referencia**.
+   querés, el **N.º de comprobante**.
 2. Tocá **Registrar el pago**.
 3. Cuando el **Saldo** llegue a cero, tocá **Marcar como pagada**.
 
 Un pago en efectivo entra a la caja del día y necesita la caja abierta; transferencia o tarjeta no
 tocan el arqueo. Un pago mayor que el saldo se rechaza.
+
+El pago va al lote, no a cada prestación. Al marcarlo como pagado, cada prestación queda paga por lo
+presentado menos su débito, y la tabla lo muestra como **Pagado**.
+
+### Registrar una transferencia que paga varios lotes
+
+1. En **Presentaciones**, filtrá por el financiador y tocá **Ver estado de cuenta y registrar un
+   ingreso**.
+2. En **Liquidaciones con saldo**, marcá las que paga la transferencia. Al marcar una se propone
+   todo su saldo; si el pago fue parcial, corregí el importe en **A imputar**.
+3. Revisá el **Total del ingreso**: es la suma de lo que marcaste.
+4. Completá el **Medio**, la **Fecha del pago** y el **N.º de comprobante**, y tocá **Registrar el
+   ingreso**.
+
+Se registra todo o nada: si a un lote le imputás más que su saldo, no se guarda ninguna parte.
+
+### Cargar una retención o un descuento
+
+Para cuando el financiador paga menos sin desconocer ninguna prestación: retuvo impuestos o
+descontó gastos.
+
+1. En el lote, buscá **Retención o descuento**.
+2. Elegí el **Tipo**, completá el **Importe** y escribí **Qué se retuvo o se descontó**.
+3. Tocá **Registrar**.
+
+Baja el saldo del lote y esa plata no vuelve a presentarse. Si el financiador no reconoce una
+prestación, eso es un **débito** y se carga en su renglón.
+
+### Ver cuánto debe un financiador y desde cuándo
+
+1. En **Presentaciones**, filtrá por el financiador y tocá **Ver estado de cuenta y registrar un
+   ingreso**.
+2. Arriba están los totales: **Sin presentar**, **Presentado**, **Debitado**, **Retenido**,
+   **Cobrado** y **Saldo a cobrar**.
+3. **Desde cuándo lo debe** reparte el saldo según los días desde que se presentó cada lote.
+4. Abajo están los **Últimos pagos recibidos**.
+
+Los totales suman todas las sedes del centro.
+
+### Dar de baja el resto de un débito
+
+Cuando un débito fue por una parte de la prestación, el resto vuelve a la bandeja para presentarlo
+otra vez. Si no lo vas a reclamar:
+
+1. Abrí un lote en borrador de ese financiador.
+2. En **Prestaciones elegibles**, buscá la que dice que vuelve por el saldo de un débito parcial y
+   tocá **Dar de baja**.
+3. Escribí el **Motivo** y confirmá.
+
+La deuda queda saldada y deja de aparecer. No se deshace.
 
 > [!consejo]
 > **Exportar CSV**, en la cabecera del lote, descarga las prestaciones para mandarlas o revisarlas
@@ -93,7 +143,7 @@ Del lote:
 - **Borrador**: se está armando. Se agregan y quitan prestaciones.
 - **Presentada**: se le envió al financiador.
 - **Presentada con factura**: se le envió y ya tiene la factura cargada. La factura es opcional: débitos y pagos se registran igual sin ella.
-- **Pagada**: el saldo llegó a cero; todo lo presentado quedó pagado o debitado con motivo.
+- **Pagada**: el saldo llegó a cero; todo lo presentado quedó pagado, debitado con motivo o retenido.
 - **Anulada**: se descartó el borrador; sus prestaciones volvieron a la bandeja.
 
 De cada prestación: **Incluida**, **Aceptada**, **Aceptada en parte**, **Debitada**, **Debitada en
@@ -106,7 +156,11 @@ parte** o **Anulada**.
 - **«No hay prestaciones para agregar en este período»**: no hay deudas a cargo de ese financiador
   en el período, o ya están en otro lote vivo.
 - **No se puede cerrar el lote**: todavía queda saldo. Todo lo presentado tiene que quedar
-  explicado por débitos o pagos.
+  explicado por pagos, débitos o retenciones.
+- **«Lo imputado no suma lo ingresado»**: el total del ingreso tiene que ser la suma de lo que le
+  asignás a cada lote.
+- **Una liquidación del estado de cuenta no se puede marcar**: es de otra sede. Cambiá de sede
+  arriba para registrar su ingreso.
 - **«Ese número de factura ya esta en otro lote del mismo financiador»**: revisá el número.
 - **Descartar el borrador**: queda anulado con su motivo y no se deshace. Las prestaciones vuelven
   a estar disponibles para otro lote.

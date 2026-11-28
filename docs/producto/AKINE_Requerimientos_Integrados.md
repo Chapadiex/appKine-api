@@ -14458,6 +14458,24 @@ Gestionar ciclo de prestaciones desde pendiente de presentar hasta cobro y conci
 
 **Descripción:** Cobrar total/parcial e impactar caja.
 
+**Reglas específicas (completadas el 28/11/2026, RQ-LIQ-01 a 03):**
+- El pago registra importe, medio, fecha en que pagó el financiador y número de comprobante.
+- **Genera el movimiento de caja en la misma transacción** (RN-M21-002). Sólo el efectivo entra a la caja
+  del día y a su arqueo, y exige jornada abierta; cualquier otro medio queda asentado fuera de la caja.
+- **El pago se imputa a la liquidación, no a sus renglones.** Un mismo ingreso puede repartirse entre
+  varias liquidaciones de la sede: cada parte es un pago contra su liquidación y todas comparten el
+  identificador del ingreso. Es todo o nada.
+- **Lo imputado tiene que sumar lo ingresado.** No existe pago a cuenta sin destino.
+- Un pago puede ser parcial y una liquidación puede recibir varios. Uno mayor que el saldo se rechaza.
+- Registrar el pago **no salda** ninguna obligación: eso ocurre al conciliar (RF-M21-008).
+- Reintentar con la misma clave de idempotencia no registra el pago dos veces.
+
+**Criterios de aceptación específicos:**
+- **CA-M21-007-07:** un ingreso repartido en dos liquidaciones baja el saldo de las dos y produce un
+  movimiento de caja por cada parte.
+- **CA-M21-007-08:** si una parte supera el saldo de su liquidación, no queda registrada ninguna.
+- **CA-M21-007-09:** un ingreso cuyo detalle no suma el total se rechaza sin efectos.
+
 **Precondiciones generales:**
 - Usuario autenticado cuando la operación no sea pública.
 - Tenant y consultorio resueltos cuando corresponda.
@@ -14524,6 +14542,31 @@ Gestionar ciclo de prestaciones desde pendiente de presentar hasta cobro y conci
 ### RF-M21-008 — Conciliar diferencias
 
 **Descripción:** Resolver facturado vs pagado y saldos residuales.
+
+**Reglas específicas (completadas el 28/11/2026, RQ-LIQ-04 a 07):**
+- El saldo de una liquidación es **presentado − debitado − retenido − cobrado**. Sólo se cierra con
+  saldo cero: no hay cierre con diferencia sin explicar.
+- **Toda diferencia tiene nombre y motivo:**
+  - **Débito:** el financiador no reconoce una prestación, entera o en parte. Va contra el renglón.
+  - **Retención o descuento:** el financiador paga pero descuenta impuestos o gastos. Va contra la
+    liquidación; la prestación queda paga y esa plata no vuelve a presentarse.
+- Al cerrar, cada renglón queda pagado por lo presentado menos su débito, y su obligación se salda por
+  ese importe. El detalle por renglón informa lo pagado, lo debitado con su motivo y lo pendiente.
+- Un renglón debitado por entero vuelve a quedar disponible para presentarse. El resto de un débito
+  parcial también, o **se da de baja con motivo**: la deuda queda saldada y se conserva cuánto se
+  resignó, por qué y quién.
+- El **estado de cuenta por financiador** informa, para toda la organización: totales, lo atendido que
+  falta presentar, las liquidaciones con saldo, la antigüedad del saldo en cuatro tramos (hasta 30, 31 a
+  60, 61 a 90 y más de 90 días desde la presentación) y los últimos pagos.
+- **Fuera de alcance:** pago de más o saldo a favor del financiador, y anulación de un pago o de una
+  retención ya registrados (se compensan revirtiendo el movimiento de caja).
+
+**Criterios de aceptación específicos:**
+- **CA-M21-008-07:** una liquidación con pago parcial y una retención por la diferencia se cierra, y sus
+  obligaciones quedan pagadas por entero.
+- **CA-M21-008-08:** una retención mayor que el saldo se rechaza sin efectos.
+- **CA-M21-008-09:** el resto de un débito parcial dado de baja deja de figurar entre lo pendiente de
+  presentar.
 
 **Precondiciones generales:**
 - Usuario autenticado cuando la operación no sea pública.
