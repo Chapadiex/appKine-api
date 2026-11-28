@@ -25,7 +25,8 @@ public record FinanciadorPagoView(
 		LocalDate fechaPago,
 		String referencia,
 		Long movimientoCajaId,
-		Instant registradoEn) {
+		Instant registradoEn,
+		java.util.UUID ingresoId) {
 
 	public static FinanciadorPagoView de(FinanciadorPago pago, Long movimientoCajaId) {
 		return new FinanciadorPagoView(
@@ -38,6 +39,7 @@ public record FinanciadorPagoView(
 				pago.getFechaPago(),
 				pago.getReferencia(),
 				movimientoCajaId,
-				pago.getRegistradoEn());
+				pago.getRegistradoEn(),
+				pago.getIngresoId());
 	}
 }

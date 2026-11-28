@@ -396,4 +396,21 @@ public interface ObligacionRepository
 			@Param("consultorioId") long consultorioId,
 			@Param("desde") Instant desde,
 			@Param("hasta") Instant hasta);
+
+	@Override
+	@Query(value = """
+			SELECT COALESCE(SUM(o.saldo), 0), COUNT(*) FROM obligacion o
+			 WHERE o.organization_id = :organizationId
+			   AND o.financiador_id = :financiadorId
+			   AND o.responsable = 'FINANCIADOR'
+			   AND o.estado IN ('PENDIENTE', 'PARCIAL')
+			   AND o.saldo > 0
+			   AND o.deleted_at IS NULL
+			   AND NOT EXISTS (SELECT 1 FROM presentacion_item i
+			                    WHERE i.obligacion_id = o.id
+			                      AND i.estado IN ('INCLUIDO', 'ACEPTADO', 'DEBITADO_PARCIAL'))
+			""", nativeQuery = true)
+	List<Object[]> resumirSinPresentarDelFinanciador(
+			@Param("organizationId") long organizationId,
+			@Param("financiadorId") long financiadorId);
 }

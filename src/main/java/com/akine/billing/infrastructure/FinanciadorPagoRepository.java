@@ -43,6 +43,19 @@ public interface FinanciadorPagoRepository
 			@Param("organizationId") long organizationId,
 			@Param("financiadorId") long financiadorId);
 
+	@Override
+	@Query(value = """
+			SELECT p.* FROM financiador_pago p
+			 WHERE p.organization_id = :organizationId
+			   AND p.financiador_id = :financiadorId
+			 ORDER BY p.fecha_pago DESC, p.id DESC
+			 LIMIT :limite
+			""", nativeQuery = true)
+	List<FinanciadorPago> findUltimosDelFinanciador(
+			@Param("organizationId") long organizationId,
+			@Param("financiadorId") long financiadorId,
+			@Param("limite") int limite);
+
 	// =================================================================================
 	// M23 — agregaciones de reporte (AKINE-07.06)
 	// =================================================================================

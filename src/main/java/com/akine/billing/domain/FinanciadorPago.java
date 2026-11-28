@@ -92,6 +92,13 @@ public class FinanciadorPago {
 	@Column(name = "request_hash", length = 64, updatable = false)
 	private String requestHash;
 
+	/**
+	 * Las partes de un mismo ingreso repartido entre varias liquidaciones comparten este id (V59).
+	 * {@code null} en un pago suelto contra una sola liquidacion.
+	 */
+	@Column(name = "ingreso_id", updatable = false)
+	private java.util.UUID ingresoId;
+
 	protected FinanciadorPago() {
 		// Requerido por JPA.
 	}
@@ -177,5 +184,15 @@ public class FinanciadorPago {
 
 	public String getRequestHash() {
 		return requestHash;
+	}
+
+	/** Marca este pago como parte de un ingreso. Solo antes de guardarlo: la columna no se actualiza. */
+	public FinanciadorPago delIngreso(java.util.UUID ingreso) {
+		this.ingresoId = ingreso;
+		return this;
+	}
+
+	public java.util.UUID getIngresoId() {
+		return ingresoId;
 	}
 }
