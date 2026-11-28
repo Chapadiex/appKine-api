@@ -1,9 +1,11 @@
 package com.akine.organization.application;
 
+import com.akine.organization.domain.CombinacionDeServicios;
 import com.akine.organization.domain.ConceptoDePrecio;
 import com.akine.organization.domain.DescuentoPorMeses;
 import com.akine.organization.domain.Precio;
 import com.akine.organization.domain.SubscriptionCobro;
+import com.akine.organization.domain.TipoDeCambio;
 import com.akine.organization.domain.exception.PrecioNoDefinidoException;
 import com.akine.organization.domain.port.PrecioRepositoryPort;
 import com.akine.organization.spi.Adicional;
@@ -21,14 +23,16 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Cotiza una contratacion sobre los precios vigentes (27/11/2026, docs/diseno/AKINE-pago-mercadopago.md §4.3).
+ * Cotiza una contratacion sobre los precios vigentes (28/11/2026, docs/diseno/AKINE-pago-mercadopago.md §16.2).
  *
  * <pre>
- * mensual = plan + (dos servicios ? segundo servicio) + (IA ? precio de IA)
- * total   = mensual x meses x (1 - descuento(meses))
+ * mensual_usd = precio(PLAN, plan, combinacion de servicios) + (IA ? precio(ADICIONAL, IA) : 0)
+ * total_usd   = mensual_usd x meses x (1 - descuento(meses))     HALF_UP a centavos
+ * total_ars   = total_usd x ars_por_usd                          HALF_UP a centavos
  * </pre>
  *
- * <p>Dinero en {@code BigDecimal}; el redondeo a centavos (HALF_UP) es solo sobre el total.
+ * <p>Dinero en {@code BigDecimal}. Los precios estan en dolares y se cobra en pesos con el tipo de
+ * cambio vigente: sin tipo de cambio no se cotiza.
  */
 @Component
 public class CotizadorDeSuscripcion {
@@ -42,8 +46,8 @@ public class CotizadorDeSuscripcion {
 	}
 
 	/**
-	 * @throws PrecioNoDefinidoException si falta el precio de algo contratado
-	 * @throws IllegalArgumentException  si {@code meses} esta fuera de 1 a 12
+	 * @throws PrecioNoDefinidoException si falta el precio de algo contratado o el tipo de cambio
+	 * @throws IllegalArgumentException  si {@code meses} esta fuera de 1 a 12 o no hay servicios
 	 */
 	@Transactional(readOnly = true)
 	public Cotizacion cotizar(String planCode, Set<Servicio> servicios, Set<Adicional> adicionales,
@@ -51,34 +55,38 @@ public class CotizadorDeSuscripcion {
 		if (meses < 1 || meses > SubscriptionCobro.MESES_MAXIMOS) {
 			throw new IllegalArgumentException("Se cotizan de 1 a " + SubscriptionCobro.MESES_MAXIMOS + " meses");
 		}
+		CombinacionDeServicios combinacion = CombinacionDeServicios.de(servicios);
 		List<Precio> vigentes = precios.preciosVigentes(instante);
 
 		List<LineaDeCotizacion> desglose = new ArrayList<>();
-		desglose.add(linea(vigentes, ConceptoDePrecio.PLAN, planCode));
-		if (servicios.size() == 2) {
-			desglose.add(linea(vigentes, ConceptoDePrecio.SEGUNDO_SERVICIO, null));
-		}
+		desglose.add(linea(vigentes, ConceptoDePrecio.PLAN, planCode, combinacion));
 		if (adicionales.contains(Adicional.IA)) {
-			desglose.add(linea(vigentes, ConceptoDePrecio.ADICIONAL, Adicional.IA.name()));
+			desglose.add(linea(vigentes, ConceptoDePrecio.ADICIONAL, Adicional.IA.name(), null));
 		}
+		TipoDeCambio tipoDeCambio = precios.tipoDeCambioVigente(instante)
+				.orElseThrow(PrecioNoDefinidoException::sinTipoDeCambio);
 
-		BigDecimal mensual = desglose.stream().map(LineaDeCotizacion::mensual)
+		BigDecimal mensual = desglose.stream().map(LineaDeCotizacion::mensualUsd)
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
 		BigDecimal subtotal = mensual.multiply(BigDecimal.valueOf(meses));
 		BigDecimal porcentaje = porcentajeDeDescuento(precios.escalonesVigentes(instante), meses);
-		BigDecimal total = subtotal.subtract(subtotal.multiply(porcentaje).divide(CIEN))
+		BigDecimal totalUsd = subtotal.subtract(subtotal.multiply(porcentaje).divide(CIEN))
 				.setScale(2, RoundingMode.HALF_UP);
 		// El descuento sale del total ya redondeado: subtotal - descuento = total, al centavo.
-		BigDecimal descuento = subtotal.subtract(total).setScale(2, RoundingMode.UNNECESSARY);
-		return new Cotizacion(mensual, subtotal, porcentaje, descuento, total, desglose);
+		BigDecimal descuento = subtotal.subtract(totalUsd).setScale(2, RoundingMode.UNNECESSARY);
+		BigDecimal totalArs = totalUsd.multiply(tipoDeCambio.arsPorUsd()).setScale(2, RoundingMode.HALF_UP);
+		return new Cotizacion(mensual, subtotal, porcentaje, descuento, totalUsd, desglose,
+				tipoDeCambio.arsPorUsd(), tipoDeCambio.vigenteDesde(), totalArs);
 	}
 
-	private static LineaDeCotizacion linea(List<Precio> vigentes, ConceptoDePrecio concepto, String codigo) {
+	private static LineaDeCotizacion linea(List<Precio> vigentes, ConceptoDePrecio concepto, String codigo,
+			CombinacionDeServicios servicios) {
 		return vigentes.stream()
-				.filter(p -> p.concepto() == concepto && Objects.equals(p.codigo(), codigo))
+				.filter(p -> p.concepto() == concepto && Objects.equals(p.codigo(), codigo)
+						&& p.servicios() == servicios)
 				.findFirst()
-				.map(p -> new LineaDeCotizacion(concepto, codigo, p.montoMensual()))
-				.orElseThrow(() -> new PrecioNoDefinidoException(concepto, codigo));
+				.map(p -> new LineaDeCotizacion(concepto, codigo, servicios, p.montoMensual()))
+				.orElseThrow(() -> new PrecioNoDefinidoException(concepto, codigo, servicios));
 	}
 
 	private static BigDecimal porcentajeDeDescuento(List<DescuentoPorMeses> escalones, int meses) {

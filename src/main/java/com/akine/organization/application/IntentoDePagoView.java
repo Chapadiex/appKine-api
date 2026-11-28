@@ -14,6 +14,8 @@ import java.util.UUID;
  * Un intento de pago como lo ve el centro (spec §5, §6.4).
  *
  * @param intentoId        la referencia publica del intento
+ * @param montoMensualUsd  lo contratado por mes, en dolares
+ * @param total            lo que se cobra, en pesos ({@code totalUsd x arsPorUsd})
  * @param estado           estado efectivo: un CREADO vencido se informa VENCIDO
  * @param detalleEstadoMp  lo ultimo que dijo Mercado Pago (o por que no se pudo crear la preferencia)
  */
@@ -24,8 +26,10 @@ public record IntentoDePagoView(
 		Set<Servicio> servicios,
 		Set<Adicional> adicionales,
 		int meses,
-		BigDecimal montoMensual,
+		BigDecimal montoMensualUsd,
 		BigDecimal porcentajeDescuento,
+		BigDecimal totalUsd,
+		BigDecimal arsPorUsd,
 		BigDecimal total,
 		String moneda,
 		String initPoint,
@@ -42,8 +46,8 @@ public record IntentoDePagoView(
 
 	static IntentoDePagoView de(IntentoDePago intento, Instant ahora) {
 		return new IntentoDePagoView(intento.getReferencia(), intento.estadoEfectivo(ahora), intento.getPlanCode(),
-				intento.getServicios(), intento.getAdicionales(), intento.getMeses(), intento.getMontoMensual(),
-				intento.getPorcentajeDescuento(), intento.getTotal(), intento.getMoneda(), intento.getInitPoint(),
+				intento.getServicios(), intento.getAdicionales(), intento.getMeses(), intento.getMontoMensualUsd(),
+				intento.getPorcentajeDescuento(), intento.getTotalUsd(), intento.getArsPorUsd(), intento.getTotal(), intento.getMoneda(), intento.getInitPoint(),
 				intento.getDetalleEstadoMp(), intento.getCobroId(), intento.getCreatedAt(), intento.getExpiraEn(),
 				intento.getResueltoEn());
 	}

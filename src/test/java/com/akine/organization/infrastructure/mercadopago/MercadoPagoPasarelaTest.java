@@ -65,6 +65,7 @@ class MercadoPagoPasarelaTest {
 				.andExpect(jsonPath("$.back_urls.pending").value(RETORNO))
 				.andExpect(jsonPath("$.back_urls.failure").value(RETORNO))
 				.andExpect(jsonPath("$.auto_return").value("approved"))
+				.andExpect(jsonPath("$.payment_methods.installments").value(1))
 				.andExpect(jsonPath("$.expires").value(true))
 				.andExpect(jsonPath("$.expiration_date_to").value("2026-11-28T15:00:00.000+00:00"))
 				.andExpect(jsonPath("$.payer.email").value("admin@centro.test"))
@@ -72,7 +73,7 @@ class MercadoPagoPasarelaTest {
 						MediaType.APPLICATION_JSON));
 
 		PreferenciaCreada creada = pasarela.crearPreferencia(new SolicitudDePreferencia(REFERENCIA,
-				"AKINE — Plan Base — 2 meses", new BigDecimal("60000.50"), "ARS",
+				"AKINE — Inicial — 2 meses", new BigDecimal("60000.50"), "ARS",
 				Instant.parse("2026-11-28T15:00:00Z"), "admin@centro.test"));
 
 		assertThat(creada.preferenciaId()).isEqualTo("pref-1");

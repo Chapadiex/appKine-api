@@ -72,12 +72,14 @@ class ProcesadorDePagoIT {
 		assertThat(fila.get("cobro_id")).isNotNull();
 
 		Map<String, Object> cobro = jdbc.queryForMap("""
-				SELECT c.id, c.meses, c.origen, c.total, c.registrado_por, c.periodo_hasta
+				SELECT c.id, c.meses, c.origen, c.total, c.total_usd, c.registrado_por, c.periodo_hasta
 				  FROM subscription_cobro c WHERE c.intento_id = ?""", fila.get("id"));
 		assertThat(cobro.get("id")).isEqualTo(fila.get("cobro_id"));
 		assertThat(cobro.get("meses")).isEqualTo(3);
 		assertThat(cobro.get("origen")).isEqualTo("MERCADO_PAGO");
 		assertThat((BigDecimal) cobro.get("total")).isEqualByComparingTo(total(intento));
+		assertThat((BigDecimal) cobro.get("total_usd")).as("el cobro guarda tambien los dolares cotizados")
+				.isEqualByComparingTo((BigDecimal) fila.get("total_usd"));
 		assertThat(cobro.get("registrado_por")).isEqualTo(fila.get("creado_por"));
 		Instant pagadoHasta = pagadoHasta(s);
 		assertThat(pagadoHasta).isEqualTo(((Timestamp) cobro.get("periodo_hasta")).toInstant())

@@ -156,13 +156,25 @@ public class OrganizationProblemHandler {
 	/** Falta el precio de algo contratado: se publica cual, para que la plataforma sepa que cargar. */
 	@ExceptionHandler(PrecioNoDefinidoException.class)
 	public ProblemDetail handlePrecioNoDefinido(PrecioNoDefinidoException exception) {
+		if (exception.faltaTipoDeCambio()) {
+			ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+					"Todavia no hay tipo de cambio cargado: los precios estan en dolares y se cobran en pesos.");
+			problem.setTitle("Precio no definido");
+			problem.setType(ProblemType.PRECIO_NO_DEFINIDO.uri());
+			problem.setProperty("falta", "TIPO_DE_CAMBIO");
+			return problem;
+		}
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
 				"Todavia no hay precio cargado para lo que contrato el centro.");
 		problem.setTitle("Precio no definido");
 		problem.setType(ProblemType.PRECIO_NO_DEFINIDO.uri());
+		problem.setProperty("falta", "PRECIO");
 		problem.setProperty("concepto", exception.getConcepto().name());
 		if (exception.getCodigo() != null) {
 			problem.setProperty("codigo", exception.getCodigo());
+		}
+		if (exception.getServicios() != null) {
+			problem.setProperty("servicios", exception.getServicios().name());
 		}
 		return problem;
 	}

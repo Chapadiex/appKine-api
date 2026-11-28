@@ -57,7 +57,12 @@ class PagoIT {
 
 		Respuesta cotizacion = get(rutaSuscripcion(s) + "/cotizacion?meses=3", s.token());
 		assertThat(cotizacion.status()).as(cotizacion.body()).isEqualTo(200);
-		BigDecimal cotizado = cotizacion.json().get("total").decimalValue();
+		BigDecimal cotizado = cotizacion.json().get("totalArs").decimalValue();
+		BigDecimal cotizadoUsd = cotizacion.json().get("totalUsd").decimalValue();
+		assertThat(cotizacion.json().get("arsPorUsd").decimalValue()).isEqualByComparingTo(PagoItSoporte.ARS_POR_USD);
+		assertThat(cotizado).as("el total en pesos es el de dolares al tipo de cambio, HALF_UP")
+				.isEqualByComparingTo(cotizadoUsd.multiply(PagoItSoporte.ARS_POR_USD)
+						.setScale(2, java.math.RoundingMode.HALF_UP));
 
 		String clave = UUID.randomUUID().toString();
 		Respuesta creado = post(rutaSuscripcion(s) + "/pagos", s.token(), "{\"meses\":3}", clave);
@@ -65,10 +70,15 @@ class PagoIT {
 		String intentoId = creado.json().get("intentoId").asString();
 		assertThat(creado.json().get("initPoint").asString()).isEqualTo(INIT_POINT + "pref-" + intentoId);
 
-		Map<String, Object> fila = jdbc.queryForMap(
-				"SELECT total, estado, preferencia_id, meses FROM intento_de_pago WHERE referencia = ?::uuid",
-				intentoId);
+		Map<String, Object> fila = jdbc.queryForMap("""
+				SELECT total, total_usd, ars_por_usd, monto_mensual_usd, estado, preferencia_id, meses
+				  FROM intento_de_pago WHERE referencia = ?::uuid""", intentoId);
 		assertThat((BigDecimal) fila.get("total")).isEqualByComparingTo(cotizado);
+		assertThat((BigDecimal) fila.get("total_usd")).isEqualByComparingTo(cotizadoUsd);
+		assertThat((BigDecimal) fila.get("ars_por_usd")).isEqualByComparingTo(PagoItSoporte.ARS_POR_USD);
+		assertThat((BigDecimal) fila.get("total")).as("intento: ARS = USD x tipo de cambio")
+				.isEqualByComparingTo(((BigDecimal) fila.get("total_usd")).multiply((BigDecimal) fila.get("ars_por_usd"))
+						.setScale(2, java.math.RoundingMode.HALF_UP));
 		assertThat(fila.get("estado")).isEqualTo("CREADO");
 		assertThat(fila.get("preferencia_id")).isEqualTo("pref-" + intentoId);
 
@@ -89,6 +99,8 @@ class PagoIT {
 		assertThat(visto.status()).as(visto.body()).isEqualTo(200);
 		assertThat(visto.texto("estado")).isEqualTo("CREADO");
 		assertThat(visto.json().get("total").decimalValue()).isEqualByComparingTo(cotizado);
+		assertThat(visto.json().get("totalUsd").decimalValue()).isEqualByComparingTo(cotizadoUsd);
+		assertThat(visto.json().get("arsPorUsd").decimalValue()).isEqualByComparingTo(PagoItSoporte.ARS_POR_USD);
 	}
 
 	@Test
@@ -224,8 +236,7 @@ class PagoIT {
 	void preciosPublicosSinSesion() {
 		Respuesta respuesta = get("/api/v1/public/precios", null);
 
-		assertThat(respuesta.status()).as("la landing los lee sin token: " + respuesta.body()).isEqualTo(200);
-	}
+		assertThat(respuesta.status()).as("la landing los lee sin token: " + respuesta.body()).isEqualTo(200);	}
 
 	// ------------------------------------------------------------------ apoyo
 

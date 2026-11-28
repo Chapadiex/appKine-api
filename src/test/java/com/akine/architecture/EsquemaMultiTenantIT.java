@@ -88,6 +88,8 @@ class EsquemaMultiTenantIT {
 				"Precios de la suscripcion que fija la plataforma: los ve todo centro, no son dato de un tenant"));
 		EXCEPCIONES.put("descuento_por_meses", new Excepcion(Forma.SIN_COLUMNA,
 				"Escalones de descuento de la suscripcion, globales como precio"));
+		EXCEPCIONES.put("tipo_de_cambio", new Excepcion(Forma.SIN_COLUMNA,
+				"Tipo de cambio de la plataforma con que se cobran en pesos los precios en dolares, global como precio"));
 		EXCEPCIONES.put("cuenta", new Excepcion(Forma.SIN_COLUMNA,
 				"Identidad unica cross-tenant (ADR-0009). La cuenta precede al tenant y lo atraviesa"));
 		EXCEPCIONES.put("token_verificacion", new Excepcion(Forma.SIN_COLUMNA,

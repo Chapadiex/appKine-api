@@ -15,6 +15,8 @@ public record IntentoDePagoDePlataformaView(
 		EstadoDeIntento estado,
 		String planCode,
 		int meses,
+		BigDecimal totalUsd,
+		BigDecimal arsPorUsd,
 		BigDecimal total,
 		String moneda,
 		String motivoRevision,
@@ -26,7 +28,8 @@ public record IntentoDePagoDePlataformaView(
 
 	static IntentoDePagoDePlataformaView de(IntentoDePago i, String nombreCentro, Instant ahora) {
 		return new IntentoDePagoDePlataformaView(i.getReferencia(), i.getOrganizationId(), nombreCentro,
-				i.estadoEfectivo(ahora), i.getPlanCode(), i.getMeses(), i.getTotal(), i.getMoneda(),
+				i.estadoEfectivo(ahora), i.getPlanCode(), i.getMeses(), i.getTotalUsd(), i.getArsPorUsd(), i.getTotal(),
+				i.getMoneda(),
 				i.getMotivoRevision(), i.getPagoMpId(), i.getEstadoMp(), i.getCobroId(), i.getCreatedAt(),
 				i.getResueltoEn());
 	}

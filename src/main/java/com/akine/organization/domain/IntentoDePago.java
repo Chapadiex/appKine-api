@@ -22,7 +22,8 @@ import java.util.UUID;
 /**
  * Intento de pago de la suscripcion con Mercado Pago (27/11/2026, V55, spec §5).
  *
- * <p>Congela la contratacion y la cotizacion al crearse: lo que se cobra es lo que se cotizo,
+ * <p>Congela la contratacion y la cotizacion al crearse (montos en dolares, el tipo de cambio y
+ * el total en pesos que se cobra, spec §16): lo que se cobra es lo que se cotizo,
  * aunque despues cambien los precios. {@link #referencia} es el id publico (va en el
  * {@code external_reference} de la preferencia y en las URL); {@link #id} es interno. Nunca se borra.
  */
@@ -67,11 +68,18 @@ public class IntentoDePago extends TimestampedEntity {
 	@Column(name = "meses", nullable = false, updatable = false)
 	private int meses;
 
-	@Column(name = "monto_mensual", nullable = false, precision = 12, scale = 2, updatable = false)
-	private BigDecimal montoMensual;
+	@Column(name = "monto_mensual_usd", nullable = false, precision = 12, scale = 2, updatable = false)
+	private BigDecimal montoMensualUsd;
 
 	@Column(name = "porcentaje_descuento", nullable = false, precision = 5, scale = 2, updatable = false)
 	private BigDecimal porcentajeDescuento;
+
+	@Column(name = "total_usd", nullable = false, precision = 12, scale = 2, updatable = false)
+	private BigDecimal totalUsd;
+
+	/** Tipo de cambio congelado: se cobra lo cotizado aunque cambie mientras el centro paga. */
+	@Column(name = "ars_por_usd", nullable = false, precision = 12, scale = 2, updatable = false)
+	private BigDecimal arsPorUsd;
 
 	@Column(name = "total", nullable = false, precision = 12, scale = 2, updatable = false)
 	private BigDecimal total;
@@ -125,10 +133,13 @@ public class IntentoDePago extends TimestampedEntity {
 	}
 
 	public IntentoDePago(long organizationId, long subscriptionId, String planCode, Set<Servicio> servicios,
-			Set<Adicional> adicionales, int meses, BigDecimal montoMensual, BigDecimal porcentajeDescuento,
-			BigDecimal total, String idempotencyKey, long creadoPor, Instant ahora) {
+			Set<Adicional> adicionales, int meses, BigDecimal montoMensualUsd, BigDecimal porcentajeDescuento,
+			BigDecimal totalUsd, BigDecimal arsPorUsd, BigDecimal total, String idempotencyKey, long creadoPor, Instant ahora) {
 		if (total == null || total.signum() <= 0) {
 			throw new IllegalArgumentException("El total del pago tiene que ser mayor a cero");
+		}
+		if (totalUsd == null || totalUsd.signum() <= 0 || arsPorUsd == null || arsPorUsd.signum() <= 0) {
+			throw new IllegalArgumentException("El total en dolares y el tipo de cambio tienen que ser mayores a cero");
 		}
 		this.referencia = UUID.randomUUID();
 		this.organizationId = organizationId;
@@ -138,8 +149,10 @@ public class IntentoDePago extends TimestampedEntity {
 		this.actividades = servicios.contains(Servicio.ACTIVIDADES);
 		this.ia = adicionales.contains(Adicional.IA);
 		this.meses = meses;
-		this.montoMensual = montoMensual;
+		this.montoMensualUsd = montoMensualUsd;
 		this.porcentajeDescuento = porcentajeDescuento;
+		this.totalUsd = totalUsd;
+		this.arsPorUsd = arsPorUsd;
 		this.total = total;
 		this.moneda = MONEDA;
 		this.estado = EstadoDeIntento.CREADO;
@@ -265,7 +278,9 @@ public class IntentoDePago extends TimestampedEntity {
 	public long getSubscriptionId() { return subscriptionId; }
 	public String getPlanCode() { return planCode; }
 	public int getMeses() { return meses; }
-	public BigDecimal getMontoMensual() { return montoMensual; }
+	public BigDecimal getMontoMensualUsd() { return montoMensualUsd; }
+	public BigDecimal getTotalUsd() { return totalUsd; }
+	public BigDecimal getArsPorUsd() { return arsPorUsd; }
 	public BigDecimal getPorcentajeDescuento() { return porcentajeDescuento; }
 	public BigDecimal getTotal() { return total; }
 	public String getMoneda() { return moneda; }

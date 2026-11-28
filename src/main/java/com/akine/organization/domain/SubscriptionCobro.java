@@ -65,6 +65,10 @@ public class SubscriptionCobro {
 	@Column(name = "total", precision = 12, scale = 2, updatable = false)
 	private BigDecimal total;
 
+	/** El mismo importe en dolares, como se cotizo (28/11/2026); solo en los cobros por Mercado Pago. */
+	@Column(name = "total_usd", precision = 12, scale = 2, updatable = false)
+	private BigDecimal totalUsd;
+
 	/** Intento de pago que lo origino; referencia logica (la FK la agrega el modulo de pagos). */
 	@Column(name = "intento_id", updatable = false)
 	private Long intentoId;
@@ -76,13 +80,15 @@ public class SubscriptionCobro {
 	public SubscriptionCobro(Long organizationId, Long subscriptionId, Periodo periodo, int meses, String nota,
 			Long registradoPor, Instant registradoEn) {
 		this(organizationId, subscriptionId, periodo, meses, nota, registradoPor, registradoEn,
-				OrigenDeCobro.MANUAL, null, null);
+				OrigenDeCobro.MANUAL, null, null, null);
 	}
 
 	public SubscriptionCobro(Long organizationId, Long subscriptionId, Periodo periodo, int meses, String nota,
-			Long registradoPor, Instant registradoEn, OrigenDeCobro origen, BigDecimal total, Long intentoId) {
+			Long registradoPor, Instant registradoEn, OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd,
+			Long intentoId) {
 		this.origen = origen;
 		this.total = total;
+		this.totalUsd = totalUsd;
 		this.intentoId = intentoId;
 		this.organizationId = organizationId;
 		this.subscriptionId = subscriptionId;
@@ -161,6 +167,10 @@ public class SubscriptionCobro {
 
 	public BigDecimal getTotal() {
 		return total;
+	}
+
+	public BigDecimal getTotalUsd() {
+		return totalUsd;
 	}
 
 	public Long getIntentoId() {

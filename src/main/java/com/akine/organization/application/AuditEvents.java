@@ -127,6 +127,11 @@ final class AuditEvents {
 
 	static final String ENTITY_PRECIO = "Precio";
 
+	/** La plataforma cargo un tipo de cambio para cobrar en pesos los precios en dolares (28/11/2026). */
+	static final String TIPO_DE_CAMBIO_CAMBIADO = "TIPO_DE_CAMBIO_CAMBIADO";
+
+	static final String ENTITY_TIPO_DE_CAMBIO = "TipoDeCambio";
+
 	/** Llego un pedido de prueba gratis desde la landing. */
 	static final String SOLICITUD_PRUEBA_RECIBIDA = "SOLICITUD_PRUEBA_RECIBIDA";
 

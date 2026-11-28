@@ -133,19 +133,29 @@ final class PagoItSoporte {
 		return UUID.fromString(creado.texto("intentoId"));
 	}
 
-	/** Precios vigentes para el plan del centro, el segundo servicio y la IA, mas un escalon de 3 meses. */
+	/** Tipo de cambio con centavos de {@link #cargarPrecios}: el total en pesos se redondea. */
+	static final BigDecimal ARS_POR_USD = new BigDecimal("1234.56");
+
+	/**
+	 * Precios vigentes en dolares para el plan del centro con sus tres combinaciones de servicios y la
+	 * IA, un escalon de 3 meses y un tipo de cambio.
+	 */
 	void cargarPrecios(long organizationId) {
 		String plan = jdbc.queryForObject("""
 				SELECT p.code FROM subscription s JOIN plan p ON p.id = s.plan_id WHERE s.organization_id = ?""",
 				String.class, organizationId);
 		jdbc.update("""
-				INSERT INTO precio (concepto, codigo, monto_mensual, vigente_desde, cargado_por) VALUES
-				  ('PLAN', ?, 30000.00, clock_timestamp() - interval '1 day', 1),
-				  ('SEGUNDO_SERVICIO', NULL, 12000.00, clock_timestamp() - interval '1 day', 1),
-				  ('ADICIONAL', 'IA', 8000.00, clock_timestamp() - interval '1 day', 1)""", plan);
+				INSERT INTO precio (concepto, codigo, servicios, monto_mensual, vigente_desde, cargado_por) VALUES
+				  ('PLAN', ?, 'ACTIVIDADES', 10.00, clock_timestamp() - interval '1 day', 1),
+				  ('PLAN', ?, 'KINESIOLOGIA', 15.00, clock_timestamp() - interval '1 day', 1),
+				  ('PLAN', ?, 'AMBOS', 20.00, clock_timestamp() - interval '1 day', 1),
+				  ('ADICIONAL', 'IA', NULL, 15.00, clock_timestamp() - interval '1 day', 1)""", plan, plan, plan);
 		jdbc.update("""
 				INSERT INTO descuento_por_meses (meses_desde, porcentaje, vigente_desde, cargado_por)
 				VALUES (3, 10.00, clock_timestamp() - interval '1 day', 1)""");
+		jdbc.update("""
+				INSERT INTO tipo_de_cambio (ars_por_usd, vigente_desde, cargado_por)
+				VALUES (?, clock_timestamp() - interval '1 day', 1)""", ARS_POR_USD);
 	}
 
 	/** Alta self-service, activacion, login y seleccion de contexto, por el camino real. */

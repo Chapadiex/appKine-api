@@ -16,7 +16,10 @@ public record IntentoDePagoDePlataformaResponse(
 		@Schema(description = "Estado del intento") EstadoDeIntento estado,
 		@Schema(example = "BASE") String planCode,
 		@Schema(example = "3") int meses,
-		@Schema(description = "Total cotizado, congelado al crear el intento", example = "135000.00") BigDecimal total,
+		@Schema(description = "Total en dolares, congelado al crear el intento", example = "135.00") BigDecimal totalUsd,
+		@Schema(description = "Tipo de cambio congelado: pesos por dolar", example = "1200.00") BigDecimal arsPorUsd,
+		@Schema(description = "Total en pesos que cobra Mercado Pago, congelado al crear el intento",
+				example = "162000.00") BigDecimal total,
 		@Schema(example = "ARS") String moneda,
 		@Schema(description = "Por que esta a revisar, o la nota con que se resolvio sin cobro") String motivoRevision,
 		@Schema(description = "Id del pago en Mercado Pago") String pagoMpId,
@@ -27,7 +30,7 @@ public record IntentoDePagoDePlataformaResponse(
 
 	public static IntentoDePagoDePlataformaResponse from(IntentoDePagoDePlataformaView v) {
 		return new IntentoDePagoDePlataformaResponse(v.referencia(), v.organizationId(), v.nombreCentro(),
-				v.estado(), v.planCode(), v.meses(), v.total(), v.moneda(), v.motivoRevision(), v.pagoMpId(),
+				v.estado(), v.planCode(), v.meses(), v.totalUsd(), v.arsPorUsd(), v.total(), v.moneda(), v.motivoRevision(), v.pagoMpId(),
 				v.estadoMp(), v.cobroId(), v.creadoEn(), v.resueltoEn());
 	}
 }

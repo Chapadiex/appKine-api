@@ -86,10 +86,14 @@ para ver cuánto tarda en responder.
 
 1. Tocá la pestaña **Suscripción**.
 2. En la tarjeta **Pagar**, elegí cuántos **Meses** querés pagar, de 1 a 12.
-3. Mirá el **Desglose**: el precio mensual de cada cosa que tenés contratada, el descuento por
-   cantidad de meses y el **Total**. Los precios ya incluyen el IVA.
-4. Tocá **Pagar con Mercado Pago**. Se abre Mercado Pago en otra pantalla.
-5. Pagá con tarjeta, dinero en cuenta o efectivo, y volvé a AKINE con el botón de Mercado Pago.
+3. Mirá el **Desglose**: el precio mensual en dólares (US$) de tu plan con sus servicios y de la
+   inteligencia artificial si la tenés, el descuento por cantidad de meses y el total en dólares.
+   Los precios ya incluyen el IVA.
+4. Mirá el **Total a pagar en pesos**: es el total en dólares al tipo de cambio del día, que figura
+   debajo con su fecha.
+5. Tocá **Pagar con Mercado Pago**. Se abre Mercado Pago en otra pantalla.
+6. Pagá en pesos, en una sola cuota, con tarjeta, dinero en cuenta o efectivo, y volvé a AKINE con
+   el botón de Mercado Pago.
 
 Al volver, la pantalla muestra cómo quedó el pago:
 
@@ -101,6 +105,10 @@ Al volver, la pantalla muestra cómo quedó el pago:
 > [!consejo]
 > Si pagás durante la prueba gratis, no perdés los días que te quedan: la suscripción se suma a
 > continuación.
+
+> [!importante]
+> El monto en pesos queda fijo al tocar **Pagar con Mercado Pago**: si el tipo de cambio cambia
+> mientras pagás, se cobra lo que viste.
 
 > [!importante]
 > Si el centro quedó **sin acceso** por falta de pago, quien administra el centro igual puede
@@ -172,8 +180,8 @@ atención queda como se registró.
 - **No veo las pestañas Marca ni Inteligencia artificial**: hacen falta permisos para editar la
   organización. Pedíselo a quien administra el centro. Lo mismo pasa con **Auditoría** y
   **Política de enmienda**, que tienen su propio permiso.
-- **Dice «El pago en línea no está disponible»**: la plataforma todavía no cargó los precios, o el
-  pago con Mercado Pago no está activado en esta instalación. Pedí el pago a la administración de
+- **Dice «El pago en línea no está disponible»**: la plataforma todavía no cargó los precios o el
+  tipo de cambio, o el pago con Mercado Pago no está activado en esta instalación. Pedí el pago a la administración de
   AKINE, que lo registra a mano.
 - **Pagué y no figura**: si el pago quedó **Pendiente de acreditación**, esperá a que Mercado Pago
   lo acredite. Si pasó más tiempo del esperado, la administración de AKINE lo ve en su bandeja de

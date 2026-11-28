@@ -240,7 +240,7 @@ public class PagoService {
 		}
 		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		CobroDeSuscripcionService.CobroView cobro = cobros.registrarPorPago(intento.getOrganizationId(),
-				intento.getMeses(), intento.getTotal(), intento.getId(), actorAccountId);
+				intento.getMeses(), intento.getTotal(), intento.getTotalUsd(), intento.getId(), actorAccountId);
 		intento.cobroRegistradoPorLaPlataforma(cobro.id(), ahora);
 		intentos.saveAndFlush(intento);
 		auditarResolucion(intento, AuditEvents.PAGO_COBRO_REGISTRADO, actorAccountId, ahora,
@@ -315,14 +315,17 @@ public class PagoService {
 		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		Cotizacion cotizacion = cotizador.cotizar(vista.planCode(), vista.servicios(), vista.adicionales(), meses, ahora);
 		IntentoDePago intento = intentos.saveAndFlush(new IntentoDePago(organizationId, subscription.getId(),
-				vista.planCode(), vista.servicios(), vista.adicionales(), meses, cotizacion.mensual(),
-				cotizacion.porcentajeDescuento(), cotizacion.total(), clave, actorAccountId, ahora));
+				vista.planCode(), vista.servicios(), vista.adicionales(), meses, cotizacion.mensualUsd(),
+				cotizacion.porcentajeDescuento(), cotizacion.totalUsd(), cotizacion.arsPorUsd(), cotizacion.totalArs(),
+				clave, actorAccountId, ahora));
 
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("intentoId", intento.getReferencia().toString());
 		detalles.put("meses", String.valueOf(meses));
 		detalles.put("total", intento.getTotal().toPlainString());
 		detalles.put("moneda", intento.getMoneda());
+		detalles.put("totalUsd", intento.getTotalUsd().toPlainString());
+		detalles.put("arsPorUsd", intento.getArsPorUsd().toPlainString());
 		auditTrail.record(new AuditEntry(organizationId, null, actorAccountId, AuditEvents.PAGO_INTENTO_CREADO,
 				AuditEvents.ENTITY_INTENTO_DE_PAGO, intento.getId(), null, EstadoDeIntento.CREADO.name(),
 				detalles, null, AuditEvents.correlationId(), ahora));

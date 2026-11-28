@@ -72,7 +72,7 @@ class PedidoDeCambioDePlanIT {
 		assertThat(pedido.estado()).isEqualTo(PedidoDeCambioDePlan.Estado.PENDIENTE);
 		assertThat(pedido.planCodeAnterior()).isEqualTo("BASE");
 		assertThat(pedido.serviciosAnteriores()).containsExactly(Servicio.KINESIOLOGIA);
-		assertThat(pedido.planNombre()).isEqualTo("Plan Intermedio");
+		assertThat(pedido.planNombre()).isEqualTo("Consultorio");
 		assertThat(pedido.comentario()).isEqualTo("Sumamos yoga");
 		assertThat(pedidos.ultimo(org)).get().extracting(PedidoDeCambioDePlanView::id).isEqualTo(pedido.id());
 		assertThat(pedidos.listar(PedidoDeCambioDePlan.Estado.PENDIENTE, "Centro Pedido", PageRequest.of(0, 50))

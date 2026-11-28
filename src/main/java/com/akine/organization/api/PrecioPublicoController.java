@@ -30,11 +30,12 @@ public class PrecioPublicoController {
 	@GetMapping(path = "/api/v1/public/precios", produces = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(
 			operationId = "getPreciosPublicos",
-			summary = "Precios y descuentos vigentes de la suscripcion",
+			summary = "Precios, descuentos y tipo de cambio vigentes de la suscripcion",
 			description = """
-					Publico, sin sesion y cacheable un minuto. Precios mensuales finales (IVA incluido) \
-					y escalones de descuento por cantidad de meses. Con listas vacias, todavia no se \
-					cargaron: el armador de la landing se ve sin precios.""")
+					Publico, sin sesion y cacheable un minuto. Precios mensuales finales en dolares (IVA \
+					incluido), uno por plan y combinacion de servicios mas la IA, escalones de descuento por \
+					cantidad de meses y el tipo de cambio vigente con que se paga en pesos (nulo si no hay). \
+					Con listas vacias, todavia no se cargaron: el armador de la landing se ve sin precios.""")
 	@ApiResponse(responseCode = "200", description = "Precios y escalones vigentes",
 			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
 					schema = @Schema(implementation = PreciosVigentesResponse.class)))

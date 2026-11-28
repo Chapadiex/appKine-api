@@ -49,13 +49,18 @@ Prendido sin alguna de las tres credenciales, la aplicación no arranca. Levanta
 
 ### 1.4 Datos de partida
 
-1. Con la cuenta `PLATFORM_ADMIN`, cargar los precios en la consola de plataforma: **todos los planes
-   activos**, el segundo servicio y la IA, más los descuentos por meses. Una carga incompleta o con fecha
-   pasada se rechaza.
-2. Tener un centro con `ORG_ADMIN` (con `tenant:update`) y suscripción activa.
+1. Con la cuenta `PLATFORM_ADMIN`, cargar los precios en dólares en la consola de plataforma: **cada
+   plan activo con sus tres combinaciones** (Actividades, Kinesiología, Ambos) y la IA, más los descuentos
+   por meses. Una carga incompleta o con fecha pasada se rechaza. Matriz de prueba (US$ por mes): Inicial
+   10 / 15 / 20, Consultorio 30 / 50 / 65, Centro 60 / 100 / 120, IA 15.
+2. En la tarjeta **Tipo de cambio**, cargar el tipo de cambio del día (pesos por dólar, por ejemplo
+   `1234.56`, con centavos para ver el redondeo). Sin tipo de cambio la cotización responde 409
+   `precio-no-definido` con `falta = TIPO_DE_CAMBIO`. Repetir la misma vigencia da 400.
+3. Tener un centro con `ORG_ADMIN` (con `tenant:update`) y suscripción activa.
 
 ```sql
-SELECT id, concepto, codigo, monto_mensual, vigente_desde FROM precio ORDER BY vigente_desde DESC, id;
+SELECT id, concepto, codigo, servicios, monto_mensual, vigente_desde FROM precio ORDER BY vigente_desde DESC, id;
+SELECT id, ars_por_usd, vigente_desde, cargado_por FROM tipo_de_cambio ORDER BY vigente_desde DESC;
 SELECT * FROM subscription WHERE organization_id = :org;
 ```
 
@@ -74,13 +79,17 @@ SELECT * FROM subscription WHERE organization_id = :org;
 ## 3. Casos
 
 En todos: iniciar sesión como `ORG_ADMIN` del centro, **Organización → Suscripción**, elegir meses, revisar el
-desglose (IVA incluido) y **Pagar con Mercado Pago**. Verificar la base después de cada caso (§4).
+desglose en US$ (IVA incluido), el total en pesos con el tipo de cambio y su fecha, y **Pagar con Mercado
+Pago**. En el checkout de Mercado Pago, la tarjeta ofrece **una sola cuota** (las cuotas sin interés las paga
+el vendedor y se comerían el descuento). Verificar la base después de cada caso (§4).
 
 ### 3.1 Tarjeta aprobada
 
 Pagar con la tarjeta que aprueba (titular APRO). Al volver, la pantalla dice **Aprobado**.
 Esperado: `intento_de_pago.estado = APROBADO` con `pago_mp_id`, `cobro_id` y `estado_mp = approved`; una fila
-en `subscription_cobro` con `origen = MERCADO_PAGO`, `intento_id` y `total` igual al del desglose;
+en `subscription_cobro` con `origen = MERCADO_PAGO`, `intento_id`, `total` igual al total en pesos de la pantalla y `total_usd` igual al
+del desglose; en el intento, `ars_por_usd` es el tipo de cambio que mostró la pantalla y
+`total = round(total_usd × ars_por_usd, 2)`;
 `pagado_hasta` extendido por los meses elegidos; auditoría `PAGO_INTENTO_CREADO`, `PAGO_APROBADO` y
 `PAGO_COBRO_REGISTRADO`.
 
@@ -117,7 +126,9 @@ el centro recupera el acceso (refrescar el contexto).
 
 ### 3.7 Casos de borde
 
-- Sin precios cargados: la pantalla dice «El pago en línea no está disponible» y la cotización responde 409
+- Cargar un tipo de cambio nuevo con un intento ya creado y sin pagar: al pagar, Mercado Pago cobra el monto
+  en pesos del intento (el tipo de cambio quedó congelado), no el del tipo nuevo.
+- Sin precios o sin tipo de cambio cargados: la pantalla dice «El pago en línea no está disponible» y la cotización responde 409
   `precio-no-definido`.
 - Flag apagada: las rutas de pago y la notificación responden 404.
 - Segundo pago aprobado (otro `pago_mp_id`) sobre un intento ya aprobado: el intento no cambia, se audita
@@ -129,11 +140,11 @@ el centro recupera el acceso (refrescar el contexto).
 ## 4. Verificación contra la base
 
 ```sql
-SELECT id, referencia, estado, meses, total, pago_mp_id, estado_mp, detalle_estado_mp, cobro_id,
+SELECT id, referencia, estado, meses, monto_mensual_usd, total_usd, ars_por_usd, total, pago_mp_id, estado_mp, detalle_estado_mp, cobro_id,
        motivo_revision, created_at, resuelto_en
 FROM intento_de_pago WHERE organization_id = :org ORDER BY id DESC;
 
-SELECT id, origen, total, intento_id, created_at
+SELECT id, origen, total, total_usd, intento_id, created_at
 FROM subscription_cobro WHERE organization_id = :org ORDER BY id DESC;
 ```
 

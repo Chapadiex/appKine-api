@@ -67,7 +67,7 @@ class PagoControllerTest {
 	@DisplayName("Falta un precio: 409 precio-no-definido con el concepto")
 	void crear_sin_precio_409() throws Exception {
 		given(pagos.crear(anyLong(), anyInt(), anyLong(), anyString()))
-				.willThrow(new PrecioNoDefinidoException(ConceptoDePrecio.ADICIONAL, "IA"));
+				.willThrow(new PrecioNoDefinidoException(ConceptoDePrecio.ADICIONAL, "IA", null));
 
 		mockMvc.perform(crear())
 				.andExpect(status().isConflict())
@@ -119,7 +119,11 @@ class PagoControllerTest {
 
 		mockMvc.perform(get(RUTA + "/" + INTENTO).with(ApiActors.miembro(1L)))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.estado").value("APROBADO"));
+				.andExpect(jsonPath("$.estado").value("APROBADO"))
+				.andExpect(jsonPath("$.montoMensualUsd").value(15.00))
+				.andExpect(jsonPath("$.totalUsd").value(45.00))
+				.andExpect(jsonPath("$.arsPorUsd").value(2000.00))
+				.andExpect(jsonPath("$.total").value(90000.00));
 		mockMvc.perform(get(RUTA).with(ApiActors.miembro(1L)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].estado").value("APROBADO"));
@@ -133,8 +137,9 @@ class PagoControllerTest {
 	private static IntentoDePagoView vista() {
 		Instant creado = Instant.parse("2026-11-27T12:00:00Z");
 		return new IntentoDePagoView(INTENTO, EstadoDeIntento.APROBADO, "BASE", EnumSet.of(Servicio.KINESIOLOGIA),
-				EnumSet.noneOf(Adicional.class), 3, new BigDecimal("30000.00"), new BigDecimal("0.00"),
-				new BigDecimal("90000.00"), "ARS", "https://mp/init", null, 9L, creado, creado.plusSeconds(86400),
+				EnumSet.noneOf(Adicional.class), 3, new BigDecimal("15.00"), new BigDecimal("0.00"),
+				new BigDecimal("45.00"), new BigDecimal("2000.00"), new BigDecimal("90000.00"), "ARS", "https://mp/init",
+				null, 9L, creado, creado.plusSeconds(86400),
 				creado.plusSeconds(60));
 	}
 }

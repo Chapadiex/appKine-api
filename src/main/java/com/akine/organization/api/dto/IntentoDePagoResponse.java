@@ -19,9 +19,14 @@ public record IntentoDePagoResponse(
 		@Schema(description = "Servicios contratados al crear el intento") Set<Servicio> servicios,
 		@Schema(description = "Adicionales contratados al crear el intento") Set<Adicional> adicionales,
 		@Schema(description = "Meses que se pagan", example = "6") int meses,
-		@Schema(description = "Precio mensual cotizado, IVA incluido", example = "45000.00") BigDecimal montoMensual,
+		@Schema(description = "Precio mensual cotizado en dolares, IVA incluido", example = "65.00")
+		BigDecimal montoMensualUsd,
 		@Schema(description = "Descuento aplicado, en porcentaje", example = "10.00") BigDecimal porcentajeDescuento,
-		@Schema(description = "Total a pagar, congelado al crear el intento", example = "243000.00") BigDecimal total,
+		@Schema(description = "Total en dolares, congelado al crear el intento", example = "351.00") BigDecimal totalUsd,
+		@Schema(description = "Tipo de cambio congelado al crear el intento: pesos por dolar", example = "1200.00")
+		BigDecimal arsPorUsd,
+		@Schema(description = "Total a pagar en pesos (totalUsd x arsPorUsd), congelado al crear el intento: es lo que "
+				+ "cobra Mercado Pago", example = "421200.00") BigDecimal total,
 		@Schema(description = "Moneda ISO 4217", example = "ARS") String moneda,
 		@Schema(description = "URL de Checkout Pro; nula si no se pudo crear la preferencia") String initPoint,
 		@Schema(description = "Ultimo detalle informado por Mercado Pago") String detalleEstadoMp,
@@ -32,7 +37,7 @@ public record IntentoDePagoResponse(
 
 	public static IntentoDePagoResponse from(IntentoDePagoView v) {
 		return new IntentoDePagoResponse(v.intentoId(), v.estado(), v.planCode(), v.servicios(), v.adicionales(),
-				v.meses(), v.montoMensual(), v.porcentajeDescuento(), v.total(), v.moneda(), v.initPoint(),
+				v.meses(), v.montoMensualUsd(), v.porcentajeDescuento(), v.totalUsd(), v.arsPorUsd(), v.total(), v.moneda(), v.initPoint(),
 				v.detalleEstadoMp(), v.cobroId(), v.creadoEn(), v.expiraEn(), v.resueltoEn());
 	}
 }

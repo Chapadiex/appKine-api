@@ -82,21 +82,25 @@ public class CobroDeSuscripcionService {
 	 */
 	@Transactional
 	public CobroView registrar(long organizationId, int meses, String nota, Long actorAccountId) {
-		return escribir(organizationId, meses, nota, actorAccountId, OrigenDeCobro.MANUAL, null, null);
+		return escribir(organizationId, meses, nota, actorAccountId, OrigenDeCobro.MANUAL, null, null, null);
 	}
 
 	/**
 	 * Registra el cobro de un pago aprobado por Mercado Pago. Asume que el llamador ya verifico que
 	 * la suscripcion admite cobro; igual pasa por {@link Subscription#registrarCobro}.
+	 *
+	 * @param total    lo cobrado en pesos
+	 * @param totalUsd el mismo importe en dolares, como se cotizo
 	 */
 	@Transactional
-	public CobroView registrarPorPago(long organizationId, int meses, BigDecimal total, long intentoId,
-			long actorAccountId) {
-		return escribir(organizationId, meses, null, actorAccountId, OrigenDeCobro.MERCADO_PAGO, total, intentoId);
+	public CobroView registrarPorPago(long organizationId, int meses, BigDecimal total, BigDecimal totalUsd,
+			long intentoId, long actorAccountId) {
+		return escribir(organizationId, meses, null, actorAccountId, OrigenDeCobro.MERCADO_PAGO, total, totalUsd,
+				intentoId);
 	}
 
 	private CobroView escribir(long organizationId, int meses, String nota, Long actorAccountId,
-			OrigenDeCobro origen, BigDecimal total, Long intentoId) {
+			OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd, Long intentoId) {
 		organizationRepository.findByIdAndActiveTrue(organizationId)
 				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
 		Subscription subscription = subscriptionRepository.findByOrganizationIdForUpdate(organizationId)
@@ -121,7 +125,8 @@ public class CobroDeSuscripcionService {
 		}
 		String notaLimpia = nota == null || nota.isBlank() ? null : nota.strip();
 		SubscriptionCobro cobro = cobroRepository.save(new SubscriptionCobro(
-				organizationId, guardada.getId(), periodo, meses, notaLimpia, actorAccountId, ahora, origen, total, intentoId));
+				organizationId, guardada.getId(), periodo, meses, notaLimpia, actorAccountId, ahora, origen, total, totalUsd,
+				intentoId));
 
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("cobroId", String.valueOf(cobro.getId()));
@@ -150,12 +155,13 @@ public class CobroDeSuscripcionService {
 
 	/** Un cobro registrado, para responder. */
 	public record CobroView(long id, Instant periodoDesde, Instant periodoHasta, int meses, String nota,
-			Long registradoPor, Instant registradoEn, OrigenDeCobro origen, BigDecimal total, Long intentoId) {
+			Long registradoPor, Instant registradoEn, OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd,
+			Long intentoId) {
 
 		static CobroView de(SubscriptionCobro cobro) {
 			return new CobroView(cobro.getId(), cobro.getPeriodoDesde(), cobro.getPeriodoHasta(),
 					cobro.getMeses(), cobro.getNota(), cobro.getRegistradoPor(), cobro.getRegistradoEn(),
-					cobro.getOrigen(), cobro.getTotal(), cobro.getIntentoId());
+					cobro.getOrigen(), cobro.getTotal(), cobro.getTotalUsd(), cobro.getIntentoId());
 		}
 	}
 }

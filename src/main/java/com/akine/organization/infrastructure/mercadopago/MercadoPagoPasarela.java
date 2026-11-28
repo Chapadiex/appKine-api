@@ -77,6 +77,8 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 		cuerpo.put("notification_url", properties.notificationUrl());
 		cuerpo.put("back_urls", Map.of("success", retorno, "pending", retorno, "failure", retorno));
 		cuerpo.put("auto_return", "approved");
+		// Una sola cuota: las cuotas sin interes las paga el vendedor y se comerian el descuento por meses.
+		cuerpo.put("payment_methods", Map.of("installments", 1));
 		cuerpo.put("expires", true);
 		cuerpo.put("expiration_date_to", FECHA.format(solicitud.expiraEn()));
 		if (solicitud.emailDelPagador() != null) {

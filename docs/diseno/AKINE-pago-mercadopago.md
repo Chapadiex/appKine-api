@@ -412,3 +412,7 @@ La respuesta trae los montos en US$, el tipo de cambio, el total en ARS y su fec
   lo cotizado.
 - Se carga la matriz del usuario como tanda inicial **en la base de prueba**, no en la migración (los
   precios siguen sin sembrarse en producción).
+- **Pago en una sola cuota** (`payment_methods.installments = 1` en la preferencia): las cuotas sin interés
+  las paga el vendedor y se comerían el descuento por meses.
+- Topes de carga: precio mensual hasta **US$ 4.000** y tipo de cambio hasta **100.000 pesos por dólar**, para
+  que plan + IA por 12 meses al tipo máximo entre en el `NUMERIC(12,2)` del total en pesos.

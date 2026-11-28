@@ -53,7 +53,8 @@ public class PrecioController {
 	@Operation(
 			operationId = "getPreciosDePlataforma",
 			summary = "Precios y descuentos vigentes, para la plataforma",
-			description = "Lo mismo que el listado publico. Reservado a la administracion de plataforma.")
+			description = "Lo mismo que el listado publico: precios en dolares, escalones y tipo de cambio "
+					+ "vigente. Reservado a la administracion de plataforma.")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Precios y escalones vigentes",
 					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -73,9 +74,11 @@ public class PrecioController {
 			operationId = "cargarPrecios",
 			summary = "Cargar una tanda de precios y descuentos",
 			description = """
-					Inserta una tanda completa (todos los precios y todos los escalones) con un mismo \
-					vigenteDesde, ahora si no se manda. Nunca edita ni borra lo anterior: lo vigente es la \
-					tanda de mayor vigenteDesde que ya llego. Los precios son finales, IVA incluido. Sin \
+					Inserta una tanda completa con un mismo vigenteDesde, ahora si no se manda: un precio \
+					en dolares por cada plan ofrecido y cada combinacion de servicios (ACTIVIDADES, \
+					KINESIOLOGIA, AMBOS), el de la IA y todos los escalones. Nunca edita ni borra lo \
+					anterior: lo vigente es la tanda de mayor vigenteDesde que ya llego. Los precios son \
+					finales, IVA incluido; el tipo de cambio se carga aparte. Sin \
 					escalones, queda un escalon de 2 meses al 0 %. Queda auditado. Reservado a la \
 					administracion de plataforma.""")
 	@ApiResponses({
@@ -120,9 +123,10 @@ public class PrecioController {
 			operationId = "cotizarSuscripcion",
 			summary = "Cotizar la contratacion del centro por una cantidad de meses",
 			description = """
-					Calcula lo que cuesta lo que el centro tiene contratado (plan, segundo servicio, IA) \
-					por 1 a 12 meses, con el descuento del mayor escalon que alcanza. Precios finales, \
-					IVA incluido. Si falta el precio de algo contratado, responde 409 precio-no-definido. \
+					Calcula lo que cuesta lo que el centro tiene contratado (plan con sus servicios e IA) \
+					por 1 a 12 meses, con el descuento del mayor escalon que alcanza. Montos en dolares, \
+					IVA incluido, y el total en pesos al tipo de cambio vigente, que es lo que se paga. Si \
+					falta el precio de algo contratado o el tipo de cambio, responde 409 precio-no-definido. \
 					Requiere tenant:update (el ORG_ADMIN del centro). Funciona aunque el pago en linea \
 					este apagado.""")
 	@ApiResponses({
@@ -138,7 +142,7 @@ public class PrecioController {
 			@ApiResponse(responseCode = "404", description = "No existe, esta dada de baja, o es de otro tenant",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "409", description = "Falta el precio de algo contratado (precio-no-definido)",
+			@ApiResponse(responseCode = "409", description = "Falta el precio de algo contratado o el tipo de cambio (precio-no-definido)",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<CotizacionResponse> cotizar(

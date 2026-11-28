@@ -140,7 +140,8 @@ class PlatformPagoControllerTest {
 
 	private static IntentoDePagoDePlataformaView vista(EstadoDeIntento estado) {
 		return new IntentoDePagoDePlataformaView(REFERENCIA, 7L, "Centro Norte", estado, "BASE", 2,
-				new BigDecimal("60000.00"), "ARS", "motivo", "123", "approved", null,
+				new BigDecimal("30.00"), new BigDecimal("2000.00"), new BigDecimal("60000.00"), "ARS", "motivo", "123",
+				"approved", null,
 				Instant.parse("2026-11-27T12:00:00Z"), null);
 	}
 }

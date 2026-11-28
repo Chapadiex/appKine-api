@@ -27,9 +27,12 @@ public record CobroDeSuscripcionResponse(
 		Instant registradoEn,
 		@Schema(description = "Como llego el cobro: MANUAL o MERCADO_PAGO", example = "MANUAL")
 		OrigenDeCobro origen,
-		@Schema(description = "Importe cobrado; nulo en los cobros manuales", example = "45000.00",
+		@Schema(description = "Importe cobrado en pesos; nulo en los cobros manuales", example = "45000.00",
 				nullable = true)
 		BigDecimal total,
+		@Schema(description = "El mismo importe en dolares, como se cotizo; nulo en los cobros manuales",
+				example = "37.50", nullable = true)
+		BigDecimal totalUsd,
 		@Schema(description = "Intento de pago que lo origino; nulo en los cobros manuales", example = "7",
 				nullable = true)
 		Long intentoId) {
@@ -37,6 +40,6 @@ public record CobroDeSuscripcionResponse(
 	public static CobroDeSuscripcionResponse from(CobroView view) {
 		return new CobroDeSuscripcionResponse(view.id(), view.periodoDesde(), view.periodoHasta(), view.meses(),
 				view.nota(), view.registradoPor(), view.registradoEn(),
-				view.origen(), view.total(), view.intentoId());
+				view.origen(), view.total(), view.totalUsd(), view.intentoId());
 	}
 }
