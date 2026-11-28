@@ -352,3 +352,63 @@ centro de la plataforma con invitación al dueño. Por eso `intento_de_pago.orga
    segundo servicio e IA) y no puede ser retroactiva (más de un minuto en el pasado).
 6. **El email a la plataforma sale después del commit** y nunca rompe el procesamiento del pago.
 7. **El nombre de auditoría es `PAGO_INTENTO_CREADO`** (no `PAGO_INICIADO`).
+
+## 16. Ajuste del 28/11/2026: precios en dólares, matriz por plan y servicios, IA en todos los planes
+
+Decisiones del usuario (28/11/2026), con la matriz de precios que pasó. **Reemplazan §4.1 y §4.2** donde
+choquen:
+
+1. **Los precios se fijan en dólares** y se cobran en pesos (Mercado Pago Argentina cobra sólo en ARS) con un
+   **tipo de cambio que carga la plataforma**.
+2. **Un precio por plan y por combinación de servicios** (no un recargo por el segundo servicio):
+
+   | US$ por mes, IVA incluido | Inicial (1 sede, 2 prof.) | Consultorio (3 sedes, 6 prof.) | Centro (sin tope) |
+   |---|---|---|---|
+   | Actividades y clases | 10 | 30 | 60 |
+   | Kinesiología y rehabilitación | 15 | 50 | 100 |
+   | Ambos servicios | 20 | 65 | 120 |
+   | Inteligencia artificial (adicional) | +15 | +15 | +15 |
+
+3. **La IA es un adicional de US$ 15 en todos los planes** (la matriz original la excluía de Inicial e
+   incluía con tope en Centro; el usuario lo simplificó).
+4. Los planes se muestran como **Inicial / Consultorio / Centro** (códigos `BASE` / `CRECIMIENTO` / `RED`
+   sin cambio; sólo cambia `plan.name`).
+
+### 16.1 Modelo (V55, que no se publicó todavía, se edita)
+
+- `precio`: `concepto` pasa a `PLAN` | `ADICIONAL`. Para `PLAN`, `codigo` = código del plan y columna nueva
+  `servicios` (`ACTIVIDADES` | `KINESIOLOGIA` | `AMBOS`, obligatoria sólo en `PLAN`); para `ADICIONAL`,
+  `codigo` = `IA` y `servicios` nulo. `monto_mensual` está **en US$**. Se borra el concepto `SEGUNDO_SERVICIO`.
+  Unique `NULLS NOT DISTINCT (concepto, codigo, servicios, vigente_desde)`.
+- Tabla nueva **`tipo_de_cambio`** (global, sólo inserción): `ars_por_usd NUMERIC(12,2) > 0`,
+  `vigente_desde`, `cargado_por`. Se carga **aparte** de los precios (cambia más seguido). Vigente = el de
+  mayor `vigente_desde ≤ ahora`. Sin tipo de cambio vigente no se cotiza en pesos (409 `precio-no-definido`).
+- `descuento_por_meses` sin cambios (puede quedar vacío → 0 %).
+- `plan.name`: `Inicial`, `Consultorio`, `Centro`.
+- `intento_de_pago` congela `monto_mensual_usd`, `total_usd`, `ars_por_usd` y `total` (**ARS** =
+  `total_usd × ars_por_usd`, `HALF_UP` a centavos). La preferencia y la verificación del monto siguen en ARS.
+- `subscription_cobro` suma `total_usd` (el `total` sigue siendo lo cobrado en ARS).
+
+### 16.2 Cotización
+
+`mensual_usd = precio(PLAN, plan, combinación) + (IA ? precio(ADICIONAL, IA) : 0)`;
+`total_usd = mensual_usd × meses × (1 − pct/100)` (escalón como antes); `total_ars = total_usd × tc`.
+La respuesta trae los montos en US$, el tipo de cambio, el total en ARS y su fecha.
+
+### 16.3 Pantallas
+
+- **Plataforma → Precios** se rehace con la forma de la matriz (patrones de tabla de `DESIGN.md`):
+  filas Actividades / Kinesiología / Ambos / Inteligencia artificial, columnas Inicial / Consultorio /
+  Centro, celdas con el vigente y el campo nuevo; descuentos por meses debajo; una tarjeta aparte
+  **Tipo de cambio** (vigente, cargar nuevo, historial). Historial de tandas debajo.
+- **Landing:** la matriz en US$ con "IVA incluido" y la nota "Se paga en pesos al tipo de cambio del día";
+  el armador muestra US$ por mes y, si hay tipo de cambio, "≈ $ … por mes".
+- **Suscripción del centro:** desglose en US$ y **total a pagar en pesos** con el tipo de cambio y su fecha.
+
+### 16.4 Decisiones de diseño (del agente, corregibles)
+
+- Tipo de cambio cargado aparte de los precios, con su propio historial.
+- El tipo de cambio se congela en el intento: si cambia mientras el centro está en Mercado Pago, se cobra
+  lo cotizado.
+- Se carga la matriz del usuario como tanda inicial **en la base de prueba**, no en la migración (los
+  precios siguen sin sembrarse en producción).
