@@ -48258,7 +48258,7 @@ components:
         motivo:
           type: string
           description: Por que se rechaza; lo ve el centro
-          example: El plan Plus requiere convenio anual
+          example: El plan Centro requiere convenio anual
           maxLength: 500
           minLength: 0
         version:
