@@ -22,6 +22,14 @@ public interface PasarelaDePago {
 		return true;
 	}
 
+	/**
+	 * La URL absoluta del frontend para {@code ruta} (que empieza con {@code /}). La compra directa la
+	 * usa para responder al campo trampa con la propia pagina de resultado (tramo B §9.9).
+	 */
+	default String urlPublica(String ruta) {
+		return ruta;
+	}
+
 	/** Crea la preferencia de Checkout Pro. La URL de notificacion y las de retorno las pone el adaptador. */
 	PreferenciaCreada crearPreferencia(SolicitudDePreferencia solicitud);
 
@@ -39,10 +47,18 @@ public interface PasarelaDePago {
 	 * @param total           total congelado del intento, en {@code moneda}
 	 * @param moneda          ISO 4217, hoy siempre ARS
 	 * @param expiraEn        la preferencia no se puede pagar despues de esto
-	 * @param emailDelPagador email del administrador que paga; puede ser nulo
+	 * @param emailDelPagador email del administrador que paga (o del comprador); puede ser nulo
+	 * @param rutaDeRetorno   ruta del frontend, con su query, a la que vuelve el usuario; nula = la de
+	 *                        Suscripcion con {@code ?pago=<referencia>}
 	 */
 	record SolicitudDePreferencia(UUID referencia, String titulo, BigDecimal total, String moneda,
-			Instant expiraEn, String emailDelPagador) {
+			Instant expiraEn, String emailDelPagador, String rutaDeRetorno) {
+
+		/** Un pago del centro: vuelve a Suscripcion. */
+		public SolicitudDePreferencia(UUID referencia, String titulo, BigDecimal total, String moneda,
+				Instant expiraEn, String emailDelPagador) {
+			this(referencia, titulo, total, moneda, expiraEn, emailDelPagador, null);
+		}
 	}
 
 	/** Preferencia creada: su id y la URL a la que se redirige al centro. */

@@ -64,7 +64,8 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 
 	@Override
 	public PreferenciaCreada crearPreferencia(SolicitudDePreferencia solicitud) {
-		String retorno = properties.publicWebUrl() + RUTA_DE_RETORNO + solicitud.referencia();
+		String retorno = urlPublica(solicitud.rutaDeRetorno() != null
+				? solicitud.rutaDeRetorno() : RUTA_DE_RETORNO + solicitud.referencia());
 		Map<String, Object> item = new LinkedHashMap<>();
 		item.put("title", solicitud.titulo());
 		item.put("quantity", 1);
@@ -98,6 +99,11 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 		}
 		log.info("Preferencia de Mercado Pago creada: intento={} preferencia={}", solicitud.referencia(), id);
 		return new PreferenciaCreada(id, initPoint);
+	}
+
+	@Override
+	public String urlPublica(String ruta) {
+		return properties.publicWebUrl() + ruta;
 	}
 
 	@Override

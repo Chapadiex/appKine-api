@@ -2,13 +2,16 @@ package com.akine.organization.application;
 
 import com.akine.organization.application.CobroDeSuscripcionService.CobroView;
 import com.akine.organization.application.PasarelaDePago.PagoInformado;
+import com.akine.organization.domain.CompraDirecta;
 import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.domain.IntentoDePago;
 import com.akine.organization.domain.Subscription;
 import com.akine.organization.domain.SubscriptionStatus;
+import com.akine.organization.domain.port.CompraDirectaRepositoryPort;
 import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
 import com.akine.organization.domain.port.OrganizationRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionRepositoryPort;
+import com.akine.organization.spi.CompraDirectaPagada;
 import com.akine.organization.spi.PagoARevisar;
 import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
@@ -42,6 +45,11 @@ import java.util.Optional;
  * {@code registrarPorPago} marcaria la transaccion para rollback y guardar {@code A_REVISAR}
  * despues terminaria en {@code UnexpectedRollbackException}. Cualquier otra excepcion se propaga:
  * la notificacion responde 500 y Mercado Pago reintenta.
+ *
+ * <p><b>Compra directa (tramo B).</b> Un intento {@code COMPRA} aprobado con el monto correcto
+ * queda {@code APROBADO} <b>sin cobro</b>, su compra pasa a {@code PROVISIONANDO} y se publica
+ * {@link CompraDirectaPagada}: el centro lo crea {@code identity} despues del commit, y el cobro se
+ * registra recien cuando el centro existe. Un efecto lateral no puede revertir el dinero.
  */
 @Service
 public class ProcesadorDePago {
@@ -54,11 +62,13 @@ public class ProcesadorDePago {
 	private final CobroDeSuscripcionService cobros;
 	private final AuditTrail auditTrail;
 	private final ApplicationEventPublisher eventos;
+	private final CompraDirectaRepositoryPort compras;
 
 	public ProcesadorDePago(IntentoDePagoRepositoryPort intentos, SubscriptionRepositoryPort subscriptions,
 			OrganizationRepositoryPort organizations, CobroDeSuscripcionService cobros, AuditTrail auditTrail,
-			ApplicationEventPublisher eventos) {
+			ApplicationEventPublisher eventos, CompraDirectaRepositoryPort compras) {
 		this.eventos = eventos;
+		this.compras = compras;
 		this.intentos = intentos;
 		this.subscriptions = subscriptions;
 		this.organizations = organizations;
@@ -116,14 +126,22 @@ public class ProcesadorDePago {
 				// preferencia): la plata entro y se procesa.
 			}
 		}
-		String motivo = motivoDeRevision(intento, pago);
+		String motivo = intento.esCompra() ? montoDistinto(intento, pago) : motivoDeRevision(intento, pago);
 		if (motivo != null) {
 			intento.aRevisar(pago.pagoId(), pago.status(), pago.statusDetail(), motivo, ahora);
 			intentos.saveAndFlush(intento);
+			compraDe(intento).ifPresent(compra -> {
+				compra.aRevisar(motivo);
+				compras.saveAndFlush(compra);
+			});
 			auditar(intento, AuditEvents.PAGO_A_REVISAR, pago, Map.of("motivo", motivo), ahora);
 			avisar(intento, motivo);
 			log.warn("Pago aprobado que queda a revisar: intento={} pago={} motivo={}",
 					intento.getReferencia(), pago.pagoId(), motivo);
+			return;
+		}
+		if (intento.esCompra()) {
+			compraAprobada(intento, pago, ahora);
 			return;
 		}
 		CobroView cobro = cobros.registrarPorPago(intento.getOrganizationId(), intento.getMeses(),
@@ -131,6 +149,27 @@ public class ProcesadorDePago {
 		intento.aprobado(pago.pagoId(), pago.status(), pago.statusDetail(), cobro.id(), ahora);
 		intentos.saveAndFlush(intento);
 		auditar(intento, AuditEvents.PAGO_APROBADO, pago, Map.of("cobroId", String.valueOf(cobro.id())), ahora);
+	}
+
+	/**
+	 * Compra directa aprobada con el monto correcto: el intento queda APROBADO sin cobro y la compra
+	 * PROVISIONANDO. El evento lo escucha {@code identity} despues del commit; se publica solo aca,
+	 * en la transicion real, asi que un aviso repetido no crea otro centro.
+	 */
+	private void compraAprobada(IntentoDePago intento, PagoInformado pago, Instant ahora) {
+		intento.aprobadoSinCobro(pago.pagoId(), pago.status(), pago.statusDetail(), ahora);
+		intentos.saveAndFlush(intento);
+		CompraDirecta compra = compraDe(intento)
+				.orElseThrow(() -> new IllegalStateException("Intento de compra sin compra: " + intento.getReferencia()));
+		compra.provisionando();
+		compras.saveAndFlush(compra);
+		auditar(intento, AuditEvents.PAGO_APROBADO, pago, Map.of("compraDirecta", "true"), ahora);
+		eventos.publishEvent(new CompraDirectaPagada(intento.getReferencia()));
+		log.info("Compra directa pagada, se crea el centro: intento={} pago={}", intento.getReferencia(), pago.pagoId());
+	}
+
+	private java.util.Optional<CompraDirecta> compraDe(IntentoDePago intento) {
+		return intento.esCompra() ? compras.findByIntentoId(intento.getId()) : java.util.Optional.empty();
 	}
 
 	/**
@@ -143,8 +182,7 @@ public class ProcesadorDePago {
 	private void segundoPagoAprobado(IntentoDePago intento, PagoInformado pago, Instant ahora) {
 		// Mercado Pago repite las notificaciones y este camino no cambia el intento: sin esta marca
 		// cada repeticion sumaria otra fila y otro correo. Se mira con el intento tomado FOR UPDATE.
-		if (intentos.existeAuditoriaDePago(intento.getOrganizationId(), intento.getId(),
-				AuditEvents.PAGO_A_REVISAR, pago.pagoId())) {
+		if (intentos.existeAuditoriaDePago(intento.getId(), AuditEvents.PAGO_A_REVISAR, pago.pagoId())) {
 			return;
 		}
 		String motivo = "segundo pago aprobado " + pago.pagoId() + " para un intento ya " + intento.getEstado();
@@ -161,10 +199,9 @@ public class ProcesadorDePago {
 
 	/** Por que un pago aprobado no puede registrarse como cobro, o {@code null} si puede. */
 	private String motivoDeRevision(IntentoDePago intento, PagoInformado pago) {
-		if (pago.monto() == null || pago.monto().compareTo(intento.getTotal()) != 0
-				|| !IntentoDePago.MONEDA.equals(pago.moneda())) {
-			return "Mercado Pago informo " + pago.monto() + " " + pago.moneda() + " y se cotizo "
-					+ intento.getTotal().toPlainString() + " " + intento.getMoneda();
+		String montoDistinto = montoDistinto(intento, pago);
+		if (montoDistinto != null) {
+			return montoDistinto;
 		}
 		if (organizations.findByIdAndActiveTrue(intento.getOrganizationId()).isEmpty()) {
 			return "El centro esta dado de baja";
@@ -177,6 +214,16 @@ public class ProcesadorDePago {
 		SubscriptionStatus estado = subscription.get().getStatus();
 		if (estado != SubscriptionStatus.PRUEBA && estado != SubscriptionStatus.ACTIVA) {
 			return "La suscripcion esta " + estado + ": la plataforma decide si registra el cobro";
+		}
+		return null;
+	}
+
+	/** El monto o la moneda no son los cotizados, o {@code null} si coinciden. */
+	private static String montoDistinto(IntentoDePago intento, PagoInformado pago) {
+		if (pago.monto() == null || pago.monto().compareTo(intento.getTotal()) != 0
+				|| !IntentoDePago.MONEDA.equals(pago.moneda())) {
+			return "Mercado Pago informo " + pago.monto() + " " + pago.moneda() + " y se cotizo "
+					+ intento.getTotal().toPlainString() + " " + intento.getMoneda();
 		}
 		return null;
 	}
@@ -225,6 +272,14 @@ public class ProcesadorDePago {
 		}
 		intento.devuelto(pago.status(), pago.statusDetail(), ahora);
 		intentos.saveAndFlush(intento);
+		if (intento.getCobroId() == null) {
+			// Compra directa devuelta antes de terminar el alta: no hay cobro que revertir, y el alta
+			// que corra despues relee el intento y no crea el centro (tramo B §9.3).
+			compraDe(intento).ifPresent(compra -> {
+				compra.aRevisar("Mercado Pago informo el pago como " + pago.status() + " antes de crear el centro");
+				compras.saveAndFlush(compra);
+			});
+		}
 		auditar(intento, AuditEvents.PAGO_DEVUELTO, pago, Map.of(), ahora);
 		avisar(intento, "Mercado Pago informo el pago " + pago.pagoId() + " como " + pago.status());
 		log.warn("Pago devuelto: intento={} pago={} status={}", intento.getReferencia(), pago.pagoId(), pago.status());
@@ -243,16 +298,24 @@ public class ProcesadorDePago {
 	 * estado: es la marca que queda aunque el intento cambie despues.
 	 */
 	private boolean resueltoSinCobroPorLaPlataforma(IntentoDePago intento, String pagoMpId) {
-		return pagoMpId != null && intentos.existeAuditoriaDePago(intento.getOrganizationId(), intento.getId(),
+		return pagoMpId != null && intentos.existeAuditoriaDePago(intento.getId(),
 				AuditEvents.PAGO_RESUELTO_SIN_COBRO, pagoMpId);
 	}
 
 	/** Le avisa a la plataforma, en la misma transaccion: si el cambio no se guarda, el aviso tampoco. */
 	private void avisar(IntentoDePago intento, String motivo) {
-		String nombre = organizations.findById(intento.getOrganizationId()).map(o -> o.getName())
-				.orElse("Centro " + intento.getOrganizationId());
+		String nombre = nombreDelCentro(intento);
 		eventos.publishEvent(new PagoARevisar(intento.getOrganizationId(), nombre, intento.getReferencia(),
 				motivo, intento.getEstado().name()));
+	}
+
+	/** El nombre del centro; en una compra directa sin centro todavia, el que se compro. */
+	String nombreDelCentro(IntentoDePago intento) {
+		if (intento.getOrganizationId() != null) {
+			return organizations.findById(intento.getOrganizationId()).map(o -> o.getName())
+					.orElse("Centro " + intento.getOrganizationId());
+		}
+		return compraDe(intento).map(c -> c.getNombreCentro() + " (compra directa)").orElse("Compra directa");
 	}
 
 	private void auditar(IntentoDePago intento, String evento, PagoInformado pago, Map<String, String> extra,

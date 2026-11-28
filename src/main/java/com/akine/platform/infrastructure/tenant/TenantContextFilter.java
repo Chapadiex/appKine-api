@@ -159,7 +159,9 @@ public class TenantContextFilter extends OncePerRequestFilter {
 			"/actuator",
 			"/v3/api-docs",
 			"/swagger-ui",
-			"/api/v1/auth");
+			"/api/v1/auth",
+			// 28/11/2026, tramo B: la compra directa y su estado son publicos y no son de ningun tenant.
+			"/api/v1/public/compras");
 
 	/** Metodos sin efecto de escritura: siempre permitidos con la suscripcion suspendida. */
 	private static final List<String> METODOS_DE_LECTURA = List.of("GET", "HEAD", "OPTIONS", "TRACE");

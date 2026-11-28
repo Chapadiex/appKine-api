@@ -125,6 +125,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
 			"/api/v1/public/solicitudes-de-prueba",
 			// Notificaciones de Mercado Pago: publicas; cada una dispara una consulta a Mercado Pago.
 			"/api/v1/public/mercadopago/notificaciones",
+			// Compra directa (tramo B): el POST crea una preferencia en Mercado Pago, y el GET de la
+			// referencia puede disparar una consulta. La clave es ruta + IP y el GET lleva la
+			// referencia en la ruta: la pagina de resultado consulta cada 3 s durante 60 s (20
+			// pedidos) y entra holgada en el cupo general de 30 por minuto.
+			"/api/v1/public/compras",
 			// Invitacion a colaborar (M05). Las tres son publicas y las tres reciben un token:
 			// sin limite, probar tokens al azar contra `accept` es gratis. Que el espacio de
 			// busqueda sea enorme no reemplaza al limite —lo hace caro, no imposible— y ademas

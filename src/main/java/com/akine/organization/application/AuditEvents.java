@@ -166,6 +166,15 @@ final class AuditEvents {
 	/** La plataforma cerro un pago a revisar sin registrar cobro. */
 	static final String PAGO_RESUELTO_SIN_COBRO = "PAGO_RESUELTO_SIN_COBRO";
 
+	/** Compra directa desde la landing (tramo B): se creo el intento y la compra. */
+	static final String COMPRA_DIRECTA_CREADA = "COMPRA_DIRECTA_CREADA";
+
+	/** Compra directa: el alta termino, el centro existe y el cobro quedo acreditado. */
+	static final String COMPRA_DIRECTA_ACREDITADA = "COMPRA_DIRECTA_ACREDITADA";
+
+	/** Compra directa: el alta no termino y la compra quedo a revisar. */
+	static final String COMPRA_DIRECTA_A_REVISAR = "COMPRA_DIRECTA_A_REVISAR";
+
 	static final String ENTITY_INTENTO_DE_PAGO = "IntentoDePago";
 
 	static final String ENTITY_ORGANIZATION = "Organization";

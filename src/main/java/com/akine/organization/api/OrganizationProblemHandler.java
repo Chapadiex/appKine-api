@@ -37,6 +37,7 @@ import com.akine.organization.domain.exception.PedidoExcedeLimitesException;
 import com.akine.organization.domain.exception.PedidoSinCambiosException;
 import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
 import com.akine.organization.domain.exception.IntentoNoARevisarException;
+import com.akine.organization.spi.CompraNoReintentableException;
 import com.akine.organization.domain.exception.PagoDevueltoEnMercadoPagoException;
 import com.akine.organization.domain.exception.PagoNoAdmitidoException;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
@@ -190,6 +191,18 @@ public class OrganizationProblemHandler {
 	public ProblemDetail handleIntentoNoARevisar(IntentoNoARevisarException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
 		problem.setTitle("El pago ya no esta a revisar");
+		problem.setType(ProblemType.CONFLICT.uri());
+		return problem;
+	}
+
+	/**
+	 * Accion de la bandeja que no aplica a esa compra directa (tramo B): reintentar el alta de algo que
+	 * no es una compra, esta cerrada o no tiene pago; o registrar el cobro de una compra sin centro.
+	 */
+	@ExceptionHandler(CompraNoReintentableException.class)
+	public ProblemDetail handleCompraNoReintentable(CompraNoReintentableException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("Accion no disponible para esta compra");
 		problem.setType(ProblemType.CONFLICT.uri());
 		return problem;
 	}

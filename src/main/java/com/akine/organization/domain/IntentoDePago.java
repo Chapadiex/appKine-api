@@ -47,11 +47,16 @@ public class IntentoDePago extends TimestampedEntity {
 	@Column(name = "referencia", nullable = false, updatable = false)
 	private UUID referencia;
 
-	@Column(name = "organization_id", nullable = false, updatable = false)
-	private long organizationId;
+	@Enumerated(EnumType.STRING)
+	@Column(name = "origen", nullable = false, length = 10, updatable = false)
+	private OrigenDeIntento origen;
 
-	@Column(name = "subscription_id", nullable = false, updatable = false)
-	private long subscriptionId;
+	/** Nulo en un intento {@link OrigenDeIntento#COMPRA} hasta que se acredita (tramo B). */
+	@Column(name = "organization_id")
+	private Long organizationId;
+
+	@Column(name = "subscription_id")
+	private Long subscriptionId;
 
 	@Column(name = "plan_code", nullable = false, length = 40, updatable = false)
 	private String planCode;
@@ -115,6 +120,10 @@ public class IntentoDePago extends TimestampedEntity {
 	@Column(name = "idempotency_key", nullable = false, length = 100, updatable = false)
 	private String idempotencyKey;
 
+	/** SHA-256 del pedido de una compra directa: la misma clave con otro pedido es 409. */
+	@Column(name = "request_hash", length = 64, updatable = false)
+	private String requestHash;
+
 	@Column(name = "creado_por", nullable = false, updatable = false)
 	private long creadoPor;
 
@@ -142,6 +151,7 @@ public class IntentoDePago extends TimestampedEntity {
 			throw new IllegalArgumentException("El total en dolares y el tipo de cambio tienen que ser mayores a cero");
 		}
 		this.referencia = UUID.randomUUID();
+		this.origen = OrigenDeIntento.CENTRO;
 		this.organizationId = organizationId;
 		this.subscriptionId = subscriptionId;
 		this.planCode = planCode;
@@ -159,6 +169,30 @@ public class IntentoDePago extends TimestampedEntity {
 		this.idempotencyKey = idempotencyKey;
 		this.creadoPor = creadoPor;
 		this.expiraEn = ahora.plus(VIGENCIA);
+	}
+
+	/**
+	 * Intento de una compra directa desde la landing (tramo B): sin centro todavia, creado por la
+	 * cuenta del sistema y con el hash del pedido para la idempotencia.
+	 */
+	public static IntentoDePago paraCompra(String planCode, Set<Servicio> servicios, Set<Adicional> adicionales,
+			int meses, BigDecimal montoMensualUsd, BigDecimal porcentajeDescuento, BigDecimal totalUsd,
+			BigDecimal arsPorUsd, BigDecimal total, String idempotencyKey, String requestHash, long cuentaDelSistema,
+			Instant ahora) {
+		if (requestHash == null || requestHash.isBlank()) {
+			throw new IllegalArgumentException("Una compra directa necesita el hash del pedido");
+		}
+		IntentoDePago intento = new IntentoDePago(0L, 0L, planCode, servicios, adicionales, meses, montoMensualUsd,
+				porcentajeDescuento, totalUsd, arsPorUsd, total, idempotencyKey, cuentaDelSistema, ahora);
+		intento.origen = OrigenDeIntento.COMPRA;
+		intento.organizationId = null;
+		intento.subscriptionId = null;
+		intento.requestHash = requestHash;
+		return intento;
+	}
+
+	public boolean esCompra() {
+		return origen == OrigenDeIntento.COMPRA;
 	}
 
 	/** El estado con que se muestra: un CREADO pasado {@code expira_en} esta VENCIDO. */
@@ -185,6 +219,40 @@ public class IntentoDePago extends TimestampedEntity {
 		this.estado = EstadoDeIntento.APROBADO;
 		this.cobroId = cobroId;
 		this.motivoRevision = null;
+		this.resueltoEn = ahora;
+	}
+
+	/**
+	 * Compra directa: Mercado Pago aprobo y los montos coinciden, pero el cobro se registra recien
+	 * cuando el centro existe ({@link #acreditado}). Queda APROBADO sin {@code cobro_id}.
+	 */
+	public void aprobadoSinCobro(String pagoId, String estadoMp, String detalle, Instant ahora) {
+		informado(pagoId, estadoMp, detalle);
+		this.estado = EstadoDeIntento.APROBADO;
+		this.motivoRevision = null;
+		this.resueltoEn = ahora;
+	}
+
+	/**
+	 * Compra directa: el alta creo el centro y el cobro quedo registrado. Fija centro, suscripcion y
+	 * cobro de una vez; un intento a revisar que la plataforma reintento vuelve a APROBADO.
+	 */
+	public void acreditado(long organizationId, long subscriptionId, long cobroId, Instant ahora) {
+		if (!esCompra() || this.organizationId != null) {
+			throw new IllegalStateException("Solo se acredita una vez un intento de compra directa");
+		}
+		this.organizationId = organizationId;
+		this.subscriptionId = subscriptionId;
+		this.cobroId = cobroId;
+		this.estado = EstadoDeIntento.APROBADO;
+		this.motivoRevision = null;
+		this.resueltoEn = ahora;
+	}
+
+	/** Compra directa cuyo alta no termino: queda a revisar sin tocar lo que informo Mercado Pago. */
+	public void altaARevisar(String motivo, Instant ahora) {
+		this.estado = EstadoDeIntento.A_REVISAR;
+		this.motivoRevision = recortar(motivo);
 		this.resueltoEn = ahora;
 	}
 
@@ -274,8 +342,10 @@ public class IntentoDePago extends TimestampedEntity {
 
 	public Long getId() { return id; }
 	public UUID getReferencia() { return referencia; }
-	public long getOrganizationId() { return organizationId; }
-	public long getSubscriptionId() { return subscriptionId; }
+	public OrigenDeIntento getOrigen() { return origen; }
+	public Long getOrganizationId() { return organizationId; }
+	public Long getSubscriptionId() { return subscriptionId; }
+	public String getRequestHash() { return requestHash; }
 	public String getPlanCode() { return planCode; }
 	public int getMeses() { return meses; }
 	public BigDecimal getMontoMensualUsd() { return montoMensualUsd; }

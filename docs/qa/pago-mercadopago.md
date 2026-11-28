@@ -137,6 +137,40 @@ el centro recupera el acceso (refrescar el contexto).
 - Aislamiento: con el token de un `ORG_ADMIN` de otro centro, `GET /organizations/{orgA}/subscription/pagos` y
   `.../pagos/{intentoId}` de A responden 404.
 
+### 3.8 Compra directa desde la landing (tramo B)
+
+Sin sesión, desde la landing: armar plan, servicios, IA y meses, **Comprar ahora**, completar `/comprar`
+(nombre, apellido, correo sintético, nombre del centro, ciudad, zona horaria), aceptar los términos y **Pagar
+con Mercado Pago**. Mercado Pago vuelve a `/compra/resultado?ref=<referencia>`, que consulta el estado cada
+3 s. Diseño: `docs/diseno/AKINE-compra-directa.md` (§9 manda sobre lo anterior).
+
+- **Aprobada** (titular APRO): la pantalla pasa de «Confirmando tu pago…» a **¡Listo!** con el correo
+  enmascarado. Esperado: `compra_directa.estado = LISTA` con `organization_id`; un centro nuevo `ACTIVA` (nunca
+  `PRUEBA`) con una sede del mismo nombre y la contratación comprada; `pagado_hasta` ≈ ahora + meses; un cobro
+  `origen = MERCADO_PAGO` con `registrado_por` = la cuenta `sistema@akine.interno`; el intento `APROBADO` con
+  `organization_id`, `subscription_id` y `cobro_id`; una invitación `ORG_ADMIN` al correo (Mailpit) firmada por la
+  cuenta del sistema. Aceptarla: con correo nuevo pide contraseña; con un correo que ya tiene cuenta, suma el
+  centro a sus contextos. Repetir la notificación no crea otro centro.
+- **Rechazada** (titular OTHE): **Rechazado → Reintentar**; sin centro, `compra_directa.estado = ESPERANDO_PAGO`.
+- **Efectivo pendiente**: «Pago pendiente de acreditación»; al acreditarse en el simulador, el centro se crea
+  por la notificación.
+- **Devolución antes del alta**: difícil de forzar a mano; lo cubre `CompraDirectaIT`. Si se reproduce: sin
+  centro, `compra_directa = A_REVISAR`, intento `DEVUELTO`, correo a la plataforma.
+- **Falla del alta → bandeja → reintentar**: con un plan que se deja de ofrecer entre la compra y el pago
+  (Plataforma → Planes), pagar. Esperado: sin centro, compra e intento `A_REVISAR`, correo a la plataforma, la
+  bandeja de pagos la muestra a revisar con el nombre del centro comprado y **Registrar el cobro** responde 409.
+  Volver a ofrecer el plan y tocar **Reintentar el alta**: la compra queda `LISTA` y el centro se crea. **Resolver
+  sin cobro** la deja `CERRADA` (la devolución se hace en Mercado Pago).
+- **Trabada**: una compra `PROVISIONANDO` de más de 2 minutos se relanza al consultar su estado; de más de 5
+  minutos se cuenta a revisar en la bandeja.
+- **Defensas**: el campo trampa responde con la misma forma y no guarda nada (el resultado dice vencida); la
+  consulta pública solo trae `estado` y `emailEnmascarado`; la misma `Idempotency-Key` con otro pedido es 409.
+
+```sql
+SELECT c.estado, c.organization_id, c.motivo, i.estado AS intento, i.organization_id AS org_intento, i.cobro_id
+FROM compra_directa c JOIN intento_de_pago i ON i.id = c.intento_id WHERE i.referencia = :ref;
+```
+
 ## 4. Verificación contra la base
 
 ```sql

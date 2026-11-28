@@ -1,5 +1,6 @@
 package com.akine.organization.infrastructure;
 
+import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.domain.IntentoDePago;
 import com.akine.platform.spi.listado.TextoDeBusqueda;
@@ -12,6 +13,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,34 +27,103 @@ public interface IntentoDePagoRepository
 	Optional<IntentoDePago> findByReferenciaForUpdate(@Param("referencia") UUID referencia);
 
 	@Override
+	@Query("""
+			select i from IntentoDePago i
+			 where i.origen = com.akine.organization.domain.OrigenDeIntento.CENTRO
+			   and i.organizationId = :orgId and i.idempotencyKey = :clave
+			""")
+	Optional<IntentoDePago> findByOrganizationIdAndIdempotencyKey(@Param("orgId") long organizationId,
+			@Param("clave") String idempotencyKey);
+
+	@Override
+	@Query("""
+			select i from IntentoDePago i
+			 where i.origen = com.akine.organization.domain.OrigenDeIntento.COMPRA and i.idempotencyKey = :clave
+			""")
+	Optional<IntentoDePago> findCompraByIdempotencyKey(@Param("clave") String idempotencyKey);
+
+	@Override
+	@Query("""
+			select i from IntentoDePago i
+			 where i.origen = com.akine.organization.domain.OrigenDeIntento.COMPRA and i.referencia = :referencia
+			""")
+	Optional<IntentoDePago> findCompraByReferencia(@Param("referencia") UUID referencia);
+
+	/**
+	 * Por el intento y no por el centro: un intento de compra directa no tiene centro hasta
+	 * acreditarse, y el id del intento ya es unico.
+	 */
+	@Override
 	@Query(value = """
 			select exists (select 1 from audit_event
-			                where organization_id = :orgId and event_type = :evento and entity_type = 'IntentoDePago'
+			                where event_type = :evento and entity_type = 'IntentoDePago'
 			                  and entity_id = :intentoId and details ->> 'pagoMpId' = :pagoMpId)
 			""", nativeQuery = true)
-	boolean existeAuditoriaDePago(@Param("orgId") long organizationId, @Param("intentoId") long intentoId,
-			@Param("evento") String evento,
+	boolean existeAuditoriaDePago(@Param("intentoId") long intentoId, @Param("evento") String evento,
 			@Param("pagoMpId") String pagoMpId);
 
-	/** Dos consultas y no una con {@code :estado is null}: PostgreSQL no tipa ese parametro nulo. */
+	/**
+	 * Dos consultas y no una con {@code :estado is null}: PostgreSQL no tipa ese parametro nulo.
+	 * Left join con el centro y con la compra: un intento de compra directa todavia no tiene centro.
+	 */
 	@Override
-	default Page<IntentoDePago> buscar(EstadoDeIntento estado, String q, Pageable pageable) {
+	default Page<IntentoDePago> buscar(EstadoDeIntento estado, String q, Instant trabadasAntesDe, Pageable pageable) {
 		String patron = TextoDeBusqueda.hay(q) ? TextoDeBusqueda.patronLike(q) : "%";
-		return estado == null ? buscarTodos(patron, pageable) : buscarPorEstado(estado, patron, pageable);
+		if (estado == null) {
+			return buscarTodos(patron, pageable);
+		}
+		if (estado == EstadoDeIntento.A_REVISAR) {
+			return buscarARevisar(patron, EstadoDeCompra.PROVISIONANDO, trabadasAntesDe, pageable);
+		}
+		return buscarPorEstado(estado, patron, pageable);
 	}
 
-	@Query("""
-			select i from IntentoDePago i, Organization o
-			 where o.id = i.organizationId and o.name like :patron
+	@Query(value = """
+			select i from IntentoDePago i
+			  left join Organization o on o.id = i.organizationId
+			  left join CompraDirecta c on c.intentoId = i.id
+			 where coalesce(o.name, c.nombreCentro) like :patron
 			 order by i.createdAt desc, i.id desc
+			""", countQuery = """
+			select count(i) from IntentoDePago i
+			  left join Organization o on o.id = i.organizationId
+			  left join CompraDirecta c on c.intentoId = i.id
+			 where coalesce(o.name, c.nombreCentro) like :patron
 			""")
 	Page<IntentoDePago> buscarTodos(@Param("patron") String patron, Pageable pageable);
 
-	@Query("""
-			select i from IntentoDePago i, Organization o
-			 where o.id = i.organizationId and i.estado = :estado and o.name like :patron
+	@Query(value = """
+			select i from IntentoDePago i
+			  left join Organization o on o.id = i.organizationId
+			  left join CompraDirecta c on c.intentoId = i.id
+			 where i.estado = :estado and coalesce(o.name, c.nombreCentro) like :patron
 			 order by i.createdAt desc, i.id desc
+			""", countQuery = """
+			select count(i) from IntentoDePago i
+			  left join Organization o on o.id = i.organizationId
+			  left join CompraDirecta c on c.intentoId = i.id
+			 where i.estado = :estado and coalesce(o.name, c.nombreCentro) like :patron
 			""")
 	Page<IntentoDePago> buscarPorEstado(@Param("estado") EstadoDeIntento estado,
 			@Param("patron") String patron, Pageable pageable);
+
+	@Query(value = """
+			select i from IntentoDePago i
+			  left join Organization o on o.id = i.organizationId
+			  left join CompraDirecta c on c.intentoId = i.id
+			 where (i.estado = com.akine.organization.domain.EstadoDeIntento.A_REVISAR
+			        or (c.estado = :provisionando and c.updatedAt < :antesDe))
+			   and coalesce(o.name, c.nombreCentro) like :patron
+			 order by i.createdAt desc, i.id desc
+			""", countQuery = """
+			select count(i) from IntentoDePago i
+			  left join Organization o on o.id = i.organizationId
+			  left join CompraDirecta c on c.intentoId = i.id
+			 where (i.estado = com.akine.organization.domain.EstadoDeIntento.A_REVISAR
+			        or (c.estado = :provisionando and c.updatedAt < :antesDe))
+			   and coalesce(o.name, c.nombreCentro) like :patron
+			""")
+	Page<IntentoDePago> buscarARevisar(@Param("patron") String patron,
+			@Param("provisionando") EstadoDeCompra provisionando, @Param("antesDe") Instant antesDe,
+			Pageable pageable);
 }

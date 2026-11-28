@@ -3,7 +3,12 @@ package com.akine.organization.api;
 import com.akine.organization.application.AuthorizationGuard;
 import com.akine.organization.application.IntentoDePagoDePlataformaView;
 import com.akine.organization.application.PagoService;
+import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
+import com.akine.organization.domain.OrigenDeIntento;
+import com.akine.organization.spi.AltaPorCompra;
+import com.akine.organization.spi.CompraNoReintentableException;
+import com.akine.organization.spi.ReintentoDeAltaPorCompra;
 import com.akine.organization.domain.SubscriptionStatus;
 import com.akine.organization.domain.exception.CobroNoAdmitidoException;
 import com.akine.organization.domain.exception.IntentoNoARevisarException;
@@ -47,6 +52,38 @@ class PlatformPagoControllerTest {
 	@MockitoBean private PagoService service;
 	@MockitoBean private AuthorizationGuard authorizationGuard;
 	@MockitoBean private TenantContextHolder tenantContextHolder;
+	@MockitoBean private ReintentoDeAltaPorCompra reintento;
+	@MockitoBean private AltaPorCompra altaPorCompra;
+
+	@Test
+	@DisplayName("Reintentar el alta de una compra la corre y devuelve la vista con la compra LISTA")
+	void reintentar_alta() throws Exception {
+		given(service.verParaPlataforma(REFERENCIA)).willReturn(new IntentoDePagoDePlataformaView(REFERENCIA, 9L,
+				"Centro Comprado", EstadoDeIntento.APROBADO, OrigenDeIntento.COMPRA, EstadoDeCompra.LISTA, false,
+				"BASE", 1, new BigDecimal("20.00"), new BigDecimal("2000.00"), new BigDecimal("40000.00"), "ARS",
+				null, "123", "approved", 55L, Instant.parse("2026-11-28T12:00:00Z"), null));
+
+		mockMvc.perform(post(RUTA + "/" + REFERENCIA + "/reintentar-alta").with(ApiActors.platformAdmin(1L)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.origen").value("COMPRA"))
+				.andExpect(jsonPath("$.estadoCompra").value("LISTA"))
+				.andExpect(jsonPath("$.organizationId").value(9));
+		verify(altaPorCompra).exigirReintentable(REFERENCIA);
+		verify(reintento).reintentar(REFERENCIA);
+	}
+
+	@Test
+	@DisplayName("Reintentar algo que no lo admite es 409 conflict y no corre el alta")
+	void reintentar_no_admitido_es_409() throws Exception {
+		willThrow(new CompraNoReintentableException("La compra ya se cerro sin cobro"))
+				.given(altaPorCompra).exigirReintentable(REFERENCIA);
+
+		mockMvc.perform(post(RUTA + "/" + REFERENCIA + "/reintentar-alta").with(ApiActors.platformAdmin(1L)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.type").value(org.hamcrest.Matchers.endsWith("conflict")))
+				.andExpect(jsonPath("$.detail").value("La compra ya se cerro sin cobro"));
+		verifyNoInteractions(reintento);
+	}
 
 	@Test
 	@DisplayName("La plataforma lista los pagos con el total a revisar")
@@ -139,7 +176,8 @@ class PlatformPagoControllerTest {
 	}
 
 	private static IntentoDePagoDePlataformaView vista(EstadoDeIntento estado) {
-		return new IntentoDePagoDePlataformaView(REFERENCIA, 7L, "Centro Norte", estado, "BASE", 2,
+		return new IntentoDePagoDePlataformaView(REFERENCIA, 7L, "Centro Norte", estado, OrigenDeIntento.CENTRO,
+				null, false, "BASE", 2,
 				new BigDecimal("30.00"), new BigDecimal("2000.00"), new BigDecimal("60000.00"), "ARS", "motivo", "123",
 				"approved", null,
 				Instant.parse("2026-11-27T12:00:00Z"), null);

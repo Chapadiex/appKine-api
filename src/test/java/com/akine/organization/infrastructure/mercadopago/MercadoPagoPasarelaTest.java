@@ -82,6 +82,25 @@ class MercadoPagoPasarelaTest {
 	}
 
 	@Test
+	@DisplayName("Una compra directa vuelve a su pagina de resultado (tramo B)")
+	void preferenciaDeCompraDirecta() {
+		String resultado = "https://akine.test/compra/resultado?ref=" + REFERENCIA;
+		servidor.expect(once(), requestTo(BASE + "/checkout/preferences"))
+				.andExpect(jsonPath("$.back_urls.success").value(resultado))
+				.andExpect(jsonPath("$.back_urls.failure").value(resultado))
+				.andExpect(jsonPath("$.payer.email").value("compra@centro.test"))
+				.andRespond(withSuccess("{\"id\":\"pref-2\",\"init_point\":\"https://mp.test/init\"}",
+						MediaType.APPLICATION_JSON));
+
+		pasarela.crearPreferencia(new SolicitudDePreferencia(REFERENCIA, "AKINE — Inicial — 1 mes",
+				BigDecimal.TEN, "ARS", Instant.parse("2026-11-28T15:00:00Z"), "compra@centro.test",
+				"/compra/resultado?ref=" + REFERENCIA));
+
+		assertThat(pasarela.urlPublica("/compra/resultado?ref=x")).isEqualTo("https://akine.test/compra/resultado?ref=x");
+		servidor.verify();
+	}
+
+	@Test
 	@DisplayName("Una preferencia sin init_point no sirve: pago-no-disponible")
 	void preferenciaIncompleta() {
 		servidor.expect(once(), requestTo(BASE + "/checkout/preferences"))

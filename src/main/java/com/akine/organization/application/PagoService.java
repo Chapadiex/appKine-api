@@ -3,6 +3,7 @@ package com.akine.organization.application;
 import com.akine.organization.application.PasarelaDePago.PagoInformado;
 import com.akine.organization.application.PasarelaDePago.PreferenciaCreada;
 import com.akine.organization.application.PasarelaDePago.SolicitudDePreferencia;
+import com.akine.organization.domain.CompraDirecta;
 import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.domain.IntentoDePago;
 import com.akine.organization.domain.Subscription;
@@ -15,7 +16,9 @@ import com.akine.organization.domain.exception.OrganizationNotFoundException;
 import com.akine.organization.domain.exception.PagoDevueltoEnMercadoPagoException;
 import com.akine.organization.domain.exception.PagoNoAdmitidoException;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
+import com.akine.organization.domain.port.CompraDirectaRepositoryPort;
 import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
+import com.akine.organization.spi.CompraNoReintentableException;
 import com.akine.organization.domain.port.OrganizationRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionRepositoryPort;
 import com.akine.platform.spi.audit.AuditEntry;
@@ -33,6 +36,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
@@ -78,13 +82,18 @@ public class PagoService {
 	private final ProcesadorDePago procesador;
 	private final CobroDeSuscripcionService cobros;
 	private final OrganizationRepositoryPort organizations;
+	private final CompraDirectaRepositoryPort compras;
 	private final TransactionTemplate tx;
+
+	/** Una compra directa PROVISIONANDO sin novedades por mas de esto se cuenta a revisar (tramo B §9.4). */
+	static final Duration ALTA_TRABADA_DESPUES_DE = Duration.ofMinutes(5);
 
 	public PagoService(IntentoDePagoRepositoryPort intentos, SubscriptionRepositoryPort subscriptions,
 			ContratacionService contratacion, CotizadorDeSuscripcion cotizador, PasarelaDePago pasarela,
 			AccountIdentityDirectory cuentas, AuditTrail auditTrail, ProcesadorDePago procesador,
 			CobroDeSuscripcionService cobros, OrganizationRepositoryPort organizations,
-			PlatformTransactionManager transactionManager) {
+			CompraDirectaRepositoryPort compras, PlatformTransactionManager transactionManager) {
+		this.compras = compras;
 		this.cobros = cobros;
 		this.organizations = organizations;
 		this.procesador = procesador;
@@ -171,7 +180,7 @@ public class PagoService {
 	 * Lo que un pago de Mercado Pago todavia puede cambiar. Un RECHAZADO sin preferencia no llego a
 	 * Mercado Pago; uno que la plataforma cerro sin cobro lo protege {@link ProcesadorDePago}.
 	 */
-	private static boolean puedeCambiarEnMercadoPago(IntentoDePago intento) {
+	static boolean puedeCambiarEnMercadoPago(IntentoDePago intento) {
 		return switch (intento.getEstado()) {
 			case CREADO, PENDIENTE -> true;
 			case RECHAZADO -> intento.getPreferenciaId() != null;
@@ -197,22 +206,48 @@ public class PagoService {
 
 	// --- Bandeja de la plataforma (spec §6.3, §8) ---------------------------------------------------
 
-	/** Bandeja global, los mas nuevos primero. No depende de que el pago este habilitado: es consulta. */
+	/**
+	 * Bandeja global, los mas nuevos primero. No depende de que el pago este habilitado: es consulta.
+	 * Con {@code A_REVISAR} suma las compras directas trabadas en PROVISIONANDO (tramo B §9.4).
+	 */
 	@Transactional(readOnly = true)
 	public Page<IntentoDePagoDePlataformaView> listarParaPlataforma(
 			EstadoDeIntento estado, String q, Pageable pageable) {
-		var pagina = intentos.buscar(estado, q, pageable);
-		Map<Long, String> nombres = new HashMap<>();
-		organizations.findAllById(pagina.map(IntentoDePago::getOrganizationId).toList())
-				.forEach(o -> nombres.put(o.getId(), o.getName()));
 		Instant ahora = Instant.now();
-		return pagina.map(i -> IntentoDePagoDePlataformaView.de(i, nombres.getOrDefault(i.getOrganizationId(),
-				"Centro " + i.getOrganizationId()), ahora));
+		Instant trabadaAntesDe = ahora.minus(ALTA_TRABADA_DESPUES_DE);
+		var pagina = intentos.buscar(estado, q, trabadaAntesDe, pageable);
+		Map<Long, String> nombres = new HashMap<>();
+		organizations.findAllById(pagina.getContent().stream().map(IntentoDePago::getOrganizationId)
+						.filter(java.util.Objects::nonNull).toList())
+				.forEach(o -> nombres.put(o.getId(), o.getName()));
+		Map<Long, CompraDirecta> comprasPorIntento = new HashMap<>();
+		List<Long> deCompra = pagina.getContent().stream().filter(IntentoDePago::esCompra).map(IntentoDePago::getId)
+				.toList();
+		if (!deCompra.isEmpty()) {
+			compras.findAllByIntentoIdIn(deCompra).forEach(c -> comprasPorIntento.put(c.getIntentoId(), c));
+		}
+		return pagina.map(i -> {
+			CompraDirecta compra = comprasPorIntento.get(i.getId());
+			return IntentoDePagoDePlataformaView.de(i, nombre(i, nombres.get(i.getOrganizationId()), compra), compra,
+					trabadaAntesDe, ahora);
+		});
 	}
 
+	/** Lo que la bandeja cuenta a revisar: intentos A_REVISAR y compras trabadas en PROVISIONANDO. */
 	@Transactional(readOnly = true)
 	public long cantidadARevisar() {
-		return intentos.countByEstado(EstadoDeIntento.A_REVISAR);
+		return intentos.countByEstado(EstadoDeIntento.A_REVISAR)
+				+ compras.contarTrabadas(Instant.now().minus(ALTA_TRABADA_DESPUES_DE));
+	}
+
+	private static String nombre(IntentoDePago intento, String nombreDelCentro, CompraDirecta compra) {
+		if (nombreDelCentro != null) {
+			return nombreDelCentro;
+		}
+		if (compra != null) {
+			return compra.getNombreCentro();
+		}
+		return "Centro " + intento.getOrganizationId();
 	}
 
 	/**
@@ -229,6 +264,11 @@ public class PagoService {
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public IntentoDePagoDePlataformaView registrarCobroDeIntento(UUID referencia, long actorAccountId) {
 		IntentoDePago intento = aRevisar(referencia);
+		if (intento.esCompra()) {
+			// Sin centro no hay suscripcion donde registrarlo: el cobro lo registra el alta.
+			throw new CompraNoReintentableException("Es una compra directa: el cobro se registra al crear el "
+					+ "centro. Usá Reintentar el alta, o resolvelo sin cobro");
+		}
 		if (ProcesadorDePago.esDevolucion(intento.getEstadoMp())) {
 			throw new PagoDevueltoEnMercadoPagoException(intento.getPagoMpId(), intento.getEstadoMp());
 		}
@@ -258,6 +298,13 @@ public class PagoService {
 		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
 		intento.resueltoSinCobro(nota.strip(), ahora);
 		intentos.saveAndFlush(intento);
+		if (intento.esCompra()) {
+			// Compra directa cerrada por la plataforma (devolucion en Mercado Pago): no se reintenta mas.
+			compras.findByIntentoId(intento.getId()).ifPresent(compra -> {
+				compra.cerrada(nota.strip());
+				compras.saveAndFlush(compra);
+			});
+		}
 		auditarResolucion(intento, AuditEvents.PAGO_RESUELTO_SIN_COBRO, actorAccountId, ahora,
 				Map.of("nota", nota.strip(), "pagoMpId", String.valueOf(intento.getPagoMpId())));
 		return vista(intento, ahora);
@@ -273,9 +320,19 @@ public class PagoService {
 	}
 
 	private IntentoDePagoDePlataformaView vista(IntentoDePago intento, Instant ahora) {
-		String nombre = organizations.findById(intento.getOrganizationId()).map(o -> o.getName())
-				.orElse("Centro " + intento.getOrganizationId());
-		return IntentoDePagoDePlataformaView.de(intento, nombre, ahora);
+		CompraDirecta compra = intento.esCompra() ? compras.findByIntentoId(intento.getId()).orElse(null) : null;
+		String nombreDelCentro = intento.getOrganizationId() == null ? null
+				: organizations.findById(intento.getOrganizationId()).map(o -> o.getName()).orElse(null);
+		return IntentoDePagoDePlataformaView.de(intento, nombre(intento, nombreDelCentro, compra), compra,
+				ahora.minus(ALTA_TRABADA_DESPUES_DE), ahora);
+	}
+
+	/** La vista de la bandeja de un intento, para quien reintenta el alta de una compra. */
+	@Transactional(readOnly = true)
+	public IntentoDePagoDePlataformaView verParaPlataforma(UUID referencia) {
+		IntentoDePago intento = intentos.findCompraByReferencia(referencia)
+				.orElseThrow(() -> new IntentoDePagoNotFoundException("No existe el intento de pago " + referencia));
+		return vista(intento, Instant.now());
 	}
 
 	private void auditarResolucion(IntentoDePago intento, String evento, long actorAccountId, Instant ahora,

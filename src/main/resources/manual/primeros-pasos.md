@@ -28,6 +28,12 @@ por acá.
 > Si no recordás la contraseña, tocá **¿Olvidaste tu contraseña?** y te llega un enlace para
 > elegir una nueva.
 
+> [!consejo]
+> Si compraste AKINE desde la página principal con **Comprar ahora**, el centro queda activo apenas
+> Mercado Pago aprueba el pago, y te llega un correo para fijar tu contraseña y entrar como
+> administrador. Si ese correo ya tenía cuenta, el centro nuevo aparece entre tus sedes al aceptar
+> la invitación.
+
 ### Cambiar de sede
 
 ![La barra superior, con el selector de sede marcado y tu nombre a la derecha](captura:primeros-pasos/barra-superior)

@@ -129,6 +129,9 @@ public class SecurityConfig {
 			// Notificaciones de Mercado Pago (27/11/2026): las manda Mercado Pago, sin sesion. Limitada por
 			// IP en RateLimitFilter; lo que se procesa sale de volver a consultar el pago.
 			"/api/v1/public/mercadopago/notificaciones",
+			// Compra directa desde la landing (28/11/2026, tramo B): quien compra todavia no tiene
+			// cuenta. Limitada por IP en RateLimitFilter.
+			"/api/v1/public/compras",
 			// Registro y activacion.
 			"/api/v1/auth/register",
 			"/api/v1/auth/activate",
@@ -164,7 +167,10 @@ public class SecurityConfig {
 	static final String[] RUTAS_PUBLICAS_GET_DE_IDENTIDAD = {
 			"/api/v1/terms",
 			// Precios vigentes de la suscripcion (27/11/2026): los muestra la landing, sin sesion.
-			"/api/v1/public/precios"
+			"/api/v1/public/precios",
+			// Estado de una compra directa (tramo B): lo consulta la pagina de resultado, sin sesion.
+			// Solo estado y correo enmascarado. Patron de ruta: es tambien la ruta del contrato.
+			"/api/v1/public/compras/{referencia}"
 	};
 
 	/**

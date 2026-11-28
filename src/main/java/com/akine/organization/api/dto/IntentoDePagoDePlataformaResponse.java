@@ -1,7 +1,9 @@
 package com.akine.organization.api.dto;
 
 import com.akine.organization.application.IntentoDePagoDePlataformaView;
+import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
+import com.akine.organization.domain.OrigenDeIntento;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -11,9 +13,17 @@ import java.util.UUID;
 @Schema(description = "Un intento de pago visto desde la plataforma")
 public record IntentoDePagoDePlataformaResponse(
 		@Schema(description = "Referencia publica del intento") UUID referencia,
-		@Schema(example = "7") long organizationId,
-		@Schema(example = "Centro Movimiento") String nombreCentro,
+		@Schema(description = "El centro; nulo en una compra directa que todavia no lo creo", example = "7")
+		Long organizationId,
+		@Schema(description = "Nombre del centro; en una compra directa sin centro, el que se compro",
+				example = "Centro Movimiento") String nombreCentro,
 		@Schema(description = "Estado del intento") EstadoDeIntento estado,
+		@Schema(description = "CENTRO: lo pago un centro existente. COMPRA: compra directa desde la landing")
+		OrigenDeIntento origen,
+		@Schema(description = "Avance de la compra directa (ESPERANDO_PAGO, PROVISIONANDO, LISTA, A_REVISAR, "
+				+ "CERRADA); nulo si el intento es de un centro") EstadoDeCompra estadoCompra,
+		@Schema(description = "Compra directa creando el centro desde hace mas de 5 minutos: se cuenta a revisar y "
+				+ "admite Reintentar el alta") boolean altaTrabada,
 		@Schema(example = "BASE") String planCode,
 		@Schema(example = "3") int meses,
 		@Schema(description = "Total en dolares, congelado al crear el intento", example = "135.00") BigDecimal totalUsd,
@@ -30,7 +40,7 @@ public record IntentoDePagoDePlataformaResponse(
 
 	public static IntentoDePagoDePlataformaResponse from(IntentoDePagoDePlataformaView v) {
 		return new IntentoDePagoDePlataformaResponse(v.referencia(), v.organizationId(), v.nombreCentro(),
-				v.estado(), v.planCode(), v.meses(), v.totalUsd(), v.arsPorUsd(), v.total(), v.moneda(), v.motivoRevision(), v.pagoMpId(),
+				v.estado(), v.origen(), v.estadoCompra(), v.altaTrabada(), v.planCode(), v.meses(), v.totalUsd(), v.arsPorUsd(), v.total(), v.moneda(), v.motivoRevision(), v.pagoMpId(),
 				v.estadoMp(), v.cobroId(), v.creadoEn(), v.resueltoEn());
 	}
 }

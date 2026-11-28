@@ -148,3 +148,20 @@ Decisiones del agente sobre lo que encontró el revisor (corregibles por el usua
     escribe `A_REVISAR` sin pisar nunca una compra `LISTA`. El catch queda **fuera** de los límites
     transaccionales (trampa de `UnexpectedRollbackException`).
 11. Si el plan dejó de ofrecerse entre el pago y el alta, la compra cae en `A_REVISAR` (correcto).
+
+## 10. Decisiones tomadas durante la implementación (28/11/2026)
+
+1. **Idempotencia con dos índices parciales** y no `UNIQUE NULLS NOT DISTINCT (organization_id, idempotency_key)`:
+   `(organization_id, idempotency_key) WHERE origen = 'CENTRO'` y `(idempotency_key) WHERE origen = 'COMPRA'`. El
+   intento `COMPRA` recibe `organization_id` al acreditarse, y con el unique común su clave dejaría de chocar con
+   el reintento del mismo pedido. El hash del pedido vive en `intento_de_pago.request_hash` (obligatorio en `COMPRA`).
+2. **`compra_directa` no repite plan, servicios ni IA**: los congela el intento, que es 1-1.
+3. **Cuenta del sistema** `DESACTIVADA` y sin `password_hash`; la expone `platform.spi.identity.CuentaDelSistema`.
+4. **El reintento** lo atiende `PlatformPagoController` (`reintentarAltaDeCompra`) por un puerto invertido
+   `organization.spi.ReintentoDeAltaPorCompra` que implementa `identity`; responde la fila de la bandeja.
+5. **Ejecutor propio** (`EjecutorDeAltaPorCompra`, 2 hilos, cola de 50) en vez de `@EnableAsync`; con la cola llena
+   la compra queda `PROVISIONANDO` y la relanzan la consulta pública o la bandeja.
+6. **La consulta pública** responde `VENCIDA` para una referencia que no existe (la del campo trampa) y muestra
+   `CERRADA` como `A_REVISAR`.
+7. Una devolución que llega con la compra `PROVISIONANDO` deja el intento `DEVUELTO` y la compra `A_REVISAR`; el
+   alta que corra después no crea nada.
