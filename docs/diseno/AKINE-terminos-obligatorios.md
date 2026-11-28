@@ -37,7 +37,7 @@ aceptar** antes de seguir usando la app. Hoy (DP-45) sólo se piden si alguien c
 
 ## Diseño
 
-**Versión vigente.** `akine.identity.terminos.version-vigente: ${AKINE_TERMINOS_VERSION:2026-11-19}`
+**Versión vigente.** `akine.identity.terminos.version-vigente: ${AKINE_TERMINOS_VERSION:2026-11-28}`
 y `url: ${AKINE_TERMINOS_URL:/terminos}`. La bean pasa a `platform.spi.TerminosVigentes` porque
 la usan `identity` (cuentas) y `organization` (pedido de prueba), y `organization` no puede
 importar `identity`. Cambiar los términos = editar `/terminos` (con su fecha) y subir la versión

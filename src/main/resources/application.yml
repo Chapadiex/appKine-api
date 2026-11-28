@@ -379,7 +379,7 @@ akine:
       # una cuenta, al pedir la prueba de 30 dias y, cuando cambia, a toda cuenta que todavia no
       # acepto la nueva (403 terminos-pendientes hasta aceptarla). El texto vive en /terminos de
       # la web: cambiarlo y subir esta version van en el mismo despliegue. Vacia solo en tests.
-      version-vigente: ${AKINE_TERMINOS_VERSION:2026-11-19}
+      version-vigente: ${AKINE_TERMINOS_VERSION:2026-11-28}
       url: ${AKINE_TERMINOS_URL:/terminos}
 
   ia:
