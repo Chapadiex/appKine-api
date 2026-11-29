@@ -103,6 +103,7 @@ public class CompraDirecta extends TimestampedEntity {
 		this.organizationId = organizationId;
 		this.estado = EstadoDeCompra.LISTA;
 		this.motivo = null;
+		this.causaRevision = null;
 	}
 
 	/**
