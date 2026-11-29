@@ -154,8 +154,10 @@ public class PlatformPagoController {
 					Vuelve a correr, en el acto, el alta del centro de una compra directa a revisar o trabada: \
 					crea el centro activo, invita al comprador como duenio y acredita el pago. Si ya estaba \
 					creado no hace nada. Si vuelve a fallar, queda a revisar con el motivo nuevo (se lee en \
-					motivoRevision). 409 conflict si no es una compra directa, si se cerro sin cobro o si todavia \
-					no tiene un pago aprobado. Reservado a la administracion de plataforma.""")
+					motivoRevision). Solo se reintenta una compra trabada o a revisar con causaRevision \
+					ALTA_FALLIDA. 409 conflict si no es una compra directa, si se cerro sin cobro, si todavia no \
+					tiene un pago aprobado o si esta a revisar por otro monto o un segundo pago. Reservado a la \
+					administracion de plataforma.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Resultado del alta: estadoCompra LISTA o A_REVISAR",
 					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -166,7 +168,7 @@ public class PlatformPagoController {
 			@ApiResponse(responseCode = "404", description = "No existe el intento",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "409", description = "No es una compra directa, se cerro sin cobro o no tiene pago aprobado",
+			@ApiResponse(responseCode = "409", description = "No es una compra directa, se cerro sin cobro, no tiene pago aprobado o su causa no admite reintentar",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<IntentoDePagoDePlataformaResponse> reintentarAlta(

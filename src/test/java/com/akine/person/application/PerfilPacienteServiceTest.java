@@ -241,4 +241,27 @@ class PerfilPacienteServiceTest {
 		}
 		return perfil;
 	}
+
+	@Test
+	@DisplayName("La otra activacion de la misma persona commitea mientras esta espera el bloqueo: 200 idempotente, no tope")
+	void la_misma_persona_en_el_cupo_menos_uno_es_idempotente() {
+		PerfilPaciente ganador = conId(new PerfilPaciente(ORG_ID, PERSONA_ID, Instant.now(), ACCOUNT_ID, null));
+		// Antes del bloqueo no habia perfil; con el bloqueo tomado, ya lo hay.
+		given(perfiles.buscarVigente(ORG_ID, PERSONA_ID))
+				.willReturn(Optional.empty(), Optional.of(ganador), Optional.of(ganador));
+		long[] contado = {-1};
+		given(planGate.evaluateCreationAndLock(eq(ORG_ID), eq(LimitCode.MAX_PACIENTES), any()))
+				.willAnswer(i -> {
+					contado[0] = i.<java.util.function.LongSupplier>getArgument(2).getAsLong();
+					return null;
+				});
+
+		PersonaView vista = service.activar(delMostrador, PERSONA_ID, null);
+
+		assertThat(contado[0]).as("no ocupa un lugar nuevo").isZero();
+		assertThat(vista.perfilPacienteId()).isEqualTo(PERFIL_ID);
+		verify(perfiles, never()).saveAndFlush(any());
+		verify(perfiles, never()).contarVigentes(anyLong());
+		verifyNoInteractions(auditTrail);
+	}
 }

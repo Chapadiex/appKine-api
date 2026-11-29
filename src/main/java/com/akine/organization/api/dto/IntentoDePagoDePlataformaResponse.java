@@ -1,6 +1,7 @@
 package com.akine.organization.api.dto;
 
 import com.akine.organization.application.IntentoDePagoDePlataformaView;
+import com.akine.organization.domain.CausaDeRevision;
 import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.domain.OrigenDeIntento;
@@ -22,6 +23,11 @@ public record IntentoDePagoDePlataformaResponse(
 		OrigenDeIntento origen,
 		@Schema(description = "Avance de la compra directa (ESPERANDO_PAGO, PROVISIONANDO, LISTA, A_REVISAR, "
 				+ "CERRADA); nulo si el intento es de un centro") EstadoDeCompra estadoCompra,
+		@Schema(description = "Por que la compra directa quedo a revisar o se cerro sola: MONTO_DISTINTO (Mercado Pago "
+				+ "informo otro monto o moneda), ALTA_FALLIDA (el pago esta bien y el centro no se pudo crear: admite "
+				+ "Reintentar el alta), DEVUELTO (devuelto en Mercado Pago antes de crear el centro) o SEGUNDO_PAGO (pago "
+				+ "aprobado para una compra que ya no esperaba pago). Nulo si no aplica", nullable = true)
+		CausaDeRevision causaRevision,
 		@Schema(description = "Compra directa creando el centro desde hace mas de 5 minutos: se cuenta a revisar y "
 				+ "admite Reintentar el alta") boolean altaTrabada,
 		@Schema(example = "BASE") String planCode,
@@ -40,7 +46,7 @@ public record IntentoDePagoDePlataformaResponse(
 
 	public static IntentoDePagoDePlataformaResponse from(IntentoDePagoDePlataformaView v) {
 		return new IntentoDePagoDePlataformaResponse(v.referencia(), v.organizationId(), v.nombreCentro(),
-				v.estado(), v.origen(), v.estadoCompra(), v.altaTrabada(), v.planCode(), v.meses(), v.totalUsd(), v.arsPorUsd(), v.total(), v.moneda(), v.motivoRevision(), v.pagoMpId(),
+				v.estado(), v.origen(), v.estadoCompra(), v.causaRevision(), v.altaTrabada(), v.planCode(), v.meses(), v.totalUsd(), v.arsPorUsd(), v.total(), v.moneda(), v.motivoRevision(), v.pagoMpId(),
 				v.estadoMp(), v.cobroId(), v.creadoEn(), v.resueltoEn());
 	}
 }

@@ -2,7 +2,9 @@ package com.akine.organization.application;
 
 import com.akine.organization.application.CobroDeSuscripcionService.CobroView;
 import com.akine.organization.application.PasarelaDePago.PagoInformado;
+import com.akine.organization.domain.CausaDeRevision;
 import com.akine.organization.domain.CompraDirecta;
+import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.domain.IntentoDePago;
 import com.akine.organization.domain.Subscription;
@@ -131,7 +133,7 @@ public class ProcesadorDePago {
 			intento.aRevisar(pago.pagoId(), pago.status(), pago.statusDetail(), motivo, ahora);
 			intentos.saveAndFlush(intento);
 			compraDe(intento).ifPresent(compra -> {
-				compra.aRevisar(motivo);
+				compra.aRevisar(CausaDeRevision.MONTO_DISTINTO, motivo);
 				compras.saveAndFlush(compra);
 			});
 			auditar(intento, AuditEvents.PAGO_A_REVISAR, pago, Map.of("motivo", motivo), ahora);
@@ -155,12 +157,29 @@ public class ProcesadorDePago {
 	 * Compra directa aprobada con el monto correcto: el intento queda APROBADO sin cobro y la compra
 	 * PROVISIONANDO. El evento lo escucha {@code identity} despues del commit; se publica solo aca,
 	 * en la transicion real, asi que un aviso repetido no crea otro centro.
+	 *
+	 * <p>Solo si la compra todavia espera su pago. Una compra que la plataforma ya cerro (o que ya
+	 * no espera pago por otro motivo) con un pago aprobado nuevo no crea nada: el intento queda
+	 * A_REVISAR y se avisa, porque la plata entro y hay que devolverla en Mercado Pago.
 	 */
 	private void compraAprobada(IntentoDePago intento, PagoInformado pago, Instant ahora) {
-		intento.aprobadoSinCobro(pago.pagoId(), pago.status(), pago.statusDetail(), ahora);
-		intentos.saveAndFlush(intento);
 		CompraDirecta compra = compraDe(intento)
 				.orElseThrow(() -> new IllegalStateException("Intento de compra sin compra: " + intento.getReferencia()));
+		if (compra.getEstado() != EstadoDeCompra.ESPERANDO_PAGO) {
+			String motivo = "Pago aprobado " + pago.pagoId() + " para una compra " + compra.getEstado()
+					+ ": no se crea el centro, devolvelo en Mercado Pago";
+			intento.aRevisar(pago.pagoId(), pago.status(), pago.statusDetail(), motivo, ahora);
+			intentos.saveAndFlush(intento);
+			compra.segundoPago(motivo);
+			compras.saveAndFlush(compra);
+			auditar(intento, AuditEvents.PAGO_A_REVISAR, pago, Map.of("motivo", motivo), ahora);
+			avisar(intento, motivo);
+			log.warn("Pago aprobado para una compra que no esperaba pago: intento={} compra={} pago={}",
+					intento.getReferencia(), compra.getEstado(), pago.pagoId());
+			return;
+		}
+		intento.aprobadoSinCobro(pago.pagoId(), pago.status(), pago.statusDetail(), ahora);
+		intentos.saveAndFlush(intento);
 		compra.provisionando();
 		compras.saveAndFlush(compra);
 		auditar(intento, AuditEvents.PAGO_APROBADO, pago, Map.of("compraDirecta", "true"), ahora);
@@ -260,6 +279,14 @@ public class ProcesadorDePago {
 			// de ese intento queda bloqueado (PagoService.registrarCobroDeIntento).
 			intento.devolucionInformada(pago.status(), pago.statusDetail());
 			intentos.saveAndFlush(intento);
+			// Compra directa a revisar devuelta: se cierra sola y el comprador ve DEVUELTA. Solo la
+			// primera vez: Mercado Pago repite el aviso y la compra ya cerrada no vuelve a avisar.
+			compraDe(intento).filter(c -> c.getEstado() == EstadoDeCompra.A_REVISAR).ifPresent(compra -> {
+				cerrarPorDevolucion(compra, pago);
+				auditar(intento, AuditEvents.PAGO_DEVUELTO, pago, Map.of("compraDirecta", "true"), ahora);
+				avisar(intento, "Mercado Pago informo el pago " + pago.pagoId() + " como " + pago.status()
+						+ ": la compra se cerro sin crear el centro");
+			});
 			log.warn("Pago a revisar devuelto en Mercado Pago, sin efecto sobre cobros: intento={} pago={} status={}",
 					intento.getReferencia(), pago.pagoId(), pago.status());
 			return;
@@ -273,16 +300,19 @@ public class ProcesadorDePago {
 		intento.devuelto(pago.status(), pago.statusDetail(), ahora);
 		intentos.saveAndFlush(intento);
 		if (intento.getCobroId() == null) {
-			// Compra directa devuelta antes de terminar el alta: no hay cobro que revertir, y el alta
-			// que corra despues relee el intento y no crea el centro (tramo B §9.3).
-			compraDe(intento).ifPresent(compra -> {
-				compra.aRevisar("Mercado Pago informo el pago como " + pago.status() + " antes de crear el centro");
-				compras.saveAndFlush(compra);
-			});
+			// Compra directa devuelta antes de terminar el alta: no hay cobro que revertir, la compra
+			// se cierra sola (el comprador ve DEVUELTA) y el alta que corra despues relee la compra
+			// CERRADA y no crea el centro (tramo B §9.3).
+			compraDe(intento).ifPresent(compra -> cerrarPorDevolucion(compra, pago));
 		}
 		auditar(intento, AuditEvents.PAGO_DEVUELTO, pago, Map.of(), ahora);
 		avisar(intento, "Mercado Pago informo el pago " + pago.pagoId() + " como " + pago.status());
 		log.warn("Pago devuelto: intento={} pago={} status={}", intento.getReferencia(), pago.pagoId(), pago.status());
+	}
+
+	private void cerrarPorDevolucion(CompraDirecta compra, PagoInformado pago) {
+		compra.devueltaAntesDelAlta("Devuelto en Mercado Pago (" + pago.status() + ") antes de crear el centro");
+		compras.saveAndFlush(compra);
 	}
 
 	/** {@code refunded} o {@code charged_back}: Mercado Pago devolvio la plata. */

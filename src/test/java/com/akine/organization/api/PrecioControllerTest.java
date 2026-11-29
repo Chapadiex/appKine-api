@@ -3,6 +3,7 @@ package com.akine.organization.api;
 import com.akine.organization.application.AuthorizationGuard;
 import com.akine.organization.application.Cotizacion;
 import com.akine.organization.application.LineaDeCotizacion;
+import com.akine.organization.application.PasarelaDePago;
 import com.akine.organization.application.PrecioService;
 import com.akine.organization.application.PrecioService.PreciosVigentes;
 import com.akine.organization.application.TipoDeCambioService;
@@ -54,6 +55,7 @@ class PrecioControllerTest {
 	@Autowired private MockMvc mockMvc;
 	@MockitoBean private PrecioService precios;
 	@MockitoBean private TipoDeCambioService tiposDeCambio;
+	@MockitoBean private PasarelaDePago pasarela;
 	@MockitoBean private AuthorizationGuard authorizationGuard;
 	@MockitoBean private TenantContextHolder tenantContextHolder;
 
@@ -61,6 +63,8 @@ class PrecioControllerTest {
 	@DisplayName("Publico: precios, escalones y tipo de cambio vigentes, cacheables un minuto, sin sesion")
 	void publico() throws Exception {
 		given(precios.vigentes(any())).willReturn(vigentes(new TipoDeCambio(new BigDecimal("1200.00"), DESDE, 1L)));
+		given(pasarela.habilitada()).willReturn(true);
+		given(precios.completos(any())).willReturn(true);
 
 		mockMvc.perform(get("/api/v1/public/precios"))
 				.andExpect(status().isOk())
@@ -69,7 +73,8 @@ class PrecioControllerTest {
 				.andExpect(jsonPath("$.precios[0].servicios").value("AMBOS"))
 				.andExpect(jsonPath("$.escalones[0].mesesDesde").value(6))
 				.andExpect(jsonPath("$.tipoDeCambio.arsPorUsd").value(1200.00))
-				.andExpect(jsonPath("$.tipoDeCambio.cargadoPor").doesNotExist());
+				.andExpect(jsonPath("$.tipoDeCambio.cargadoPor").doesNotExist())
+				.andExpect(jsonPath("$.pagoEnLinea").value(true));
 	}
 
 	@Test
@@ -79,7 +84,8 @@ class PrecioControllerTest {
 
 		mockMvc.perform(get("/api/v1/public/precios"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.tipoDeCambio").doesNotExist());
+				.andExpect(jsonPath("$.tipoDeCambio").doesNotExist())
+				.andExpect(jsonPath("$.pagoEnLinea").value(false));
 	}
 
 	@Test

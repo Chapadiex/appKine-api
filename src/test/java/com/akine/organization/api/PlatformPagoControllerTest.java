@@ -59,7 +59,7 @@ class PlatformPagoControllerTest {
 	@DisplayName("Reintentar el alta de una compra la corre y devuelve la vista con la compra LISTA")
 	void reintentar_alta() throws Exception {
 		given(service.verParaPlataforma(REFERENCIA)).willReturn(new IntentoDePagoDePlataformaView(REFERENCIA, 9L,
-				"Centro Comprado", EstadoDeIntento.APROBADO, OrigenDeIntento.COMPRA, EstadoDeCompra.LISTA, false,
+				"Centro Comprado", EstadoDeIntento.APROBADO, OrigenDeIntento.COMPRA, EstadoDeCompra.LISTA, null, false,
 				"BASE", 1, new BigDecimal("20.00"), new BigDecimal("2000.00"), new BigDecimal("40000.00"), "ARS",
 				null, "123", "approved", 55L, Instant.parse("2026-11-28T12:00:00Z"), null));
 
@@ -177,7 +177,7 @@ class PlatformPagoControllerTest {
 
 	private static IntentoDePagoDePlataformaView vista(EstadoDeIntento estado) {
 		return new IntentoDePagoDePlataformaView(REFERENCIA, 7L, "Centro Norte", estado, OrigenDeIntento.CENTRO,
-				null, false, "BASE", 2,
+				null, null, false, "BASE", 2,
 				new BigDecimal("30.00"), new BigDecimal("2000.00"), new BigDecimal("60000.00"), "ARS", "motivo", "123",
 				"approved", null,
 				Instant.parse("2026-11-27T12:00:00Z"), null);

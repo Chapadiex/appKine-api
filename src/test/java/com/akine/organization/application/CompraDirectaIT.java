@@ -8,9 +8,11 @@ import com.akine.identity.application.LanzadorDeAltaPorCompra;
 import com.akine.organization.application.PagoItSoporte.PasarelaFalsa;
 import com.akine.organization.application.PagoItSoporte.Respuesta;
 import com.akine.organization.application.PasarelaDePago.SolicitudDePreferencia;
+import com.akine.organization.domain.CausaDeRevision;
 import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.spi.AltaPorCompra;
+import com.akine.organization.spi.CompraNoReintentableException;
 import com.akine.organization.spi.ReintentoDeAltaPorCompra;
 import com.akine.platform.spi.identity.CuentaDelSistema;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +42,7 @@ import java.util.concurrent.Future;
 import static com.akine.organization.application.PagoItSoporte.pago;
 import static com.akine.organization.application.PagoItSoporte.pagoIdNuevo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Compra directa desde la landing contra el motor real (28/11/2026, tramo B): el pago aprobado
@@ -213,7 +216,7 @@ class CompraDirectaIT {
 	}
 
 	@Test
-	void devolucionAntesDelAltaNoCreaCentroYQuedaARevisar() {
+	void devolucionAntesDelAltaNoCreaCentroYLaCompraSeCierraDevuelta() {
 		String centro = "Compra Devuelta " + UUID.randomUUID();
 		UUID referencia = crearCompra(centro);
 		String pagoId = pagoIdNuevo();
@@ -227,10 +230,105 @@ class CompraDirectaIT {
 
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization WHERE name = ?", Integer.class, centro))
 				.isZero();
-		assertThat(compra(referencia).get("estado")).isEqualTo("A_REVISAR");
+		// Se cierra sola: no queda colgada A_REVISAR fuera de la bandeja, el comprador ve DEVUELTA y
+		// la plataforma tiene su fila de auditoria (y su correo).
+		assertThat(compra(referencia).get("estado")).isEqualTo("CERRADA");
+		assertThat(compra(referencia).get("causa_revision")).isEqualTo("DEVUELTO");
 		assertThat(intento(referencia).get("estado")).isEqualTo("DEVUELTO");
 		assertThat(intento(referencia).get("cobro_id")).isNull();
-		assertThat(estadoPublico(referencia)).isEqualTo("A_REVISAR");
+		assertThat(estadoPublico(referencia)).isEqualTo("DEVUELTA");
+		assertThat(auditorias(referencia, AuditEvents.PAGO_DEVUELTO)).isEqualTo(1);
+	}
+
+	@Test
+	void otroMontoNoAdmiteReintentarYLaBandejaMuestraLaCausa() {
+		String centro = "Compra Otro Monto " + UUID.randomUUID();
+		UUID referencia = crearCompra(centro);
+		procesador.procesar(pago(pagoIdNuevo(), "approved", total(referencia).add(BigDecimal.ONE), referencia));
+
+		assertThat(compra(referencia).get("estado")).isEqualTo("A_REVISAR");
+		IntentoDePagoDePlataformaView enBandeja = pagos.verParaPlataforma(referencia);
+		assertThat(enBandeja.causaRevision()).isEqualTo(CausaDeRevision.MONTO_DISTINTO);
+		assertThatThrownBy(() -> altaPorCompra.exigirReintentable(referencia))
+				.isInstanceOf(CompraNoReintentableException.class)
+				.hasMessageContaining("no se puede reintentar");
+		// Aunque alguien saltee el control del endpoint, el alta no crea el centro ni registra el total cotizado.
+		reintento.reintentar(referencia);
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization WHERE name = ?", Integer.class, centro))
+				.isZero();
+		assertThat(compra(referencia).get("causa_revision")).isEqualTo("MONTO_DISTINTO");
+		assertThat(intento(referencia).get("cobro_id")).isNull();
+	}
+
+	@Test
+	void segundoPagoAprobadoSobreUnaCompraCerradaQuedaARevisarYAvisaSinCrearCentro() {
+		String centro = "Compra Cerrada " + UUID.randomUUID();
+		UUID referencia = crearCompra(centro);
+		procesador.procesar(pago(pagoIdNuevo(), "approved", total(referencia).add(BigDecimal.ONE), referencia));
+		pagos.resolverSinCobro(referencia, "Devuelto en Mercado Pago", cuentaDelSistema.accountId());
+		assertThat(compra(referencia).get("estado")).isEqualTo("CERRADA");
+		assertThat(intento(referencia).get("estado")).isEqualTo("RECHAZADO");
+
+		// El comprador vuelve atras en el checkout y paga otra vez, ahora con el monto correcto.
+		String segundo = pagoIdNuevo();
+		assertThat(procesador.procesar(pago(segundo, "approved", total(referencia), referencia)))
+				.isEqualTo(EstadoDeIntento.A_REVISAR);
+
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization WHERE name = ?", Integer.class, centro))
+				.isZero();
+		assertThat(intento(referencia).get("pago_mp_id")).isEqualTo(segundo);
+		assertThat(intento(referencia).get("cobro_id")).isNull();
+		assertThat(compra(referencia).get("estado")).isEqualTo("CERRADA");
+		assertThat(compra(referencia).get("causa_revision")).isEqualTo("SEGUNDO_PAGO");
+		assertThat(jdbc.queryForObject("""
+				SELECT COUNT(*) FROM audit_event WHERE event_type = ? AND entity_type = 'IntentoDePago'
+				   AND entity_id = ? AND details ->> 'pagoMpId' = ?""", Integer.class, AuditEvents.PAGO_A_REVISAR,
+				((Number) intento(referencia).get("id")).longValue(), segundo)).isEqualTo(1);
+		assertThat(pagos.listarParaPlataforma(EstadoDeIntento.A_REVISAR, centro,
+				org.springframework.data.domain.PageRequest.of(0, 10)).getContent()).hasSize(1);
+		assertThatThrownBy(() -> altaPorCompra.exigirReintentable(referencia))
+				.isInstanceOf(CompraNoReintentableException.class);
+	}
+
+	@Test
+	void dosReintentosDeLaPlataformaALaVezCreanUnSoloCentroYUnSoloCobro() {
+		String centro = "Compra Doble Reintento " + UUID.randomUUID();
+		UUID referencia = crearCompra(centro);
+		jdbc.update("UPDATE plan SET ofrecido = false WHERE code = 'BASE'");
+		try {
+			aprobarPorNotificacion(referencia);
+		} finally {
+			jdbc.update("UPDATE plan SET ofrecido = true WHERE code = 'BASE'");
+		}
+		assertThat(compra(referencia).get("causa_revision")).isEqualTo("ALTA_FALLIDA");
+		long intentoId = ((Number) intento(referencia).get("id")).longValue();
+
+		Desenlace<Object> primero;
+		Desenlace<Object> segundo;
+		try (CarreraDirigida carrera = new CarreraDirigida(jdbc);
+				Retencion retencion = Retencion.de(dataSource, "intento_de_pago", intentoId)) {
+			Future<Desenlace<Object>> a = carrera.largarHastaBloquearse(() -> {
+				altaPorCompra.exigirReintentable(referencia);
+				reintento.reintentar(referencia);
+				return null;
+			}, SENTENCIA_DEL_LOCK);
+			Future<Desenlace<Object>> b = carrera.largarHastaBloquearse(() -> {
+				altaPorCompra.exigirReintentable(referencia);
+				reintento.reintentar(referencia);
+				return null;
+			}, SENTENCIA_DEL_LOCK);
+			retencion.soltar();
+			primero = CarreraDirigida.resultado(a);
+			segundo = CarreraDirigida.resultado(b);
+		}
+
+		assertThat(primero.error()).isNull();
+		assertThat(segundo.error()).isNull();
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM organization WHERE name = ?", Integer.class, centro))
+				.isEqualTo(1);
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM subscription_cobro WHERE intento_id = ?", Integer.class,
+				intentoId)).isEqualTo(1);
+		assertThat(compra(referencia).get("estado")).isEqualTo("LISTA");
 	}
 
 	@Test
@@ -313,6 +411,11 @@ class CompraDirectaIT {
 	private BigDecimal total(UUID referencia) {
 		return jdbc.queryForObject("SELECT total FROM intento_de_pago WHERE referencia = ?", BigDecimal.class,
 				referencia);
+	}
+
+	private int auditorias(UUID referencia, String evento) {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM audit_event WHERE event_type = ? AND entity_type = 'IntentoDePago'"
+				+ " AND entity_id = (SELECT id FROM intento_de_pago WHERE referencia = ?)", Integer.class, evento, referencia);
 	}
 
 	private Map<String, Object> intento(UUID referencia) {

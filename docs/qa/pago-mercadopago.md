@@ -155,7 +155,8 @@ con Mercado Pago**. Mercado Pago vuelve a `/compra/resultado?ref=<referencia>`, 
 - **Efectivo pendiente**: «Pago pendiente de acreditación»; al acreditarse en el simulador, el centro se crea
   por la notificación.
 - **Devolución antes del alta**: difícil de forzar a mano; lo cubre `CompraDirectaIT`. Si se reproduce: sin
-  centro, `compra_directa = A_REVISAR`, intento `DEVUELTO`, correo a la plataforma.
+  centro, `compra_directa = CERRADA` con `causa_revision = DEVUELTO`, intento `DEVUELTO`, el resultado dice «Tu pago
+  fue devuelto» (`DEVUELTA`) y llega el correo a la plataforma.
 - **Falla del alta → bandeja → reintentar**: con un plan que se deja de ofrecer entre la compra y el pago
   (Plataforma → Planes), pagar. Esperado: sin centro, compra e intento `A_REVISAR`, correo a la plataforma, la
   bandeja de pagos la muestra a revisar con el nombre del centro comprado y **Registrar el cobro** responde 409.
@@ -165,9 +166,13 @@ con Mercado Pago**. Mercado Pago vuelve a `/compra/resultado?ref=<referencia>`, 
   minutos se cuenta a revisar en la bandeja.
 - **Defensas**: el campo trampa responde con la misma forma y no guarda nada (el resultado dice vencida); la
   consulta pública solo trae `estado` y `emailEnmascarado`; la misma `Idempotency-Key` con otro pedido es 409.
+- **Causa de revisión**: pagar un monto distinto (o un segundo pago sobre una compra cerrada) deja la fila de la
+  bandeja con `causaRevision` `MONTO_DISTINTO`/`SEGUNDO_PAGO` y **Reintentar el alta** responde 409; sólo
+  `ALTA_FALLIDA` se reintenta. Con el pago apagado o sin tipo de cambio, `GET /api/v1/public/precios` trae
+  `pagoEnLinea = false` y la landing no muestra «Comprar ahora».
 
 ```sql
-SELECT c.estado, c.organization_id, c.motivo, i.estado AS intento, i.organization_id AS org_intento, i.cobro_id
+SELECT c.estado, c.causa_revision, c.organization_id, c.motivo, i.estado AS intento, i.organization_id AS org_intento, i.cobro_id
 FROM compra_directa c JOIN intento_de_pago i ON i.id = c.intento_id WHERE i.referencia = :ref;
 ```
 

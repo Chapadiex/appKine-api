@@ -19,7 +19,11 @@ public record PreciosVigentesResponse(
 		List<EscalonDeDescuentoResponse> escalones,
 		@Schema(description = "Tipo de cambio vigente; nulo si no se cargo ninguno o en una tanda del historial",
 				nullable = true)
-		TipoDeCambioVigenteResponse tipoDeCambio) {
+		TipoDeCambioVigenteResponse tipoDeCambio,
+		@Schema(description = "Solo en la consulta publica: true si se puede comprar en linea (el pago con Mercado "
+				+ "Pago esta prendido, hay tipo de cambio vigente y precio para cada plan, combinacion y la IA). Con "
+				+ "false la landing oculta Comprar ahora. En las consultas de la plataforma, siempre false")
+		boolean pagoEnLinea) {
 
 	@Schema(description = "Un precio mensual en dolares")
 	public record PrecioResponse(
@@ -51,6 +55,10 @@ public record PreciosVigentesResponse(
 	}
 
 	public static PreciosVigentesResponse from(PreciosVigentes vigentes) {
+		return from(vigentes, false);
+	}
+
+	public static PreciosVigentesResponse from(PreciosVigentes vigentes, boolean pagoEnLinea) {
 		return new PreciosVigentesResponse(
 				vigentes.precios().stream()
 						.map(p -> new PrecioResponse(p.concepto(), p.codigo(), p.servicios(), p.montoMensual(),
@@ -59,6 +67,6 @@ public record PreciosVigentesResponse(
 				vigentes.escalones().stream()
 						.map(e -> new EscalonDeDescuentoResponse(e.mesesDesde(), e.porcentaje(), e.vigenteDesde()))
 						.toList(),
-				TipoDeCambioVigenteResponse.from(vigentes.tipoDeCambio()));
+				TipoDeCambioVigenteResponse.from(vigentes.tipoDeCambio()), pagoEnLinea);
 	}
 }

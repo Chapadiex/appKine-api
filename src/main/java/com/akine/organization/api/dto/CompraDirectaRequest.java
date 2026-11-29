@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
@@ -23,7 +24,7 @@ public record CompraDirectaRequest(
 		List<Adicional> adicionales,
 		@Schema(description = "Meses a pagar, de 1 a 12", example = "3")
 		@Min(value = 1, message = "Los meses van de 1 a 12") @Max(value = 12, message = "Los meses van de 1 a 12")
-		int meses,
+		@NotNull(message = "Indicá los meses a pagar") Integer meses,
 		@Schema(description = "Nombre de quien compra", example = "Ana")
 		@NotBlank(message = "Indicá tu nombre") @Size(max = 80, message = "El nombre admite hasta 80 caracteres")
 		String nombre,

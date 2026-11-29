@@ -64,6 +64,10 @@ public class CompraDirecta extends TimestampedEntity {
 	@Column(name = "motivo", length = 200)
 	private String motivo;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "causa_revision", length = 20)
+	private CausaDeRevision causaRevision;
+
 	@Version
 	@Column(name = "version", nullable = false)
 	private long version;
@@ -101,19 +105,63 @@ public class CompraDirecta extends TimestampedEntity {
 		this.motivo = null;
 	}
 
-	/** El alta no termino o el pago no lo permite: lo decide la plataforma. Nunca pisa LISTA ni CERRADA. */
-	public void aRevisar(String motivo) {
+	/**
+	 * El alta no termino o el pago no lo permite: lo decide la plataforma. Nunca pisa LISTA ni
+	 * CERRADA. La causa decide si se puede reintentar el alta ({@link #admiteReintento}).
+	 */
+	public void aRevisar(CausaDeRevision causa, String motivo) {
 		if (estado == EstadoDeCompra.LISTA || estado == EstadoDeCompra.CERRADA) {
 			return;
 		}
 		this.estado = EstadoDeCompra.A_REVISAR;
-		this.motivo = motivo == null || motivo.length() <= MOTIVO_MAXIMO ? motivo : motivo.substring(0, MOTIVO_MAXIMO);
+		this.causaRevision = causa;
+		this.motivo = recortar(motivo);
 	}
 
-	/** La plataforma la resolvio sin cobro (devolucion en Mercado Pago). */
+	/**
+	 * Llego otro pago aprobado cuando la compra ya no esperaba pago. Una compra cerrada sigue
+	 * cerrada y conserva la nota de la plataforma (el motivo nuevo queda en el intento); una abierta
+	 * pasa a revisar. En los dos casos la causa queda {@link CausaDeRevision#SEGUNDO_PAGO}.
+	 */
+	public void segundoPago(String motivo) {
+		if (estado == EstadoDeCompra.LISTA) {
+			return;
+		}
+		this.causaRevision = CausaDeRevision.SEGUNDO_PAGO;
+		if (estado != EstadoDeCompra.CERRADA) {
+			this.estado = EstadoDeCompra.A_REVISAR;
+			this.motivo = recortar(motivo);
+		}
+	}
+
+	/** La plataforma la resolvio sin cobro (devolucion en Mercado Pago). Conserva la causa. */
 	public void cerrada(String nota) {
 		this.estado = EstadoDeCompra.CERRADA;
-		this.motivo = nota == null || nota.length() <= MOTIVO_MAXIMO ? nota : nota.substring(0, MOTIVO_MAXIMO);
+		this.motivo = recortar(nota);
+	}
+
+	/** Mercado Pago devolvio el pago antes de crear el centro: se cierra sola (tramo B §9.3). */
+	public void devueltaAntesDelAlta(String nota) {
+		if (estado == EstadoDeCompra.LISTA) {
+			return;
+		}
+		this.estado = EstadoDeCompra.CERRADA;
+		this.causaRevision = CausaDeRevision.DEVUELTO;
+		this.motivo = recortar(nota);
+	}
+
+	/**
+	 * Si la plataforma puede reintentar el alta: trabada en PROVISIONANDO, o a revisar porque el alta
+	 * fallo. Nunca con otro monto, un segundo pago o una devolucion: crearia un centro por un pago que
+	 * no corresponde, o registraria un total que no se cobro.
+	 */
+	public boolean admiteReintento() {
+		return estado == EstadoDeCompra.PROVISIONANDO
+				|| (estado == EstadoDeCompra.A_REVISAR && causaRevision == CausaDeRevision.ALTA_FALLIDA);
+	}
+
+	private static String recortar(String texto) {
+		return texto == null || texto.length() <= MOTIVO_MAXIMO ? texto : texto.substring(0, MOTIVO_MAXIMO);
 	}
 
 	/** {@code e•••@dominio}: lo unico del comprador que ve la consulta publica. */
@@ -138,5 +186,6 @@ public class CompraDirecta extends TimestampedEntity {
 	public EstadoDeCompra getEstado() { return estado; }
 	public Long getOrganizationId() { return organizationId; }
 	public String getMotivo() { return motivo; }
+	public CausaDeRevision getCausaRevision() { return causaRevision; }
 	public long getVersion() { return version; }
 }

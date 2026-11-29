@@ -168,6 +168,8 @@ CREATE TABLE compra_directa
     estado varchar(16) NOT NULL,
     organization_id bigint,
     motivo varchar(200) COLLATE akine_ci,
+    -- Por que quedo a revisar o se cerro sola: decide si se puede reintentar el alta (tramo B §9.11).
+    causa_revision varchar(20),
     version bigint DEFAULT 0 NOT NULL,
     created_at timestamptz(6) NOT NULL,
     updated_at timestamptz(6) NOT NULL,
@@ -177,7 +179,9 @@ CREATE TABLE compra_directa
     CONSTRAINT fk_compra_directa_org FOREIGN KEY (organization_id) REFERENCES organization (id),
     CONSTRAINT ck_compra_directa_estado
         CHECK (estado IN ('ESPERANDO_PAGO', 'PROVISIONANDO', 'LISTA', 'A_REVISAR', 'CERRADA')),
-    CONSTRAINT ck_compra_directa_lista_con_centro CHECK (estado <> 'LISTA' OR organization_id IS NOT NULL)
+    CONSTRAINT ck_compra_directa_lista_con_centro CHECK (estado <> 'LISTA' OR organization_id IS NOT NULL),
+    CONSTRAINT ck_compra_directa_causa
+        CHECK (causa_revision IS NULL OR causa_revision IN ('MONTO_DISTINTO', 'ALTA_FALLIDA', 'DEVUELTO', 'SEGUNDO_PAGO'))
 );
 
 -- La bandeja busca las compras trabadas en PROVISIONANDO.

@@ -116,4 +116,26 @@ class CompraDirectaControllerTest {
 		given(service.ver(otra)).willThrow(new IntentoDePagoNotFoundException("apagado"));
 		mockMvc.perform(get(RUTA + "/" + otra)).andExpect(status().isNotFound());
 	}
+
+	@Test
+	@DisplayName("Campo trampa con datos invalidos y sin clave: el mismo 201 falso, sin validar ni crear nada")
+	void trampa_antes_que_la_validacion() throws Exception {
+		given(service.trampa()).willReturn(new CompraIniciada(REFERENCIA, "/compra/resultado?ref=" + REFERENCIA));
+
+		mockMvc.perform(post(RUTA).contentType(MediaType.APPLICATION_JSON)
+						.content("{\"email\":\"no-es-correo\",\"servicios\":[],\"sitioWeb\":\"https://spam.test\"}"))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.referencia").value(REFERENCIA.toString()));
+		verify(service).trampa();
+		verify(service, org.mockito.Mockito.never()).crear(any(), any());
+	}
+
+	@Test
+	@DisplayName("Sin campo trampa, un dato invalido es el 400 de validacion de siempre, con errors por campo")
+	void sin_trampa_valida_como_siempre() throws Exception {
+		mockMvc.perform(post(RUTA).header("Idempotency-Key", "clave-1").contentType(MediaType.APPLICATION_JSON)
+						.content(CUERPO.replace("ana@centro.test", "no-es-correo")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.email").exists());
+	}
 }

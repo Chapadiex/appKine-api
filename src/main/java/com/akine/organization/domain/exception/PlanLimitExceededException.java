@@ -1,6 +1,7 @@
 package com.akine.organization.domain.exception;
 
 import com.akine.organization.spi.LimitCode;
+import com.akine.organization.spi.RechazoDelPlanException;
 
 /**
  * El alta solicitada excederia un limite del plan vigente (RF-M01-004).
@@ -12,7 +13,7 @@ import com.akine.organization.spi.LimitCode;
  * <p>Se lanza SOLO al dar de alta algo nuevo. Un downgrade jamas invalida datos existentes
  * (RN-M01-004): lo que ya existe sigue operativo y consultable aunque supere el limite nuevo.
  */
-public class PlanLimitExceededException extends RuntimeException {
+public class PlanLimitExceededException extends RechazoDelPlanException {
 
 	private final LimitCode limitCode;
 	private final Integer limitValue;
@@ -24,6 +25,11 @@ public class PlanLimitExceededException extends RuntimeException {
 		this.limitCode = limitCode;
 		this.limitValue = limitValue;
 		this.currentUsage = currentUsage;
+	}
+
+	@Override
+	public boolean suscripcionSuspendida() {
+		return false;
 	}
 
 	public LimitCode getLimitCode() {

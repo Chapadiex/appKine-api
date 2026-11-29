@@ -141,7 +141,9 @@ Decisiones del agente sobre lo que encontró el revisor (corregibles por el usua
    `TenantContextFilter` (por prefijo), públicas en `SecurityConfig` y dentro de `RateLimitFilter` con un límite
    que no corte la consulta cada 3 s durante 60 s.
 9. **Campo trampa:** responde con la misma forma que una compra real (`referencia` aleatoria e `initPoint` hacia
-   la propia página de resultado, que mostrará "vencida"), sin crear nada.
+   la propia página de resultado, que mostrará "vencida"), sin crear nada. Se evalúa **antes** que la validación
+   del cuerpo y que `Idempotency-Key`: el bot recibe el éxito falso y nunca un 400. Que el `initPoint` apunte a
+   nuestra página es inofensivo: la web sólo redirige a hosts de Mercado Pago y no lo sigue.
 10. **Transacciones del alta:** el listener AFTER_COMMIT **no es transaccional** y corre **asíncrono** (ejecutor
     acotado) para no retener la conexión del aviso; llama por proxy a la transacción del alta (REQUIRES_NEW:
     lock del intento → chequeo `LISTA`/`APROBADO` → alta → acreditación) y, si falla, a otra transacción que
@@ -164,4 +166,17 @@ Decisiones del agente sobre lo que encontró el revisor (corregibles por el usua
 6. **La consulta pública** responde `VENCIDA` para una referencia que no existe (la del campo trampa) y muestra
    `CERRADA` como `A_REVISAR`.
 7. Una devolución que llega con la compra `PROVISIONANDO` deja el intento `DEVUELTO` y la compra `A_REVISAR`; el
-   alta que corra después no crea nada.
+   alta que corra después no crea nada. *Reemplazado por la 12.*
+8. **Causa de revisión (`compra_directa.causa_revision`)**: `MONTO_DISTINTO`, `ALTA_FALLIDA`, `DEVUELTO`,
+   `SEGUNDO_PAGO`. **Reintentar el alta sólo admite `ALTA_FALLIDA`** (y una `PROVISIONANDO` trabada); el resto es
+   409 «este pago no se puede reintentar; resolvelo sin cobro o revisalo en Mercado Pago». La bandeja la expone
+   como `causaRevision`.
+9. **Segundo pago aprobado** para una compra que ya no espera pago (p. ej. `CERRADA` por la plataforma): el intento
+   queda `A_REVISAR` con motivo, auditoría `PAGO_A_REVISAR` y correo; la compra queda con causa `SEGUNDO_PAGO` y
+   nunca se provisiona.
+10. **Precios públicos** suman `pagoEnLinea` = Mercado Pago prendido + tipo de cambio vigente + precio para cada
+    plan ofrecido, combinación e IA. Con `false` la landing oculta «Comprar ahora».
+11. **Límite por IP**: `POST /api/v1/public/compras` usa el cupo del registro (5/min); la consulta cuenta por el
+    patrón `/api/v1/public/compras/{referencia}` (30/min), no por referencia.
+12. **Devolución antes del alta**: la compra se **cierra sola** (`CERRADA`, causa `DEVUELTO`), la consulta pública
+    responde el estado nuevo **`DEVUELTA`** («Tu pago fue devuelto») y la plataforma recibe auditoría y correo.

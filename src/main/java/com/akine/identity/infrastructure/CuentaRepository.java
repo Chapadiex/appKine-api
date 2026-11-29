@@ -2,6 +2,7 @@ package com.akine.identity.infrastructure;
 
 import com.akine.identity.domain.Cuenta;
 import com.akine.identity.domain.port.CuentaRepositoryPort;
+import com.akine.platform.spi.identity.CuentaDelSistema;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -91,6 +92,8 @@ public interface CuentaRepository extends JpaRepository<Cuenta, Long>, CuentaRep
 	int leerIntentosFallidos(@Param("cuentaId") long cuentaId);
 
 	@Override
-	@Query("SELECT COUNT(c) FROM Cuenta c WHERE c.estado = :estado AND c.deletedAt IS NULL")
+	// Sin la cuenta del sistema (compra directa, tramo B §9.1): no es una persona y no se cuenta.
+	@Query("SELECT COUNT(c) FROM Cuenta c WHERE c.estado = :estado AND c.deletedAt IS NULL"
+			+ " AND c.emailNormalizado <> '" + CuentaDelSistema.EMAIL + "'")
 	long contarVigentesPorEstado(@Param("estado") com.akine.identity.domain.EstadoCuenta estado);
 }

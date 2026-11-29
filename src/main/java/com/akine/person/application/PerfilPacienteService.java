@@ -130,8 +130,19 @@ public class PerfilPacienteService {
 			return PersonaView.de(persona, yaExistente.get());
 		}
 
+		// El contador corre con la suscripcion bloqueada. Si mientras se esperaba el bloqueo otra
+		// activacion de la MISMA persona ya commiteo, esta no ocupa un lugar nuevo: se cuenta cero
+		// para que el gate no la rechace por el tope (dos activaciones a la vez en cupo - 1 daban 409)
+		// y la relectura de abajo responde el perfil ganador, idempotente.
 		planGate.evaluateCreationAndLock(organizationId, LimitCode.MAX_PACIENTES,
-				() -> perfiles.contarVigentes(organizationId));
+				() -> perfiles.buscarVigente(organizationId, personaId).isPresent()
+						? 0L : perfiles.contarVigentes(organizationId));
+		Optional<PerfilPaciente> ganador = perfiles.buscarVigente(organizationId, personaId);
+		if (ganador.isPresent()) {
+			log.info("Activacion concurrente de perfil de paciente resuelta como idempotente tras el bloqueo: "
+					+ "personaId={}", personaId);
+			return PersonaView.de(persona, ganador.get());
+		}
 
 		Instant ahora = Instant.now();
 		PerfilPaciente perfil = new PerfilPaciente(

@@ -179,10 +179,15 @@ public class PrecioService {
 	}
 
 	/**
-	 * La tanda lleva exactamente un precio por cada plan ofrecido y cada combinacion de servicios,
-	 * y el de la IA.
+	 * Hay precio vigente para cada plan ofrecido y cada combinacion de servicios, y para la IA: lo
+	 * que la landing necesita para vender cualquier combinacion (pagoEnLinea de la consulta publica).
 	 */
-	private void exigirTandaCompleta(List<Precio> cargados) {
+	@Transactional(readOnly = true)
+	public boolean completos(List<Precio> vigentes) {
+		return claves(vigentes).containsAll(esperados());
+	}
+
+	private Set<String> esperados() {
 		Set<String> esperados = new HashSet<>();
 		for (Plan plan : planes.findAllByActiveTrueOrderByCodeAsc()) {
 			if (plan.isOfrecido()) {
@@ -192,10 +197,24 @@ public class PrecioService {
 			}
 		}
 		esperados.add(clave(ConceptoDePrecio.ADICIONAL, Adicional.IA.name(), null));
-		Set<String> recibidos = new HashSet<>();
-		for (Precio p : cargados) {
-			recibidos.add(clave(p.concepto(), p.codigo(), p.servicios()));
+		return esperados;
+	}
+
+	private static Set<String> claves(List<Precio> precios) {
+		Set<String> claves = new HashSet<>();
+		for (Precio p : precios) {
+			claves.add(clave(p.concepto(), p.codigo(), p.servicios()));
 		}
+		return claves;
+	}
+
+	/**
+	 * La tanda lleva exactamente un precio por cada plan ofrecido y cada combinacion de servicios,
+	 * y el de la IA.
+	 */
+	private void exigirTandaCompleta(List<Precio> cargados) {
+		Set<String> esperados = esperados();
+		Set<String> recibidos = claves(cargados);
 		Set<String> faltan = new TreeSet<>(esperados);
 		faltan.removeAll(recibidos);
 		Set<String> sobran = new TreeSet<>(recibidos);

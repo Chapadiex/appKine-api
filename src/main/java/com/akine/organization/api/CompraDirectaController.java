@@ -11,11 +11,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,9 +44,11 @@ public class CompraDirectaController {
 	static final String BASE = "/api/v1/public/compras";
 
 	private final CompraDirectaService service;
+	private final Validator validator;
 
-	public CompraDirectaController(CompraDirectaService service) {
+	public CompraDirectaController(CompraDirectaService service, Validator validator) {
 		this.service = service;
+		this.validator = validator;
 	}
 
 	@PostMapping(path = BASE, consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -56,7 +63,8 @@ public class CompraDirectaController {
 					Pago en una sola cuota. El centro se crea, activo y sin prueba, cuando Mercado Pago aprueba \
 					el pago, y el comprador recibe una invitacion para fijar su contrasena. Idempotente por \
 					Idempotency-Key sobre el pedido entero: la misma clave con otro pedido es 409. Si llega el \
-					campo trampa (sitioWeb) responde igual y no guarda nada. Con el pago en linea apagado responde 404.""")
+					campo trampa (sitioWeb) responde igual, antes de validar el cuerpo o Idempotency-Key, y no \
+					guarda nada. Con el pago en linea apagado responde 404.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "201", description = "Compra creada; redirigir a initPoint",
 					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -80,9 +88,17 @@ public class CompraDirectaController {
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<CompraIniciadaResponse> comprar(
-			@Parameter(description = "Clave de idempotencia de la compra, hasta 100 caracteres")
-			@RequestHeader("Idempotency-Key") String idempotencyKey,
-			@Valid @RequestBody CompraDirectaRequest request) {
+			@Parameter(description = "Clave de idempotencia de la compra, hasta 100 caracteres. Obligatoria: "
+					+ "sin ella responde 400")
+			@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+			@RequestBody CompraDirectaRequest request) throws MethodArgumentNotValidException {
+		// El campo trampa antes que cualquier validacion (§9.9): un bot que manda datos invalidos o
+		// sin clave recibe el mismo exito falso y no aprende nada de un 400. Por eso ni @Valid ni el
+		// header obligatorio: los dos responderian antes de llegar aca.
+		if (CompraDirectaService.esTrampa(request.sitioWeb())) {
+			return ResponseEntity.status(HttpStatus.CREATED).body(CompraIniciadaResponse.from(service.trampa()));
+		}
+		validar(request);
 		CompraDirectaService.CompraIniciada compra = service.crear(new CompraDirectaService.Pedido(
 				request.planCode(), sinRepetir(request.servicios(), "servicio"),
 				sinRepetir(request.adicionales(), "adicional"), request.meses(), request.nombre(),
@@ -116,6 +132,27 @@ public class CompraDirectaController {
 	public ResponseEntity<EstadoDeCompraResponse> ver(
 			@Parameter(description = "Referencia publica de la compra") @PathVariable UUID referencia) {
 		return ResponseEntity.ok(EstadoDeCompraResponse.from(service.ver(referencia)));
+	}
+
+	/**
+	 * Lo que haria {@code @Valid}, con la misma respuesta: un {@link MethodArgumentNotValidException}
+	 * que {@code GlobalExceptionHandler} traduce al 400 de siempre, con {@code errors} por campo.
+	 */
+	private void validar(CompraDirectaRequest request) throws MethodArgumentNotValidException {
+		Set<ConstraintViolation<CompraDirectaRequest>> violaciones = validator.validate(request);
+		if (violaciones.isEmpty()) {
+			return;
+		}
+		BeanPropertyBindingResult errores = new BeanPropertyBindingResult(request, "compraDirectaRequest");
+		violaciones.forEach(v -> errores.addError(new FieldError("compraDirectaRequest",
+				v.getPropertyPath().toString(), v.getInvalidValue(), false, null, null, v.getMessage())));
+		try {
+			MethodParameter parametro = new MethodParameter(CompraDirectaController.class.getMethod("comprar",
+					String.class, CompraDirectaRequest.class), 1);
+			throw new MethodArgumentNotValidException(parametro, errores);
+		} catch (NoSuchMethodException imposible) {
+			throw new IllegalStateException(imposible);
+		}
 	}
 
 	/** Las listas del contrato, como conjunto: un elemento repetido es 400 (el pedido no es ambiguo). */

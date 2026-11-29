@@ -3,6 +3,7 @@ package com.akine.organization.application;
 import com.akine.organization.application.PasarelaDePago.PagoInformado;
 import com.akine.organization.application.PasarelaDePago.PreferenciaCreada;
 import com.akine.organization.application.PasarelaDePago.SolicitudDePreferencia;
+import com.akine.organization.domain.CausaDeRevision;
 import com.akine.organization.domain.CompraDirecta;
 import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
@@ -146,16 +147,12 @@ public class CompraDirectaService {
 	 */
 	public CompraIniciada crear(Pedido pedido, String idempotencyKey) {
 		exigirHabilitada();
+		if (esTrampa(pedido.trampa())) {
+			return trampa();
+		}
 		if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > CLAVE_MAXIMA) {
 			throw new IllegalArgumentException("El header Idempotency-Key es obligatorio, de hasta "
 					+ CLAVE_MAXIMA + " caracteres");
-		}
-		if (pedido.trampa() != null && !pedido.trampa().isBlank()) {
-			// La misma forma que una compra real, sin guardar nada: la pagina de resultado de una
-			// referencia que no existe muestra "vencida".
-			UUID falsa = UUID.randomUUID();
-			log.info("Compra directa descartada por el campo trampa");
-			return new CompraIniciada(falsa, pasarela.urlPublica(RUTA_DE_RESULTADO + falsa));
 		}
 		String versionAceptada = exigirTerminos(pedido);
 		if (pedido.servicios().isEmpty()) {
@@ -181,6 +178,26 @@ public class CompraDirectaService {
 			return repetido(ganador, hash, clave);
 		}
 		return pedirPreferencia(nueva);
+	}
+
+	/** El campo trampa llego con texto: lo lleno un bot. */
+	public static boolean esTrampa(String trampa) {
+		return trampa != null && !trampa.isBlank();
+	}
+
+	/**
+	 * La respuesta al campo trampa (§9.9): la misma forma que una compra real, sin guardar nada y
+	 * sin mirar el resto del pedido ni la clave de idempotencia, para que el bot no aprenda nada de
+	 * un 400. El {@code initPoint} apunta a la propia pagina de resultado, que de una referencia que
+	 * no existe muestra "vencida"; la web solo redirige a hosts de Mercado Pago, asi que no la sigue.
+	 *
+	 * @throws IntentoDePagoNotFoundException si el pago en linea esta apagado (404), como a cualquiera
+	 */
+	public CompraIniciada trampa() {
+		exigirHabilitada();
+		UUID falsa = UUID.randomUUID();
+		log.info("Compra directa descartada por el campo trampa");
+		return new CompraIniciada(falsa, pasarela.urlPublica(RUTA_DE_RESULTADO + falsa));
 	}
 
 	/**
@@ -236,14 +253,19 @@ public class CompraDirectaService {
 		return switch (compra.getEstado()) {
 			case LISTA -> EstadoPublicoDeCompra.LISTA;
 			case PROVISIONANDO -> EstadoPublicoDeCompra.PROVISIONANDO;
-			case A_REVISAR, CERRADA -> EstadoPublicoDeCompra.A_REVISAR;
+			case A_REVISAR -> EstadoPublicoDeCompra.A_REVISAR;
+			// Cerrada sola por una devolucion: el comprador ve "Tu pago fue devuelto". Cerrada por la
+			// plataforma (o con un segundo pago encima) sigue a revisar: AKINE le escribe.
+			case CERRADA -> compra.getCausaRevision() == CausaDeRevision.DEVUELTO
+					? EstadoPublicoDeCompra.DEVUELTA : EstadoPublicoDeCompra.A_REVISAR;
 			case ESPERANDO_PAGO -> switch (intento.estadoEfectivo(Instant.now())) {
 				case CREADO -> EstadoPublicoDeCompra.ESPERANDO_PAGO;
 				case PENDIENTE -> EstadoPublicoDeCompra.PAGO_PENDIENTE;
 				case RECHAZADO -> EstadoPublicoDeCompra.RECHAZADO;
 				case VENCIDO -> EstadoPublicoDeCompra.VENCIDA;
 				case APROBADO -> EstadoPublicoDeCompra.PROVISIONANDO;
-				case A_REVISAR, DEVUELTO -> EstadoPublicoDeCompra.A_REVISAR;
+				case A_REVISAR -> EstadoPublicoDeCompra.A_REVISAR;
+				case DEVUELTO -> EstadoPublicoDeCompra.DEVUELTA;
 			};
 		};
 	}

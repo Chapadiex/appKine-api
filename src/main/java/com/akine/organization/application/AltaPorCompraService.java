@@ -1,5 +1,6 @@
 package com.akine.organization.application;
 
+import com.akine.organization.domain.CausaDeRevision;
 import com.akine.organization.domain.CompraDirecta;
 import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
@@ -116,8 +117,13 @@ public class AltaPorCompraService implements AltaPorCompra {
 		if (antes == EstadoDeCompra.LISTA || antes == EstadoDeCompra.CERRADA) {
 			return;
 		}
+		if (antes == EstadoDeCompra.A_REVISAR && compra.getCausaRevision() != CausaDeRevision.ALTA_FALLIDA) {
+			// A revisar por otra causa (otro monto, segundo pago): el alta no la cambia ni la vuelve
+			// reintentable, y la plataforma ya tuvo su aviso.
+			return;
+		}
 		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
-		compra.aRevisar(motivo);
+		compra.aRevisar(CausaDeRevision.ALTA_FALLIDA, motivo);
 		compras.saveAndFlush(compra);
 		if (intento.getOrganizationId() == null && (intento.getEstado() == EstadoDeIntento.APROBADO
 				|| intento.getEstado() == EstadoDeIntento.A_REVISAR)) {
@@ -152,21 +158,31 @@ public class AltaPorCompraService implements AltaPorCompra {
 					"No es una compra directa: el cobro de un centro se registra con Registrar el cobro");
 		}
 		CompraDirecta compra = compraDe(intento);
-		if (compra.getEstado() == EstadoDeCompra.CERRADA) {
-			throw new CompraNoReintentableException("La compra ya se cerro sin cobro");
-		}
-		if (compra.getEstado() == EstadoDeCompra.ESPERANDO_PAGO) {
-			throw new CompraNoReintentableException("La compra todavia no tiene un pago aprobado");
+		switch (compra.getEstado()) {
+			case CERRADA -> throw new CompraNoReintentableException("La compra ya se cerro sin cobro");
+			case ESPERANDO_PAGO -> throw new CompraNoReintentableException("La compra todavia no tiene un pago aprobado");
+			default -> {
+				if (!compra.admiteReintento() && compra.getEstado() != EstadoDeCompra.LISTA) {
+					throw new CompraNoReintentableException(NO_REINTENTABLE + " (" + compra.getCausaRevision() + ")");
+				}
+			}
 		}
 	}
 
+	static final String NO_REINTENTABLE =
+			"Este pago no se puede reintentar; resolvelo sin cobro o revisalo en Mercado Pago";
+
 	/**
 	 * Por que no corresponde crear el centro, o {@code null} si corresponde: tiene que haber un pago
-	 * aprobado en Mercado Pago que no se haya devuelto, y la compra no puede estar cerrada.
+	 * aprobado en Mercado Pago que no se haya devuelto, la compra no puede estar cerrada y, si esta a
+	 * revisar, tiene que ser porque el alta fallo (nunca por otro monto o un segundo pago).
 	 */
 	private static String motivoParaNoCrear(IntentoDePago intento, CompraDirecta compra) {
 		if (compra.getEstado() == EstadoDeCompra.CERRADA) {
-			return "La plataforma cerro la compra sin cobro";
+			return "La compra esta cerrada sin cobro";
+		}
+		if (compra.getEstado() == EstadoDeCompra.ESPERANDO_PAGO || !compra.admiteReintento()) {
+			return "La compra no admite el alta (" + compra.getEstado() + ", " + compra.getCausaRevision() + ")";
 		}
 		boolean aprobado = intento.getEstado() == EstadoDeIntento.APROBADO
 				|| intento.getEstado() == EstadoDeIntento.A_REVISAR;

@@ -17,6 +17,8 @@ public enum EstadoPublicoDeCompra {
 	LISTA,
 	/** La plata entro pero algo no termino: AKINE lo revisa y le escribe. */
 	A_REVISAR,
+	/** Mercado Pago devolvio el pago antes de crear el centro: no se crea nada. */
+	DEVUELTA,
 	/** La preferencia vencio sin pago, o la referencia no existe. */
 	VENCIDA
 }
