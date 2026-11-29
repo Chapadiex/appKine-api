@@ -7,7 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-/** Compras directas desde la landing (V55, tramo B). */
+/** Compras directas desde la landing (V60, tramo B). */
 public interface CompraDirectaRepositoryPort {
 
 	CompraDirecta saveAndFlush(CompraDirecta compra);

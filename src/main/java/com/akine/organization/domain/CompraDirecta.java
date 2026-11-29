@@ -11,7 +11,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
 /**
- * Compra directa de un centro desde la landing (28/11/2026, V55, tramo B §3.2).
+ * Compra directa de un centro desde la landing (28/11/2026, V60, tramo B §3.2).
  *
  * <p>1-1 con su {@link IntentoDePago} ({@code origen = COMPRA}), que congela plan, servicios, IA,
  * meses y cotizacion. Aca viven los datos del comprador y del centro a crear, y el avance del alta.

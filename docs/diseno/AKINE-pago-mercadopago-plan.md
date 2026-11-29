@@ -19,7 +19,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 ## Global Constraints
 
 - Rama `akine-pago-mp` en `wt-API-PAGO`; la web en `wt-WEB-PAGO`, rama **con el mismo nombre** (CI cruzado).
-- Migración **`V55__pago_mercadopago.sql`**, contrato **0.200.0**: provisorios, confirmar al rebasear
+- Migración **`V60__pago_mercadopago.sql`**, contrato **0.204.0**: provisorios, confirmar al rebasear
   (`wt-API-TANDA` tomó V52–V53/0.198.0, `wt-API-GCAL` 0.199.0).
 - Plata en `BigDecimal`/`NUMERIC(12,2)`, redondeo `HALF_UP` a 2 decimales sólo en el total; comparar con
   `compareTo`. Precios **finales, IVA incluido**; rótulo "IVA incluido" en toda pantalla con precio.
@@ -53,7 +53,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 ### Task 1: Precios, descuentos y cotizador
 
 **Files:**
-- Create: `src/main/resources/db/migration/V55__pago_mercadopago.sql` (sólo las tablas de esta tarea; Task 2–3
+- Create: `src/main/resources/db/migration/V60__pago_mercadopago.sql` (sólo las tablas de esta tarea; Task 2–3
   agregan las suyas al mismo archivo mientras no haya commit publicado)
 - Create: `organization/domain/Precio.java`, `ConceptoDePrecio.java`, `DescuentoPorMeses.java`,
   `organization/domain/port/PrecioRepositoryPort.java`
@@ -106,7 +106,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 ### Task 2: El cobro conoce su origen y respeta los días de prueba
 
 **Files:**
-- Modify: `V55__pago_mercadopago.sql` (columnas en `subscription_cobro`)
+- Modify: `V60__pago_mercadopago.sql` (columnas en `subscription_cobro`)
 - Modify: `organization/domain/SubscriptionCobro.java:82-88`, `organization/application/CobroDeSuscripcionService.java`,
   `organization/api/dto/CobroDeSuscripcionResponse.java`
 - Test: `src/test/java/com/akine/organization/domain/SubscriptionCobroTest.java` (crear si no existe)
@@ -136,7 +136,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 ### Task 3: Intento de pago, pasarela de Mercado Pago y acceso para pagar
 
 **Files:**
-- Modify: `V55__pago_mercadopago.sql` (tabla `intento_de_pago` según spec §5 + FK `subscription_cobro.intento_id`)
+- Modify: `V60__pago_mercadopago.sql` (tabla `intento_de_pago` según spec §5 + FK `subscription_cobro.intento_id`)
 - Create: `organization/domain/IntentoDePago.java`, `EstadoDeIntento.java`, `port/IntentoDePagoRepositoryPort.java`
 - Create: `organization/application/PasarelaDePago.java` (puerto), `PagoService.java`, `PagoNoAdmitidoException`,
   `PagoNoDisponibleException` (en `domain/exception`)
@@ -257,7 +257,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 ### Task 6: Contrato, manual y guía de QA
 
 **Files:**
-- Modify: `openapi/akine-api.yaml` (regenerado), `pom.xml`/`application.yml` (`akine.contract.version` 0.200.0)
+- Modify: `openapi/akine-api.yaml` (regenerado), `pom.xml`/`application.yml` (`akine.contract.version` 0.204.0)
 - Modify: `src/main/resources/manual/organizacion.md` (sección de Suscripción: pagar, estados del pago, sin
   precios), según `docs/diseno/AKINE-manual-de-usuario.md` §5.1 y §5.7
 - Create: `docs/qa/pago-mercadopago.md` (credenciales y usuarios de prueba de Mercado Pago, túnel HTTPS,
@@ -267,7 +267,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 - [ ] **Step 1:** `./mvnw verify -Dakine.contract.update=true -Dit.test=OpenApiContractIT -Dtest=none
   -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true` → contrato regenerado, sin `operationId` repetido.
 - [ ] **Step 2:** `./mvnw -o test -Dtest="CargadorDelManualTest" -Djacoco.skip=true` → verde.
-- [ ] **Step 3:** Commit "Contrato 0.200.0, manual y guía de QA del pago con Mercado Pago".
+- [ ] **Step 3:** Commit "Contrato 0.204.0, manual y guía de QA del pago con Mercado Pago".
 
 ### Task 7: Web — cliente y Plataforma → Precios
 

@@ -1,10 +1,10 @@
 # AKINE — Precios y pago de la suscripción con Mercado Pago
 
-- **Estado (27/11/2026):** implementado en el backend (migración `V55`, contrato `0.200.0`; **ambos provisorios, se confirman al rebasear**: `origin/main` sigue en 0.197.0/V51). Ver §15 (decisiones al implementar). Falta la web y la prueba manual (`docs/qa/pago-mercadopago.md`).
+- **Estado (27/11/2026):** implementado en el backend (migración `V60`, contrato `0.204.0`; renumerados el 28/11 al rebasear sobre `origin/main`, que trajo V56–V59 y 0.203.0). Ver §15 (decisiones al implementar). Falta la web y la prueba manual (`docs/qa/pago-mercadopago.md`).
 - **Fecha:** 27/11/2026
 - **Rama:** `akine-pago-mp` (worktree `wt-API-PAGO`); la web va en su rama espejo con el mismo nombre.
 - **Base:** `main` en contrato **0.197.0**, última migración **V51**.
-- **Números reservados (provisorios):** migración **`V55`**, contrato **0.200.0**. Hay ramas en vuelo que ya
+- **Números reservados (provisorios):** migración **`V60`**, contrato **0.204.0**. Hay ramas en vuelo que ya
   tomaron V52–V53/0.198.0 (`wt-API-TANDA`) y 0.199.0 (`wt-API-GCAL`): confirmar al rebasear.
 
 ## 1. Qué se quiere y por qué
@@ -274,7 +274,7 @@ plataforma, con el historial a la vista).
 - La notificación pública entra en el límite por IP existente y en la lista de rutas públicas de seguridad.
 - Auditoría: cambio de precios, creación de intento, aprobación, a revisar, resolución manual, devolución.
 
-## 10. Contrato (aditivo, 0.200.0)
+## 10. Contrato (aditivo, 0.204.0)
 
 - Público: `GET /public/precios`, `POST /public/mercadopago/notificaciones` (marcada interna en la doc).
 - Centro, bajo `/organizations/{orgId}`: `GET /subscription/cotizacion?meses=`, `POST /subscription/pagos`,
@@ -376,7 +376,7 @@ choquen:
 5. **Tope de pacientes activos** (perfil de paciente vigente, `MAX_PACIENTES`): Inicial 20, Consultorio 60, Centro
    sin tope; se aplica al activar un perfil (409 `plan-limit-exceeded`) y cuenta como exceso al bajar de plan.
 
-### 16.1 Modelo (V55, que no se publicó todavía, se edita)
+### 16.1 Modelo (V60, que no se publicó todavía, se edita)
 
 - `precio`: `concepto` pasa a `PLAN` | `ADICIONAL`. Para `PLAN`, `codigo` = código del plan y columna nueva
   `servicios` (`ACTIVIDADES` | `KINESIOLOGIA` | `AMBOS`, obligatoria sólo en `PLAN`); para `ADICIONAL`,
