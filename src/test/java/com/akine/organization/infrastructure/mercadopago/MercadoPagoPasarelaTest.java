@@ -82,6 +82,27 @@ class MercadoPagoPasarelaTest {
 	}
 
 	@Test
+	@DisplayName("Con retorno http (desarrollo local) no manda auto_return: Mercado Pago lo rechaza con 400")
+	void sinAutoReturnConRetornoHttp() {
+		RestClient.Builder builder = RestClient.builder();
+		MockRestServiceServer local = MockRestServiceServer.bindTo(builder).build();
+		MercadoPagoPasarela enLocal = new MercadoPagoPasarela(builder, new MercadoPagoProperties(true, BASE,
+				"TEST-token", "secreto", "https://api.akine.test/notificaciones", "http://localhost:4299",
+				Duration.ofSeconds(1), Duration.ofSeconds(1)));
+		local.expect(once(), requestTo(BASE + "/checkout/preferences"))
+				.andExpect(jsonPath("$.back_urls.success").value(
+						"http://localhost:4299/organizacion/suscripcion?pago=" + REFERENCIA))
+				.andExpect(jsonPath("$.auto_return").doesNotExist())
+				.andRespond(withSuccess("{\"id\":\"pref-3\",\"init_point\":\"https://mp.test/init\"}",
+						MediaType.APPLICATION_JSON));
+
+		enLocal.crearPreferencia(new SolicitudDePreferencia(REFERENCIA, "AKINE — Inicial — 1 mes",
+				new BigDecimal("18000"), "ARS", Instant.parse("2026-11-28T15:00:00Z"), null));
+
+		local.verify();
+	}
+
+	@Test
 	@DisplayName("Una compra directa vuelve a su pagina de resultado (tramo B)")
 	void preferenciaDeCompraDirecta() {
 		String resultado = "https://akine.test/compra/resultado?ref=" + REFERENCIA;

@@ -77,7 +77,11 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 		cuerpo.put("external_reference", solicitud.referencia().toString());
 		cuerpo.put("notification_url", properties.notificationUrl());
 		cuerpo.put("back_urls", Map.of("success", retorno, "pending", retorno, "failure", retorno));
-		cuerpo.put("auto_return", "approved");
+		// Mercado Pago rechaza auto_return (400 invalid_auto_return) si el retorno no es https, como
+		// http://localhost en desarrollo: ahí se vuelve con "Volver al sitio" y la pantalla consulta igual.
+		if (retorno.startsWith("https://")) {
+			cuerpo.put("auto_return", "approved");
+		}
 		// Una sola cuota: las cuotas sin interes las paga el vendedor y se comerian el descuento por meses.
 		cuerpo.put("payment_methods", Map.of("installments", 1));
 		cuerpo.put("expires", true);
