@@ -15,6 +15,8 @@ package com.akine.person.domain;
  * catalogo no previo — mismo criterio que {@code TipoDocumento.OTRO}. Lo que NO existe es una
  * categoria que signifique "clinico".
  *
+ * <p>Los tres ultimos valores los agrego {@code V61}, que reemplaza el {@code CHECK} entero.
+ *
  * <p>La lista esta duplicada en el {@code CHECK} de {@code V40}. Es deliberado y es el mismo
  * patron que {@code espacio.tipo} y {@code servicio.naturaleza}: la base tiene que rechazar por
  * si sola lo que la aplicacion no deberia mandar nunca.
@@ -37,5 +39,14 @@ public enum CategoriaAdjunto {
 	COMPROBANTE,
 
 	/** Cualquier documento administrativo que no encaje en los anteriores. */
-	OTRO
+	OTRO,
+
+	/** Orden medica presentada para una prestacion (RQ-REC-09). Sigue siendo administrativa. */
+	ORDEN_MEDICA,
+
+	/** Bono de consulta o de practica de la obra social. */
+	BONO,
+
+	/** Planilla de asistencia firmada que pide la obra social para liquidar. */
+	PLANILLA_ASISTENCIA
 }

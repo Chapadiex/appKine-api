@@ -88,6 +88,18 @@ En **Notas** podés anotar lo que quieras: se guarda solo después de un momento
 > Cerrar le da a la sesión su número dentro de la historia clínica y la deja sin poder editarse. Una
 > sesión cerrada sólo se corrige con una enmienda. **Cerrar no cobra nada**: lo económico va aparte.
 
+### Adjuntar el documento de la obra social
+
+Si el paciente te entrega la orden, la autorización, un bono o la planilla de asistencia, la
+podés adjuntar sin salir de la atención.
+
+1. En la pestaña **Cierre**, buscá **Documento de la obra social**.
+2. Elegí el tipo y tocá **Elegir archivo** o **Sacar foto**.
+3. Tocá **Adjuntar**.
+
+Queda pegado a esta sesión y aparece también en los documentos del paciente. No forma parte de
+la historia clínica.
+
 ### Corregir una atención cerrada (enmienda)
 
 1. Abrí la atención cerrada y andá a la pestaña **Cierre**.

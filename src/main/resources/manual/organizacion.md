@@ -2,10 +2,10 @@
 id: organizacion
 titulo: Organización
 grupo: Configuración
-rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
+rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/recepcion", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
 permisos: []
 relacionadas: [sedes, colaboradores, biblioteca, primeros-pasos]
-palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, plan, cambio de plan, subir de plan, auditoría, enmienda]
+palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
 ---
 
 ## Para qué sirve
@@ -100,6 +100,16 @@ motivo.
 > sobran. Podés enviar el pedido, pero no se aprueba hasta que cierres sedes o des de baja
 > profesionales. Si dejás un servicio, por ejemplo Actividades, sus pantallas quedan en **solo
 > lectura**: podés consultar todo, pero no cargar ni cambiar nada.
+
+### Decidir si se cobra antes de atender
+
+1. Tocá la pestaña **Recepción**.
+2. En **¿Cobrás antes de atender?**, elegí **No**, **Avisar** u **Obligatorio**.
+3. Tocá **Guardar**.
+
+Vale para todas las sedes y todos los servicios del centro. Con **Avisar**, la recepción muestra
+lo que falta cobrar y deja seguir. Con **Obligatorio**, sin el cobro no se pasa a la sala de
+espera; quien administra la sede puede autorizar una excepción con motivo.
 
 ### Consultar la auditoría
 

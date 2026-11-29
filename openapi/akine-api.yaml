@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.203.0
+  version: 0.204.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -79,6 +79,9 @@ tags:
   name: Series de turnos
 - description: Alta self-service y habilitacion de la cuenta
   name: Registro y activacion
+- description: "Orden, autorizacion, bono o planilla de la obra social, adjuntos al\
+    \ turno o a la sesion"
+  name: Documentos de prestacion
 - description: "Que horarios se pueden reservar, y si uno puntual se puede"
   name: Disponibilidad
 - description: "Plan, servicios, adicionales y prueba gratis de un centro"
@@ -94,6 +97,8 @@ tags:
   name: Agenda
 - description: "Dinero recibido, sus medios y sus imputaciones (M19)"
   name: Cobros
+- description: "Si el centro cobra antes de atender, y con que fuerza"
+  name: Recepcion del centro
 - description: Coberturas particulares y financiadas de un paciente (M08)
   name: Coberturas del paciente
 - description: "Que se aplico REALMENTE en la atencion, donde, por quien y con que\
@@ -17116,7 +17121,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TransicionDeRecepcion"
+              $ref: "#/components/schemas/PasarAEspera"
         required: true
       responses:
         "200":
@@ -17155,7 +17160,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Estado que no lo admite (`recepcion-transicion-no-permitida`),\
-            \ o la version quedo vieja"
+            \ falta el cobro obligatorio (`cobro-previo-pendiente`: se cobra, o quien\
+            \ tiene `consultorio:manage` repite el pedido con `motivoSinCobro`), o\
+            \ la version quedo vieja"
       summary: Pasar a la sala de espera
       tags:
       - Recepcion
@@ -24698,6 +24705,98 @@ paths:
       summary: Reintentar una notificacion fallida
       tags:
       - Notificaciones
+  /api/v1/organizations/{orgId}/recepcion:
+    get:
+      description: "El modo de cobro previo, valido para todas las sedes y servicios.\
+        \ Requiere ser miembro vigente. Un centro que nunca lo edito responde APAGADO\
+        \ con version 0."
+      operationId: getPoliticaDeRecepcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeRecepcion"
+          description: Politica de recepcion
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No hay sesion autenticada o falta el contexto
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+      summary: Como recibe el centro a sus pacientes
+      tags:
+      - Recepcion del centro
+    put:
+      description: |-
+        Requiere tenant:update (solo el ORG_ADMIN). El cambio vale desde la proxima transicion de cada recepcion: no modifica las que ya pasaron a la sala de espera.
+
+        La version enviada se compara antes de mutar; si quedo vieja, 409 concurrent-modification.
+      operationId: updatePoliticaDeRecepcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePoliticaDeRecepcionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeRecepcion"
+          description: "Politica actualizada, con la version nueva"
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta el modo o la version
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: Elegir si el centro cobra antes de atender
+      tags:
+      - Recepcion del centro
   /api/v1/organizations/{orgId}/roles/{roleCode}/permisos-otorgables:
     get:
       description: |-
@@ -25665,6 +25764,9 @@ paths:
           - AUTORIZACION
           - COMPROBANTE
           - OTRO
+          - ORDEN_MEDICA
+          - BONO
+          - PLANILLA_ASISTENCIA
       - description: Incluir tambien los dados de baja
         in: query
         name: incluirDadosDeBaja
@@ -25769,6 +25871,9 @@ paths:
           - AUTORIZACION
           - COMPROBANTE
           - OTRO
+          - ORDEN_MEDICA
+          - BONO
+          - PLANILLA_ASISTENCIA
       - description: Titulo con el que describirlo. Opcional
         in: query
         name: titulo
@@ -27491,6 +27596,298 @@ paths:
       summary: Dar de baja un dato declarado sin revisar
       tags:
       - Datos declarados
+  /api/v1/personas/{personaId}/documentos-de-prestacion:
+    get:
+      description: |-
+        RQ-REC-10. Los documentos vigentes del paciente adjuntos a ese turno O a esa sesion. Sin ninguno de los dos filtros, todos los del paciente. Devuelve la metadata, nunca el contenido.
+
+        Lo puede ver quien tiene paciente:read, turno:read o sesion:register en la sede del contexto.
+      operationId: listarDocumentosDePrestacion
+      parameters:
+      - description: Paciente de la prestacion
+        example: 42
+        in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Solo los de este turno
+        example: 880
+        in: query
+        name: turnoId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Solo los de esta sesion
+        example: 77
+        in: query
+        name: sesionId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentoDePrestacion"
+          description: "Documentos, mas nuevos primero"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo activo, o sin ninguno de los tres\
+            \ permisos"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La persona no existe, o es de otra organizacion"
+      summary: Listar los documentos de una prestacion
+      tags:
+      - Documentos de prestacion
+    post:
+      description: |-
+        RQ-REC-09. Sube el archivo y lo deja adjunto al turno, a la sesion, a la orden o a la autorizacion, en un paso. Al menos uno de los cuatro tiene que venir.
+
+        EL ARCHIVO SE GUARDA UNA SOLA VEZ, como adjunto del paciente: tambien aparece entre sus documentos. Se aceptan PDF, PNG y JPEG, decididos por los bytes.
+
+        Si viene ordenId o autorizacionId y esa orden o autorizacion todavia no tenia documento, queda enlazada a este.
+
+        ES IDEMPOTENTE: el mismo archivo para el mismo turno y sesion devuelve 200 con el documento que ya estaba.
+
+        Lo puede hacer quien tiene paciente:manage, turno:manage o sesion:register en la sede del contexto.
+      operationId: adjuntarDocumentoDePrestacion
+      parameters:
+      - description: Paciente de la prestacion
+        example: 42
+        in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Que papel es
+        in: query
+        name: tipo
+        required: true
+        schema:
+          type: string
+          enum:
+          - ORDEN
+          - AUTORIZACION
+          - BONO
+          - PLANILLA
+          - OTRO
+      - description: Titulo con el que describirlo. Opcional
+        in: query
+        name: titulo
+        required: false
+        schema:
+          type: string
+      - description: Turno al que se adjunta
+        example: 880
+        in: query
+        name: turnoId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Sesion a la que se adjunta
+        example: 77
+        in: query
+        name: sesionId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Orden medica que respalda
+        example: 12
+        in: query
+        name: ordenId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Autorizacion que respalda
+        example: 9
+        in: query
+        name: autorizacionId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+                  description: "El archivo. PDF, PNG o JPEG"
+              required:
+              - archivo
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentoDePrestacion"
+          description: Ese archivo ya estaba adjunto a esa prestacion
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentoDePrestacion"
+          description: Documento adjuntado
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Tipo de archivo no permitido, archivo demasiado grande, o\
+            \ falta a que se adjunta"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo activo, o sin ninguno de los tres\
+            \ permisos"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La persona, la orden o la autorizacion no existen, o son de\
+            \ otra organizacion"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La persona esta dada de baja
+      summary: Adjuntar el documento de una prestacion
+      tags:
+      - Documentos de prestacion
+  /api/v1/personas/{personaId}/documentos-de-prestacion/{documentoId}:
+    delete:
+      description: |-
+        Quita el VINCULO, con motivo obligatorio. El archivo sigue entre los documentos del paciente y se da de baja, si corresponde, desde ahi.
+
+        Un documento ya quitado responde 409.
+      operationId: quitarDocumentoDePrestacion
+      parameters:
+      - in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: documentoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuitarDocumentoDePrestacionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentoDePrestacion"
+          description: Documento quitado de la prestacion
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta el motivo
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo activo, o sin ninguno de los tres\
+            \ permisos"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La persona o el documento no existen, o son de otra organizacion"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El documento ya estaba quitado, o la version no coincide"
+      summary: Quitar el documento de una prestacion
+      tags:
+      - Documentos de prestacion
+  /api/v1/personas/{personaId}/documentos-de-prestacion/{documentoId}/contenido:
+    get:
+      description: |-
+        Entrega los bytes del adjunto, con el tipo detectado al subir y el nombre original en Content-Disposition. Es el mismo archivo que se descarga desde los adjuntos del paciente; aca alcanza con paciente:read, turno:read o sesion:register.
+
+        Cada descarga se audita.
+      operationId: descargarDocumentoDePrestacion
+      parameters:
+      - in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: documentoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/octet-stream: {}
+          description: El contenido del archivo
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo activo, o sin ninguno de los tres\
+            \ permisos"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La persona o el documento no existen, son de otra organizacion,\
+            \ o el documento ya se quito de la prestacion"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El almacenamiento no tiene el contenido
+      summary: Descargar el documento de una prestacion
+      tags:
+      - Documentos de prestacion
   /api/v1/personas/{personaId}/elegibilidad:
     get:
       description: |-
@@ -31098,6 +31495,9 @@ components:
           - AUTORIZACION
           - COMPROBANTE
           - OTRO
+          - ORDEN_MEDICA
+          - BONO
+          - PLANILLA_ASISTENCIA
           example: CREDENCIAL_COBERTURA
         checksumSha256:
           type: string
@@ -34761,6 +35161,9 @@ components:
           - AUTORIZACION
           - COMPROBANTE
           - OTRO
+          - ORDEN_MEDICA
+          - BONO
+          - PLANILLA_ASISTENCIA
           example: CREDENCIAL_COBERTURA
         titulo:
           type: string
@@ -38916,6 +39319,95 @@ components:
             bug de huso se vea en la respuesta en vez de deducirse de instantes corridos
             una hora
           example: America/Argentina/Cordoba
+    DocumentoDePrestacion:
+      type: object
+      description: "Documento de la obra social adjunto a un turno, una sesion, una\
+        \ orden o una autorizacion. El archivo es un adjunto del paciente"
+      properties:
+        adjuntoId:
+          type: integer
+          format: int64
+          description: Adjunto del paciente que guarda el archivo
+          example: 17
+        autorizacionId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Autorizacion que respalda, o null"
+          example: 9
+        cargadoEn:
+          type: string
+          format: date-time
+          description: Instante UTC en que se adjunto
+        cargadoPor:
+          type: integer
+          format: int64
+          description: Cuenta que lo adjunto
+          example: 8
+        contentType:
+          type: string
+          description: Tipo detectado por los bytes
+          example: application/pdf
+        id:
+          type: integer
+          format: int64
+          description: Identificador del documento de prestacion
+          example: 31
+        nombreArchivo:
+          type: string
+          description: Nombre original del archivo
+          example: orden.pdf
+        oficial:
+          type: boolean
+          description: Si es el documento que la obra social pide para liquidar
+          example: true
+        ordenId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Orden medica que respalda, o null"
+          example: 12
+        sesionId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Sesion a la que se adjunto, o null"
+          example: 77
+        tamanoBytes:
+          type: integer
+          format: int64
+          description: Tamano en bytes
+          example: 184320
+        tipo:
+          type: string
+          description: Que papel es
+          enum:
+          - ORDEN
+          - AUTORIZACION
+          - BONO
+          - PLANILLA
+          - OTRO
+          example: ORDEN
+        titulo:
+          type:
+          - string
+          - "null"
+          description: "Titulo con el que se describio, o null"
+        turnoId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Turno al que se adjunto, o null"
+          example: 880
+        version:
+          type: integer
+          format: int64
+          description: Version para el bloqueo optimista
+          example: 0
     DuracionPropia:
       type: object
       description: "Cuanto tarda un profesional en esta oferta, cuando no es lo que\
@@ -45483,6 +45975,28 @@ components:
       - fragmento
       - pasajeId
       - titulo
+    PasarAEspera:
+      type: object
+      description: Paso a la sala de espera. `motivoSinCobro` solo hace falta cuando
+        el centro exige el cobro previo y se decide pasar igual.
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: "Version que devolvio la ultima lectura de la recepcion. Si\
+            \ otro operador la movio entre medio, la transicion se rechaza con 409."
+          example: 1
+          minimum: 0
+        motivoSinCobro:
+          type: string
+          description: "Por que se pasa sin cobrar, cuando el cobro previo es obligatorio.\
+            \ Exige `consultorio:manage` y queda en el historial de la recepcion.\
+            \ Se ignora si no hay cobro pendiente."
+          example: "Paga al salir: viene con el acompanante"
+          maxLength: 200
+          minLength: 0
+      required:
+      - expectedVersion
     Pase:
       type: object
       description: "Pase comprado por una Persona (RF-M29-002). Nombre, precio, moneda,\
@@ -46799,6 +47313,35 @@ components:
       required:
       - exigePrepago
       - expectedVersion
+    PoliticaDeRecepcion:
+      type: object
+      description: Como recibe el centro a sus pacientes
+      properties:
+        cobroPrevio:
+          type: string
+          description: "`APAGADO`: no se pide cobrar antes de atender. `AVISO`: la\
+            \ recepcion muestra el cobro pendiente y deja seguir. `OBLIGATORIO`: sin\
+            \ el cobro no se pasa a la sala de espera, salvo excepcion con motivo."
+          enum:
+          - APAGADO
+          - AVISO
+          - OBLIGATORIO
+          example: AVISO
+        organizationId:
+          type: integer
+          format: int64
+          description: Identificador de la organizacion
+          example: 1
+        version:
+          type: integer
+          format: int64
+          description: Version para el bloqueo optimista; 0 si el centro nunca la
+            edito
+          example: 0
+      required:
+      - cobroPrevio
+      - organizationId
+      - version
     PracticaDeOferta:
       type: object
       description: Practica que la oferta puede prestar
@@ -46937,6 +47480,15 @@ components:
           format: int64
           description: "El anticipo (cobro) registrado, cuando esta REGISTRADO"
           example: 88
+        concepto:
+          type: string
+          description: "Que se cobra cuando esta PENDIENTE: `PARTICULAR` (precio del\
+            \ centro) o `COSEGURO` (precio del centro menos lo que paga la obra social,\
+            \ cotizado con la cobertura validada en la recepcion)."
+          enum:
+          - PARTICULAR
+          - COSEGURO
+          example: COSEGURO
         estado:
           type: string
           description: "`NO_EXIGIDO` (la oferta no lo exige, la atencion se resolvio\
@@ -46961,11 +47513,18 @@ components:
           type: string
           description: Moneda ISO 4217 del importe sugerido o del anticipo
           example: ARS
+        obligatorio:
+          type: boolean
+          description: "El centro exige el cobro y todavia falta: pasar a la sala\
+            \ de espera responde 409 `cobro-previo-pendiente`."
+          example: false
         saldoAFavor:
           type: number
           description: Lo que el anticipo todavia no imputo ni reintegro. Al cerrar
             la sesion se imputa solo a la deuda del paciente
           example: 8500.0
+      required:
+      - obligatorio
     Presentacion:
       type: object
       description: "Lote reclamado a un financiador (M21). **No es un cobro y no es\
@@ -47097,6 +47656,15 @@ components:
           type: string
           format: date-time
           description: Ausente si no se debito
+        documentoOficial:
+          type:
+          - boolean
+          - "null"
+          description: "Si la sesion tiene el documento oficial de la obra social\
+            \ (orden, autorizacion, bono o planilla). Es un aviso y nunca bloquea\
+            \ la liquidacion. Nulo cuando no se calculo: solo viene en el detalle\
+            \ del lote"
+          example: true
         estado:
           type: string
           description: "`INCLUIDO`, `ACEPTADO` y `DEBITADO_PARCIAL` mantienen tomada\
@@ -47472,6 +48040,7 @@ components:
       - https://akine.app/problems/turno-transicion-no-permitida
       - https://akine.app/problems/turno-con-atencion
       - https://akine.app/problems/recepcion-transicion-no-permitida
+      - https://akine.app/problems/cobro-previo-pendiente
       - https://akine.app/problems/turno-no-atendible
       - https://akine.app/problems/sesion-ajena
       - https://akine.app/problems/sesion-cerrada
@@ -48070,6 +48639,27 @@ components:
           format: date
         valor:
           type: number
+    QuitarDocumentoDePrestacionRequest:
+      type: object
+      description: Quita el documento de la prestacion. El archivo sigue entre los
+        documentos del paciente
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: "Version que el cliente leyo. Si no coincide, la operacion\
+            \ se rechaza con 409 en vez de pisar el cambio ajeno"
+          example: 0
+          minimum: 0
+        motivo:
+          type: string
+          description: Motivo declarado. Obligatorio
+          example: Se adjunto al turno equivocado
+          maxLength: 280
+          minLength: 0
+      required:
+      - expectedVersion
+      - motivo
     ReabrirCasoClinicoRequest:
       type: object
       description: Reapertura de un Caso Clinico cerrado
@@ -54190,6 +54780,28 @@ components:
             \ sigue ACTIVO y deja de ofrecerse despues de esa fecha"
       required:
       - expectedVersion
+    UpdatePoliticaDeRecepcionRequest:
+      type: object
+      description: "Como recibe el centro a sus pacientes. Reemplazo completo, con\
+        \ la version leida"
+      properties:
+        cobroPrevio:
+          type: string
+          description: Cobro antes de atender
+          enum:
+          - APAGADO
+          - AVISO
+          - OBLIGATORIO
+          example: OBLIGATORIO
+        version:
+          type: integer
+          format: int64
+          description: Version leida
+          example: 0
+          minimum: 0
+      required:
+      - cobroPrevio
+      - version
     UpdateServicioRequest:
       type: object
       description: Campos a modificar de un servicio del catalogo global

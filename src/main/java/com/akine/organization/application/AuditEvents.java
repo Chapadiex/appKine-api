@@ -114,6 +114,8 @@ final class AuditEvents {
 
 	/** Funciones de IA que el centro decidio usar. */
 	static final String ORGANIZATION_IA_UPDATED = "ORGANIZATION_IA_UPDATED";
+	/** El centro cambio como recibe a sus pacientes (cobro previo). */
+	static final String ORGANIZATION_RECEPCION_UPDATED = "ORGANIZATION_RECEPCION_UPDATED";
 	static final String ORGANIZATION_IA_CONSENTIMIENTO_ACEPTADO = "ORGANIZATION_IA_CONSENTIMIENTO_ACEPTADO";
 
 	/** La plataforma cambio el plan, los servicios o los adicionales de un centro (18/11/2026). */

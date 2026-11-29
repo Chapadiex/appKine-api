@@ -5,6 +5,7 @@ import com.akine.scheduling.api.dto.AtenderComoParticularRequest;
 import com.akine.scheduling.api.dto.EventoDeRecepcionResponse;
 import com.akine.scheduling.api.dto.RecepcionResponse;
 import com.akine.scheduling.api.dto.RetirarRecepcionRequest;
+import com.akine.scheduling.api.dto.PasarAEsperaRequest;
 import com.akine.scheduling.api.dto.TransicionDeRecepcionRequest;
 import com.akine.scheduling.api.dto.ValidarRecepcionRequest;
 import com.akine.scheduling.application.CicloDeRecepcionService;
@@ -258,16 +259,19 @@ public class RecepcionController {
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(
 					responseCode = "409",
-					description = "Estado que no lo admite (`recepcion-transicion-no-permitida`), o "
-							+ "la version quedo vieja",
+					description = "Estado que no lo admite (`recepcion-transicion-no-permitida`), "
+							+ "falta el cobro obligatorio (`cobro-previo-pendiente`: se cobra, o "
+							+ "quien tiene `consultorio:manage` repite el pedido con "
+							+ "`motivoSinCobro`), o la version quedo vieja",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<RecepcionResponse> pasarAEspera(
 			@PathVariable long consultorioId,
 			@PathVariable long turnoId,
-			@RequestBody @Valid TransicionDeRecepcionRequest request) {
+			@RequestBody @Valid PasarAEsperaRequest request) {
 
 		return ResponseEntity.ok(RecepcionResponse.de(recepcion.pasarAEspera(
-				apiActor.current(), consultorioId, turnoId, request.expectedVersion())));
+				apiActor.current(), consultorioId, turnoId, request.expectedVersion(),
+				request.motivoSinCobro())));
 	}
 
 	@PostMapping("/llamado")

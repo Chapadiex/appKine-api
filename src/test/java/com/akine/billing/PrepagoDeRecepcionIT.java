@@ -543,6 +543,13 @@ class PrepagoDeRecepcionIT {
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, sede, servicio, "Oferta " + s, exigePrepago ? 1 : 0);
 
+		// El cobro previo es del centro (V60): la politica de la oferta ya no decide. En AVISO se
+		// comporta como el prepago de E-6: avisa y no bloquea.
+		jdbc.update("""
+				INSERT INTO organization_recepcion (organization_id, cobro_previo, version, created_at, updated_at)
+				VALUES (?, 'AVISO', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org);
+
 		// Caja abierta en cero: todo el efectivo que la prueba ve en el cajon lo puso la prueba.
 		jdbc.update("""
 				INSERT INTO jornada_caja (organization_id, consultorio_id, fecha_negocio, moneda,

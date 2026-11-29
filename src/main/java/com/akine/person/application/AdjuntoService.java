@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Adjuntos administrativos de una Persona (RF-M07-006, RF-M25-001..005).
@@ -197,6 +198,19 @@ public class AdjuntoService {
 		long organizationId = AutorizacionDePadron.exigirLecturaDelPadron(
 				permissionGuard, actor, "Descargar adjunto");
 		exigirPersonaAccesible(organizationId, personaId);
+		return entregarContenido(organizationId, actor, personaId, adjuntoId);
+	}
+
+	/**
+	 * Lee los bytes y audita la descarga, <b>sin autorizar</b>: el llamador ya lo hizo y ya tiene
+	 * una transaccion abierta que no es de solo lectura (la auditoria se une a ella).
+	 *
+	 * <p>Publico solo porque un metodo de paquete no pasa por el proxy de Spring: no se llama
+	 * desde un controller. Lo usa el documento de una prestacion (RQ-REC-09), que autoriza
+	 * con su propia regla y descarga el mismo adjunto.
+	 */
+	public ContenidoDeAdjunto entregarContenido(
+			long organizationId, OperatingActor actor, long personaId, long adjuntoId) {
 
 		AdjuntoAdministrativo adjunto = cargar(organizationId, personaId, adjuntoId);
 		if (!adjunto.isDescargable()) {
@@ -244,8 +258,31 @@ public class AdjuntoService {
 	 * @return el adjunto creado, o el que ya existia si el contenido es identico (idempotencia)
 	 */
 	public AdjuntoAlta subir(OperatingActor actor, long personaId, AdjuntoAltaCommand command) {
+		return subir(actor, personaId, command,
+				() -> AutorizacionDePadron.exigirGestionDelPadron(
+						permissionGuard, actor, "Subir adjunto"));
+	}
+
+	/**
+	 * La misma subida, con la regla de autorizacion que trae el llamador (RQ-REC-09).
+	 *
+	 * <p>Existe para el documento de una prestacion, que tambien puede subir quien tiene
+	 * {@code turno:manage} o {@code sesion:register}. Los controllers siguen entrando por
+	 * {@link #subir(OperatingActor, long, AdjuntoAltaCommand)}, que pide {@code paciente:manage};
+	 * este es publico solo porque un metodo de paquete no pasa por el proxy de Spring.
+	 *
+	 * <p>La regla se evalua en el mismo lugar que antes, el primer paso, y tiene que lanzar si no
+	 * corresponde y exigir contexto de organizacion y sede.
+	 */
+	public AdjuntoAlta subir(
+			OperatingActor actor,
+			long personaId,
+			AdjuntoAltaCommand command,
+			Supplier<PermissionDecision> autorizacion) {
+
 		AlTerminarLaTransaccion.exigirSinTransaccion("La subida de un adjunto administrativo");
-		Subida subida = transaccion.execute(estado -> prepararSubida(actor, personaId, command));
+		Subida subida = transaccion.execute(
+				estado -> prepararSubida(actor, personaId, command, autorizacion));
 		if (subida.existente() != null) {
 			return new AdjuntoAlta(AdjuntoView.de(subida.existente()), false);
 		}
@@ -303,9 +340,13 @@ public class AdjuntoService {
 	}
 
 	/** Paso 1 de {@link #subir}: autoriza, valida y busca por checksum. No escribe nada. */
-	private Subida prepararSubida(OperatingActor actor, long personaId, AdjuntoAltaCommand command) {
-		PermissionDecision decision =
-				AutorizacionDePadron.exigirGestionDelPadron(permissionGuard, actor, "Subir adjunto");
+	private Subida prepararSubida(
+			OperatingActor actor,
+			long personaId,
+			AdjuntoAltaCommand command,
+			Supplier<PermissionDecision> autorizacion) {
+
+		PermissionDecision decision = autorizacion.get();
 		long organizationId = actor.contextOrganizationId();
 
 		Persona persona = exigirPersonaAccesible(organizationId, personaId);
