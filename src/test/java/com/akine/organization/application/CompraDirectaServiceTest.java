@@ -5,7 +5,9 @@ import com.akine.organization.domain.CausaDeRevision;
 import com.akine.organization.domain.CompraDirecta;
 import com.akine.organization.domain.IntentoDePago;
 import com.akine.organization.domain.Plan;
+import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
+import com.akine.organization.domain.exception.TerminosDelPedidoException;
 import com.akine.organization.domain.port.CompraDirectaRepositoryPort;
 import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
 import com.akine.organization.spi.Adicional;
@@ -23,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
@@ -33,6 +36,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -175,6 +179,128 @@ class CompraDirectaServiceTest {
 		assertThat(cerrada.getCausaRevision()).isEqualTo(CausaDeRevision.MONTO_DISTINTO);
 	}
 
+	@Test
+	@DisplayName("Con el pago en linea apagado la compra directa no existe: ni se crea ni se consulta")
+	void apagada() {
+		given(pasarela.habilitada()).willReturn(false);
+
+		assertThatThrownBy(() -> service.crear(pedido(null), CLAVE))
+				.isInstanceOf(IntentoDePagoNotFoundException.class);
+		assertThatThrownBy(() -> service.ver(UUID.randomUUID()))
+				.isInstanceOf(IntentoDePagoNotFoundException.class);
+	}
+
+	@Test
+	@DisplayName("Sin clave de idempotencia, o con una mas larga que lo admitido, no se crea nada")
+	void clave_de_idempotencia_obligatoria() {
+		for (String clave : new String[] { null, "  ", "x".repeat(101) }) {
+			assertThatThrownBy(() -> service.crear(pedido(null), clave))
+					.isInstanceOf(IllegalArgumentException.class)
+					.hasMessageContaining("Idempotency-Key");
+		}
+		verify(intentos, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("Un pedido sin servicios, con meses fuera de rango o con una zona que no existe se rechaza antes de guardar")
+	void pedido_invalido() {
+		assertThatThrownBy(() -> service.crear(pedidoCon(null, 1, null), CLAVE))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("al menos un servicio");
+		for (int meses : new int[] { 0, 13 }) {
+			assertThatThrownBy(() -> service.crear(pedidoCon(Set.of(Servicio.KINESIOLOGIA), meses, null), CLAVE))
+					.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Los meses van de 1 a 12");
+		}
+		assertThatThrownBy(() -> service.crear(pedidoCon(Set.of(Servicio.KINESIOLOGIA), 1, "Marte/Olimpo"), CLAVE))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("IANA");
+		verify(intentos, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("Con terminos vigentes la compra exige aceptarlos, y en la version actual")
+	void terminos_vigentes() {
+		given(terminos.version()).willReturn(Optional.of("2026-11-19"));
+
+		assertThatThrownBy(() -> service.crear(pedidoConTerminos(false, "2026-11-19"), CLAVE))
+				.isInstanceOf(TerminosDelPedidoException.class);
+		assertThatThrownBy(() -> service.crear(pedidoConTerminos(null, "2026-11-19"), CLAVE))
+				.isInstanceOf(TerminosDelPedidoException.class);
+		assertThatThrownBy(() -> service.crear(pedidoConTerminos(true, null), CLAVE))
+				.isInstanceOf(TerminosDelPedidoException.class);
+		assertThatThrownBy(() -> service.crear(pedidoConTerminos(true, "2026-01-01"), CLAVE))
+				.isInstanceOf(TerminosDelPedidoException.class).hasMessageContaining("2026-11-19");
+		verify(intentos, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("Dos pedidos a la vez con la misma clave: el que pierde responde con la compra del que gano")
+	void carrera_con_la_misma_clave() {
+		IntentoDePago ganador = conId(intento(), 6L);
+		ganador.preferenciaCreada("pref-1", "https://mp.test/checkout/pref-1");
+		given(planes.requireOfrecido("BASE")).willReturn(new Plan("BASE", "Inicial"));
+		given(cotizador.cotizar(any(), any(), any(), anyInt(), any())).willReturn(cotizacion());
+		given(intentos.saveAndFlush(any()))
+				.willThrow(new DataIntegrityViolationException("ux_intento_de_pago_idempotencia_compra"));
+		given(intentos.findCompraByIdempotencyKey(CLAVE)).willReturn(Optional.empty(), Optional.of(ganador));
+
+		CompraDirectaService.CompraIniciada iniciada = service.crear(pedido(null), CLAVE);
+
+		assertThat(iniciada.referencia()).isEqualTo(ganador.getReferencia());
+		assertThat(iniciada.initPoint()).isEqualTo("https://mp.test/checkout/pref-1");
+		verify(pasarela, never()).crearPreferencia(any());
+	}
+
+	@Test
+	@DisplayName("Leer una compra que Mercado Pago ya informo procesa ese pago; uno de otra referencia se ignora")
+	void ver_procesa_lo_que_informa_mercado_pago() {
+		IntentoDePago intento = conId(intento(), 9L);
+		PasarelaDePago.PagoInformado propio = new PasarelaDePago.PagoInformado("555", "approved", "accredited",
+				new BigDecimal("30000.00"), "ARS", intento.getReferencia());
+		PasarelaDePago.PagoInformado ajeno = new PasarelaDePago.PagoInformado("556", "approved", "accredited",
+				new BigDecimal("30000.00"), "ARS", UUID.randomUUID());
+		given(intentos.findCompraByReferencia(intento.getReferencia())).willReturn(Optional.of(intento));
+		given(compras.findByIntentoId(9L)).willReturn(Optional.of(compra(9L)));
+		given(pasarela.buscarPorReferencia(intento.getReferencia())).willReturn(Optional.of(ajeno), Optional.of(propio));
+
+		service.ver(intento.getReferencia());
+		verify(procesador, never()).procesar(any());
+
+		service.ver(intento.getReferencia());
+		verify(procesador).procesar(propio);
+	}
+
+	@Test
+	@DisplayName("Mientras la compra espera el pago, lo que ve el comprador sigue al intento")
+	void estado_publico_mientras_espera_el_pago() {
+		CompraDirecta esperando = compra(3L);
+		Instant ahora = Instant.now();
+		IntentoDePago pendiente = intento();
+		pendiente.pendiente("1", "in_process", "pending_contingency");
+		IntentoDePago rechazado = intento();
+		rechazado.rechazado("1", "rejected", "cc_rejected_other_reason", ahora);
+		IntentoDePago aprobado = intento();
+		aprobado.aprobadoSinCobro("1", "approved", "accredited", ahora);
+		IntentoDePago aRevisar = intento();
+		aRevisar.aRevisar("1", "approved", "accredited", "llego otro monto", ahora);
+		IntentoDePago devuelto = intento();
+		devuelto.devuelto("refunded", "refunded", ahora);
+		IntentoDePago vencido = intentoCreadoEl(ahora.minus(IntentoDePago.VIGENCIA).minusSeconds(60));
+
+		assertThat(CompraDirectaService.estadoPublico(intento(), esperando))
+				.isEqualTo(EstadoPublicoDeCompra.ESPERANDO_PAGO);
+		assertThat(CompraDirectaService.estadoPublico(pendiente, esperando))
+				.isEqualTo(EstadoPublicoDeCompra.PAGO_PENDIENTE);
+		assertThat(CompraDirectaService.estadoPublico(rechazado, esperando))
+				.isEqualTo(EstadoPublicoDeCompra.RECHAZADO);
+		assertThat(CompraDirectaService.estadoPublico(aprobado, esperando))
+				.isEqualTo(EstadoPublicoDeCompra.PROVISIONANDO);
+		assertThat(CompraDirectaService.estadoPublico(aRevisar, esperando))
+				.isEqualTo(EstadoPublicoDeCompra.A_REVISAR);
+		assertThat(CompraDirectaService.estadoPublico(devuelto, esperando))
+				.isEqualTo(EstadoPublicoDeCompra.DEVUELTA);
+		assertThat(CompraDirectaService.estadoPublico(vencido, esperando))
+				.isEqualTo(EstadoPublicoDeCompra.VENCIDA);
+	}
+
 	// --- apoyo ----------------------------------------------------------------------------------
 
 	private static Pedido pedido(String trampa) {
@@ -182,11 +308,31 @@ class CompraDirectaServiceTest {
 				"dueno@ejemplo.test", null, "Centro Sintetico", null, null, true, null, trampa);
 	}
 
+	private static Pedido pedidoCon(Set<Servicio> servicios, int meses, String zona) {
+		return new Pedido("BASE", servicios, null, meses, "Sintetica", "DePrueba", "dueno@ejemplo.test", null,
+				"Centro Sintetico", null, zona, true, null, null);
+	}
+
+	private static Pedido pedidoConTerminos(Boolean acepta, String version) {
+		return new Pedido("BASE", Set.of(Servicio.KINESIOLOGIA), Set.of(Adicional.IA), 1, "Sintetica", "DePrueba",
+				"dueno@ejemplo.test", null, "Centro Sintetico", null, null, acepta, version, null);
+	}
+
+	private static Cotizacion cotizacion() {
+		return new Cotizacion(new BigDecimal("30.00"), new BigDecimal("30.00"), BigDecimal.ZERO, BigDecimal.ZERO,
+				new BigDecimal("30.00"), List.of(), new BigDecimal("1000.00"), Instant.now(),
+				new BigDecimal("30000.00"));
+	}
+
 	private static IntentoDePago intento() {
+		return intentoCreadoEl(Instant.now());
+	}
+
+	private static IntentoDePago intentoCreadoEl(Instant ahora) {
 		String hash = CompraDirectaService.hashDe(pedido(null), OrganizationService.TIMEZONE_POR_DEFECTO);
 		return IntentoDePago.paraCompra("BASE", Set.of(Servicio.KINESIOLOGIA), EnumSet.of(Adicional.IA), 1,
 				new BigDecimal("30.00"), BigDecimal.ZERO, new BigDecimal("30.00"), new BigDecimal("1000.00"),
-				new BigDecimal("30000.00"), CLAVE, hash, 99L, Instant.now());
+				new BigDecimal("30000.00"), CLAVE, hash, 99L, ahora);
 	}
 
 	private static CompraDirecta compra(long intentoId) {

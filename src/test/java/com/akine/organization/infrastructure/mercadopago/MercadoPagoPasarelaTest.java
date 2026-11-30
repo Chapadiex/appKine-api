@@ -16,6 +16,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
+import java.net.SocketTimeoutException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -29,6 +30,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -198,6 +200,18 @@ class MercadoPagoPasarelaTest {
 		assertThatThrownBy(() -> pasarela.buscarPorReferencia(REFERENCIA))
 				.isInstanceOf(PagoNoDisponibleException.class)
 				.hasMessageContaining("500")
+				.hasNoCause();
+	}
+
+	@Test
+	@DisplayName("Si Mercado Pago no responde (corte o timeout) es pago-no-disponible, sin arrastrar la causa de red")
+	void sin_respuesta() {
+		servidor.expect(once(), requestTo(BASE + "/v1/payments/123"))
+				.andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+		assertThatThrownBy(() -> pasarela.consultarPago("123"))
+				.isInstanceOf(PagoNoDisponibleException.class)
+				.hasMessageContaining("no respondio")
 				.hasNoCause();
 	}
 

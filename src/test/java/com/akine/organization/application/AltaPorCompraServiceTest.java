@@ -3,8 +3,10 @@ package com.akine.organization.application;
 import com.akine.organization.domain.CausaDeRevision;
 import com.akine.organization.domain.CompraDirecta;
 import com.akine.organization.domain.EstadoDeCompra;
+import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.domain.IntentoDePago;
 import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
+import com.akine.organization.domain.exception.OrganizationNotFoundException;
 import com.akine.organization.domain.port.CompraDirectaRepositoryPort;
 import com.akine.organization.domain.port.IntentoDePagoRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionRepositoryPort;
@@ -151,5 +153,69 @@ class AltaPorCompraServiceTest {
 		assertThat(compra.getEstado()).isEqualTo(EstadoDeCompra.A_REVISAR);
 		assertThat(compra.getCausaRevision()).isEqualTo(CausaDeRevision.ALTA_FALLIDA);
 		verify(eventos).publishEvent(any(com.akine.organization.spi.PagoARevisar.class));
+	}
+
+	@Test
+	@DisplayName("Un reintento que vuelve a fallar actualiza el motivo y no repite el aviso a la plataforma")
+	void reintento_que_vuelve_a_fallar() {
+		compra.aRevisar(CausaDeRevision.ALTA_FALLIDA, "primer intento");
+
+		service.marcarARevisar(REFERENCIA, "segundo intento");
+
+		assertThat(compra.getMotivo()).isEqualTo("segundo intento");
+		assertThat(intento.getEstado()).isEqualTo(EstadoDeIntento.A_REVISAR);
+		verify(compras).saveAndFlush(compra);
+		verifyNoInteractions(eventos);
+	}
+
+	@Test
+	@DisplayName("Una compra ya lista no se marca a revisar por un aviso tardio")
+	void marcar_no_pisa_una_lista() {
+		compra.lista(9L);
+
+		service.marcarARevisar(REFERENCIA, "aviso tardio");
+
+		assertThat(compra.getEstado()).isEqualTo(EstadoDeCompra.LISTA);
+		verify(compras, never()).saveAndFlush(any());
+		verifyNoInteractions(eventos);
+	}
+
+	@Test
+	@DisplayName("Si el pago dejo de estar aprobado mientras el alta estaba trabada, no se crea el centro")
+	void pago_que_dejo_de_estar_aprobado() {
+		compra.provisionando();
+		intento.devuelto("refunded", "refunded", Instant.now());
+
+		assertThat(service.preparar(REFERENCIA).decision()).isEqualTo(Decision.NO_APTA);
+		assertThat(service.preparar(REFERENCIA).motivo()).contains("ya no esta aprobado").contains("refunded");
+	}
+
+	@Test
+	@DisplayName("Una referencia que no existe, que es el pago de un centro o que quedo sin compra no se marca a revisar")
+	void marcar_una_referencia_que_no_sirve() {
+		assertThatThrownBy(() -> service.marcarARevisar(UUID.randomUUID(), "fallo"))
+				.isInstanceOf(IntentoDePagoNotFoundException.class);
+
+		IntentoDePago delCentro = new IntentoDePago(10L, 20L, "BASE", Set.of(Servicio.KINESIOLOGIA),
+				EnumSet.noneOf(Adicional.class), 1, new BigDecimal("30.00"), BigDecimal.ZERO, new BigDecimal("30.00"),
+				new BigDecimal("1000.00"), new BigDecimal("30000.00"), "clave-centro", 5L, Instant.now());
+		given(intentos.findByReferenciaForUpdate(delCentro.getReferencia())).willReturn(Optional.of(delCentro));
+		assertThatThrownBy(() -> service.marcarARevisar(delCentro.getReferencia(), "fallo"))
+				.isInstanceOf(CompraNoReintentableException.class);
+
+		given(compras.findByIntentoId(3L)).willReturn(Optional.empty());
+		assertThatThrownBy(() -> service.marcarARevisar(REFERENCIA, "fallo"))
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("sin compra");
+
+		verify(compras, never()).saveAndFlush(any());
+		verifyNoInteractions(eventos);
+	}
+
+	@Test
+	@DisplayName("Acreditar en un centro sin suscripcion falla antes de registrar el cobro")
+	void acreditar_sin_suscripcion() {
+		assertThatThrownBy(() -> service.acreditar(REFERENCIA, 77L))
+				.isInstanceOf(OrganizationNotFoundException.class);
+		verifyNoInteractions(cobros);
 	}
 }
