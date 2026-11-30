@@ -406,7 +406,7 @@ public class AdjuntoController {
 	 * exclusivamente con la {@code storageKey}, que genera el servidor—: esto evita que un nombre
 	 * con saltos de linea o comillas rompa la cabecera {@code Content-Disposition} de la descarga.
 	 */
-	private static String nombreDe(MultipartFile archivo) {
+	static String nombreDe(MultipartFile archivo) {
 		String original = archivo.getOriginalFilename();
 		if (original == null || original.isBlank()) {
 			return "adjunto";
@@ -427,7 +427,7 @@ public class AdjuntoController {
 	 * negocio: se propaga como {@link UncheckedIOException} y termina en el 500 generico del
 	 * handler global, sin exponer nada.
 	 */
-	private static byte[] bytesDe(MultipartFile archivo) {
+	static byte[] bytesDe(MultipartFile archivo) {
 		try {
 			return archivo.getBytes();
 		} catch (IOException falla) {

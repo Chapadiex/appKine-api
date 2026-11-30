@@ -20,6 +20,7 @@ import com.akine.scheduling.domain.TipoEventoRecepcion;
 import com.akine.scheduling.domain.Turno;
 import com.akine.scheduling.domain.exception.ConsultorioNoAccesibleException;
 import com.akine.scheduling.domain.exception.RecepcionNotAccessibleException;
+import com.akine.scheduling.domain.exception.CobroPrevioPendienteException;
 import com.akine.scheduling.domain.exception.TransicionDeRecepcionNoPermitidaException;
 import com.akine.scheduling.domain.exception.TransicionDeTurnoNoPermitidaException;
 import com.akine.scheduling.domain.exception.TurnoNotAccessibleException;
@@ -72,6 +73,13 @@ public class CicloDeRecepcionService {
 	static final String DOCUMENTACION_INCOMPLETA = "DOCUMENTACION_INCOMPLETA";
 	/** Motivo del evento de espera cuando la oferta exige prepago y no hay anticipo (E-6). */
 	static final String PREPAGO_PENDIENTE = "PREPAGO_PENDIENTE";
+	/** Motivo del evento de espera cuando se paso sin el cobro obligatorio, por excepcion. */
+	static final String SIN_COBRO_AUTORIZADO = "SIN_COBRO_AUTORIZADO";
+	/**
+	 * Quien puede pasar a alguien sin el cobro obligatorio: el que administra la sede. La matriz
+	 * no tiene fila propia; criterio provisorio, a confirmar.
+	 */
+	static final String PERMISO_DE_EXCEPCION = "consultorio:manage";
 
 	private final TurnoRepositoryPort turnos;
 	private final AccountIdentityDirectory identidades;
@@ -295,14 +303,48 @@ public class CicloDeRecepcionService {
 	@Transactional
 	public RecepcionView pasarAEspera(
 			OperatingActor actor, long consultorioId, long turnoId, long expectedVersion) {
+		return pasarAEspera(actor, consultorioId, turnoId, expectedVersion, null);
+	}
+
+	/**
+	 * Pasa a espera. Lo que hace un cobro previo pendiente depende del centro (RQ-REC-04):
+	 * con {@code AVISO} no lo impide y queda escrito en el evento ({@code PREPAGO_PENDIENTE});
+	 * con {@code OBLIGATORIO} es 409 {@code cobro-previo-pendiente}, salvo que venga
+	 * {@code motivoSinCobro} y el actor tenga {@code consultorio:manage}: pasa igual y la
+	 * excepcion queda en el evento ({@code SIN_COBRO_AUTORIZADO}).
+	 *
+	 * <p>Abrir la Sesion no depende de la sala de espera (DP-05): el bloqueo es del mostrador.
+	 *
+	 * @throws CobroPrevioPendienteException el centro exige el cobro y no se pidio excepcion (409)
+	 */
+	@Transactional
+	public RecepcionView pasarAEspera(
+			OperatingActor actor, long consultorioId, long turnoId, long expectedVersion,
+			String motivoSinCobro) {
 
 		return transicionar(actor, consultorioId, turnoId, expectedVersion,
 				TipoEventoRecepcion.ESPERA,
-				prepagoActual -> prepagoActual.pendiente()
-						? PREPAGO_PENDIENTE + ": la oferta exige prepago y no se registro ningun "
-								+ "anticipo para este turno"
-						: null,
+				prepagoActual -> motivoDeEspera(actor, consultorioId, turnoId, prepagoActual, motivoSinCobro),
 				(recepcion, ahora) -> recepcion.pasarAEspera(ahora));
+	}
+
+	private String motivoDeEspera(
+			OperatingActor actor, long consultorioId, long turnoId, PrepagoView prepagoActual,
+			String motivoSinCobro) {
+
+		if (!prepagoActual.pendiente()) {
+			return null;
+		}
+		if (!prepagoActual.obligatorio()) {
+			return PREPAGO_PENDIENTE + ": el centro cobra antes de atender y no se registro ningun "
+					+ "anticipo para este turno";
+		}
+		if (motivoSinCobro == null || motivoSinCobro.isBlank()) {
+			throw new CobroPrevioPendienteException(
+					turnoId, prepagoActual.importeSugerido(), prepagoActual.moneda());
+		}
+		soporte.exigir(actor, PERMISO_DE_EXCEPCION, exigirContexto(actor), consultorioId);
+		return SIN_COBRO_AUTORIZADO + ": " + motivoSinCobro.strip();
 	}
 
 	/** Llamar no abre la Sesion: son dos actos de dos personas (DP-05). */

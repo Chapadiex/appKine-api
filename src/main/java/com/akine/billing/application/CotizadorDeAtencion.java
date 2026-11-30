@@ -245,6 +245,19 @@ public class CotizadorDeAtencion {
 	// =================================================================================
 
 	/**
+	 * {@link #cotizar} para un instante: el dia se toma en la zona de la sede. Lo usa la recepcion,
+	 * que conoce el inicio del turno y no su fecha local.
+	 */
+	@Transactional(readOnly = true)
+	public Cotizacion cotizarEnLaSede(
+			long organizationId, long consultorioId, long personaId, long ofertaId,
+			Long coberturaId, java.time.Instant momento) {
+
+		return cotizar(organizationId, consultorioId, personaId, ofertaId, coberturaId,
+				momento.atZone(zonaDeLaSede(organizationId, consultorioId)).toLocalDate());
+	}
+
+	/**
 	 * Cuanto saldria una atencion de la oferta para la persona ese dia, y por que. Toma la practica
 	 * que el devengo tomaria si la sesion cerrara sin tratamientos (la principal de la oferta).
 	 *

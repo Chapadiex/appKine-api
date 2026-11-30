@@ -101,7 +101,13 @@ public record PresentacionItemResponse(
 		@Schema(description = "Lo que todavia se espera cobrar por este renglon: lo presentado menos su "
 				+ "debito, mientras la liquidacion no se cierre. Cero una vez cerrada, debitado o anulado.",
 				example = "0.00")
-		BigDecimal importePendiente) {
+		BigDecimal importePendiente,
+
+		@Schema(description = "Si la sesion tiene el documento oficial de la obra social (orden, "
+				+ "autorizacion, bono o planilla). Es un aviso y nunca bloquea la liquidacion. "
+				+ "Nulo cuando no se calculo: solo viene en el detalle del lote",
+				example = "true", nullable = true)
+		Boolean documentoOficial) {
 
 	public static PresentacionItemResponse de(PresentacionItemView vista) {
 		return new PresentacionItemResponse(
@@ -111,7 +117,7 @@ public record PresentacionItemResponse(
 				vista.incluidoEn(), vista.version(), vista.pacienteNombre(),
 				vista.pacienteDocumento(), vista.numeroAfiliado(), vista.planNombre(),
 				vista.practicaCodigo(), vista.practicaNombre(), vista.autorizacionNumero(),
-				pagadoDe(vista), pendienteDe(vista));
+				pagadoDe(vista), pendienteDe(vista), vista.documentoOficial());
 	}
 
 	/** El pago no se imputa por renglon: se deduce al cerrar (decision del 28/11/2026). */

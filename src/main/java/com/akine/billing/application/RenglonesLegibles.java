@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -70,8 +71,11 @@ public class RenglonesLegibles {
 						.map(SnapshotDeConvenio::coberturaId)
 						.distinct()
 						.toList());
+		List<Long> sesiones =
+				items.stream().map(PresentacionItemView::sesionId).distinct().toList();
 		Map<Long, String> autorizaciones = datos.autorizacionesPorSesion(
-				organizationId, items.stream().map(PresentacionItemView::sesionId).distinct().toList());
+				organizationId, sesiones);
+		Set<Long> conDocumento = datos.sesionesConDocumentoOficial(organizationId, sesiones);
 		Map<Long, Optional<CatalogoSnapshot>> practicas = new HashMap<>();
 		Instant ahora = Instant.now();
 
@@ -93,7 +97,8 @@ public class RenglonesLegibles {
 					cobertura == null ? null : cobertura.planNombre(),
 					practica.map(CatalogoSnapshot::codigo).orElse(null),
 					practica.map(CatalogoSnapshot::name).orElse(null),
-					autorizaciones.get(item.sesionId()));
+					autorizaciones.get(item.sesionId()))
+					.conDocumentoOficial(conDocumento.contains(item.sesionId()));
 		}).toList();
 	}
 

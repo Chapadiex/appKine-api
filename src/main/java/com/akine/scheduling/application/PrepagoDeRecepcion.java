@@ -1,68 +1,85 @@
 package com.akine.scheduling.application;
 
-import com.akine.offering.spi.OfertaDirectory;
-import com.akine.offering.spi.PrecioDeOferta;
-import com.akine.scheduling.domain.ModalidadRecepcion;
-import com.akine.scheduling.domain.Recepcion;
-import com.akine.scheduling.domain.Turno;
-import com.akine.scheduling.spi.PrepagoDeTurnoProbe;
-import com.akine.scheduling.spi.PrepagoDeTurnoProbe.PrepagoDeTurno;
-import org.springframework.stereotype.Component;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.akine.offering.spi.OfertaDirectory;
+import com.akine.offering.spi.PrecioDeOferta;
+import com.akine.organization.spi.CobroPrevioDelCentro;
+import com.akine.organization.spi.ModoCobroPrevio;
+import com.akine.scheduling.domain.ModalidadRecepcion;
+import com.akine.scheduling.domain.Recepcion;
+import com.akine.scheduling.domain.Turno;
+import com.akine.scheduling.spi.ImporteDeRecepcionProbe;
+import com.akine.scheduling.spi.ImporteDeRecepcionProbe.ImporteDeRecepcion;
+import com.akine.scheduling.spi.PrepagoDeTurnoProbe;
+import com.akine.scheduling.spi.PrepagoDeTurnoProbe.PrepagoDeTurno;
+
+import org.springframework.stereotype.Component;
+
 /**
- * Calcula el estado del prepago de la recepcion de un turno (AKINE E-6, DP-06 / ADR-0013).
+ * Calcula el cobro previo de la recepcion de un turno (AKINE E-6; por centro desde RQ-REC-04).
  *
  * <pre>
- *   hay anticipo vigente del turno                 -&gt; REGISTRADO (aunque la oferta no lo exija)
- *   la oferta no exige prepago                     -&gt; NO_EXIGIDO
+ *   hay anticipo vigente del turno                 -&gt; REGISTRADO (cualquiera sea el modo)
+ *   el centro tiene el cobro previo APAGADO        -&gt; NO_EXIGIDO
  *   la recepcion esta anulada o cerrada            -&gt; NO_EXIGIDO
- *   la recepcion se resolvio con COBERTURA         -&gt; NO_EXIGIDO
- *   en cualquier otro caso                         -&gt; PENDIENTE, con el precio particular sugerido
+ *   validada con COBERTURA y el paciente paga cero -&gt; NO_EXIGIDO
+ *   validada con COBERTURA                         -&gt; PENDIENTE, con el coseguro cotizado
+ *   en cualquier otro caso                         -&gt; PENDIENTE, con el precio particular
  * </pre>
  *
- * <p><b>Con cobertura no se exige.</b> El flujo historico que ADR-0013 reconoce es cobrarle al
- * <b>particular</b> antes de pasarlo a la sala; con cobertura paga el financiador meses despues y
- * lo del paciente es el coseguro, que depende del arancel del convenio y que la recepcion no
- * cotiza. Registrar un anticipo de coseguro igual se puede —se imputa al coseguro que devengue el
- * cierre—; lo que no hay es alerta. Decision a revisar en el diseno.
+ * <p><b>El modo es del centro, no de la oferta.</b> {@code oferta.exige_prepago} ya no se consulta.
  *
- * <p><b>Nada de esto bloquea.</b> El resultado se muestra; ninguna transicion lo consulta para
- * decidir si procede.
+ * <p><b>Con cobertura se cotiza</b> (RQ-REC-02): el importe sale de la misma regla que el devengo
+ * del cierre, por {@link ImporteDeRecepcionProbe}. Es una consulta por turno, y solo para los que
+ * estan validados con cobertura y todavia no pagaron.
+ *
+ * <p>Este componente <b>no bloquea</b>: informa {@code obligatorio}. Quien bloquea es el paso a la
+ * sala de espera ({@link CicloDeRecepcionService#pasarAEspera}).
  */
 @Component
 public class PrepagoDeRecepcion {
 
 	private final OfertaDirectory ofertas;
 	private final PrepagoDeTurnoProbe prepagos;
+	private final CobroPrevioDelCentro cobroPrevio;
+	private final ImporteDeRecepcionProbe importes;
 
-	public PrepagoDeRecepcion(OfertaDirectory ofertas, PrepagoDeTurnoProbe prepagos) {
+	public PrepagoDeRecepcion(
+			OfertaDirectory ofertas,
+			PrepagoDeTurnoProbe prepagos,
+			CobroPrevioDelCentro cobroPrevio,
+			ImporteDeRecepcionProbe importes) {
 		this.ofertas = ofertas;
 		this.prepagos = prepagos;
+		this.cobroPrevio = cobroPrevio;
+		this.importes = importes;
 	}
 
-	/** El prepago de la recepcion de un turno. */
+	/** El cobro previo de la recepcion de un turno. */
 	public PrepagoView de(long organizationId, long consultorioId, Turno turno, Recepcion recepcion) {
-		Map<Long, PrepagoDeTurno> registrados =
-				prepagos.prepagosDe(organizationId, List.of(turno.getId()));
-		return calcular(
-				ofertas.precioDe(organizationId, consultorioId, turno.getOfertaId()),
-				recepcion, registrados.get(turno.getId()));
+		PrepagoDeTurno registrado =
+				prepagos.prepagosDe(organizationId, List.of(turno.getId())).get(turno.getId());
+		ModoCobroPrevio modo = cobroPrevio.modo(organizationId);
+		if (registrado != null || modo == ModoCobroPrevio.APAGADO) {
+			return sinCotizar(registrado);
+		}
+		return conRecepcion(organizationId, consultorioId, modo, turno, recepcion,
+				ofertas.precioDe(organizationId, consultorioId, turno.getOfertaId()));
 	}
 
 	/**
-	 * El prepago de CADA turno de un lote, por id de turno, haya llegado el paciente o no (E-6 para
-	 * los que tienen recepcion, E-8 para los que todavia no). Una consulta a billing para todo el
-	 * lote y una para los precios de todas sus ofertas: ni una por turno ni una por oferta distinta
-	 * (docs/carga.md §6.4).
+	 * El cobro previo de CADA turno de un lote, por id de turno, haya llegado el paciente o no. Una
+	 * consulta a billing para los anticipos de todo el lote y una para los precios de todas sus
+	 * ofertas (docs/carga.md §6.4); la cotizacion con cobertura se pide solo para los turnos
+	 * validados con cobertura y sin anticipo.
 	 *
 	 * <p>Para un turno con recepcion vigente el resultado es exactamente el de
-	 * {@link #calcular(Optional, Recepcion, PrepagoDeTurno)}: la agenda del dia y
-	 * {@code Recepcion.prepago} nunca dicen cosas distintas del mismo turno.
+	 * {@link #de(long, long, Turno, Recepcion)}: la agenda del dia y {@code Recepcion.prepago} nunca
+	 * dicen cosas distintas del mismo turno.
 	 */
 	public Map<Long, PrepagoView> de(
 			long organizationId, long consultorioId, List<Turno> turnos,
@@ -73,56 +90,87 @@ public class PrepagoDeRecepcion {
 		}
 		Map<Long, PrepagoDeTurno> registrados = prepagos.prepagosDe(
 				organizationId, turnos.stream().map(Turno::getId).toList());
-		Map<Long, PrecioDeOferta> precios = ofertas.preciosDe(organizationId, consultorioId,
-				turnos.stream().map(Turno::getOfertaId).distinct().toList());
+		ModoCobroPrevio modo = cobroPrevio.modo(organizationId);
+		Map<Long, PrecioDeOferta> precios = modo == ModoCobroPrevio.APAGADO
+				? Map.of()
+				: ofertas.preciosDe(organizationId, consultorioId,
+						turnos.stream().map(Turno::getOfertaId).distinct().toList());
 		Map<Long, PrepagoView> resultado = new HashMap<>();
 		for (Turno turno : turnos) {
+			PrepagoDeTurno registrado = registrados.get(turno.getId());
+			if (registrado != null || modo == ModoCobroPrevio.APAGADO) {
+				resultado.put(turno.getId(), sinCotizar(registrado));
+				continue;
+			}
 			Optional<PrecioDeOferta> precio = Optional.ofNullable(precios.get(turno.getOfertaId()));
 			Recepcion recepcion = recepcionDe.get(turno.getId());
-			PrepagoDeTurno registrado = registrados.get(turno.getId());
 			resultado.put(turno.getId(), recepcion != null
-					? calcular(precio, recepcion, registrado)
-					: antesDeLaLlegada(precio, turno, registrado));
+					? conRecepcion(organizationId, consultorioId, modo, turno, recepcion, precio)
+					: antesDeLaLlegada(modo, precio, turno));
 		}
 		return resultado;
 	}
 
-	static PrepagoView calcular(
-			Optional<PrecioDeOferta> precio, Recepcion recepcion, PrepagoDeTurno registrado) {
+	private PrepagoView conRecepcion(
+			long organizationId, long consultorioId, ModoCobroPrevio modo, Turno turno,
+			Recepcion recepcion, Optional<PrecioDeOferta> precio) {
 
-		return resolver(precio, registrado,
-				!recepcion.estaAbierta() || recepcion.getModalidad() == ModalidadRecepcion.COBERTURA);
+		if (!recepcion.estaAbierta()) {
+			return PrepagoView.noExigido();
+		}
+		if (recepcion.getModalidad() != ModalidadRecepcion.COBERTURA) {
+			return particular(modo, precio);
+		}
+		Optional<ImporteDeRecepcion> cotizado = importes.conCobertura(
+				organizationId, consultorioId, turno.getPersonaId(), turno.getOfertaId(),
+				recepcion.getCoberturaId(), turno.getInicio());
+		return conCobertura(modo, cotizado);
+	}
+
+	/** Sin cotizacion posible se avisa igual, sin importe: es mejor que callar un cobro debido. */
+	static PrepagoView conCobertura(ModoCobroPrevio modo, Optional<ImporteDeRecepcion> cotizado) {
+		if (cotizado.isEmpty()) {
+			return pendiente(modo, null, null, PrepagoView.COSEGURO);
+		}
+		ImporteDeRecepcion importe = cotizado.get();
+		if (importe.importe() != null && importe.importe().signum() <= 0) {
+			return PrepagoView.noExigido();
+		}
+		return pendiente(modo, importe.importe(), importe.moneda(),
+				importe.particular() ? PrepagoView.PARTICULAR : PrepagoView.COSEGURO);
 	}
 
 	/**
-	 * El prepago de un turno SIN recepcion vigente (AKINE E-8): lo que la agenda del dia muestra
-	 * antes del check-in, para que el mostrador sepa que tiene que cobrar antes de que la persona
-	 * llegue a la ventanilla.
-	 *
-	 * <p>Antes de la llegada todavia no se sabe si se atiende con cobertura —eso lo decide la
+	 * El cobro previo de un turno SIN recepcion vigente (AKINE E-8): lo que la agenda del dia
+	 * muestra antes del check-in. Todavia no se sabe si se atiende con cobertura —eso lo decide la
 	 * validacion—, asi que {@code PENDIENTE} se lee "si se atiende como particular". Un turno
-	 * cancelado o ausente ya no espera a nadie: {@code NO_EXIGIDO}, salvo que tenga un anticipo
-	 * vigente, que sigue {@code REGISTRADO} para que se vea que hay plata para reintegrar.
+	 * cancelado o ausente ya no espera a nadie.
 	 */
 	static PrepagoView antesDeLaLlegada(
-			Optional<PrecioDeOferta> precio, Turno turno, PrepagoDeTurno registrado) {
+			ModoCobroPrevio modo, Optional<PrecioDeOferta> precio, Turno turno) {
 
-		return resolver(precio, registrado, turno.getEstado().esTerminal());
+		return turno.getEstado().esTerminal() ? PrepagoView.noExigido() : particular(modo, precio);
 	}
 
-	private static PrepagoView resolver(
-			Optional<PrecioDeOferta> precio, PrepagoDeTurno registrado, boolean noSeExigeAca) {
+	static PrepagoView particular(ModoCobroPrevio modo, Optional<PrecioDeOferta> precio) {
+		boolean tarifada = precio.map(PrecioDeOferta::estaTarifada).orElse(false);
+		return pendiente(modo,
+				tarifada ? precio.get().precioBase() : null,
+				precio.map(PrecioDeOferta::moneda).orElse(null),
+				PrepagoView.PARTICULAR);
+	}
 
-		if (registrado != null) {
-			return new PrepagoView(PrepagoView.REGISTRADO, null, registrado.moneda(),
-					registrado.cobroId(), registrado.importe(), registrado.saldoAFavor());
-		}
-		boolean exige = precio.map(PrecioDeOferta::exigePrepago).orElse(false);
-		if (!exige || noSeExigeAca) {
-			return new PrepagoView(PrepagoView.NO_EXIGIDO, null, null, null, null, null);
-		}
-		return new PrepagoView(PrepagoView.PENDIENTE,
-				precio.get().estaTarifada() ? precio.get().precioBase() : null,
-				precio.get().moneda(), null, null, null);
+	private static PrepagoView pendiente(
+			ModoCobroPrevio modo, java.math.BigDecimal importe, String moneda, String concepto) {
+		return new PrepagoView(PrepagoView.PENDIENTE, importe, moneda, null, null, null, concepto,
+				modo == ModoCobroPrevio.OBLIGATORIO);
+	}
+
+	/** Con anticipo vigente, REGISTRADO; si no (cobro previo apagado), NO_EXIGIDO. */
+	private static PrepagoView sinCotizar(PrepagoDeTurno registrado) {
+		return registrado == null
+				? PrepagoView.noExigido()
+				: new PrepagoView(PrepagoView.REGISTRADO, null, registrado.moneda(),
+						registrado.cobroId(), registrado.importe(), registrado.saldoAFavor(), null, false);
 	}
 }

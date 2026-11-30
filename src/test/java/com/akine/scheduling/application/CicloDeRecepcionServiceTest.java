@@ -84,6 +84,8 @@ class CicloDeRecepcionServiceTest {
 	@Mock private ElegibilidadAdministrativaDirectory elegibilidad;
 	@Mock private OfertaDirectory ofertas;
 	@Mock private PrepagoDeTurnoProbe prepagos;
+	@Mock private com.akine.organization.spi.CobroPrevioDelCentro cobroPrevio;
+	@Mock private com.akine.scheduling.spi.ImporteDeRecepcionProbe importes;
 
 	private CicloDeRecepcionService service;
 	private final OperatingActor actor = new OperatingActor(9L, false, ORG, SEDE);
@@ -92,9 +94,10 @@ class CicloDeRecepcionServiceTest {
 
 	@BeforeEach
 	void preparar() {
-		service = new CicloDeRecepcionService(turnos, bloqueos, registro, eventos, consultorios,
+		given(cobroPrevio.modo(ORG)).willReturn(com.akine.organization.spi.ModoCobroPrevio.APAGADO);
+		service =new CicloDeRecepcionService(turnos, bloqueos, registro, eventos, consultorios,
 				new SoporteEnAgenda(permissionGuard, mock(AuditoriaAparte.class), mock(AgendaDelProfesional.class)), practicas, coberturas, elegibilidad,
-				new PrepagoDeRecepcion(ofertas, prepagos),
+				new PrepagoDeRecepcion(ofertas, prepagos, cobroPrevio, importes),
 				mock(com.akine.platform.spi.identity.AccountIdentityDirectory.class));
 
 		Instant inicio = Instant.now().plus(Duration.ofDays(2));
@@ -312,9 +315,10 @@ class CicloDeRecepcionServiceTest {
 	void espera_con_prepago_pendiente() {
 		Recepcion recepcion = conAbierta();
 		recepcion.atenderComoParticular("Sin cobertura", 9L, Instant.now());
+		given(cobroPrevio.modo(ORG)).willReturn(com.akine.organization.spi.ModoCobroPrevio.AVISO);
 		given(ofertas.precioDe(ORG, SEDE, OFERTA)).willReturn(Optional.of(
 				new com.akine.offering.spi.PrecioDeOferta(OFERTA, new java.math.BigDecimal("8500.00"),
-						"ARS", false, true)));
+						"ARS", false, false)));
 
 		RecepcionView enEspera = service.pasarAEspera(actor, SEDE, TURNO, recepcion.getVersion());
 
@@ -324,6 +328,43 @@ class CicloDeRecepcionServiceTest {
 		verify(registro).registrar(any(), eq(TipoEventoRecepcion.ESPERA), eq(EstadoRecepcion.VALIDADA),
 				org.mockito.ArgumentMatchers.startsWith(CicloDeRecepcionService.PREPAGO_PENDIENTE),
 				eq(9L), any());
+	}
+
+	@Test
+	@DisplayName("RQ-REC-04: con el cobro OBLIGATORIO y sin anticipo, la espera es 409 y nada se registra")
+	void espera_bloqueada_por_cobro_obligatorio() {
+		Recepcion recepcion = conAbierta();
+		recepcion.atenderComoParticular("Sin cobertura", 9L, Instant.now());
+		given(cobroPrevio.modo(ORG)).willReturn(com.akine.organization.spi.ModoCobroPrevio.OBLIGATORIO);
+		given(ofertas.precioDe(ORG, SEDE, OFERTA)).willReturn(Optional.of(
+				new com.akine.offering.spi.PrecioDeOferta(OFERTA, new java.math.BigDecimal("8500.00"),
+						"ARS", false, false)));
+
+		org.assertj.core.api.Assertions.assertThatThrownBy(
+						() -> service.pasarAEspera(actor, SEDE, TURNO, recepcion.getVersion()))
+				.isInstanceOf(com.akine.scheduling.domain.exception.CobroPrevioPendienteException.class);
+
+		assertThat(recepcion.getEstado()).isEqualTo(EstadoRecepcion.VALIDADA);
+		verify(registro, org.mockito.Mockito.never())
+				.registrar(any(), eq(TipoEventoRecepcion.ESPERA), any(), any(), any(Long.class), any());
+	}
+
+	@Test
+	@DisplayName("RQ-REC-04: con motivo, quien administra la sede pasa sin el cobro obligatorio y queda escrito")
+	void espera_con_excepcion_al_cobro_obligatorio() {
+		Recepcion recepcion = conAbierta();
+		recepcion.atenderComoParticular("Sin cobertura", 9L, Instant.now());
+		given(cobroPrevio.modo(ORG)).willReturn(com.akine.organization.spi.ModoCobroPrevio.OBLIGATORIO);
+		given(ofertas.precioDe(ORG, SEDE, OFERTA)).willReturn(Optional.of(
+				new com.akine.offering.spi.PrecioDeOferta(OFERTA, new java.math.BigDecimal("8500.00"),
+						"ARS", false, false)));
+
+		RecepcionView enEspera = service.pasarAEspera(
+				actor, SEDE, TURNO, recepcion.getVersion(), "Paga al salir");
+
+		assertThat(enEspera.estado()).isEqualTo("EN_ESPERA");
+		verify(registro).registrar(any(), eq(TipoEventoRecepcion.ESPERA), eq(EstadoRecepcion.VALIDADA),
+				eq(CicloDeRecepcionService.SIN_COBRO_AUTORIZADO + ": Paga al salir"), eq(9L), any());
 	}
 
 	@Test

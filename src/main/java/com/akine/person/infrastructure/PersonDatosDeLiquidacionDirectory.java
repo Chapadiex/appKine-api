@@ -10,11 +10,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Adaptador de {@link DatosDeLiquidacionDirectory}: dos consultas en lote, de solo lectura. */
+/** Adaptador de {@link DatosDeLiquidacionDirectory}: consultas en lote, de solo lectura. */
 @Component
 public class PersonDatosDeLiquidacionDirectory implements DatosDeLiquidacionDirectory {
 
@@ -81,5 +83,61 @@ public class PersonDatosDeLiquidacionDirectory implements DatosDeLiquidacionDire
 							(previo, nuevo) -> previo.isEmpty() ? nuevo : previo + ", " + nuevo);
 				});
 		return porSesion;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Set<Long> sesionesConDocumentoOficial(long organizationId, Collection<Long> sesionIds) {
+		if (sesionIds == null || sesionIds.isEmpty()) {
+			return Set.of();
+		}
+		Set<Long> conDocumento = new HashSet<>();
+
+		// (a) El documento se adjunto a la sesion.
+		entityManager.createQuery("""
+						SELECT DISTINCT d.sesionId
+						  FROM DocumentoDePrestacion d
+						 WHERE d.organizationId = :organizationId
+						   AND d.active = true
+						   AND d.oficial = true
+						   AND d.sesionId IN :sesiones
+						""", Long.class)
+				.setParameter("organizationId", organizationId)
+				.setParameter("sesiones", sesionIds)
+				.getResultList()
+				.forEach(conDocumento::add);
+
+		// (b) y (c) La autorizacion que la sesion consumio tiene un documento de prestacion, o su
+		// propio comprobante. El consumo revertido no cuenta, igual que arriba.
+		entityManager.createQuery("""
+						SELECT DISTINCT m.referenciaOrigen
+						  FROM AutorizacionMovimiento m, Autorizacion a
+						 WHERE a.id = m.autorizacionId
+						   AND a.organizationId = :organizationId
+						   AND m.organizationId = :organizationId
+						   AND m.tipo = :consumo
+						   AND m.tipoOrigen = :sesion
+						   AND m.referenciaOrigen IN :sesiones
+						   AND NOT EXISTS (
+						       SELECT r.id FROM AutorizacionMovimiento r
+						        WHERE r.movimientoOrigenId = m.id
+						          AND r.tipo = :reversion)
+						   AND (a.adjuntoId IS NOT NULL
+						        OR EXISTS (
+						            SELECT d.id FROM DocumentoDePrestacion d
+						             WHERE d.organizationId = :organizationId
+						               AND d.autorizacionId = a.id
+						               AND d.active = true
+						               AND d.oficial = true))
+						""", Long.class)
+				.setParameter("organizationId", organizationId)
+				.setParameter("consumo", TipoMovimientoAutorizacion.CONSUMO)
+				.setParameter("sesion", TipoOrigenMovimiento.SESION)
+				.setParameter("reversion", TipoMovimientoAutorizacion.REVERSION)
+				.setParameter("sesiones", sesionIds)
+				.getResultList()
+				.forEach(conDocumento::add);
+
+		return conDocumento;
 	}
 }
