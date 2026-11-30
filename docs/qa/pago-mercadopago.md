@@ -1,6 +1,6 @@
 # QA manual — pago de la suscripción con Mercado Pago
 
-> Escrita el 27/11/2026 sobre la rama `akine-pago-mp` (migración `V60`, contrato **0.204.0**, ambos
+> Escrita el 27/11/2026 sobre la rama `akine-pago-mp` (migración `V62`, contrato **0.205.0**, ambos
 > provisorios hasta el rebase). Diseño: [`../diseno/AKINE-pago-mercadopago.md`](../diseno/AKINE-pago-mercadopago.md).
 > **Ejecución pendiente del usuario.** Las reglas del QA del `CLAUDE.md` §6 rigen igual: después de cada
 > paso se verifica la base, no se maquilla ningún estado, y se prueba el aislamiento de tenant.

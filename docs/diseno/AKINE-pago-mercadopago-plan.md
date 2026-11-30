@@ -19,7 +19,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 ## Global Constraints
 
 - Rama `akine-pago-mp` en `wt-API-PAGO`; la web en `wt-WEB-PAGO`, rama **con el mismo nombre** (CI cruzado).
-- Migración **`V60__pago_mercadopago.sql`**, contrato **0.204.0**: provisorios, confirmar al rebasear
+- Migración **`V62__pago_mercadopago.sql`**, contrato **0.205.0**: provisorios, confirmar al rebasear
   (`wt-API-TANDA` tomó V52–V53/0.198.0, `wt-API-GCAL` 0.199.0).
 - Plata en `BigDecimal`/`NUMERIC(12,2)`, redondeo `HALF_UP` a 2 decimales sólo en el total; comparar con
   `compareTo`. Precios **finales, IVA incluido**; rótulo "IVA incluido" en toda pantalla con precio.
@@ -257,7 +257,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 ### Task 6: Contrato, manual y guía de QA
 
 **Files:**
-- Modify: `openapi/akine-api.yaml` (regenerado), `pom.xml`/`application.yml` (`akine.contract.version` 0.204.0)
+- Modify: `openapi/akine-api.yaml` (regenerado), `pom.xml`/`application.yml` (`akine.contract.version` 0.205.0)
 - Modify: `src/main/resources/manual/organizacion.md` (sección de Suscripción: pagar, estados del pago, sin
   precios), según `docs/diseno/AKINE-manual-de-usuario.md` §5.1 y §5.7
 - Create: `docs/qa/pago-mercadopago.md` (credenciales y usuarios de prueba de Mercado Pago, túnel HTTPS,
@@ -267,7 +267,7 @@ plataforma salen por un evento de `organization.spi` que escucha `identity`.
 - [ ] **Step 1:** `./mvnw verify -Dakine.contract.update=true -Dit.test=OpenApiContractIT -Dtest=none
   -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true` → contrato regenerado, sin `operationId` repetido.
 - [ ] **Step 2:** `./mvnw -o test -Dtest="CargadorDelManualTest" -Djacoco.skip=true` → verde.
-- [ ] **Step 3:** Commit "Contrato 0.204.0, manual y guía de QA del pago con Mercado Pago".
+- [ ] **Step 3:** Commit "Contrato 0.205.0, manual y guía de QA del pago con Mercado Pago".
 
 ### Task 7: Web — cliente y Plataforma → Precios
 

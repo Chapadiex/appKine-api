@@ -1,7 +1,7 @@
 # AKINE — Compra directa desde la landing (tramo B del pago con Mercado Pago)
 
 - **Fecha:** 28/11/2026 · **Rama:** `akine-pago-mp` (api y web), sobre el tramo A (`AKINE-pago-mercadopago.md`).
-- **Migración:** se edita `V60` (no publicada) · **Contrato:** sigue 0.204.0 (no publicado).
+- **Migración:** se edita `V62` (no publicada) · **Contrato:** sigue 0.205.0 (no publicado).
 
 ## 1. Qué se quiere
 
@@ -118,7 +118,7 @@ de los correos, y la forma de la consulta de "más de 2 minutos" (timestamp de l
 
 Decisiones del agente sobre lo que encontró el revisor (corregibles por el usuario):
 
-1. **Cuenta "sistema".** `V60` siembra una cuenta `sistema@akine.interno` **sin credencial** (no puede iniciar
+1. **Cuenta "sistema".** `V62` siembra una cuenta `sistema@akine.interno` **sin credencial** (no puede iniciar
    sesión) que firma el alta, la invitación (`invitada_por_account_id`), el cobro (`registrado_por`) y queda como
    `creado_por` del intento `COMPRA`. La auditoría muestra "Sistema (compra directa)".
 2. **Siempre invitación**, tenga o no cuenta el correo: la membresía de dueño nace al aceptar (así ya funciona

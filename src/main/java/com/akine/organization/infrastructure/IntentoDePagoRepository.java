@@ -17,7 +17,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Intentos de pago con Mercado Pago (V60). */
+/** Intentos de pago con Mercado Pago (V62). */
 public interface IntentoDePagoRepository
 		extends JpaRepository<IntentoDePago, Long>, IntentoDePagoRepositoryPort {
 

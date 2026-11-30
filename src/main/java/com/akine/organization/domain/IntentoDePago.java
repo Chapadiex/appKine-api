@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Intento de pago de la suscripcion con Mercado Pago (27/11/2026, V60, spec §5).
+ * Intento de pago de la suscripcion con Mercado Pago (27/11/2026, V62, spec §5).
  *
  * <p>Congela la contratacion y la cotizacion al crearse (montos en dolares, el tipo de cambio y
  * el total en pesos que se cobra, spec §16): lo que se cobra es lo que se cotizo,

@@ -4,7 +4,7 @@ import com.akine.platform.spi.identity.CuentaDelSistema;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Implementa {@link CuentaDelSistema} leyendo la cuenta sembrada por {@code V60}; el id no cambia y se recuerda. */
+/** Implementa {@link CuentaDelSistema} leyendo la cuenta sembrada por {@code V62}; el id no cambia y se recuerda. */
 @Component
 public class CuentaDelSistemaAdapter implements CuentaDelSistema {
 
@@ -21,7 +21,7 @@ public class CuentaDelSistemaAdapter implements CuentaDelSistema {
 		Long conocido = id;
 		if (conocido == null) {
 			conocido = cuentaRepository.findByEmailNormalizado(EMAIL)
-					.orElseThrow(() -> new IllegalStateException("Falta la cuenta del sistema " + EMAIL + " (V60)"))
+					.orElseThrow(() -> new IllegalStateException("Falta la cuenta del sistema " + EMAIL + " (V62)"))
 					.getId();
 			id = conocido;
 		}

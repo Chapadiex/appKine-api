@@ -111,10 +111,10 @@ class EsquemaMultiTenantIT {
 						+ "organizacion todavia no. NULL = registro sin organizacion creada aun, y la "
 						+ "referencia es logica, sin FK fisica (ADR-0001)"));
 		EXCEPCIONES.put("compra_directa", new Excepcion(Forma.NULLABLE,
-				"Compra directa desde la landing (V60, tramo B): existe antes que el centro. NULL hasta que "
+				"Compra directa desde la landing (V62, tramo B): existe antes que el centro. NULL hasta que "
 						+ "el alta lo crea; despues queda el centro creado"));
 		EXCEPCIONES.put("intento_de_pago", new Excepcion(Forma.NULLABLE,
-				"Intento de pago (V60). NULL solo en origen COMPRA (compra directa, tramo B) hasta que se "
+				"Intento de pago (V62). NULL solo en origen COMPRA (compra directa, tramo B) hasta que se "
 						+ "acredita en el centro creado; un CHECK exige el centro en origen CENTRO"));
 		EXCEPCIONES.put("solicitud_de_prueba", new Excepcion(Forma.NULLABLE,
 				"Pedido de prueba gratis de la landing (V28): llega antes que el centro. NULL mientras "

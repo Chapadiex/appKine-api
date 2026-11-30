@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 
-/** Compras directas desde la landing (V60, tramo B). Global: sin organization_id hasta el alta. */
+/** Compras directas desde la landing (V62, tramo B). Global: sin organization_id hasta el alta. */
 public interface CompraDirectaRepository extends JpaRepository<CompraDirecta, Long>, CompraDirectaRepositoryPort {
 
 	@Override

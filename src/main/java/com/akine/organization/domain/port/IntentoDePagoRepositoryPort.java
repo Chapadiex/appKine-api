@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Intentos de pago con Mercado Pago (V60). */
+/** Intentos de pago con Mercado Pago (V62). */
 public interface IntentoDePagoRepositoryPort {
 
 	IntentoDePago saveAndFlush(IntentoDePago intento);
