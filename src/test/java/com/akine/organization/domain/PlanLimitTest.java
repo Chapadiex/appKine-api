@@ -131,7 +131,7 @@ class PlanLimitTest {
 		// limite que se configura y nunca se aplica.
 		assertThat(LimitCode.values()).containsExactly(
 				LimitCode.MAX_CONSULTORIOS, LimitCode.MAX_MIEMBROS_ACTIVOS,
-				LimitCode.MAX_PROFESIONALES);
+				LimitCode.MAX_PROFESIONALES, LimitCode.MAX_PACIENTES);
 	}
 
 	@ParameterizedTest
