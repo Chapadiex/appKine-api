@@ -29,7 +29,7 @@ public record PlatformSubscriptionResponse(
 		@Schema(description = "Codigo del plan contratado", example = "BASE")
 		String planCode,
 
-		@Schema(description = "Nombre comercial del plan contratado", example = "Plan Base")
+		@Schema(description = "Nombre comercial del plan contratado", example = "Inicial")
 		String planName,
 
 		@Schema(description = "Estado de la suscripcion", example = "ACTIVA")

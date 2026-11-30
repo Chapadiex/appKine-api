@@ -25,6 +25,7 @@ import java.util.Set;
  * @param situacionDeCobro donde esta respecto del periodo pagado
  * @param cierreEl    instante en que se cierra el acceso si no paga; {@code null} sin control
  * @param serviciosEnLectura servicios que el centro dejo de tener: se consultan y no se modifican
+ * @param maxPacientes tope de pacientes activos del plan (28/11/2026); {@code null} = sin tope
  */
 public record ContratacionView(
 		long organizationId,
@@ -43,7 +44,8 @@ public record ContratacionView(
 		Instant pagadoHasta,
 		SituacionDeCobro situacionDeCobro,
 		Instant cierreEl,
-		Set<Servicio> serviciosEnLectura) {
+		Set<Servicio> serviciosEnLectura,
+		Integer maxPacientes) {
 
 	public ContratacionView {
 		serviciosEnLectura = Set.copyOf(serviciosEnLectura);
@@ -58,6 +60,6 @@ public record ContratacionView(
 			long version) {
 		this(organizationId, planCode, planNombre, maxSedes, maxProfesionales, servicios, adicionales, estado,
 				pruebaHasta, soloLectura, definidaPorPlataforma, altaPorPlataforma, version, null,
-				SituacionDeCobro.SIN_CONTROL, null, Set.of());
+				SituacionDeCobro.SIN_CONTROL, null, Set.of(), null);
 	}
 }

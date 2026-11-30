@@ -60,6 +60,14 @@ public interface AccountContextDirectory {
 	boolean isContextAuthorized(long accountId, long organizationId, long consultorioId);
 
 	/**
+	 * Si la cuenta puede entrar a un centro cerrado por falta de pago ({@code SIN_ACCESO}) solo
+	 * para pagar (27/11/2026, docs/diseno/AKINE-pago-mercadopago.md §7): el centro esta
+	 * exactamente en ese estado, la membership vigente cubre la sede y tiene {@code tenant:update}.
+	 * Con ese contexto el filtro de tenant deja usar unicamente cotizar y las rutas de pagos.
+	 */
+	boolean admiteSoloPago(long accountId, long organizationId, long consultorioId);
+
+	/**
 	 * Ultimo contexto seleccionado, <b>revalidado</b> (D-7).
 	 *
 	 * <p>Devuelve {@code Optional.empty()} si el puntero dejo de ser valido —membership

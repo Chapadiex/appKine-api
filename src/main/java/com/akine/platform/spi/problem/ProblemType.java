@@ -94,6 +94,12 @@ public enum ProblemType {
 	PLAN_LIMIT_EXCEEDED("plan-limit-exceeded"),
 	/** El plan contratado no incluye la funcionalidad pedida. */
 	FEATURE_NOT_AVAILABLE("feature-not-available"),
+	/** Falta el precio vigente de algo contratado: no se puede cotizar ni cobrar (409, 27/11/2026). */
+	PRECIO_NO_DEFINIDO("precio-no-definido"),
+	/** La suscripcion esta SUSPENDIDA o CANCELADA por la plataforma: no se crea un pago en linea (409). */
+	PAGO_NO_ADMITIDO("pago-no-admitido"),
+	/** Mercado Pago no respondio al crear o consultar un pago (502, 27/11/2026). */
+	PAGO_NO_DISPONIBLE("pago-no-disponible"),
 	/** El centro ya tiene un pedido de cambio de plan esperando respuesta (409, 25/11/2026). */
 	PEDIDO_DE_PLAN_PENDIENTE("pedido-de-plan-pendiente"),
 	/** El pedido de cambio de plan es igual a lo contratado (400). */

@@ -19,6 +19,7 @@ import com.akine.platform.spi.security.AccessTokenScope;
 import com.akine.platform.spi.security.IssuedAccessToken;
 import com.akine.platform.spi.tenant.MembershipDirectory;
 import com.akine.platform.spi.tenant.TenantMembership;
+import com.akine.platform.spi.tenant.TenantOperationalStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -315,7 +316,8 @@ public class SessionService {
 
 		Optional<TenantMembership> membership = membershipDirectory.resolveMembership(
 				cuentaId, organizationId, consultorioId, ahora);
-		if (membership.isEmpty() || !membership.get().operationalStatus().allowsContextUsage()) {
+		if (membership.isEmpty()
+				|| !admiteContexto(membership.get(), cuentaId, organizationId, consultorioId)) {
 			log.info("El contexto recordado dejo de ser accesible: cuentaId={} org={} "
 							+ "consultorio={}. Se emite un token pre-contexto.",
 					cuentaId, organizationId, consultorioId);
@@ -323,6 +325,20 @@ public class SessionService {
 		}
 
 		return new ContextoDeSesion(organizationId, consultorioId, membership.get().roleCode());
+	}
+
+	/**
+	 * Si el contexto se puede usar: el estado operativo lo admite, o el centro esta
+	 * {@code SIN_ACCESO} y la cuenta puede entrar solo para pagar (27/11/2026, pago con Mercado
+	 * Pago §7). En ese caso el filtro de tenant deja usar unicamente las rutas de pago.
+	 */
+	private boolean admiteContexto(
+			TenantMembership membership, long cuentaId, long organizationId, long consultorioId) {
+		if (membership.operationalStatus().allowsContextUsage()) {
+			return true;
+		}
+		return membership.operationalStatus() == TenantOperationalStatus.SIN_ACCESO
+				&& accountContextDirectory.admiteSoloPago(cuentaId, organizationId, consultorioId);
 	}
 
 	// =================================================================================
@@ -362,7 +378,7 @@ public class SessionService {
 				cuentaId, organizationId, consultorioId, ahora);
 
 		Optional<TenantMembership> accesible = resuelta
-				.filter(membership -> membership.operationalStatus().allowsContextUsage());
+				.filter(membership -> admiteContexto(membership, cuentaId, organizationId, consultorioId));
 
 		if (accesible.isEmpty()) {
 			Map<String, String> rechazo = new LinkedHashMap<>();

@@ -4,6 +4,7 @@ import com.akine.assistant.spi.AccionDelAsistente;
 import com.akine.assistant.spi.ActorDelAsistente;
 import com.akine.assistant.spi.DatosDePersona;
 import com.akine.assistant.spi.PedidoDeAccion;
+import com.akine.organization.spi.RechazoDelPlanException;
 import com.akine.assistant.spi.PropuestaDeAccion;
 import com.akine.assistant.spi.ResultadoDeAccion;
 import com.akine.assistant.spi.Tarjeta;
@@ -27,6 +28,7 @@ import com.akine.person.domain.exception.PersonaPosibleDuplicadoException;
 import com.akine.person.domain.port.PersonRepositoryPorts.PersonaRepositoryPort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
@@ -66,6 +68,9 @@ class AltaDePacientePorElAsistente implements AccionDelAsistente {
 		this.perfiles = perfiles;
 		this.padron = padron;
 		this.transaccion = new TransactionTemplate(transacciones);
+		// READ COMMITTED: el perfil pasa por el tope de pacientes del plan (PlanGate exige ver lo
+		// que el bloqueo de la suscripcion dejo pasar).
+		this.transaccion.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
 	}
 
 	@Override
@@ -148,6 +153,13 @@ class AltaDePacientePorElAsistente implements AccionDelAsistente {
 			return ResultadoDeAccion.rechazada("No pude completar el alta: volvé a pedirlo.");
 		} catch (IllegalArgumentException datoInvalido) {
 			return ResultadoDeAccion.rechazada(DATOS_INVALIDOS);
+		} catch (RechazoDelPlanException plan) {
+			// El tope de pacientes (o la suscripcion en solo lectura) no es un error del asistente:
+			// se le dice a la persona que lo pidio, como lo diria la pantalla.
+			return ResultadoDeAccion.rechazada(plan.suscripcionSuspendida()
+					? "La suscripción del centro está en solo lectura: no se pueden dar de alta pacientes."
+					: "Llegaste al tope de pacientes activos de tu plan. Mejorá el plan o da de baja a "
+							+ "pacientes que ya no atendés para sumar otro.");
 		}
 		return ResultadoDeAccion.confirmada("Di de alta a " + nombreDe(creada) + " como paciente.",
 				"/pacientes/" + creada.id(), Map.of(PropuestaDeAccion.PERSONA, creada.id()));

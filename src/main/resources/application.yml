@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.204.0
+    version: 0.205.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -379,7 +379,7 @@ akine:
       # una cuenta, al pedir la prueba de 30 dias y, cuando cambia, a toda cuenta que todavia no
       # acepto la nueva (403 terminos-pendientes hasta aceptarla). El texto vive en /terminos de
       # la web: cambiarlo y subir esta version van en el mismo despliegue. Vacia solo en tests.
-      version-vigente: ${AKINE_TERMINOS_VERSION:2026-11-19}
+      version-vigente: ${AKINE_TERMINOS_VERSION:2026-11-28}
       url: ${AKINE_TERMINOS_URL:/terminos}
 
   ia:
@@ -432,6 +432,23 @@ akine:
       # Identificacion de la aplicacion con un contacto. Nominatim bloquea a los User-Agent
       # genericos; en produccion poner el contacto real del despliegue.
       user-agent: ${AKINE_GEO_NOMINATIM_USER_AGENT:AKINE/0.1 (akine-tesis; contacto@akine.app)}
+
+  pago:
+    mercadopago:
+      # Pago de la suscripcion con Mercado Pago Checkout Pro (27/11/2026,
+      # docs/diseno/AKINE-pago-mercadopago.md). Apagado por defecto: las operaciones de pago
+      # responden 404; los precios y la cotizacion funcionan igual. Prendido, exige las tres
+      # variables de abajo o la aplicacion no arranca. Credenciales SOLO por entorno.
+      enabled: ${AKINE_MP_ENABLED:false}
+      base-url: ${AKINE_MP_BASE_URL:https://api.mercadopago.com}
+      access-token: ${AKINE_MP_ACCESS_TOKEN:}
+      webhook-secret: ${AKINE_MP_WEBHOOK_SECRET:}
+      # URL publica con HTTPS que recibe las notificaciones de Mercado Pago.
+      notification-url: ${AKINE_MP_NOTIFICATION_URL:}
+      # Raiz publica del frontend: las URL de retorno van a /organizacion/suscripcion?pago=<id>.
+      public-web-url: ${AKINE_PUBLIC_WEB_URL:}
+      connect-timeout: 5s
+      read-timeout: 10s
 
   observability:
     metrics:

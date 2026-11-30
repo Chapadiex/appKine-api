@@ -31,19 +31,19 @@ import java.util.concurrent.TimeUnit;
  * <p>Lo que queda en manos de InnoDB es solo el orden en que despierta a las que esperan, y por eso
  * los tests afirman el invariante para los dos desenlaces posibles.
  */
-final class CarreraDirigida implements AutoCloseable {
+public final class CarreraDirigida implements AutoCloseable {
 
 	private static final long ESPERA_MAXIMA_MS = 15_000;
 
 	private final JdbcTemplate jdbc;
 	private final ExecutorService hilos = Executors.newCachedThreadPool();
 
-	CarreraDirigida(JdbcTemplate jdbc) {
+	public CarreraDirigida(JdbcTemplate jdbc) {
 		this.jdbc = jdbc;
 	}
 
 	/** Larga la tarea y vuelve recien cuando su sentencia {@code patron} esta esperando un lock. */
-	<T> Future<Desenlace<T>> largarHastaBloquearse(Callable<T> tarea, String patron) {
+	public <T> Future<Desenlace<T>> largarHastaBloquearse(Callable<T> tarea, String patron) {
 		int antes = enEspera(patron);
 		Future<Desenlace<T>> futuro = hilos.submit(() -> {
 			try {
@@ -68,7 +68,7 @@ final class CarreraDirigida implements AutoCloseable {
 		return futuro;
 	}
 
-	static <T> Desenlace<T> resultado(Future<Desenlace<T>> futuro) {
+	public static <T> Desenlace<T> resultado(Future<Desenlace<T>> futuro) {
 		try {
 			return futuro.get(60, TimeUnit.SECONDS);
 		} catch (Exception e) {
@@ -104,7 +104,7 @@ final class CarreraDirigida implements AutoCloseable {
 	}
 
 	/** Una fila tomada con {@code FOR UPDATE} desde una conexion que no es de ninguna tarea. */
-	static final class Retencion implements AutoCloseable {
+	public static final class Retencion implements AutoCloseable {
 
 		private final Connection conexion;
 		private boolean suelta;
@@ -113,7 +113,7 @@ final class CarreraDirigida implements AutoCloseable {
 			this.conexion = conexion;
 		}
 
-		static Retencion de(DataSource dataSource, String tabla, long id) {
+		public static Retencion de(DataSource dataSource, String tabla, long id) {
 			try {
 				Connection conexion = dataSource.getConnection();
 				conexion.setAutoCommit(false);
@@ -136,7 +136,7 @@ final class CarreraDirigida implements AutoCloseable {
 		}
 
 		/** Suelta la fila sin haber escrito nada. */
-		void soltar() {
+		public void soltar() {
 			if (suelta) {
 				return;
 			}

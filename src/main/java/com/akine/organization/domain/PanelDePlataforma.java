@@ -11,6 +11,7 @@ import java.util.List;
  * @param pedidosPendientes  pedidos de prueba gratis sin resolver
  * @param pruebasQueTerminan pruebas que terminan dentro del horizonte, las vencidas primero
  * @param cambiosDePlanPendientes pedidos de cambio de plan sin resolver (25/11/2026)
+ * @param pagosARevisar      pagos de Mercado Pago A_REVISAR (27/11/2026)
  */
 public record PanelDePlataforma(
 		Centros centros,
@@ -19,7 +20,8 @@ public record PanelDePlataforma(
 		List<CentroReciente> ultimosCentros,
 		List<PedidoReciente> ultimosPedidos,
 		List<CambioDeSuscripcion> ultimosCambios,
-		long cambiosDePlanPendientes) {
+		long cambiosDePlanPendientes,
+		long pagosARevisar) {
 
 	public PanelDePlataforma {
 		pruebasQueTerminan = List.copyOf(pruebasQueTerminan);

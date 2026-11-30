@@ -194,6 +194,9 @@ public final class PersonRepositoryPorts {
 		 * preguntar.
 		 */
 		List<PerfilPaciente> buscarVigentesDePersonas(Long organizationId, List<Long> personaIds);
+
+		/** Cuantos perfiles de paciente vigentes tiene la organizacion: el uso de {@code MAX_PACIENTES}. */
+		long contarVigentes(long organizationId);
 	}
 
 	/**

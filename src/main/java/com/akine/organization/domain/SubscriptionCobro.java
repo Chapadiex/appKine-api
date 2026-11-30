@@ -2,11 +2,14 @@ package com.akine.organization.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
 
@@ -54,12 +57,39 @@ public class SubscriptionCobro {
 	@Column(name = "registrado_en", nullable = false, updatable = false)
 	private Instant registradoEn;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "origen", nullable = false, updatable = false, length = 20)
+	private OrigenDeCobro origen = OrigenDeCobro.MANUAL;
+
+	/** Importe cobrado; solo en los cobros por Mercado Pago. */
+	@Column(name = "total", precision = 12, scale = 2, updatable = false)
+	private BigDecimal total;
+
+	/** El mismo importe en dolares, como se cotizo (28/11/2026); solo en los cobros por Mercado Pago. */
+	@Column(name = "total_usd", precision = 12, scale = 2, updatable = false)
+	private BigDecimal totalUsd;
+
+	/** Intento de pago que lo origino; referencia logica (la FK la agrega el modulo de pagos). */
+	@Column(name = "intento_id", updatable = false)
+	private Long intentoId;
+
 	protected SubscriptionCobro() {
 		// Requerido por JPA.
 	}
 
 	public SubscriptionCobro(Long organizationId, Long subscriptionId, Periodo periodo, int meses, String nota,
 			Long registradoPor, Instant registradoEn) {
+		this(organizationId, subscriptionId, periodo, meses, nota, registradoPor, registradoEn,
+				OrigenDeCobro.MANUAL, null, null, null);
+	}
+
+	public SubscriptionCobro(Long organizationId, Long subscriptionId, Periodo periodo, int meses, String nota,
+			Long registradoPor, Instant registradoEn, OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd,
+			Long intentoId) {
+		this.origen = origen;
+		this.total = total;
+		this.totalUsd = totalUsd;
+		this.intentoId = intentoId;
 		this.organizationId = organizationId;
 		this.subscriptionId = subscriptionId;
 		this.periodoDesde = periodo.desde();
@@ -73,17 +103,25 @@ public class SubscriptionCobro {
 	/**
 	 * El periodo que cubre un cobro de {@code meses} meses registrado {@code ahora}.
 	 *
-	 * <p>Empieza en {@code max(pagadoHasta, ahora)}: pagar antes de vencer conserva el ciclo y
-	 * pagar tarde (o el primer cobro, sin {@code pagadoHasta}) lo reinicia desde hoy. Termina
+	 * <p>Empieza en {@code max(pagadoHasta, pruebaHasta, ahora)} ignorando nulos: pagar antes de
+	 * vencer conserva el ciclo, pagar en plena prueba conserva los dias que quedan y pagar tarde (o
+	 * el primer cobro sin prueba) lo reinicia desde hoy. {@code pruebaHasta} se pasa solo si la
+	 * suscripcion sigue en PRUEBA. Termina
 	 * {@code meses} meses calendario despues <b>en la zona del centro</b>, para que el 31/01 a las
 	 * 21 de Cordoba no caiga en otro dia por estar en UTC; un mes que no tiene ese dia cae en el
 	 * ultimo (31/01 + 1 mes = 28/02 o 29/02).
 	 */
-	public static Periodo periodo(Instant pagadoHasta, Instant ahora, int meses, ZoneId zona) {
+	public static Periodo periodo(Instant pagadoHasta, Instant pruebaHasta, Instant ahora, int meses, ZoneId zona) {
 		if (meses < 1 || meses > MESES_MAXIMOS) {
 			throw new IllegalArgumentException("Se cobran de 1 a " + MESES_MAXIMOS + " meses");
 		}
-		Instant desde = pagadoHasta != null && pagadoHasta.isAfter(ahora) ? pagadoHasta : ahora;
+		Instant desde = ahora;
+		if (pagadoHasta != null && pagadoHasta.isAfter(desde)) {
+			desde = pagadoHasta;
+		}
+		if (pruebaHasta != null && pruebaHasta.isAfter(desde)) {
+			desde = pruebaHasta;
+		}
 		return new Periodo(desde, desde.atZone(zona).plusMonths(meses).toInstant());
 	}
 
@@ -121,6 +159,22 @@ public class SubscriptionCobro {
 
 	public Long getRegistradoPor() {
 		return registradoPor;
+	}
+
+	public OrigenDeCobro getOrigen() {
+		return origen;
+	}
+
+	public BigDecimal getTotal() {
+		return total;
+	}
+
+	public BigDecimal getTotalUsd() {
+		return totalUsd;
+	}
+
+	public Long getIntentoId() {
+		return intentoId;
 	}
 
 	public Instant getRegistradoEn() {
