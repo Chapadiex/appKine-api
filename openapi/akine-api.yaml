@@ -8,13 +8,15 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.209.0
+  version: 0.210.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
 security:
 - bearerAuth: []
 tags:
+- description: "Arancel por practica, reglas de cobertura de obras sociales y coseguro"
+  name: Coberturas
 - description: Eventos grupales unicos de agenda. Una clase NO es N turnos (M28)
   name: Clases
 - description: Prueba gratis de 30 dias pedida desde la landing
@@ -2532,6 +2534,164 @@ paths:
       summary: Baja logica de un concepto del catalogo
       tags:
       - Catalogo clinico
+  /api/v1/coberturas/financiadores:
+    get:
+      description: "La columna izquierda de la pantalla Coberturas. Trae los financiadores\
+        \ activos con sus planes activos, para poder buscar por nombre de obra social\
+        \ o de plan. conExcepcion marca los planes que hoy tienen una regla propia\
+        \ vigente."
+      operationId: listFinanciadoresDeCoberturas
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CoberturaFinanciadorResponse"
+          description: Obras sociales de la organizacion
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo o sin convenio:read (el rol
+            PACIENTE no lo tiene)
+      summary: Listar las obras sociales con sus planes y cuantas reglas tienen
+      tags:
+      - Coberturas
+  /api/v1/coberturas/practicas:
+    get:
+      description: |-
+        Una fila por practica con arancel cargado, ya resuelta para la obra social, el plan y la sede pedidos. Sin financiadorId es la atencion PARTICULAR: la obra social paga cero y el coseguro es el arancel.
+
+        COMO SE ELIGE LA REGLA: entre las reglas VIGENTES a la fecha que coinciden (un campo vacio en la regla coincide con todo), si alguna es NO_CUBRE gana la exclusion; si no, gana la mas especifica (plan 4 + practica 2 + sede 1). Sin ninguna, origen = SIN_REGLA y se cobra como particular.
+
+        porcentajeFinanciador viaja siempre, aunque la regla sea de monto fijo. Importes con 2 decimales, redondeo half-up.
+      operationId: resolverCoberturaDePracticas
+      parameters:
+      - description: "Obra social. Si se omite, particular"
+        example: 31
+        in: query
+        name: financiadorId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Plan del paciente
+        example: 88
+        in: query
+        name: planId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Sede de la atencion
+        example: 20
+        in: query
+        name: consultorioId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: "Dia de la atencion. Si se omite, hoy"
+        example: 2026-11-30
+        in: query
+        name: fecha
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CoberturaPracticaResponse"
+          description: Practicas con su cobertura
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El plan no es de esa obra social
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo o sin convenio:read (el rol
+            PACIENTE no lo tiene)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La obra social o la sede no existen
+      summary: Cuanto paga la obra social y el coseguro de cada practica
+      tags:
+      - Coberturas
+  /api/v1/coberturas/practicas/{practicaId}/arancel:
+    put:
+      description: |-
+        El arancel es uno por practica para toda la organizacion. Cambiarlo recalcula los coseguros de aca en adelante; lo ya atendido conserva sus valores.
+
+        La primera vez hay que indicar el servicio al que pertenece la practica, y desde entonces aparece en la pantalla. Una practica con reglas de cobertura propias no se puede cambiar de servicio.
+
+        Responde la practica como particular (sin obra social).
+      operationId: definirArancelDePractica
+      parameters:
+      - description: Identificador de la practica
+        example: 412
+        in: path
+        name: practicaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DefinirArancelDePracticaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoberturaPracticaResponse"
+          description: Arancel definido
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Arancel negativo, servicio inexistente o faltante la primera\
+            \ vez"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo o sin convenio:manage
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La practica no existe
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Version desactualizada (concurrent-modification)
+      summary: Definir el arancel de una practica
+      tags:
+      - Coberturas
   /api/v1/consultorios/{consultorioId}/agenda:
     get:
       description: |-
@@ -18611,6 +18771,219 @@ paths:
       summary: Preparar el plan para cargarle precios
       tags:
       - Convenios y aranceles
+  /api/v1/financiadores/{financiadorId}/reglas-de-cobertura:
+    get:
+      description: "Primero las vigentes hoy, de la mas general a la mas especifica;\
+        \ al final las no vigentes (vencidas o que todavia no empezaron), que no participan\
+        \ del calculo."
+      operationId: listReglasDeCobertura
+      parameters:
+      - description: Identificador de la obra social
+        example: 31
+        in: path
+        name: financiadorId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReglaCoberturaResponse"
+          description: Reglas de la obra social
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo o sin convenio:read (el rol
+            PACIENTE no lo tiene)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La obra social no existe
+      summary: Listar las reglas de cobertura de una obra social
+      tags:
+      - Coberturas
+    post:
+      description: |-
+        Dice cuanto paga la obra social. Plan, practica y sede se omiten cuando la regla vale para todos; se cargan solo cuando algo paga distinto.
+
+        TOTAL y NO_CUBRE no llevan valor; PORCENTAJE lleva de 0 a 100; MONTO, un importe mayor o igual a cero (si supera el arancel, la obra social paga hasta el arancel).
+
+        NO PUEDE HABER DOS REGLAS DE LA MISMA COMBINACION (plan, servicio, practica, sede) CON VIGENCIAS SUPERPUESTAS: 409 regla-cobertura-solapada. Para cambiar una cobertura se cierra la regla vieja con vigenciaHasta y se carga otra.
+      operationId: createReglaDeCobertura
+      parameters:
+      - description: Identificador de la obra social
+        example: 31
+        in: path
+        name: financiadorId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReglaCoberturaRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReglaCoberturaResponse"
+          description: Regla creada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Plan de otra obra social, practica de otro servicio, valor\
+            \ fuera de rango o vigencia invertida"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo o sin convenio:manage
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La obra social o la sede no existen
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Vigencia superpuesta con otra regla igual (regla-cobertura-solapada)
+      summary: Cargar una regla de cobertura
+      tags:
+      - Coberturas
+  /api/v1/financiadores/{financiadorId}/reglas-de-cobertura/simular:
+    post:
+      description: "La frase \"Así queda\" y un ejemplo con arancel, lo que paga la\
+        \ obra social y el coseguro. Si la regla es para todas las practicas, el ejemplo\
+        \ usa la primera del servicio con arancel. No guarda nada ni valida superposicion\
+        \ de vigencias."
+      operationId: simularReglaDeCobertura
+      parameters:
+      - description: Identificador de la obra social
+        example: 31
+        in: path
+        name: financiadorId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReglaCoberturaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulacionDeReglaResponse"
+          description: Vista previa
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Las validaciones del alta
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo o sin convenio:read (el rol
+            PACIENTE no lo tiene)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La obra social o la sede no existen
+      summary: "Vista previa de una regla de cobertura, sin guardarla"
+      tags:
+      - Coberturas
+  /api/v1/financiadores/{financiadorId}/reglas-de-cobertura/{reglaId}:
+    put:
+      description: "Reemplaza la regla; expectedVersion es obligatoria. Lo ya atendido\
+        \ no cambia, porque la prestacion guardo su copia. Las mismas validaciones\
+        \ que el alta."
+      operationId: updateReglaDeCobertura
+      parameters:
+      - description: Identificador de la obra social
+        example: 31
+        in: path
+        name: financiadorId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Identificador de la regla
+        example: 501
+        in: path
+        name: reglaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReglaCoberturaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReglaCoberturaResponse"
+          description: Regla actualizada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Falta expectedVersion, o las validaciones del alta"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo o sin convenio:manage
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La obra social, la regla o la sede no existen"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Vigencia superpuesta (regla-cobertura-solapada) o version desactualizada
+            (concurrent-modification)
+      summary: Editar una regla de cobertura
+      tags:
+      - Coberturas
   /api/v1/historias-clinicas/por-persona/{personaId}:
     get:
       description: |-
@@ -36737,6 +37110,34 @@ components:
           format: date
           description: Ultimo dia de la cobertura (fecha sin hora). Nulo si no vence
           example: 2026-12-31
+    CoberturaFinanciadorResponse:
+      type: object
+      description: Obra social o prepaga con sus planes y la cantidad de reglas de
+        cobertura
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Identificador del financiador
+          example: 31
+        nombre:
+          type: string
+          description: Nombre
+          example: OSDE
+        planes:
+          type: array
+          description: "Planes activos, por nombre"
+          items:
+            $ref: "#/components/schemas/CoberturaPlanResponse"
+        reglas:
+          type: integer
+          format: int32
+          description: "Cantidad de reglas cargadas, vigentes o no"
+          example: 4
+        tipo:
+          type: string
+          description: Tipo de financiador
+          example: PREPAGA
     CoberturaParaOfertaAplicable:
       type: object
       description: Una cobertura que aplica a la oferta
@@ -36935,6 +37336,96 @@ components:
           description: Precio particular que rige ese dia (precio por vigencia o de
             lista). Null si la oferta no esta tarifada
           example: 8500.0
+    CoberturaPlanResponse:
+      type: object
+      description: Plan de una obra social en la pantalla Coberturas
+      properties:
+        conExcepcion:
+          type: boolean
+          description: Si el plan tiene hoy una regla de cobertura propia vigente
+        id:
+          type: integer
+          format: int64
+          description: Identificador del plan
+          example: 88
+        nombre:
+          type: string
+          description: Nombre del plan
+          example: "210"
+    CoberturaPracticaResponse:
+      type: object
+      description: "Una practica con su arancel, lo que paga la obra social y el coseguro.\
+        \ Coseguro = arancel − lo que paga la obra social; nunca negativo"
+      properties:
+        arancel:
+          type: number
+          description: "Arancel de la practica, el mismo en todas las sedes"
+          example: 30000.0
+        arancelVersion:
+          type: integer
+          format: int64
+          description: "Version del arancel, a reenviar para editarlo"
+          example: 0
+        codigo:
+          type: string
+          description: Codigo de la practica
+          example: KIN-03
+        coseguro:
+          type: number
+          description: Lo que paga el paciente
+          example: 15000.0
+        moneda:
+          type: string
+          description: ISO 4217
+          example: ARS
+        nombre:
+          type: string
+          description: Nombre de la practica
+          example: Hidrokinesia
+        origen:
+          type: string
+          description: De donde sale el resultado
+          enum:
+          - PARTICULAR
+          - SIN_REGLA
+          - REGLA_GENERAL
+          - EXCEPCION
+          - EXCLUSION
+          example: EXCEPCION
+        pagaFinanciador:
+          type: number
+          description: Lo que paga la obra social
+          example: 15000.0
+        porcentajeFinanciador:
+          type: number
+          description: "Lo que paga la obra social sobre el arancel, de 0 a 100, aunque\
+            \ la regla sea de monto fijo"
+          example: 50.0
+        practicaId:
+          type: integer
+          format: int64
+          description: Identificador de la practica
+          example: 412
+        propia:
+          type: boolean
+          description: Si la practica es del centro. Las globales no se pueden renombrar
+        regla:
+          type: "null"
+          $ref: "#/components/schemas/ReglaAplicadaResponse"
+          description: La regla aplicada. Nula en PARTICULAR y SIN_REGLA
+        reglaAplicada:
+          type: string
+          description: Etiqueta legible de la regla aplicada
+          example: Excepción plan 210
+        servicioId:
+          type: integer
+          format: int64
+          description: Servicio al que pertenece
+          example: 7
+        servicioNombre:
+          type: string
+          description: Nombre del servicio
+          example: Kinesiología y rehabilitación
     CoberturaResponse:
       type: object
       description: "Cobertura de un paciente, con la referencia al plan congelada\
@@ -40511,6 +41002,31 @@ components:
           minLength: 0
       required:
       - token
+    DefinirArancelDePracticaRequest:
+      type: object
+      description: Arancel de una practica para la organizacion
+      properties:
+        arancel:
+          type: number
+          description: Lo que vale la practica
+          example: 22000.0
+          minimum: 0.00
+        expectedVersion:
+          type: integer
+          format: int64
+          description: Version leida del arancel. Se omite solo si la practica todavia
+            no tenia arancel
+          example: 0
+          minimum: 0
+        servicioId:
+          type: integer
+          format: int64
+          description: "Servicio al que pertenece la practica. Obligatorio la primera\
+            \ vez; omitido despues, no cambia"
+          example: 7
+          exclusiveMinimum: 0
+      required:
+      - arancel
     DerivacionDeParticipante:
       type: object
       description: Vinculo entre una participacion de clase y un Caso Clinico (AKINE-08.04).
@@ -50606,6 +51122,7 @@ components:
       - https://akine.app/problems/arancel-solapado
       - https://akine.app/problems/arancel-inactivo
       - https://akine.app/problems/arancel-already-inactive
+      - https://akine.app/problems/regla-cobertura-solapada
       - https://akine.app/problems/practica-no-habilitada-en-oferta
       - https://akine.app/problems/oferta-sin-obra-social
       - https://akine.app/problems/importacion-aranceles-rechazada
@@ -52363,6 +52880,200 @@ components:
       required:
       - practicaId
       - version
+    ReglaAplicadaResponse:
+      type: object
+      description: La regla de cobertura que se aplico a una practica
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Identificador de la regla
+          example: 501
+        tipo:
+          type: string
+          description: Tipo de cobertura
+          enum:
+          - TOTAL
+          - PORCENTAJE
+          - MONTO
+          - NO_CUBRE
+        valor:
+          type:
+          - number
+          - "null"
+          description: Porcentaje o monto fijo; nulo en TOTAL y NO_CUBRE
+          example: 80.0
+        vigenciaDesde:
+          type: string
+          format: date
+          description: Primer dia en que se aplica
+          example: 2026-01-01
+        vigenciaHasta:
+          type:
+          - string
+          - "null"
+          format: date
+          description: "Ultimo dia en que se aplica, INCLUSIVE. Nulo = sin fin"
+    ReglaCoberturaRequest:
+      type: object
+      description: "Datos de una regla de cobertura. Plan, practica y sede se omiten\
+        \ cuando la regla vale para todos"
+      properties:
+        consultorioId:
+          type: integer
+          format: int64
+          description: Sede puntual. Omitida = todas las sedes
+          example: 20
+          exclusiveMinimum: 0
+        expectedVersion:
+          type: integer
+          format: int64
+          description: Version leida de la regla. Obligatoria al editar; se ignora
+            en el alta y en la simulacion
+          example: 0
+          minimum: 0
+        planId:
+          type: integer
+          format: int64
+          description: Plan puntual de la obra social. Omitido = todos los planes
+          example: 88
+          exclusiveMinimum: 0
+        practicaId:
+          type: integer
+          format: int64
+          description: "Practica puntual, del servicio elegido. Omitida = todas"
+          example: 412
+          exclusiveMinimum: 0
+        servicioId:
+          type: integer
+          format: int64
+          description: Servicio al que se aplica
+          example: 7
+          exclusiveMinimum: 0
+        tipo:
+          type: string
+          description: Tipo de cobertura
+          enum:
+          - TOTAL
+          - PORCENTAJE
+          - MONTO
+          - NO_CUBRE
+        valor:
+          type: number
+          description: Porcentaje (0 a 100) para PORCENTAJE o monto fijo para MONTO.
+            No se envia en TOTAL ni en NO_CUBRE
+          example: 80
+          minimum: 0.00
+        vigenciaDesde:
+          type: string
+          format: date
+          description: Primer dia en que se aplica
+          example: 2026-01-01
+        vigenciaHasta:
+          type: string
+          format: date
+          description: "Ultimo dia en que se aplica, INCLUSIVE. Omitido = sin fin"
+          example: 2026-12-31
+      required:
+      - servicioId
+      - tipo
+      - vigenciaDesde
+    ReglaCoberturaResponse:
+      type: object
+      description: "Regla de cobertura: cuanto paga una obra social. Plan, practica\
+        \ y sede nulos valen para todos"
+      properties:
+        consultorioId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: Sede puntual. Nulo = todas las sedes
+          example: 20
+        consultorioNombre:
+          type:
+          - string
+          - "null"
+          description: Nombre de la sede
+          example: Norte
+        financiadorId:
+          type: integer
+          format: int64
+          description: Obra social de la regla. No cambia
+          example: 31
+        id:
+          type: integer
+          format: int64
+          description: Identificador de la regla
+          example: 501
+        planId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: Plan puntual. Nulo = todos los planes
+          example: 88
+        planNombre:
+          type:
+          - string
+          - "null"
+          description: Nombre del plan
+          example: "210"
+        practicaId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: Practica puntual. Nulo = todas las del servicio
+          example: 412
+        practicaNombre:
+          type:
+          - string
+          - "null"
+          description: Nombre de la practica
+          example: Hidrokinesia
+        servicioId:
+          type: integer
+          format: int64
+          description: Servicio al que se aplica
+          example: 7
+        servicioNombre:
+          type: string
+          description: Nombre del servicio
+          example: Kinesiología y rehabilitación
+        tipo:
+          type: string
+          description: Tipo de cobertura
+          enum:
+          - TOTAL
+          - PORCENTAJE
+          - MONTO
+          - NO_CUBRE
+        valor:
+          type:
+          - number
+          - "null"
+          description: Porcentaje (0 a 100) o monto fijo; nulo en TOTAL y NO_CUBRE
+          example: 15000.0
+        version:
+          type: integer
+          format: int64
+          description: Version a reenviar para editar
+          example: 0
+        vigenciaDesde:
+          type: string
+          format: date
+          description: Primer dia en que se aplica
+          example: 2026-01-01
+        vigenciaHasta:
+          type:
+          - string
+          - "null"
+          format: date
+          description: "Ultimo dia en que se aplica, INCLUSIVE. Nulo = sin fin"
+        vigente:
+          type: boolean
+          description: Si se aplica hoy. Las no vigentes no participan del calculo
     ReintegrarSaldoAFavor:
       type: object
       description: "Devuelve en dinero parte del saldo a favor de un cobro. Sale de\
@@ -54427,6 +55138,50 @@ components:
           format: int32
           description: Sesiones cerradas con el paciente presente
           example: 3
+    SimulacionDeReglaResponse:
+      type: object
+      description: Vista previa de una regla de cobertura sin guardar
+      properties:
+        arancel:
+          type:
+          - number
+          - "null"
+          description: Arancel del ejemplo
+          example: 30000.0
+        coseguro:
+          type:
+          - number
+          - "null"
+          description: Lo que pagaria el paciente
+          example: 15000.0
+        frase:
+          type: string
+          description: La regla dicha de corrido
+          example: OSDE plan 210 paga $ 15.000 fijos en Hidrokinesia.
+        pagaFinanciador:
+          type:
+          - number
+          - "null"
+          description: Lo que pagaria la obra social
+          example: 15000.0
+        practicaId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Practica del ejemplo: la de la regla o la primera del servicio\
+            \ con arancel. Nula si el servicio no tiene ninguna"
+          example: 412
+        practicaNombre:
+          type:
+          - string
+          - "null"
+          description: Nombre de la practica del ejemplo
+          example: Hidrokinesia
+        superaElArancel:
+          type: boolean
+          description: "El monto fijo supera el arancel del ejemplo: la obra social\
+            \ paga hasta el arancel. Es un aviso, no bloquea"
     SimularEdicionBloqueRequest:
       type: object
       description: "Edicion propuesta de un bloque de disponibilidad, para evaluar\

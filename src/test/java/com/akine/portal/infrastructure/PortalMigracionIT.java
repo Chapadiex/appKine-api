@@ -15,7 +15,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** {@code V66} contra el motor: los dos unicos parciales y los CHECK de {@code portal_acceso}. */
+/** {@code V67} contra el motor: los dos unicos parciales y los CHECK de {@code portal_acceso}. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
 @Import(TestcontainersConfiguration.class)

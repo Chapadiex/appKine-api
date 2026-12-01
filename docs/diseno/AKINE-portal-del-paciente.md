@@ -1,7 +1,7 @@
 # AKINE — Portal del paciente (PWA)
 
 > Diseño del 30/11/2026. Rama `akine-portal-paciente` en los dos repos (mismo nombre, para el CI
-> cruzado). Migración reservada **`V66`**, contrato **`0.209.0`** (`V65`/`0.208.0` los tiene
+> cruzado). Migración reservada **`V67`**, contrato **`0.210.0`** (`V65`/`0.208.0` y `V66`/`0.209.0` los tienen
 > `akine-coberturas-reglas`, en vuelo; confirmar al rebasear).
 
 ## 1. Qué se quiere y por qué
@@ -359,7 +359,7 @@ Pocos tests, los que protegen lo que no puede fallar:
 1. **Backend, acceso:** `V66`, módulo `portal`, invitación, aceptación con documento, revocación,
    configuración del centro, `TitularDelPortal`.
 2. **Backend, lecturas y turnos:** `activity.spi`, `AutogestionDeTurnos`, los ocho endpoints,
-   contrato `0.209.0`.
+   contrato `0.210.0`.
 3. **Frontend:** cliente regenerado, shell del portal y cuatro pantallas, guardas, pantallas de
    staff, PWA.
 4. Un PR por repo, misma rama, el del backend primero.
@@ -412,4 +412,4 @@ ledger de la rama (`Ruling:`).
 - **Fuera del portal:** ofertas grupales (las clases son de solo lectura) y casos ya cerrados en el
   tratamiento (`ContextoClinicoDeAgenda` sólo expone los activos).
 - **Origen:** `TurnoResponse.origen` nuevo; `TurnoDelDia` no lo lleva.
-- **Contrato 0.209.0:** 16 operaciones nuevas (498 → 514).
+- **Contrato 0.210.0:** 16 operaciones nuevas (498 → 514).

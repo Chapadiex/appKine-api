@@ -23,6 +23,8 @@ import com.akine.contracting.domain.exception.PlanNotAccessibleException;
 import com.akine.contracting.domain.exception.PlanYaInactivoException;
 import com.akine.contracting.domain.exception.PracticaNoAccesibleException;
 import com.akine.contracting.domain.exception.PracticaNoHabilitadaEnOfertaException;
+import com.akine.contracting.domain.exception.ReglaCoberturaNotAccessibleException;
+import com.akine.contracting.domain.exception.ReglaCoberturaSolapadaException;
 import com.akine.contracting.domain.exception.SedeNoAccesibleException;
 import com.akine.platform.spi.problem.ProblemType;
 import org.slf4j.Logger;
@@ -82,6 +84,8 @@ public class ContractingProblemHandler {
 	private static final URI CONVENIO_ALREADY_INACTIVE =
 			ProblemType.CONVENIO_ALREADY_INACTIVE.uri();
 	private static final URI ARANCEL_SOLAPADO = ProblemType.ARANCEL_SOLAPADO.uri();
+	private static final URI REGLA_COBERTURA_SOLAPADA =
+			ProblemType.REGLA_COBERTURA_SOLAPADA.uri();
 	private static final URI ARANCEL_INACTIVO = ProblemType.ARANCEL_INACTIVO.uri();
 	private static final URI ARANCEL_ALREADY_INACTIVE = ProblemType.ARANCEL_ALREADY_INACTIVE.uri();
 	private static final URI IMPORTACION_RECHAZADA =
@@ -305,6 +309,27 @@ public class ContractingProblemHandler {
 				CONVENIO_SOLAPADO);
 
 		problem.setProperty("convenioExistenteId", exception.getConvenioExistenteId());
+		problem.setProperty("periodoExistente", exception.getPeriodoExistente());
+		return problem;
+	}
+
+	@ExceptionHandler(ReglaCoberturaNotAccessibleException.class)
+	public ProblemDetail handleReglaNoAccesible(ReglaCoberturaNotAccessibleException exception) {
+		log.debug("Regla de cobertura no accesible: reglaId={}", exception.getReglaId());
+		return noEncontrado("La regla de cobertura no existe.");
+	}
+
+	@ExceptionHandler(ReglaCoberturaSolapadaException.class)
+	public ProblemDetail handleReglaSolapada(ReglaCoberturaSolapadaException exception) {
+		log.debug("Regla de cobertura solapada con reglaId={}", exception.getReglaExistenteId());
+
+		ProblemDetail problem = conflicto(
+				"Ya existe una regla igual (mismo plan, práctica y sede) con vigencia superpuesta ("
+						+ exception.getPeriodoExistente() + "). Cerrá la anterior con \"Vigente hasta\".",
+				"Regla de cobertura superpuesta",
+				REGLA_COBERTURA_SOLAPADA);
+
+		problem.setProperty("reglaExistenteId", exception.getReglaExistenteId());
 		problem.setProperty("periodoExistente", exception.getPeriodoExistente());
 		return problem;
 	}

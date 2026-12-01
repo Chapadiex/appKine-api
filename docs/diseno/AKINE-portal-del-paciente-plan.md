@@ -23,7 +23,7 @@ dos.
 - Rama `akine-portal-paciente` en los dos repos. Backend en `wt-API-PORTAL`, frontend en
   `wt-WEB-PORTAL` (crearlo al llegar a la tarea W1; `node_modules` como enlace: ver el aviso de
   `worktree remove` en `AKINE/CLAUDE.md`).
-- Migración **`V66`**, contrato **`0.209.0`**. `main` está en `V64`/`0.207.0` y
+- Migración **`V67`**, contrato **`0.210.0`**. `main` está en `V64`/`0.207.0` y
   `akine-coberturas-reglas` tiene `V65`/`0.208.0`. Al rebasear, confirmar los dos números.
 - Versión del contrato en tres lugares: `pom.xml:43`, `application.yml:183`,
   `openapi/akine-api.yaml:11`. En el web: `src/environments/environment.ts` `contractVersion`.
@@ -66,7 +66,7 @@ Lo que el diseño implica y ninguna prueba "natural" de la tarea cubre:
 ### Tarea B1: tablas y dominio del portal
 
 **Archivos:**
-- Crear: `src/main/resources/db/migration/V66__portal_del_paciente.sql`
+- Crear: `src/main/resources/db/migration/V67__portal_del_paciente.sql`
 - Crear: `portal/domain/{PortalAcceso,EstadoDeAcceso,PortalPolitica,PortalOferta}.java`
 - Crear: `portal/domain/port/PortalRepositoryPorts.java`
 - Crear: `portal/infrastructure/{PortalAccesoRepository,PortalPoliticaRepository,PortalOfertaRepository}.java`
@@ -85,7 +85,7 @@ Lo que el diseño implica y ninguna prueba "natural" de la tarea cubre:
   `Optional<PortalPolitica> de(long org)`, `save`;
   `Set<Long> ofertasReservables(long org)`, `reemplazarOfertas(long org, Set<Long> ofertaIds)`.
 
-**Esquema `V66`:**
+**Esquema `V67`:**
 - `portal_acceso(id, organization_id, persona_id, email_normalizado varchar(320), estado
   varchar(16), invitacion_id, account_id, membership_id, intentos_fallidos int default 0,
   invitado_por_account_id, revocado_por_account_id, revocado_motivo varchar(280), version,
@@ -107,7 +107,7 @@ Lo que el diseño implica y ninguna prueba "natural" de la tarea cubre:
 - [ ] Escribir `PortalMigracionIT`: los dos únicos parciales (segunda fila viva de la misma persona
       → violación; persona revocada → se puede volver a insertar) y el CHECK de `ACTIVO` sin cuenta.
 - [ ] Correr: `./mvnw -o verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PortalMigracionIT -Djacoco.skip=true` → PASS.
-- [ ] Commit: `Portal del paciente: tablas y dominio (V66)`.
+- [ ] Commit: `Portal del paciente: tablas y dominio (V67)`.
 
 ### Tarea B2: configuración del centro
 
@@ -269,7 +269,7 @@ public interface AceptacionDeInvitacionDePaciente {     // la implementa portal
 **Archivos:**
 - Crear: `portal/application/InvitacionEnBloqueService.java`,
   `portal/infrastructure/InvitacionEnBloqueJob.java`
-- Modificar: `V66` (tabla `portal_invitacion_en_bloque(id, organization_id, estado, total,
+- Modificar: `V67` (tabla `portal_invitacion_en_bloque(id, organization_id, estado, total,
   invitados, salteados_sin_email, salteados_sin_documento, salteados_otros, pedido_por_account_id,
   iniciado_en, terminado_en, version, created_at, updated_at)`), `ConfiguracionDelPortalController`
 - Crear: `person/spi/PacientesVigentesDirectory.java` (`List<Long> personasConPerfilVigente(long org, long despuesDeId, int limite)`)
@@ -462,7 +462,7 @@ public record PaseDePersona(long id, String nombre, String tipo, int creditosDis
 ### Tarea B12: contrato, manual y PR del backend
 
 **Archivos:**
-- Modificar: versión `0.209.0` en los tres lugares; `openapi/akine-api.yaml` regenerado.
+- Modificar: versión `0.210.0` en los tres lugares; `openapi/akine-api.yaml` regenerado.
 - Crear: `src/main/resources/manual/portal-del-paciente.md` (`rutas: ["/organizacion/portal"]`,
   `permisos: [tenant:update]`, grupo Configuración); agregar el bloque "Portal" a la ficha de
   pacientes.
@@ -488,7 +488,7 @@ public record PaseDePersona(long id, String nombre, String tipo, int creditosDis
 ### Tarea W1: cliente, rol de la sesión y rutas
 
 **Archivos:**
-- Regenerar: `src/app/api/generated`; `environment.ts` `contractVersion: '0.209.0'`;
+- Regenerar: `src/app/api/generated`; `environment.ts` `contractVersion: '0.210.0'`;
   `core/models/problemas-del-contrato.ts` con los 12 problemas nuevos.
 - Modificar: `core/services/session.service.ts` — signal `rolDelContexto: Signal<string | null>`,
   asignado en `aplicarToken` desde `AccessTokenResponse.roleCode` (login, selección y refresh).
@@ -509,7 +509,7 @@ public record PaseDePersona(long id, String nombre, String tipo, int creditosDis
       `/agenda` → `/portal`; `portal-errors` traduce los 12 tipos; 403 `portal-sin-acceso` →
       logout.
 - [ ] Correr: `npx ng test --watch=false --no-coverage --include "src/app/core/**/*.spec.ts" --include "src/app/features/portal/**/*.spec.ts"` → PASS.
-- [ ] `npm run build` → inicial ≤ 460 kB. Commit: `Portal: cliente 0.209.0, rol de la sesión y rutas`.
+- [ ] `npm run build` → inicial ≤ 460 kB. Commit: `Portal: cliente 0.210.0, rol de la sesión y rutas`.
 
 ### Tarea W2: shell, inicio y mis turnos
 
@@ -628,7 +628,7 @@ public record PaseDePersona(long id, String nombre, String tipo, int creditosDis
       `e2e/support/movil.ts` sus stubs; a `e2e/contraste.spec.ts` inicio y reservar en los dos
       temas. Correr `npx playwright test e2e/movil.spec.ts --project=movil` (si falta Chromium:
       `npx playwright install chromium`).
-- [ ] Pila local: backend de `wt-API-PORTAL` contra una base copia de `akine_main` migrada a `V66`
+- [ ] Pila local: backend de `wt-API-PORTAL` contra una base copia de `akine_main` migrada a `V67`
       y el web en otro puerto (configs `akine-api-portal` / `akine-web-portal` en
       `AKINE/.claude/launch.json`). Con el Centro Demo: habilitar el portal y una oferta, invitar a
       un paciente, abrir el enlace de Mailpit, aceptar con el documento, reservar, cancelar, ver

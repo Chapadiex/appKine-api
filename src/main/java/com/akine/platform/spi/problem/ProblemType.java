@@ -597,6 +597,9 @@ public enum ProblemType {
 	ARANCEL_INACTIVO("arancel-inactivo"),
 	/** El arancel ya estaba dado de baja. */
 	ARANCEL_ALREADY_INACTIVE("arancel-already-inactive"),
+
+	/** Ya existe una regla de cobertura de la misma combinacion con vigencia superpuesta (V65). */
+	REGLA_COBERTURA_SOLAPADA("regla-cobertura-solapada"),
 	/**
 	 * B-3 (RF-M16-008): el arancel por oferta pide una practica que la oferta no declara (A-9,
 	 * DP-11). Ese arancel no resolveria nunca para lo que la oferta presta por defecto.
