@@ -116,7 +116,8 @@ import java.util.Set;
  * propio auditor con transaccion separada, porque el rollback se los llevaria puestos.
  */
 @Service
-public class MembershipService implements MembershipProvisioning {
+public class MembershipService implements MembershipProvisioning,
+		com.akine.organization.spi.RevocacionDeAccesoDePaciente {
 
 	private static final Logger log = LoggerFactory.getLogger(MembershipService.class);
 
@@ -191,8 +192,9 @@ public class MembershipService implements MembershipProvisioning {
 	public Page<MembershipView> list(OperatingActor actor, long organizationId, Pageable pageable) {
 		exigirEnLectura(actor, organizationId, PermissionCode.COLABORADOR_READ, null);
 
-		Page<Membership> pagina = membershipRepository.findAllByOrganizationId(
-				organizationId, pageable);
+		// Los accesos al portal del paciente no son colaboradores: no se listan.
+		Page<Membership> pagina = membershipRepository.findAllByOrganizationIdAndRoleCodeNot(
+				organizationId, RoleCode.PACIENTE, pageable);
 
 		// UNA consulta de cuentas por pagina, no una por fila: los ids se juntan primero y se
 		// resuelven en lote. Un `identidadesDe(List.of(id))` adentro del map seria el N+1 que
@@ -236,8 +238,9 @@ public class MembershipService implements MembershipProvisioning {
 		}
 		exigirEnLectura(actor, organizationId, PermissionCode.COLABORADOR_READ, null);
 
-		List<Membership> todas = membershipRepository.findAllByOrganizationId(
-				organizationId, Pageable.unpaged(Sort.by(Sort.Direction.ASC, "id"))).getContent();
+		List<Membership> todas = membershipRepository.findAllByOrganizationIdAndRoleCodeNot(
+				organizationId, RoleCode.PACIENTE, Pageable.unpaged(Sort.by(Sort.Direction.ASC, "id")))
+				.getContent();
 		Map<Long, AccountIdentity> cuentas = accountDirectory.identidadesDe(
 				todas.stream().map(Membership::getAccountId).distinct().toList());
 
@@ -376,8 +379,13 @@ public class MembershipService implements MembershipProvisioning {
 	@Override
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public long createFromInvitation(long organizationId, InvitationMembershipCommand command) {
-		exigirCupoDeMiembros(organizationId);
-		exigirCupoDeProfesionales(organizationId, command.accountId(), rolValido(command.roleCode()));
+		RoleCode rol = rolValido(command.roleCode());
+		// Portal del paciente: un paciente no es un miembro del equipo y no consume cupo del plan.
+		// Su tope es MAX_PACIENTES, que ya se cobro al activar el perfil.
+		if (rol != RoleCode.PACIENTE) {
+			exigirCupoDeMiembros(organizationId);
+		}
+		exigirCupoDeProfesionales(organizationId, command.accountId(), rol);
 		bloquearTenant(organizationId);
 
 		Map<String, String> detalles = new LinkedHashMap<>();
@@ -671,6 +679,26 @@ public class MembershipService implements MembershipProvisioning {
 		Membership guardada = membershipRepository.save(membership);
 		reaccionarALaDesvinculacion(actor, guardada, ReaccionALaDesvinculacion.Causa.REVOCACION, ahora);
 		return conCuenta(guardada);
+	}
+
+	/** Portal del paciente: ver {@link com.akine.organization.spi.RevocacionDeAccesoDePaciente}. */
+	@Override
+	@Transactional
+	public void revocar(long organizationId, long membershipId, long actorAccountId, String motivo) {
+		Membership membership = cargar(organizationId, membershipId);
+		if (membership.getRoleCode() != RoleCode.PACIENTE) {
+			throw new IllegalStateException("Solo se revoca por este camino una membership PACIENTE");
+		}
+		if (membership.getEstado() == MembershipEstado.REVOCADA) {
+			return;
+		}
+		Instant ahora = Instant.now();
+		MembershipEstado anterior = membership.getEstado();
+		membership.revocar(actorAccountId, motivo, ahora);
+		auditar(AuditEvents.MEMBERSHIP_REVOKED, AuditEvents.ENTITY_MEMBERSHIP, membership,
+				actorAccountId, anterior.name(), MembershipEstado.REVOCADA.name(), motivo,
+				Map.of("origen", "portal-del-paciente"), ahora);
+		membershipRepository.save(membership);
 	}
 
 	/**

@@ -63,7 +63,7 @@ class TenantUsageCounterTest {
 	@Test
 	@DisplayName("MAX_MIEMBROS_ACTIVOS cuenta las memberships activas del tenant")
 	void max_miembros_cuenta_memberships_activas() {
-		given(membershipRepository.countByOrganizationIdAndActiveTrue(ORG_ID)).willReturn(7L);
+		given(membershipRepository.contarMiembrosActivosSinPacientes(ORG_ID)).willReturn(7L);
 
 		assertThat(usageCounter.count(LimitCode.MAX_MIEMBROS_ACTIVOS, ORG_ID)).isEqualTo(7L);
 	}
@@ -84,7 +84,7 @@ class TenantUsageCounterTest {
 		// Un cero silencioso convertiria el limite en "siempre permite", que es peor que no
 		// tenerlo: nadie mira un limite que nunca rechaza.
 		given(consultorioRepository.countByOrganizationIdAndActiveTrue(ORG_ID)).willReturn(4L);
-		given(membershipRepository.countByOrganizationIdAndActiveTrue(ORG_ID)).willReturn(4L);
+		given(membershipRepository.contarMiembrosActivosSinPacientes(ORG_ID)).willReturn(4L);
 		given(membershipRepository.contarProfesionalesActivos(ORG_ID)).willReturn(4L);
 		given(conteoDePacientes.contar(ORG_ID)).willReturn(4L);
 

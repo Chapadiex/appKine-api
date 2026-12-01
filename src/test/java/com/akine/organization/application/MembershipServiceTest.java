@@ -899,8 +899,8 @@ class MembershipServiceTest {
 	void el_listado_incluye_las_revocadas() {
 		Membership revocada = deOtraCuenta(RoleCode.PROFESIONAL);
 		revocada.revocar(ACCOUNT_ID, "baja", Instant.now().minusSeconds(10));
-		given(membershipRepository.findAllByOrganizationId(
-				org.mockito.ArgumentMatchers.eq(ORG_ID), any()))
+		given(membershipRepository.findAllByOrganizationIdAndRoleCodeNot(
+				org.mockito.ArgumentMatchers.eq(ORG_ID), org.mockito.ArgumentMatchers.eq(RoleCode.PACIENTE), any()))
 				.willReturn(new org.springframework.data.domain.PageImpl<>(List.of(revocada)));
 
 		var pagina = service.list(actor, ORG_ID,
@@ -932,5 +932,43 @@ class MembershipServiceTest {
 		verify(supportAccessReadAuditor).record(captor.capture());
 		assertThat(captor.getValue().eventType()).isEqualTo("SUPPORT_ACCESS_USED");
 		verifyNoInteractions(auditTrail);
+	}
+
+	// =================================================================================
+	// Portal del paciente
+	// =================================================================================
+
+	@Test
+	@DisplayName("aceptar una invitacion de PACIENTE no consulta el tope de miembros")
+	void paciente_no_consume_cupo_de_miembros() {
+		try {
+			service.createFromInvitation(ORG_ID, new com.akine.organization.spi.InvitationMembershipCommand(
+					OTRA_CUENTA, null, "PACIENTE", 9L, ACCOUNT_ID));
+		} catch (RuntimeException loQueSigueNoImportaAca) {
+			// El alta en si depende de dobles que este test no arma: lo que se mira es el gate.
+		}
+		verify(planGate, never()).evaluateCreationAndLock(org.mockito.ArgumentMatchers.eq(ORG_ID),
+				org.mockito.ArgumentMatchers.eq(com.akine.organization.spi.LimitCode.MAX_MIEMBROS_ACTIVOS), any());
+	}
+
+	@Test
+	@DisplayName("revocar el acceso de un paciente da de baja su membership y lo audita")
+	void revocar_acceso_de_paciente() {
+		Membership paciente = deOtraCuenta(RoleCode.PACIENTE);
+		objetivo(paciente);
+
+		service.revocar(ORG_ID, MEMBERSHIP_ID, ACCOUNT_ID, "Perfil de paciente desactivado");
+
+		assertThat(paciente.getEstado()).isEqualTo(MembershipEstado.REVOCADA);
+		assertThat(auditoria().details()).containsEntry("origen", "portal-del-paciente");
+	}
+
+	@Test
+	@DisplayName("el atajo del portal nunca revoca a un colaborador")
+	void revocar_por_el_portal_no_toca_colaboradores() {
+		objetivo(deOtraCuenta(RoleCode.PROFESIONAL));
+		assertThatThrownBy(() -> service.revocar(ORG_ID, MEMBERSHIP_ID, ACCOUNT_ID, "x"))
+				.isInstanceOf(IllegalStateException.class);
+		verify(membershipRepository, never()).save(any());
 	}
 }
