@@ -91,7 +91,7 @@ public class ConfiguracionDelPortalService {
 		return vista(guardada, cambio.ofertasReservables());
 	}
 
-	private void exigirAdministrador(OperatingActor actor, long organizationId) {
+	void exigirAdministrador(OperatingActor actor, long organizationId) {
 		if (actor.contextOrganizationId() == null) {
 			throw new AccessDeniedException("La operacion requiere un contexto de trabajo activo");
 		}

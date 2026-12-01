@@ -4,6 +4,10 @@ import com.akine.portal.api.dto.ConfiguracionDelPortalResponse;
 import com.akine.portal.api.dto.UpdateConfiguracionDelPortalRequest;
 import com.akine.portal.application.ConfiguracionDelPortalService;
 import com.akine.portal.application.ConfiguracionDelPortalService.ActualizacionDePolitica;
+import com.akine.portal.application.InvitacionEnBloqueService;
+import com.akine.portal.api.dto.InvitacionEnBloqueResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,11 +33,38 @@ import java.util.HashSet;
 public class ConfiguracionDelPortalController {
 
 	private final ConfiguracionDelPortalService servicio;
+	private final InvitacionEnBloqueService enBloque;
 	private final PortalApiActor actor;
 
-	public ConfiguracionDelPortalController(ConfiguracionDelPortalService servicio, PortalApiActor actor) {
+	public ConfiguracionDelPortalController(ConfiguracionDelPortalService servicio,
+			InvitacionEnBloqueService enBloque, PortalApiActor actor) {
 		this.servicio = servicio;
+		this.enBloque = enBloque;
 		this.actor = actor;
+	}
+
+	@PostMapping("/invitacion-en-bloque")
+	@Operation(operationId = "iniciarInvitacionEnBloque", summary = "Invitar a los pacientes actuales",
+			description = "Requiere tenant:update y el portal prendido. Invita en segundo plano, por tandas, a "
+					+ "todos los pacientes vigentes con correo y documento que no tengan acceso.")
+	@ApiResponses({
+			@ApiResponse(responseCode = "202", description = "Pedido en curso"),
+			@ApiResponse(responseCode = "409", description = "portal-apagado o portal-invitacion-en-bloque-en-curso",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
+	public ResponseEntity<InvitacionEnBloqueResponse> iniciarEnBloque(@PathVariable long orgId) {
+		return ResponseEntity.accepted().body(InvitacionEnBloqueResponse.de(enBloque.iniciar(actor.current(), orgId)));
+	}
+
+	@GetMapping("/invitacion-en-bloque")
+	@Operation(operationId = "getInvitacionEnBloque", summary = "El ultimo pedido de invitacion en bloque",
+			description = "Requiere tenant:update. 204 si el centro nunca lo pidio.")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Ultimo pedido con sus contadores"),
+			@ApiResponse(responseCode = "204", description = "Nunca se pidio")})
+	public ResponseEntity<InvitacionEnBloqueResponse> ultimoEnBloque(@PathVariable long orgId) {
+		return enBloque.ultimo(actor.current(), orgId)
+				.map(p -> ResponseEntity.ok(InvitacionEnBloqueResponse.de(p)))
+				.orElseGet(() -> ResponseEntity.noContent().build());
 	}
 
 	@GetMapping

@@ -44,6 +44,7 @@ class ConfiguracionDelPortalControllerTest {
 
 	@Autowired private MockMvc mockMvc;
 	@MockitoBean private ConfiguracionDelPortalService servicio;
+	@MockitoBean private com.akine.portal.application.InvitacionEnBloqueService enBloque;
 	@MockitoBean private TenantContextHolder tenantContextHolder;
 
 	@BeforeEach

@@ -28,6 +28,17 @@ public final class PortalRepositoryPorts {
 		PortalAcceso saveAndFlush(PortalAcceso acceso);
 	}
 
+	public interface InvitacionEnBloquePort {
+
+		Optional<com.akine.portal.domain.PortalInvitacionEnBloque> ultimoDe(long organizationId);
+
+		/** Un pedido EN_CURSO cualquiera, bloqueado; otro worker lo saltea. */
+		Optional<com.akine.portal.domain.PortalInvitacionEnBloque> tomarUnoEnCurso();
+
+		com.akine.portal.domain.PortalInvitacionEnBloque saveAndFlush(
+				com.akine.portal.domain.PortalInvitacionEnBloque pedido);
+	}
+
 	public interface PoliticaPort {
 
 		Optional<PortalPolitica> de(long organizationId);
