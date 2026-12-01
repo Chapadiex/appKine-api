@@ -54,6 +54,8 @@ final class AuditEvents {
 	static final String OCUPACION_AGREGADA = "OCUPACION_AGREGADA";
 	static final String ENTITY_FICHA_DE_INGRESO = "FichaDeIngreso";
 	static final String ENTITY_OCUPACION = "Ocupacion";
+	static final String DIAGNOSTICO_AGREGADO = "DIAGNOSTICO_AGREGADO";
+	static final String ENTITY_DIAGNOSTICO = "Diagnostico";
 	static final String ADJUNTO_DECLARADO = "ADJUNTO_DECLARADO";
 	static final String DATO_DECLARADO_DADO_DE_BAJA = "DATO_DECLARADO_DADO_DE_BAJA";
 	static final String DATO_DECLARADO_REVISADO = "DATO_DECLARADO_REVISADO";

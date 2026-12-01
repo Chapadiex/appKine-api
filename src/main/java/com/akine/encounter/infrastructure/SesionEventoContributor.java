@@ -83,7 +83,7 @@ public class SesionEventoContributor implements EventoClinicoContributor {
 						sesion.getCerradaEn(),
 						ORIGEN,
 						TIPO_SESION_CERRADA,
-						"Sesion cerrada",
+						"Sesión cerrada",
 						sesion.getId()))
 				.toList();
 	}

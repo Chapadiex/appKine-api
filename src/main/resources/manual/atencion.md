@@ -6,7 +6,7 @@ rutas: ["/atencion/turnos/:turnoId", "/atencion/sesiones/:sesionId", "/atencion/
 permisos: [sesion:register]
 servicio: KINESIOLOGIA
 relacionadas: [agenda, recepcion-del-dia, atender-sin-turno, historias-clinicas, caso-clinico, glosario]
-palabras: [sesión, atender, registrar sesión, evolución, dolor, cerrar atención, nota de cierre, enmienda, dictado, tratamiento aplicado]
+palabras: [sesión, atender, guardar, quitar tratamiento, papelera, diagnóstico, crear diagnóstico, seguir con el caso, registrar sesión, evolución, dolor, cerrar atención, nota de cierre, enmienda, dictado, tratamiento aplicado]
 ---
 
 ## Para qué sirve
@@ -27,23 +27,33 @@ aplicó, sus notas y el cierre. Se llega desde el turno o desde las sesiones de 
 
 1. En :icono[operacion]: **Atención → Agenda** o **Recepción del día**, abrí el turno del paciente.
 2. Tocá **Iniciar atención** (o **Abrir la atención** si ya estaba empezada).
-3. Si el paciente tiene casos clínicos activos, elegí en **Caso de esta atención** a cuál
-   pertenece, o **Sin caso**.
-4. Tocá **Iniciar atención**.
+3. Si el paciente tiene casos clínicos activos, la pantalla pregunta **¿Seguimos con este caso?**
+   (o **¿Con qué caso seguimos?** si hay varios). Cada tarjeta muestra el número del caso, la fecha
+   en que se abrió y su diagnóstico: elegí con cuál seguir, **Nuevo diagnóstico** si es otro
+   problema, o **Sin caso**.
+4. Si no tiene ninguno, pregunta **¿Querés crear un diagnóstico?**. Tocá **Sí, crear diagnóstico**,
+   buscá el diagnóstico en la lista y, si no está, elegí **Agregar «…»** para sumarlo al catálogo
+   del centro.
+5. Tocá **Iniciar atención** (o **Crear diagnóstico e iniciar**).
 
-Si la prestación exige un caso, no vas a poder seguir sin elegir uno. Mientras la atención siga
-abierta, el caso se cambia desde **Caso y profesional de esta atención**; cerrada, ya no.
+Si la prestación exige un caso, no vas a poder seguir sin elegir o crear uno. El caso se elige al
+iniciar; si ya hay un caso activo de la misma actividad, podés cerrarlo y empezar con el nuevo o
+mantener los dos.
+
+La atención se ve entera en una sola pantalla: arriba la **Evaluación** y el **Tratamiento
+aplicado**; abajo el **Examen físico**, las **Notas** y el **Cierre**. En la fila del título están el
+caso con su diagnóstico, **Sesión rápida / Evaluación completa**, **Guardar** y **Cerrar ▸**.
 
 ### Cargar la evaluación
 
-![La pestaña Evaluación con el dolor, la evolución y el botón Guardar evaluación marcados](captura:atencion/evaluacion)
+![La evaluación con el dolor, la evolución y el botón Guardar de arriba marcados](captura:atencion/evaluacion)
 
-1. En la pestaña **Evaluación**, elegí el **Dolor (EVA, escala 0 a 10)**. Tocá de nuevo el mismo
-   número para dejarlo sin cargar.
+1. En **Evaluación**, elegí el **Dolor (EVA, escala 0 a 10)**. Tocá de nuevo el mismo número para
+   dejarlo sin cargar.
 2. Marcá la **Zona**, el **Lado** y la **Evolución** (**Mejor**, **Igual**, **Peor** o **Sin
    referencia**).
 3. Si querés, escribí el **Objetivo de esta sesión**.
-4. Tocá **Guardar evaluación**.
+4. Tocá **Guardar**, arriba a la derecha: guarda la evaluación y las notas.
 
 Ningún campo es obligatorio: un seguimiento normal se carga con el dolor y la evolución. **Sesión
 rápida** y **Evaluación completa** sólo cambian cuánto ves; pasar de una a otra no borra nada.
@@ -51,38 +61,38 @@ rápida** y **Evaluación completa** sólo cambian cuánto ves; pasar de una a o
 
 ### Dictar la evaluación por voz
 
-1. En la pestaña **Evaluación**, tocá :icono[microfono]: **Dictar evaluación**.
+1. En **Evaluación**, tocá el micrófono rojo :icono[microfono]: a la derecha del título.
 2. Decí el dolor, la zona, el lado, la evolución o el objetivo.
-3. Tocá :icono[detener]: **Terminar dictado**.
+3. Tocá de nuevo el micrófono :icono[detener]: para terminar (Escape descarta).
 4. Revisá lo dictado, dejá tildado lo que querés usar y tocá **Aplicar a la evaluación**.
-5. Tocá **Guardar evaluación**.
+5. Tocá **Guardar**.
 
-Aplicar sólo completa los campos: no guarda nada hasta que tocás **Guardar evaluación**. El botón
-aparece si el centro tiene el dictado habilitado.
+Aplicar sólo completa los campos: no guarda nada hasta que tocás **Guardar**. El micrófono aparece
+si el centro tiene el dictado habilitado.
 
 ### Registrar mediciones y tratamientos
 
-1. En la pestaña **Mediciones**, en **Registrar una medición**, elegí la **Medida**, el **Lado** y
-   el valor, y tocá :icono[agregar]:.
-2. En la pestaña **Tratamiento**, en **Registrar un tratamiento**, elegí la **Práctica**, el lado y
-   los minutos, y tocá :icono[agregar]:.
-3. Para corregir un tratamiento, tocá **Dar de baja** en su fila, escribí por qué y tocá **Confirmar
-   la baja**.
+1. En **Examen físico**, elegí la **Medida**, el **Lado** (sin lado, izquierda o derecha) y el
+   valor, y tocá :icono[agregar]:.
+2. En **Tratamiento aplicado**, elegí la **Práctica**, la zona, el lado y los minutos, y tocá
+   :icono[agregar]:. **Más datos** suma técnica, espacio, parámetros y una nota.
+3. Para sacar una medición o un tratamiento cargado por error, tocá :icono[papelera]: en su fila.
+
+Las tablas muestran tres filas; si hay más, se desplazan por dentro.
 
 Registrar un tratamiento no mueve el plan de tratamiento: lo planificado no es lo realizado.
 
 ### Cerrar la atención
 
-![La pestaña Cierre con la asistencia, la nota de cierre y el botón Cerrar la atención marcados](captura:atencion/cerrar-atencion)
+![El cierre debajo de las notas, con la asistencia y el botón Cerrar la atención marcados](captura:atencion/cerrar-atencion)
 
-1. Tocá **Cerrar ▸** o la pestaña **Cierre**.
+1. Tocá **Cerrar ▸** o bajá hasta el **Cierre**, debajo de las notas.
 2. En **Asistencia**, elegí **Vino a la sesión** o **No vino**.
-3. Si vino, escribí la **Nota de cierre**: qué se hizo en la sesión. Tolerancia, próxima conducta,
-   respuesta al tratamiento e indicaciones son opcionales.
-4. Tocá **Cerrar la atención**.
+3. Si vino, las **Notas** son la nota de cierre: tienen que decir qué se hizo en la sesión.
+   Tolerancia, próxima conducta, respuesta al tratamiento e indicaciones son opcionales.
+4. Tocá :icono[candado]: **Cerrar la atención**.
 
-En **Notas** podés anotar lo que quieras: se guarda solo después de un momento sin escribir, o con
-**Guardar ahora**.
+Las **Notas** se guardan solas después de un momento sin escribir, o con **Guardar**.
 
 > [!importante]
 > Cerrar le da a la sesión su número dentro de la historia clínica y la deja sin poder editarse. Una
@@ -93,7 +103,7 @@ En **Notas** podés anotar lo que quieras: se guarda solo después de un momento
 Si el paciente te entrega la orden, la autorización, un bono o la planilla de asistencia, la
 podés adjuntar sin salir de la atención.
 
-1. En la pestaña **Cierre**, buscá **Documento de la obra social**.
+1. Al final de la pantalla, debajo de las notas y del cierre, buscá **Documento de la obra social**.
 2. Elegí el tipo y tocá **Elegir archivo** o **Sacar foto**.
 3. Tocá **Adjuntar**.
 
@@ -102,7 +112,7 @@ la historia clínica.
 
 ### Corregir una atención cerrada (enmienda)
 
-1. Abrí la atención cerrada y andá a la pestaña **Cierre**.
+1. Abrí la atención cerrada y bajá hasta el **Cierre**.
 2. Tocá **Enmendar esta atención**.
 3. Escribí el **Motivo de la enmienda** y corregí lo que haga falta.
 4. Tocá **Registrar la enmienda**.
@@ -122,9 +132,13 @@ enmendar.
 - **«Otra pestaña guardó antes que vos»**: la misma atención se guardó desde otro lado. Tu texto
   sigue en pantalla: tocá **Releer y comparar**, copiá lo que falte y tocá **Ya lo revisé**.
 - **«La atención ya estaba cerrada»**: alguien la cerró antes. Para corregirla, enmendala.
-- **Pide un caso y no hay ninguno**: tocá **Abrir un caso en la historia clínica del paciente** y
-  volvé a iniciar.
+- **Pide un caso y no hay ninguno**: tocá **Sí, crear diagnóstico** y cargalo ahí mismo; la
+  atención empieza dentro del caso nuevo.
+- **El diagnóstico que busco no está en la lista**: escribilo y elegí **Agregar «…»**. Queda en el
+  catálogo del centro para la próxima vez.
 - **No deja cerrar porque falta el precio**: la actividad no tiene precio particular cargado. Tocá
   **Cargar el precio de la actividad** o pedíselo a quien administra los servicios.
-- **No puedo escribir en esta atención**: es de otro profesional. Quien administra la sede puede usar
-  **Reemplazar profesional**, con un motivo obligatorio.
+- **No puedo escribir en esta atención**: es de otro profesional; sólo quien la atiende puede
+  escribir en ella.
+- **No deja cerrar con el paciente presente**: las **Notas** están vacías. Escribí qué se hizo en
+  la sesión: es lo que queda como nota de cierre.
