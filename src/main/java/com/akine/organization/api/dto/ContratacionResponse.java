@@ -14,7 +14,7 @@ import java.util.List;
 public record ContratacionResponse(
 		@Schema(description = "Codigo del plan", example = "CRECIMIENTO")
 		String planCode,
-		@Schema(description = "Nombre del plan", example = "Plan Intermedio")
+		@Schema(description = "Nombre del plan", example = "Consultorio")
 		String planNombre,
 		@Schema(description = "Tope de sedes del plan; ausente = sin tope", example = "3")
 		Integer maxSedes,
@@ -52,7 +52,10 @@ public record ContratacionResponse(
 		Instant cierreEl,
 		@Schema(description = "Servicios que el centro dejo de tener contratados: sus pantallas se pueden "
 				+ "consultar pero no modificar (26/11/2026)")
-		List<Servicio> serviciosEnLectura) {
+		List<Servicio> serviciosEnLectura,
+		@Schema(description = "Tope de pacientes activos del plan (personas con perfil de paciente vigente); "
+				+ "ausente = sin tope", example = "60")
+		Integer maxPacientes) {
 
 	public static ContratacionResponse from(ContratacionView view) {
 		return new ContratacionResponse(
@@ -61,6 +64,7 @@ public record ContratacionResponse(
 				view.adicionales().stream().sorted().toList(),
 				view.estado(), view.pruebaHasta(), view.soloLectura(), view.definidaPorPlataforma(),
 				view.altaPorPlataforma(), view.version(), view.pagadoHasta(), view.situacionDeCobro(),
-				view.cierreEl(), view.serviciosEnLectura().stream().sorted().toList());
+				view.cierreEl(), view.serviciosEnLectura().stream().sorted().toList(),
+				view.maxPacientes());
 	}
 }

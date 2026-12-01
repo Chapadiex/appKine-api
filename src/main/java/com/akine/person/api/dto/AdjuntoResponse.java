@@ -28,7 +28,8 @@ public record AdjuntoResponse(
 
 		@Schema(description = "Clasificacion administrativa", example = "CREDENCIAL_COBERTURA",
 				allowableValues = {"DOCUMENTO_IDENTIDAD", "CREDENCIAL_COBERTURA", "CONSENTIMIENTO",
-						"AUTORIZACION", "COMPROBANTE", "OTRO"})
+						"AUTORIZACION", "COMPROBANTE", "OTRO", "ORDEN_MEDICA", "BONO",
+						"PLANILLA_ASISTENCIA"})
 		String categoria,
 
 		@Schema(description = "Titulo con el que se describio el documento, o null")

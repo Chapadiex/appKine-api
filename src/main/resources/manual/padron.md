@@ -67,6 +67,11 @@ comunicarse, no una clave para entrar al sistema.
 Se reutiliza la ficha que ya existe: no se vuelve a cargar ningún dato. Activar el perfil **no crea
 historia clínica**; esa se abre con la primera sesión o desde la columna **Historia clínica**.
 
+> [!importante]
+> Tu plan limita cuántos **pacientes activos** podés tener: el plan Inicial admite 20, el Consultorio
+> 60 y el Centro no tiene tope. Cuentan las personas con perfil de paciente vigente; las que sólo
+> vienen a clases, sin perfil, no ocupan lugar. Dar de baja un perfil libera el lugar.
+
 ### Editar los datos de una persona
 
 1. En la fila de la persona, abrí el menú :icono[mas]: de acciones y tocá **Editar**.
@@ -101,6 +106,9 @@ Si no podés leer historias clínicas pero cargás lo que trae el paciente, en e
 - **«Ya hay personas parecidas registradas»**: el sistema encontró fichas con datos parecidos y no
   creó nada. Revisá la lista; si de verdad es otra persona, tocá **Es otra persona: darla de alta
   igual**. Si no, **Volver a revisar los datos**.
+- **«Tu plan no permite más pacientes activos»**: ya tenés todos los pacientes que tu plan admite.
+  Dá de baja el perfil de quien ya no se atiende o pedí un cambio a un plan mayor desde
+  **Suscripción**.
 - **«No hay personas que coincidan con la búsqueda»**: probá con el documento sin puntos o con parte
   del apellido, o tocá **Limpiar filtros**.
 - **No veo el botón Dar de alta una persona**: hace falta el permiso para gestionar pacientes.

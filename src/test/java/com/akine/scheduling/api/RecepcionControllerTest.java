@@ -126,7 +126,7 @@ class RecepcionControllerTest {
 	void transiciones() throws Exception {
 		given(recepcion.atenderComoParticular(any(), anyLong(), anyLong(), any(), anyLong()))
 				.willReturn(vista("VALIDADA"));
-		given(recepcion.pasarAEspera(any(), anyLong(), anyLong(), anyLong())).willReturn(vista("EN_ESPERA"));
+		given(recepcion.pasarAEspera(any(), anyLong(), anyLong(), anyLong(), any())).willReturn(vista("EN_ESPERA"));
 		given(recepcion.llamar(any(), anyLong(), anyLong(), anyLong())).willReturn(vista("LLAMADA"));
 		given(recepcion.anular(any(), anyLong(), anyLong(), any(), any())).willReturn(vista("ANULADA"));
 
@@ -145,7 +145,7 @@ class RecepcionControllerTest {
 				.andExpect(jsonPath("$.estado").value("ANULADA"));
 
 		verify(recepcion).atenderComoParticular(any(), eq(7L), eq(301L), eq("Abona en el mostrador"), eq(1L));
-		verify(recepcion).pasarAEspera(any(), eq(7L), eq(301L), eq(2L));
+		verify(recepcion).pasarAEspera(any(), eq(7L), eq(301L), eq(2L), any());
 		verify(recepcion).llamar(any(), eq(7L), eq(301L), eq(3L));
 		verify(recepcion).anular(any(), eq(7L), eq(301L), isNull(), eq(4L));
 	}
@@ -153,7 +153,7 @@ class RecepcionControllerTest {
 	@Test
 	@DisplayName("una transicion imposible es 409 con el problem type de la recepcion y su motivo")
 	void transicion_no_permitida() throws Exception {
-		given(recepcion.pasarAEspera(any(), anyLong(), anyLong(), anyLong()))
+		given(recepcion.pasarAEspera(any(), anyLong(), anyLong(), anyLong(), any()))
 				.willThrow(new TransicionDeRecepcionNoPermitidaException(301L, "falta la validacion"));
 
 		mockMvc.perform(post(RUTA + "/espera").with(miembro())
@@ -167,7 +167,7 @@ class RecepcionControllerTest {
 	@Test
 	@DisplayName("DP-21: una expectedVersion vieja es 409 concurrent-modification, no conflict")
 	void version_vieja_es_concurrent_modification() throws Exception {
-		given(recepcion.pasarAEspera(any(), anyLong(), anyLong(), anyLong()))
+		given(recepcion.pasarAEspera(any(), anyLong(), anyLong(), anyLong(), any()))
 				.willThrow(new org.springframework.dao.OptimisticLockingFailureException(
 						"La recepcion del turno 301 cambio desde que se leyo"));
 

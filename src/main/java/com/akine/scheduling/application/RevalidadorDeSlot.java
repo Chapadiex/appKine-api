@@ -7,7 +7,10 @@ import com.akine.organization.spi.ConsultorioSnapshot;
 import com.akine.resource.spi.DisponibilidadDirectory;
 import com.akine.resource.spi.EspacioDirectory;
 import com.akine.resource.spi.EspacioSnapshot;
+import com.akine.scheduling.domain.PoliticaDeAgenda;
 import com.akine.scheduling.domain.Turno;
+import com.akine.scheduling.domain.exception.SobreturnoTopeAlcanzadoException;
+import com.akine.scheduling.domain.port.SchedulingRepositoryPorts.PoliticaDeAgendaRepositoryPort;
 import com.akine.scheduling.domain.exception.EspacioNoElegibleException;
 import com.akine.scheduling.domain.exception.RecursoOcupadoException;
 import com.akine.scheduling.domain.exception.SlotCompletoException;
@@ -59,6 +62,8 @@ class RevalidadorDeSlot {
 	private final OcupacionExternaProbe ocupacionExterna;
 	private final AgendaDelProfesional agendaDelProfesional;
 	private final OcupacionDePersona ocupacion;
+	/** {@code null} solo en tests que arman el revalidador a mano: sin politica no hay tope. */
+	private final PoliticaDeAgendaRepositoryPort politicas;
 
 	RevalidadorDeSlot(
 			TurnoRepositoryPort turnos,
@@ -68,7 +73,8 @@ class RevalidadorDeSlot {
 			OcupacionExternaProbe ocupacionExterna,
 			AgendaDelProfesional agendaDelProfesional) {
 		this(turnos, ofertas, disponibilidad, espacios, ocupacionExterna, agendaDelProfesional,
-				new OcupacionDePersonaService(turnos, ocupacionExterna, agendaDelProfesional, disponibilidad, null));
+				new OcupacionDePersonaService(turnos, ocupacionExterna, agendaDelProfesional, disponibilidad, null),
+				null);
 	}
 
 	@Autowired
@@ -79,7 +85,8 @@ class RevalidadorDeSlot {
 			EspacioDirectory espacios,
 			OcupacionExternaProbe ocupacionExterna,
 			AgendaDelProfesional agendaDelProfesional,
-			OcupacionDePersona ocupacion) {
+			OcupacionDePersona ocupacion,
+			PoliticaDeAgendaRepositoryPort politicas) {
 
 		this.turnos = turnos;
 		this.ofertas = ofertas;
@@ -88,6 +95,7 @@ class RevalidadorDeSlot {
 		this.ocupacionExterna = ocupacionExterna;
 		this.agendaDelProfesional = agendaDelProfesional;
 		this.ocupacion = ocupacion;
+		this.politicas = politicas;
 	}
 
 	/**
@@ -250,6 +258,7 @@ class RevalidadorDeSlot {
 		if (!pedido.sobreturno()) {
 			exigirLugarDelProfesional(pedido, profesionalId, bajoLock);
 		} else {
+			exigirTopeDeSobreturnos(pedido, profesionalId);
 			exigirSobreturnoSinOtrasObligaciones(pedido, profesionalId, bajoLock);
 		}
 
@@ -322,6 +331,33 @@ class RevalidadorDeSlot {
 				.findFirst();
 		if (conflicto.isPresent()) {
 			throw RecursoOcupadoException.por("profesional", conflicto.get());
+		}
+	}
+
+	/**
+	 * RQ-CAL-04: la sede decide cuantos sobreturnos admite una misma franja (politica de agenda, V56).
+	 * Sin politica o con tope {@code null} no hay limite. Se cuentan los sobreturnos vivos que se CRUZAN
+	 * con el intervalo, del mismo profesional (o de la oferta, si no lleva profesional). Corre bajo el
+	 * lock de {@code agenda_sede} que ya tomo quien reserva: dos sobreturnos concurrentes no pasan los dos.
+	 *
+	 * @throws SobreturnoTopeAlcanzadoException la franja ya tiene el tope (409)
+	 */
+	private void exigirTopeDeSobreturnos(Pedido pedido, Long profesionalId) {
+		if (politicas == null) {
+			return;
+		}
+		Integer tope = politicas.findDeLaSede(pedido.organizationId(), pedido.consultorioId())
+				.map(PoliticaDeAgenda::getMaxSobreturnosPorFranja)
+				.orElse(null);
+		if (tope == null) {
+			return;
+		}
+		long yaHay = tope == 0 ? 0 : turnos.contarSobreturnosQueCruzan(
+				pedido.organizationId(), pedido.consultorioId(), pedido.oferta().id(),
+				profesionalId == null ? -1L : profesionalId, pedido.inicio(), pedido.fin(),
+				pedido.turnoExcluidoId() == null ? -1L : pedido.turnoExcluidoId());
+		if (yaHay >= tope) {
+			throw new SobreturnoTopeAlcanzadoException(tope);
 		}
 	}
 

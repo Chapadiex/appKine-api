@@ -84,6 +84,12 @@ class EsquemaMultiTenantIT {
 				"Cuelga de plan, que es global"));
 		EXCEPCIONES.put("plan_feature", new Excepcion(Forma.SIN_COLUMNA,
 				"Cuelga de plan, que es global"));
+		EXCEPCIONES.put("precio", new Excepcion(Forma.SIN_COLUMNA,
+				"Precios de la suscripcion que fija la plataforma: los ve todo centro, no son dato de un tenant"));
+		EXCEPCIONES.put("descuento_por_meses", new Excepcion(Forma.SIN_COLUMNA,
+				"Escalones de descuento de la suscripcion, globales como precio"));
+		EXCEPCIONES.put("tipo_de_cambio", new Excepcion(Forma.SIN_COLUMNA,
+				"Tipo de cambio de la plataforma con que se cobran en pesos los precios en dolares, global como precio"));
 		EXCEPCIONES.put("cuenta", new Excepcion(Forma.SIN_COLUMNA,
 				"Identidad unica cross-tenant (ADR-0009). La cuenta precede al tenant y lo atraviesa"));
 		EXCEPCIONES.put("token_verificacion", new Excepcion(Forma.SIN_COLUMNA,
@@ -104,6 +110,12 @@ class EsquemaMultiTenantIT {
 				"La fila nace ANTES que el tenant: el registro self-service existe mientras la "
 						+ "organizacion todavia no. NULL = registro sin organizacion creada aun, y la "
 						+ "referencia es logica, sin FK fisica (ADR-0001)"));
+		EXCEPCIONES.put("compra_directa", new Excepcion(Forma.NULLABLE,
+				"Compra directa desde la landing (V62, tramo B): existe antes que el centro. NULL hasta que "
+						+ "el alta lo crea; despues queda el centro creado"));
+		EXCEPCIONES.put("intento_de_pago", new Excepcion(Forma.NULLABLE,
+				"Intento de pago (V62). NULL solo en origen COMPRA (compra directa, tramo B) hasta que se "
+						+ "acredita en el centro creado; un CHECK exige el centro en origen CENTRO"));
 		EXCEPCIONES.put("solicitud_de_prueba", new Excepcion(Forma.NULLABLE,
 				"Pedido de prueba gratis de la landing (V28): llega antes que el centro. NULL mientras "
 						+ "esta pendiente o se descarta; al aprobarse queda el centro que se creo"));

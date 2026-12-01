@@ -2,6 +2,7 @@ package com.akine.person.spi;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Lo que una liquidacion a la obra social necesita de {@code person} para que cada renglon se
@@ -26,6 +27,16 @@ public interface DatosDeLiquidacionDirectory {
 	 * vuelven.
 	 */
 	Map<Long, String> autorizacionesPorSesion(long organizationId, Collection<Long> sesionIds);
+
+	/**
+	 * Las sesiones que tienen el documento oficial de la obra social (RQ-REC-13): un documento de
+	 * prestacion vigente adjunto a la sesion o a la autorizacion que consumio, o el comprobante
+	 * cargado en esa autorizacion. Mismo criterio de consumo que
+	 * {@link #autorizacionesPorSesion}.
+	 *
+	 * <p><b>Es un aviso.</b> Una sesion que no vuelve se liquida igual.
+	 */
+	Set<Long> sesionesConDocumentoOficial(long organizationId, Collection<Long> sesionIds);
 
 	record CoberturaDeLiquidacion(
 			long coberturaId, String numeroAfiliado, String financiadorNombre, String planNombre) {

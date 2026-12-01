@@ -40,4 +40,12 @@ public interface PerfilPacienteRepository
 	List<PerfilPaciente> buscarVigentesDePersonas(
 			@Param("organizationId") Long organizationId,
 			@Param("personaIds") List<Long> personaIds);
+
+	@Override
+	@Query("""
+			SELECT COUNT(pp) FROM PerfilPaciente pp
+			 WHERE pp.organizationId = :organizationId
+			   AND pp.active = true
+			""")
+	long contarVigentes(@Param("organizationId") long organizationId);
 }

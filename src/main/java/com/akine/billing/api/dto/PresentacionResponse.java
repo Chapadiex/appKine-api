@@ -65,7 +65,7 @@ public record PresentacionResponse(
 		BigDecimal totalCobrado,
 
 		@Schema(
-				description = "`totalPresentado - totalDebitado - totalCobrado`. **Conciliar exige "
+				description = "`totalPresentado - totalDebitado - totalRetenido - totalCobrado`. **Conciliar exige "
 						+ "que sea cero**: no hay cierre con diferencia.",
 				example = "0.00")
 		BigDecimal saldo,
@@ -95,7 +95,11 @@ public record PresentacionResponse(
 		long version,
 
 		@Schema(description = "Las prestaciones del lote. **Ausente en los listados.**")
-		List<PresentacionItemResponse> items) {
+		List<PresentacionItemResponse> items,
+
+		@Schema(description = "Retenciones y descuentos de la obra social (0.203.0). Entra en el saldo: "
+				+ "`totalPresentado - totalDebitado - totalRetenido - totalCobrado`.", example = "2550.00")
+		BigDecimal totalRetenido) {
 
 	public static PresentacionResponse de(PresentacionView vista) {
 		return new PresentacionResponse(
@@ -107,6 +111,7 @@ public record PresentacionResponse(
 				vista.motivoAnulacion(), vista.creadaEn(), vista.version(),
 				vista.items() == null
 						? null
-						: vista.items().stream().map(PresentacionItemResponse::de).toList());
+						: vista.items().stream().map(PresentacionItemResponse::de).toList(),
+				vista.totalRetenido());
 	}
 }

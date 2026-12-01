@@ -165,6 +165,7 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 		java.util.List<PlanLimitView> limites = planCatalogService.limitsOf(plan.getId());
 		Integer maxSedes = tope(limites, LimitCode.MAX_CONSULTORIOS);
 		Integer maxProfesionales = tope(limites, LimitCode.MAX_PROFESIONALES);
+		Integer maxPacientes = tope(limites, LimitCode.MAX_PACIENTES);
 		Instant ahora = Instant.now();
 		boolean soloLectura = subscription.estadoEfectivo(ahora) != SubscriptionStatus.ACTIVA;
 		Instant pagadoHasta = subscription.getPagadoHasta();
@@ -176,7 +177,7 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 				contratacionRepository.definida(organizationId),
 				contratacionRepository.nacioEnPrueba(organizationId), subscription.getVersion(),
 				pagadoHasta, SituacionDeCobro.de(pagadoHasta, ahora), SituacionDeCobro.cierreEl(pagadoHasta),
-				contratacionRepository.serviciosEnLecturaDe(organizationId));
+				contratacionRepository.serviciosEnLecturaDe(organizationId), maxPacientes);
 	}
 
 	@Override

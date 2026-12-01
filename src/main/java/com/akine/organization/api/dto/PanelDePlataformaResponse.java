@@ -21,7 +21,9 @@ public record PanelDePlataformaResponse(
 		@Schema(description = "Ultimos cambios de estado o de plan de una suscripcion")
 		List<CambioDeSuscripcionResponse> ultimosCambios,
 		@Schema(description = "Pedidos de cambio de plan sin resolver", example = "1")
-		long cambiosDePlanPendientes) {
+		long cambiosDePlanPendientes,
+		@Schema(description = "Pagos de Mercado Pago a revisar, sin resolver", example = "1")
+		long pagosARevisar) {
 
 	public static PanelDePlataformaResponse from(PanelDePlataforma panel) {
 		PanelDePlataforma.Centros c = panel.centros();
@@ -43,7 +45,7 @@ public record PanelDePlataformaResponse(
 						.map(m -> new CambioDeSuscripcionResponse(m.organizationId(), m.nombre(), m.desde(),
 								m.hacia(), m.cuando()))
 						.toList(),
-				panel.cambiosDePlanPendientes());
+				panel.cambiosDePlanPendientes(), panel.pagosARevisar());
 	}
 
 	@Schema(description = "Centros vigentes por estado de su suscripcion")

@@ -50,7 +50,7 @@ public class PedidoDeCambioDePlanService {
 
 	/** Los topes que se controlan al bajar de plan: lo que el centro tiene que cerrar o dar de baja. */
 	private static final List<LimitCode> TOPES_A_CONTROLAR =
-			List.of(LimitCode.MAX_CONSULTORIOS, LimitCode.MAX_PROFESIONALES);
+			List.of(LimitCode.MAX_CONSULTORIOS, LimitCode.MAX_PROFESIONALES, LimitCode.MAX_PACIENTES);
 
 	public PedidoDeCambioDePlanService(PedidoDeCambioDePlanRepositoryPort repository,
 			ContratacionService contratacionService, PlanCatalogService planCatalogService,

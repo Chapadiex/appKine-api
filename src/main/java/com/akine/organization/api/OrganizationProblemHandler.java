@@ -35,6 +35,13 @@ import com.akine.organization.domain.exception.PedidoDeCambioDePlanNotFoundExcep
 import com.akine.organization.domain.exception.PedidoDePlanPendienteException;
 import com.akine.organization.domain.exception.PedidoExcedeLimitesException;
 import com.akine.organization.domain.exception.PedidoSinCambiosException;
+import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
+import com.akine.organization.domain.exception.IntentoNoARevisarException;
+import com.akine.organization.spi.CompraNoReintentableException;
+import com.akine.organization.domain.exception.PagoDevueltoEnMercadoPagoException;
+import com.akine.organization.domain.exception.PagoNoAdmitidoException;
+import com.akine.organization.domain.exception.PagoNoDisponibleException;
+import com.akine.organization.domain.exception.PrecioNoDefinidoException;
 import com.akine.organization.domain.exception.SolicitudDePruebaNotFoundException;
 import com.akine.organization.domain.exception.SubscriptionSuspendedException;
 import com.akine.organization.domain.exception.TerminosDelPedidoException;
@@ -145,6 +152,88 @@ public class OrganizationProblemHandler {
 	@ExceptionHandler(PedidoDeCambioDePlanNotFoundException.class)
 	public ProblemDetail handlePedidoDeCambioDePlanNotFound(PedidoDeCambioDePlanNotFoundException exception) {
 		return noEncontrado();
+	}
+
+	/** Falta el precio de algo contratado: se publica cual, para que la plataforma sepa que cargar. */
+	@ExceptionHandler(PrecioNoDefinidoException.class)
+	public ProblemDetail handlePrecioNoDefinido(PrecioNoDefinidoException exception) {
+		if (exception.faltaTipoDeCambio()) {
+			ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+					"Todavia no hay tipo de cambio cargado: los precios estan en dolares y se cobran en pesos.");
+			problem.setTitle("Precio no definido");
+			problem.setType(ProblemType.PRECIO_NO_DEFINIDO.uri());
+			problem.setProperty("falta", "TIPO_DE_CAMBIO");
+			return problem;
+		}
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+				"Todavia no hay precio cargado para lo que contrato el centro.");
+		problem.setTitle("Precio no definido");
+		problem.setType(ProblemType.PRECIO_NO_DEFINIDO.uri());
+		problem.setProperty("falta", "PRECIO");
+		problem.setProperty("concepto", exception.getConcepto().name());
+		if (exception.getCodigo() != null) {
+			problem.setProperty("codigo", exception.getCodigo());
+		}
+		if (exception.getServicios() != null) {
+			problem.setProperty("servicios", exception.getServicios().name());
+		}
+		return problem;
+	}
+
+	/** Intento de pago inexistente, de otro centro, o pago en linea apagado: 404 igual. */
+	@ExceptionHandler(IntentoDePagoNotFoundException.class)
+	public ProblemDetail handleIntentoDePagoNotFound(IntentoDePagoNotFoundException exception) {
+		return noEncontrado();
+	}
+
+	/** La plataforma quiso resolver un pago que ya no esta a revisar (otro admin o una notificacion llego antes). */
+	@ExceptionHandler(IntentoNoARevisarException.class)
+	public ProblemDetail handleIntentoNoARevisar(IntentoNoARevisarException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("El pago ya no esta a revisar");
+		problem.setType(ProblemType.CONFLICT.uri());
+		return problem;
+	}
+
+	/**
+	 * Accion de la bandeja que no aplica a esa compra directa (tramo B): reintentar el alta de algo que
+	 * no es una compra, esta cerrada o no tiene pago; o registrar el cobro de una compra sin centro.
+	 */
+	@ExceptionHandler(CompraNoReintentableException.class)
+	public ProblemDetail handleCompraNoReintentable(CompraNoReintentableException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("Accion no disponible para esta compra");
+		problem.setType(ProblemType.CONFLICT.uri());
+		return problem;
+	}
+
+	/** El pago a revisar ya fue devuelto en Mercado Pago: no hay plata para registrar el cobro. */
+	@ExceptionHandler(PagoDevueltoEnMercadoPagoException.class)
+	public ProblemDetail handlePagoDevuelto(PagoDevueltoEnMercadoPagoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("Pago devuelto en Mercado Pago");
+		problem.setType(ProblemType.CONFLICT.uri());
+		return problem;
+	}
+
+	/** Suscripcion frenada por la plataforma: la pantalla dice "comunicate con AKINE". */
+	@ExceptionHandler(PagoNoAdmitidoException.class)
+	public ProblemDetail handlePagoNoAdmitido(PagoNoAdmitidoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("Pago no admitido");
+		problem.setType(ProblemType.PAGO_NO_ADMITIDO.uri());
+		problem.setProperty("estado", exception.getStatus().name());
+		return problem;
+	}
+
+	/** Mercado Pago no respondio: el detalle tecnico queda en el log y en el intento, no aca. */
+	@ExceptionHandler(PagoNoDisponibleException.class)
+	public ProblemDetail handlePagoNoDisponible(PagoNoDisponibleException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+				"El pago en linea no esta disponible en este momento. Reintenta en unos minutos.");
+		problem.setTitle("Pago no disponible");
+		problem.setType(ProblemType.PAGO_NO_DISPONIBLE.uri());
+		return problem;
 	}
 
 	/** Ya hay un pedido de cambio de plan esperando respuesta: el centro lo ve o lo cancela. */

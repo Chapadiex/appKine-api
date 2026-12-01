@@ -111,6 +111,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
 	static final String RUTA_DE_ALTA_DE_COLABORADOR = "/api/v1/memberships";
 
 	/**
+	 * La compra directa desde la landing (tramo B §9.9). Dos cupos distintos por metodo:
+	 *
+	 * <ul>
+	 *   <li>{@code POST} crea un intento, una compra y una preferencia en Mercado Pago: como el alta
+	 *       self-service, una persona lo hace una vez, asi que lleva el cupo del registro (cinco por
+	 *       minuto y por IP), con su propia clave.</li>
+	 *   <li>{@code GET /{referencia}} es la consulta de la pagina de resultado: cupo general, contado
+	 *       por el <b>patron</b> de la ruta. Con la referencia en la clave, cada referencia (una al azar
+	 *       cada vez) abria un cupo nuevo y el limite no limitaba nada.</li>
+	 * </ul>
+	 */
+	static final String RUTA_DE_COMPRAS = "/api/v1/public/compras";
+
+	/**
 	 * Rutas limitadas con el cupo general.
 	 *
 	 * <p>Un endpoint publico de identidad que nace sin limite es un endpoint sin limite en
@@ -123,6 +137,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 			"/api/v1/auth/activation/resend",
 			// Pedido de prueba desde la landing: publico, y cada uno le llega a la plataforma.
 			"/api/v1/public/solicitudes-de-prueba",
+			// Notificaciones de Mercado Pago: publicas; cada una dispara una consulta a Mercado Pago.
+			"/api/v1/public/mercadopago/notificaciones",
+			// Compra directa (tramo B): el GET de la referencia puede disparar una consulta a Mercado
+			// Pago. Cuenta por el patron de la ruta, no por la referencia (ver claveDeRuta): la
+			// pagina de resultado consulta cada 3 s durante 60 s (20 pedidos) y entra holgada en el
+			// cupo general de 30 por minuto. El POST tiene el cupo del registro (RUTA_DE_COMPRAS).
+			RUTA_DE_COMPRAS,
 			// Invitacion a colaborar (M05). Las tres son publicas y las tres reciben un token:
 			// sin limite, probar tokens al azar contra `accept` es gratis. Que el espacio de
 			// busqueda sea enorme no reemplaza al limite —lo hace caro, no imposible— y ademas
@@ -175,7 +196,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 		// La ruta sale DECODIFICADA (RequestPaths, via ProblemResponses). Mientras se comparaba
 		// la URI cruda, POST /api/v1/auth/%6cogin se enrutaba a login() y este metodo devolvia
 		// true: fuerza bruta de contrasenas sin ningun limite. Medido antes del arreglo.
-		return !habilitado || limiterDe(ProblemResponses.rutaDe(request)) == null;
+		return !habilitado || limiterDe(request.getMethod(), ProblemResponses.rutaDe(request)) == null;
 	}
 
 	@Override
@@ -188,7 +209,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 		// se loguea tienen que ser exactamente la misma cadena, o el limite y su diagnostico
 		// hablan de dos requests distintos.
 		String ruta = ProblemResponses.rutaDe(request);
-		FixedWindowRateLimiter limitador = limiterDe(ruta);
+		FixedWindowRateLimiter limitador = limiterDe(request.getMethod(), ruta);
 		if (limitador == null) {
 			// Solo alcanzable si el contenedor invoca el filtro sin pasar por shouldNotFilter.
 			filterChain.doFilter(request, response);
@@ -196,7 +217,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 		}
 
 		String ip = resolutorDeIp.resolver(request);
-		String clave = claveDe(ruta, ip);
+		String clave = claveDe(claveDeRuta(ruta), ip);
 		if (limitador.permitir(clave, ahora)) {
 			filterChain.doFilter(request, response);
 			return;
@@ -255,12 +276,24 @@ public class RateLimitFilter extends OncePerRequestFilter {
 	}
 
 	/**
+	 * La ruta que entra en la clave: la consulta de una compra cuenta por el patron
+	 * {@code /api/v1/public/compras/{referencia}}, no por la referencia concreta, o cada referencia
+	 * abriria su propio cupo.
+	 */
+	static String claveDeRuta(String ruta) {
+		return ruta.startsWith(RUTA_DE_COMPRAS + "/") ? RUTA_DE_COMPRAS + "/{referencia}" : ruta;
+	}
+
+	/**
 	 * El contador que le corresponde a la ruta, o {@code null} si no esta limitada.
 	 *
 	 * <p>Son contadores <b>distintos</b> y no el mismo con dos topes: agotar el cupo del alta no
 	 * puede dejar sin login a quien comparte la IP del consultorio, y al reves tampoco.
 	 */
-	private FixedWindowRateLimiter limiterDe(String ruta) {
+	private FixedWindowRateLimiter limiterDe(String metodo, String ruta) {
+		if (ruta.equals(RUTA_DE_COMPRAS) && "POST".equalsIgnoreCase(metodo)) {
+			return limiterDeRegistro;
+		}
 		if (esFronteraDe(ruta, RUTA_DE_REGISTRO)) {
 			return limiterDeRegistro;
 		}

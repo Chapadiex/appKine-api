@@ -291,4 +291,33 @@ class RateLimitFilterTest {
 		assertThat(ejecutar(filtro, requestDe("/api/v1/auth/login", "192.0.2.11", null)).getStatus())
 				.isEqualTo(200);
 	}
+
+	@Test
+	@DisplayName("la consulta de una compra cuenta por el patron de la ruta: otra referencia no abre otro cupo")
+	void consulta_de_compra_por_patron() throws Exception {
+		RateLimitFilter filtro = filtro(20, 5, true);
+
+		// La pagina de resultado: cada 3 s durante 60 s, 20 consultas, entran.
+		for (int i = 0; i < 20; i++) {
+			MockHttpServletRequest get = requestDe("/api/v1/public/compras/" + java.util.UUID.randomUUID(), IP, null);
+			get.setMethod("GET");
+			assertThat(ejecutar(filtro, get).getStatus()).isEqualTo(200);
+		}
+		MockHttpServletRequest otra = requestDe("/api/v1/public/compras/" + java.util.UUID.randomUUID(), IP, null);
+		otra.setMethod("GET");
+		assertThat(ejecutar(filtro, otra).getStatus()).isEqualTo(429);
+	}
+
+	@Test
+	@DisplayName("crear una compra lleva el cupo chico del registro, aparte del de la consulta")
+	void crear_compra_con_cupo_de_registro() throws Exception {
+		RateLimitFilter filtro = filtro(30, 5, true);
+
+		for (int i = 0; i < 5; i++) {
+			assertThat(ejecutar(filtro, requestDe("/api/v1/public/compras", IP, null)).getStatus()).isEqualTo(200);
+		}
+		assertThat(ejecutar(filtro, requestDe("/api/v1/public/compras", IP, null)).getStatus()).isEqualTo(429);
+		// No le come el cupo al alta self-service desde la misma IP.
+		assertThat(ejecutar(filtro, requestDe("/api/v1/auth/register", IP, null)).getStatus()).isEqualTo(200);
+	}
 }

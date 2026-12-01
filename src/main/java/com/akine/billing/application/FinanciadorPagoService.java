@@ -99,6 +99,17 @@ public class FinanciadorPagoService {
 	public FinanciadorPagoView registrar(
 			OperatingActor actor, long consultorioId, long presentacionId,
 			PresentacionCommands.Pago command) {
+		return registrar(actor, consultorioId, presentacionId, command, null);
+	}
+
+	/**
+	 * {@link #registrar} como parte de un ingreso repartido entre varias liquidaciones (V59). Las partes
+	 * comparten {@code ingresoId}; cada una sigue siendo un pago contra su liquidacion, con su asiento.
+	 */
+	@Transactional(isolation = Isolation.READ_COMMITTED)
+	public FinanciadorPagoView registrar(
+			OperatingActor actor, long consultorioId, long presentacionId,
+			PresentacionCommands.Pago command, java.util.UUID ingresoId) {
 
 		long organizationId = PresentacionAcceso.exigirContexto(actor);
 		ConsultorioSnapshot sede = acceso.exigirSedeDelTenant(organizationId, consultorioId);
@@ -133,7 +144,8 @@ public class FinanciadorPagoService {
 				command.importe(), presentacion.getMoneda(), command.medio(),
 				command.fechaPago(), command.referencia(), ahora, actor.accountId(),
 				command.idempotencyKey(),
-				command.idempotencyKey() == null ? null : command.huella(presentacionId)));
+				command.idempotencyKey() == null ? null : command.huella(presentacionId))
+				.delIngreso(ingresoId));
 
 		MovimientoCaja movimiento = asentarEnCaja(
 				organizationId, sede, presentacion, pago, ahora, actor.accountId());

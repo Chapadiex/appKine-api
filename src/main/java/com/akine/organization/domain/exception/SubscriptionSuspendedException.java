@@ -1,6 +1,7 @@
 package com.akine.organization.domain.exception;
 
 import com.akine.organization.domain.SubscriptionStatus;
+import com.akine.organization.spi.RechazoDelPlanException;
 
 /**
  * Se intento una mutacion de negocio con la suscripcion suspendida.
@@ -10,7 +11,7 @@ import com.akine.organization.domain.SubscriptionStatus;
  * historicos siguen consultables. Lo unico que se rechaza es dar de alta o modificar
  * informacion de negocio.
  */
-public class SubscriptionSuspendedException extends RuntimeException {
+public class SubscriptionSuspendedException extends RechazoDelPlanException {
 
 	private final Long organizationId;
 
@@ -33,6 +34,11 @@ public class SubscriptionSuspendedException extends RuntimeException {
 		super("La suscripcion de la organizacion esta " + status
 				+ ": operacion de negocio bloqueada");
 		this.organizationId = organizationId;
+	}
+
+	@Override
+	public boolean suscripcionSuspendida() {
+		return true;
 	}
 
 	public Long getOrganizationId() {

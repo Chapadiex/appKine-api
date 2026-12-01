@@ -62,6 +62,21 @@ public interface PresentacionRepositoryPort {
 	 */
 	TotalesDeCuentaCorriente sumarCuentaCorriente(long organizationId, long financiadorId);
 
+	/** Lo retenido o descontado por ese financiador en toda la organizacion (V59). Nunca {@code null}. */
+	BigDecimal sumarRetenido(long organizationId, long financiadorId);
+
+	/**
+	 * Las liquidaciones presentadas que todavia tienen saldo, de la mas vieja a la mas nueva: lo que
+	 * la obra social debe y desde cuando (RQ-LIQ-07). De toda la organizacion, como la cuenta corriente.
+	 */
+	List<Presentacion> findConSaldoDelFinanciador(long organizationId, long financiadorId);
+
+	/**
+	 * Descuenta del saldo por una <b>retencion o descuento</b> (V59). Misma forma y mismas condiciones
+	 * que {@link #registrarCobro}, sobre {@code total_retenido}.
+	 */
+	int registrarRetencion(long organizationId, long presentacionId, BigDecimal importe);
+
 	/**
 	 * Descuenta del saldo por un <b>pago</b> recibido (RF-M21-007).
 	 *

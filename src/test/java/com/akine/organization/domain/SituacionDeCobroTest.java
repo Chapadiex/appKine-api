@@ -79,26 +79,26 @@ class SituacionDeCobroTest {
 		ZoneId cordoba = ZoneId.of("America/Argentina/Cordoba");
 		Instant ahora = Instant.parse("2026-11-19T15:00:00Z");
 
-		SubscriptionCobro.Periodo primero = SubscriptionCobro.periodo(null, ahora, 1, cordoba);
+		SubscriptionCobro.Periodo primero = SubscriptionCobro.periodo(null, null, ahora, 1, cordoba);
 		assertThat(primero.desde()).isEqualTo(ahora);
 		assertThat(primero.hasta()).isEqualTo(Instant.parse("2026-12-19T15:00:00Z"));
 
-		SubscriptionCobro.Periodo adelantado = SubscriptionCobro.periodo(V, ahora, 2, cordoba);
+		SubscriptionCobro.Periodo adelantado = SubscriptionCobro.periodo(V, null, ahora, 2, cordoba);
 		assertThat(adelantado.desde()).as("pagar antes conserva el ciclo").isEqualTo(V);
 		assertThat(adelantado.hasta()).isEqualTo(Instant.parse("2027-02-19T03:00:00Z"));
 
-		SubscriptionCobro.Periodo tarde = SubscriptionCobro.periodo(ahora.minus(Duration.ofDays(5)), ahora, 1, cordoba);
+		SubscriptionCobro.Periodo tarde = SubscriptionCobro.periodo(ahora.minus(Duration.ofDays(5)), null, ahora, 1, cordoba);
 		assertThat(tarde.desde()).as("pagar tarde reinicia desde hoy").isEqualTo(ahora);
 
 		// 31/01 a las 22 de Cordoba es 01/02 en UTC: en UTC el mes sumado caeria en marzo.
 		Instant finDeEnero = Instant.parse("2027-02-01T01:00:00Z");
-		assertThat(SubscriptionCobro.periodo(null, finDeEnero, 1, cordoba).hasta())
+		assertThat(SubscriptionCobro.periodo(null, null, finDeEnero, 1, cordoba).hasta())
 				.as("31/01 + 1 mes es el ultimo dia de febrero en la zona del centro")
 				.isEqualTo(Instant.parse("2027-03-01T01:00:00Z"));
 
-		assertThatThrownBy(() -> SubscriptionCobro.periodo(null, ahora, 0, cordoba))
+		assertThatThrownBy(() -> SubscriptionCobro.periodo(null, null, ahora, 0, cordoba))
 				.isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> SubscriptionCobro.periodo(null, ahora, 13, cordoba))
+		assertThatThrownBy(() -> SubscriptionCobro.periodo(null, null, ahora, 13, cordoba))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 }

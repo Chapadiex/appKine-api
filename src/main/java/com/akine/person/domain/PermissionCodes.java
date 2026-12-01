@@ -72,6 +72,18 @@ public final class PermissionCodes {
 	 */
 	public static final String PACIENTE_READ = "paciente:read";
 
+	/**
+	 * Permisos de OTROS modulos que tambien dejan adjuntar o ver el documento de una prestacion
+	 * (RQ-REC-09): la recepcion lo sube desde el turno y el profesional desde la atencion, sin
+	 * permisos de padron. Son de {@code scheduling} y {@code encounter}; van como literal porque
+	 * sus catalogos no se pueden importar. Si alla cambian, cambian aca.
+	 */
+	public static final String TURNO_MANAGE = "turno:manage";
+
+	public static final String TURNO_READ = "turno:read";
+
+	public static final String SESION_REGISTER = "sesion:register";
+
 	private PermissionCodes() {
 		// Catalogo de constantes.
 	}
