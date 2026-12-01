@@ -163,7 +163,8 @@ public final class ResolutorDeArancel {
 				vigente.requiereAutorizacion(),
 				vigente.requiereCredencial(),
 				vigente.resueltoPara(),
-				capturadoEl);
+				capturadoEl,
+				vigente.reglaId());
 	}
 
 	private static ArancelVigente vigente(

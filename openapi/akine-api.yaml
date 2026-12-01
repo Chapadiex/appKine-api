@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.208.0
+  version: 0.209.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -36601,18 +36601,25 @@ components:
       description: Arancel de una practica de la oferta bajo la cobertura
       properties:
         arancelId:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
-          description: Arancel
+          description: Arancel del convenio. Nulo si salio de una regla de cobertura
           example: 901
         convenioCodigo:
-          type: string
+          type:
+          - string
+          - "null"
           description: Codigo del convenio
           example: OSDE-2026
         convenioId:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
-          description: Convenio del que salio
+          description: Convenio del que salio. Nulo si salio de una regla de cobertura
+            y el plan no tiene convenio
           example: 140
         coseguro:
           type:
@@ -38001,8 +38008,11 @@ components:
         \ de la prestacion (RF-M21-003)."
       properties:
         arancelId:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
+          description: Arancel del convenio. Nulo si salio de una regla de cobertura
           example: 77
         coberturaId:
           type: integer
@@ -38010,15 +38020,23 @@ components:
           description: Cobertura del paciente que se aplico
           example: 310
         convenioCodigo:
-          type: string
+          type:
+          - string
+          - "null"
           description: "Codigo del convenio, inmutable"
           example: OSDE-2026
         convenioId:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
+          description: Convenio aplicado. Nulo si salio de una regla de cobertura
+            y el plan no tiene convenio
           example: 12
         convenioNombre:
-          type: string
+          type:
+          - string
+          - "null"
           description: Nombre del convenio el dia de la prestacion
           example: OSDE 2026
         coseguro:
@@ -38042,6 +38060,14 @@ components:
           type: integer
           format: int64
           example: 4
+        reglaId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: Regla de cobertura que se aplico (V65). Nula si salio de un
+            arancel de convenio
+          example: 501
         requeriaAutorizacion:
           type: boolean
           description: El convenio exigia autorizacion previa

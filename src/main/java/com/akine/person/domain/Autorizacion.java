@@ -377,7 +377,8 @@ public class Autorizacion extends MarcaTemporal {
 
 	/** La copia entera, o ninguna columna. Nunca a medias: es el CHECK de V44 dicho en Java. */
 	private void copiarConvenio(ArancelCongelado convenio) {
-		if (convenio == null) {
+		if (convenio == null || convenio.convenioId() == null) {
+			// V66: una cobertura por regla sin convenio del plan no tiene convenio que copiar.
 			return;
 		}
 		this.convenioId = convenio.convenioId();

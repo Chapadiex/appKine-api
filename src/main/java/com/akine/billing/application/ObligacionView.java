@@ -64,11 +64,11 @@ public record ObligacionView(
 	 * administrativo tiene que juntar antes de presentar el lote.
 	 */
 	public record ConvenioAplicado(
-			long convenioId,
+			Long convenioId,
 			String convenioCodigo,
 			String convenioNombre,
 			long planId,
-			long arancelId,
+			Long arancelId,
 			long coberturaId,
 			BigDecimal importeTotal,
 			BigDecimal importeFinanciador,
@@ -77,14 +77,15 @@ public record ObligacionView(
 			boolean requeriaAutorizacion,
 			boolean requeriaCredencial,
 			boolean credencialVencida,
-			LocalDate vigenteEl) {
+			LocalDate vigenteEl,
+			Long reglaId) {
 
 		static ConvenioAplicado de(SnapshotDeConvenio s) {
 			return new ConvenioAplicado(
 					s.convenioId(), s.convenioCodigo(), s.convenioNombre(), s.planId(),
 					s.arancelId(), s.coberturaId(), s.importeTotal(), s.importeFinanciador(),
 					s.coseguro(), s.requeriaOrden(), s.requeriaAutorizacion(),
-					s.requeriaCredencial(), s.credencialVencida(), s.vigenteEl());
+					s.requeriaCredencial(), s.credencialVencida(), s.vigenteEl(), s.reglaId());
 		}
 	}
 

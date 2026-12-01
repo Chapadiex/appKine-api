@@ -208,8 +208,8 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 
 		Optional<PlanCoberturaSnapshot> plan = catalogo.findPlan(org, a.planId());
 		boolean delPlan = convenios.stream()
-				.anyMatch(c -> c.convenioId() == a.convenioId() && c.delPlan());
-		BigDecimal coseguro = Coseguro.de(precio, a.importeFinanciador());
+				.anyMatch(c -> Long.valueOf(c.convenioId()).equals(a.convenioId()) && c.delPlan());
+		BigDecimal coseguro = a.porRegla() ? a.coseguro() : Coseguro.de(precio, a.importeFinanciador());
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("fila", "PLAN");
 		fila.put("oferta_id", oferta.id());

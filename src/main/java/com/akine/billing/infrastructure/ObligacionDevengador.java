@@ -143,8 +143,17 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 	public boolean exigePrecioParticular(SesionCerrada cierreSinNumero) {
 		// AKINE-08.05: sin deuda no hay precio que exigir. Bloquear el cierre clinico de una atencion
 		// grupal por el precio de una deuda que no se va a devengar seria DP-06 al reves.
+		// V66: si la practica tiene arancel propio, ese es el precio particular y la oferta no
+		// necesita uno.
 		return cierreSinNumero.asistio() && !cierreSinNumero.esDeOrigenGrupal()
-				&& cubiertaQueCorresponde(cierreSinNumero).isEmpty();
+				&& cubiertaQueCorresponde(cierreSinNumero).isEmpty()
+				&& arancelParticular(cierreSinNumero).isEmpty();
+	}
+
+	/** V66: el arancel de la practica que se cobraria como particular, si la practica lo tiene. */
+	private Optional<BigDecimal> arancelParticular(SesionCerrada cierre) {
+		return cotizador.arancelParticular(cierre.organizationId(), cierre.consultorioId(),
+				cierre.ofertaId(), cierre.practicasRealizadas(), diaLocalDeLaSede(cierre));
 	}
 
 	/**
@@ -164,7 +173,7 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 	// =================================================================================
 
 	private void devengarParticular(SesionCerrada cierre) {
-		BigDecimal precio = cierre.precioDeLaOferta();
+		BigDecimal precio = arancelParticular(cierre).orElse(cierre.precioDeLaOferta());
 		if (precio == null || precio.signum() <= 0) {
 			// DP-17: inalcanzable en el flujo normal —el cierre ya pregunto exigePrecioParticular
 			// y, sin precio, respondio 409 antes de numerar—. Si se llega es porque una lectura
@@ -202,8 +211,12 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 		// Obras sociales simples, paso 2: el coseguro es A - B, con A el precio de la oferta del
 		// dia del cierre. El total del snapshot es B + coseguro, asi las partes siguen sumando.
 		BigDecimal financiador = arancel.importeFinanciador();
-		BigDecimal coseguro = Coseguro.de(cierre.precioDeLaOferta(), financiador);
-		if (cierre.precioDeLaOferta() == null) {
+		// V66: con una regla de cobertura, A es el arancel de la practica y el coseguro ya viene
+		// calculado por la misma regla que muestra la pantalla Coberturas.
+		BigDecimal coseguro = arancel.porRegla()
+				? arancel.coseguro()
+				: Coseguro.de(cierre.precioDeLaOferta(), financiador);
+		if (!arancel.porRegla() && cierre.precioDeLaOferta() == null) {
 			log.warn("La oferta no tiene precio el dia del cierre: coseguro en cero. sesionId={} "
 					+ "ofertaId={}", cierre.sesionId(), cierre.ofertaId());
 		}
@@ -223,7 +236,8 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 				arancel.requeriaCredencial(),
 				cubierta.cobertura().credencialVencida(),
 				arancel.vigenteEl(),
-				arancel.capturadoEl());
+				arancel.capturadoEl(),
+				arancel.reglaId());
 
 		if (snapshot.importeTotal().signum() == 0) {
 			// A y B en cero: nadie debe nada, y devengar una particular encima seria cobrarle al
