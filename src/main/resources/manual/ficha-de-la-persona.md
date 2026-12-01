@@ -35,7 +35,7 @@ próximos turnos, de un vistazo. Desde acá se pasa a sus otras pantallas por la
 - **Coberturas**: las obras sociales o prepagas, con el número de afiliado completo.
 - **Órdenes y autorizaciones**: las órdenes médicas, sus autorizaciones y qué le falta al paciente
   para atenderse por una práctica.
-- **Cuenta corriente** y **Pases**: aparecen si tenés permiso para cobrar o para ver pases.
+- **Pagos y saldos** y **Pases**: aparecen si tenés permiso para cobrar o para ver pases.
 
 ### Darle un turno nuevo
 

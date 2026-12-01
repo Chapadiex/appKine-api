@@ -72,7 +72,7 @@ baja**.
 4. Tocá **Vender pase**.
 
 Vender crea el pase con sus créditos y **una deuda** a nombre de la persona. **No cobra**: el pago
-se registra después, desde **Cuenta corriente**.
+se registra después, desde **Pagos y saldos**.
 
 ### Ver el saldo y los movimientos de un pase
 
@@ -95,7 +95,7 @@ ausente o la clase se cancela, el crédito vuelve.
 
 > [!importante]
 > Anular un pase descarta su saldo y anula también la deuda de la venta. Es la única forma de
-> anular esa deuda: desde la cuenta corriente no se puede.
+> anular esa deuda: desde Pagos y saldos no se puede.
 
 ## Qué significa cada estado
 
