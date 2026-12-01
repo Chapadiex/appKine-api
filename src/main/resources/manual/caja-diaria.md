@@ -15,7 +15,7 @@ que entra y sale a mano, y lo contás (arqueo) al cerrar.
 
 > [!importante]
 > La caja **no es la deuda ni los cobros**. Un cobro en efectivo aparece acá como movimiento, pero
-> se registra y se anula desde la cuenta corriente del paciente.
+> se registra y se anula desde Pagos y saldos del paciente.
 
 ## Tareas
 
@@ -40,7 +40,7 @@ La fecha de la jornada la pone el sistema, con el horario de la sede.
 4. Tocá **Registrar el movimiento**.
 
 > [!consejo]
-> Los cobros a pacientes no se cargan acá: se registran desde la cuenta corriente y aparecen solos
+> Los cobros a pacientes no se cargan acá: se registran desde Pagos y saldos y aparecen solos
 > en la caja.
 
 ### Revertir un movimiento

@@ -1,11 +1,11 @@
 ---
 id: cuenta-corriente
-titulo: Cuenta corriente del paciente
+titulo: Pagos y saldos del paciente
 grupo: Economía
 rutas: ["/pacientes/:personaId/cuenta-corriente", "/pacientes/:personaId/cuenta-corriente/cobrar", "/pacientes/:personaId/cuenta-corriente/cobros"]
 permisos: [cobro:register]
 relacionadas: [padron, caja-diaria, presentaciones, productos-de-pack, recepcion-del-dia]
-palabras: [deuda del paciente, cuánto debe, cobrar, registrar cobro, comprobante, anular cobro, saldo a favor, anticipo, reintegro, coseguro]
+palabras: [pagos y saldos, cuenta corriente, deuda del paciente, cuánto debe, cobrar, registrar cobro, comprobante, anular cobro, saldo a favor, anticipo, reintegro, coseguro]
 ---
 
 ## Para qué sirve
@@ -24,10 +24,10 @@ La parte de la obra social se reclama en **Presentaciones**.
 
 ## Tareas
 
-### Abrir la cuenta corriente de una persona
+### Abrir Pagos y saldos de una persona
 
 1. Entrá a :icono[pacientes]: **Pacientes → Padrón** y buscá a la persona.
-2. Tocá :icono[mas]: en su fila y elegí **Cuenta corriente**.
+2. Tocá :icono[mas]: en su fila y elegí **Pagos y saldos**.
 
 La tabla muestra cada deuda con su **Importe**, su **Saldo** y su **Estado**. El **Precio al
 devengar** es el que regía ese día: cambiar el precio de la actividad después no cambia una deuda
@@ -37,7 +37,7 @@ ya generada. La pantalla no muestra un total a propósito.
 
 ![El formulario del cobro, con una deuda elegida, el medio de pago y el importe recibido marcados](captura:cuenta-corriente/registrar-cobro)
 
-1. En la cuenta corriente, tocá :icono[agregar]: **Registrar un cobro**.
+1. En Pagos y saldos, tocá :icono[agregar]: **Registrar un cobro**.
 2. En **Deudas a las que se imputa**, marcá las deudas que paga. Se propone el saldo completo;
    podés bajarlo en **Importe a imputar a esta deuda**.
 3. En **Cómo entró la plata**, elegí el **Medio de pago**.
@@ -51,7 +51,7 @@ necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
 
 ### Ver, anular o reintegrar un cobro
 
-1. En la cuenta corriente, tocá **Ver los cobros registrados**.
+1. En Pagos y saldos, tocá **Ver los cobros registrados**.
 2. Tocá **Ver el comprobante** para ver cómo entró la plata y contra qué deudas se aplicó.
 3. Para dejarlo sin efecto, tocá :icono[mas]: y elegí **Anular**. Escribí el **Motivo de la
    anulacion** y tocá **Anular el cobro**.
@@ -64,7 +64,7 @@ cajón.
 
 ### Anular una deuda
 
-1. En la cuenta corriente, tocá **Anular** en la fila de la deuda.
+1. En Pagos y saldos, tocá **Anular** en la fila de la deuda.
 2. Escribí el **Motivo de la anulacion**.
 3. Tocá **Anular la deuda**.
 
