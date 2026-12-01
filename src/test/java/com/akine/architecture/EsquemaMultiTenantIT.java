@@ -149,7 +149,7 @@ class EsquemaMultiTenantIT {
 		EXCEPCIONES.put("diagnostico", new Excepcion(Forma.NULLABLE,
 				"Igual que ocupacion: NULL = diagnostico sembrado por el producto, valor = diagnostico "
 						+ "que agrego el centro. El unique va sobre owner_key y el caso guarda el texto, no el "
-						+ "id, en caso_clinico, que lleva organization_id NOT NULL (catalogo de diagnosticos, V52)"));
+						+ "id, en caso_clinico, que lleva organization_id NOT NULL (catalogo de diagnosticos, V63)"));
 
 		// --- ADR-0022 (superseded by 0023) — feriados -----------------------------------------
 		EXCEPCIONES.put("feriado", new Excepcion(Forma.SIN_COLUMNA,
