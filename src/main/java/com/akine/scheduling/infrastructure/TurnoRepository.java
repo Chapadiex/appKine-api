@@ -267,6 +267,42 @@ public interface TurnoRepository extends JpaRepository<Turno, Long>, TurnoReposi
 			@Param("casoId") long casoId);
 
 	@Override
+	@Query("SELECT t FROM Turno t WHERE t.organizationId = :organizationId AND t.id = :turnoId")
+	java.util.Optional<Turno> findByIdEnOrganizacion(
+			@Param("organizationId") long organizationId, @Param("turnoId") long turnoId);
+
+	@Override
+	@Query("""
+			SELECT t FROM Turno t
+			 WHERE t.organizationId = :organizationId
+			   AND t.personaId = :personaId
+			   AND t.inicio >= :desde AND t.inicio < :hasta
+			 ORDER BY t.inicio ASC, t.id ASC
+			""")
+	List<Turno> findDeLaPersonaEnOrganizacion(
+			@Param("organizationId") long organizationId,
+			@Param("personaId") long personaId,
+			@Param("desde") Instant desde,
+			@Param("hasta") Instant hasta);
+
+	@Override
+	@Query("""
+			SELECT COUNT(t) FROM Turno t
+			 WHERE t.organizationId = :organizationId
+			   AND t.personaId = :personaId
+			   AND t.origen = :origen
+			   AND t.deletedAt IS NULL
+			   AND t.estado IN (com.akine.scheduling.domain.EstadoTurno.RESERVADO,
+			                    com.akine.scheduling.domain.EstadoTurno.CONFIRMADO)
+			   AND t.inicio >= :ahora
+			""")
+	long contarFuturosDeLaPersonaPorOrigen(
+			@Param("organizationId") long organizationId,
+			@Param("personaId") long personaId,
+			@Param("origen") com.akine.scheduling.domain.OrigenDeTurno origen,
+			@Param("ahora") Instant ahora);
+
+	@Override
 	default List<Turno> findDeLaPersonaEnSede(
 			long organizationId, long consultorioId, long personaId, boolean soloFuturos, Instant ahora,
 			int pagina, int tamano) {

@@ -65,6 +65,9 @@ public interface MembershipRepositoryPort {
 	/** Conteo de uso para {@code MAX_MIEMBROS_ACTIVOS}. Mismas condiciones que el de sedes. */
 	long countByOrganizationIdAndActiveTrue(Long organizationId);
 
+	/** Para {@code MAX_MIEMBROS_ACTIVOS}: las activas sin las de paciente, que no son del equipo. */
+	long contarMiembrosActivosSinPacientes(Long organizationId);
+
 	/**
 	 * Conteo de uso para {@code MAX_PROFESIONALES}: cuentas distintas con una membership activa de
 	 * rol {@code PROFESIONAL}. Mismas condiciones que el de sedes.
@@ -102,6 +105,13 @@ public interface MembershipRepositoryPort {
 
 	/** Memberships de un tenant, activas e historicas, para el listado administrativo paginado. */
 	Page<Membership> findAllByOrganizationId(Long organizationId, Pageable pageable);
+
+	/** La membership de organizacion (sin sede) de una cuenta, en cualquier estado. */
+	Optional<Membership> findByOrganizationIdAndAccountIdAndConsultorioIdIsNull(Long organizationId, Long accountId);
+
+	/** Lo mismo sin un rol: el listado de colaboradores no muestra los accesos al portal del paciente. */
+	Page<Membership> findAllByOrganizationIdAndRoleCodeNot(
+			Long organizationId, com.akine.organization.domain.RoleCode roleCode, Pageable pageable);
 
 	/**
 	 * Cuenta los {@code ORG_ADMIN} VIGENTES del tenant, excluyendo una membership, tomando

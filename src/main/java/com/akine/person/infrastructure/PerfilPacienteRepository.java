@@ -48,4 +48,11 @@ public interface PerfilPacienteRepository
 			   AND pp.active = true
 			""")
 	long contarVigentes(@Param("organizationId") long organizationId);
+
+	@Query(value = """
+			SELECT pp.persona_id FROM perfil_paciente pp
+			 WHERE pp.organization_id = :organizationId AND pp.active = true AND pp.persona_id > :despuesDe
+			 ORDER BY pp.persona_id LIMIT :limite""", nativeQuery = true)
+	List<Long> personasVigentesDesde(@Param("organizationId") long organizationId,
+			@Param("despuesDe") long despuesDe, @Param("limite") int limite);
 }

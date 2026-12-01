@@ -80,6 +80,15 @@ public interface MembershipRepository extends JpaRepository<Membership, Long>, M
 
 	@Override
 	@Query("""
+			select count(m) from Membership m
+			 where m.organizationId = :organizationId
+			   and m.active = true
+			   and m.roleCode <> com.akine.organization.domain.RoleCode.PACIENTE
+			""")
+	long contarMiembrosActivosSinPacientes(@Param("organizationId") Long organizationId);
+
+	@Override
+	@Query("""
 			select count(distinct m.accountId) from Membership m
 			 where m.organizationId = :organizationId
 			   and m.active = true

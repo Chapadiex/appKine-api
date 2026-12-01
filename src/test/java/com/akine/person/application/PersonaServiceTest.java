@@ -103,7 +103,7 @@ class PersonaServiceTest {
 	void setUp() {
 		service = new PersonaService(
 				personas, perfiles, permissionGuard, auditTrail, supportAccessAuditor,
-				zonaDeOrganizacion);
+				zonaDeOrganizacion, java.util.List.of());
 		given(personas.saveAndFlush(any())).willAnswer(i -> conId(i.getArgument(0)));
 		given(permissionGuard.requirePermission(any()))
 				.willReturn(PermissionDecision.concedida("ORGANIZACION", false));

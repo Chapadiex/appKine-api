@@ -30,6 +30,8 @@ class SanitizedPayloadTest {
 		// este test, no un descuido que pase inadvertido.
 		assertThat(SanitizedPayload.CLAVES_PERMITIDAS)
 				.containsExactlyInAnyOrder("nombre", "organizacionNombre", "invitadoPor", "altaDeCentro",
+						// Portal del paciente: la invitacion de un paciente lleva otro texto.
+						"paraPaciente",
 						// AKINE-08.02: lo minimo para que un aviso de clase diga de que clase
 						// habla. Que agregarlas obligue a tocar este test es exactamente lo que el
 						// test existe para conseguir.

@@ -193,6 +193,14 @@ public class OfferingOfertaDirectory implements OfertaDirectory {
 				.toList();
 	}
 
+	@Override
+	public List<OfertaSnapshot> activasDeLaOrganizacion(long organizationId) {
+		return ofertas.findAllByOrganizationIdAndActiveOrderByNombreComercialAsc(organizationId, true)
+				.stream()
+				.map(oferta -> proyectar(oferta))
+				.toList();
+	}
+
 	private static List<HabilitacionSnapshot> proyectar(List<? extends Habilitacion> habilitaciones) {
 		return habilitaciones.stream()
 				.map(h -> new HabilitacionSnapshot(

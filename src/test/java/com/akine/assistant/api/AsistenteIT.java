@@ -107,7 +107,9 @@ class AsistenteIT {
 
 		JsonNode r = preguntar(paciente, centroA.consultorioId(), "¿quiénes vienen hoy?", 403);
 
-		assertThat(r.get("requiredPermission").asString()).isEqualTo("asistente:use");
+		// Desde el portal del paciente (30/11/2026) el rol PACIENTE no llega a ningun endpoint de
+		// staff: lo corta la lista blanca antes de evaluar asistente:use.
+		assertThat(r.get("type").asString()).endsWith("/forbidden");
 	}
 
 	@Test

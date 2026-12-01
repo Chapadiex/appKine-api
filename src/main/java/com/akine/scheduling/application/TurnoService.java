@@ -198,6 +198,24 @@ public class TurnoService {
 			// accion.
 			exigirSobreturno(actor, organizationId, consultorioId);
 		}
+		return reservarAutorizado(actor, organizationId, sede, consultorioId, ofertaId, command, null);
+	}
+
+	/**
+	 * La reserva ya autorizada por quien llama. Es el mismo camino que la de recepcion —paso 0, lock
+	 * de la sede, idempotencia, revalidacion, plan, evento, auditoria y aviso—, sin el chequeo de
+	 * {@code turno:manage}. Lo usa la autogestion del paciente ({@link AutogestionDeTurnosService}).
+	 *
+	 * <p>Publica y sin {@code @Transactional} a proposito (ver {@code CicloDeTurnoService#aplicarCancelacion}):
+	 * abre su propia transaccion despues del paso 0. No es API: ningun controller la llama.
+	 *
+	 * @param controlBajoLock se ejecuta con el lock de la sede tomado, despues de la idempotencia y
+	 *                        antes de crear el turno; {@code null} si no hace falta. Lo usa el tope
+	 *                        de turnos del portal, que tiene que contar bajo el mismo lock
+	 */
+	public ResultadoDeReserva reservarAutorizado(OperatingActor actor, long organizationId,
+			ConsultorioSnapshot sede, long consultorioId, long ofertaId, ReservaCommand command,
+			Runnable controlBajoLock) {
 
 		// PASO 0. En su PROPIA transaccion y ANTES de abrir la de la reserva: crearla dentro de
 		// esta deadlockea entre las primeras reservas concurrentes de una sede (AgendaSedeIniciador),
@@ -207,7 +225,7 @@ public class TurnoService {
 		iniciador.asegurarProfesionales(organizationId, Arrays.asList(command.profesionalId()));
 
 		ResultadoDeReserva resultado = transaccionDeReserva.execute(estado -> reservarBajoLock(
-				actor, organizationId, sede, consultorioId, ofertaId, command));
+				actor, organizationId, sede, consultorioId, ofertaId, command, controlBajoLock));
 
 		// Despues del commit y no adentro: el log escribe en la consola, y adentro lo hacia con el
 		// lock de la agenda tomado. El reintento idempotente no loguea, como antes.
@@ -314,7 +332,7 @@ public class TurnoService {
 
 	private ResultadoDeReserva reservarBajoLock(OperatingActor actor,
 			long organizationId, ConsultorioSnapshot sede, long consultorioId, long ofertaId,
-			ReservaCommand command) {
+			ReservaCommand command, Runnable controlBajoLock) {
 
 		// PASO 0. Antes del lock: no lee turnos. Ver la cabecera.
 		Preparacion preparacion = preparar(organizationId, sede, consultorioId, ofertaId, command);
@@ -359,6 +377,9 @@ public class TurnoService {
 		// Vigencia de la oferta, paciente, cobertura y la mitad de la revalidacion sin turnos.
 		if (preparacion.rechazo != null) {
 			throw preparacion.rechazo;
+		}
+		if (controlBajoLock != null) {
+			controlBajoLock.run();
 		}
 
 		// PASO 4. Los mismos controles que aplica una reprogramacion, y en el mismo lugar: las dos

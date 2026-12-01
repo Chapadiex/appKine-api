@@ -101,6 +101,10 @@ class ColaboradorInvitacionServiceTest {
 	private NotificationOutboxPort notificationOutbox;
 	private AuditTrail auditTrail;
 	private ColaboradorInvitacionService servicio;
+	private final com.akine.identity.spi.VerificacionDeIdentidadDelPaciente verificacionDelPaciente =
+			mock(com.akine.identity.spi.VerificacionDeIdentidadDelPaciente.class);
+	private final com.akine.identity.spi.AceptacionDeInvitacionDePaciente aceptacionDePaciente =
+			mock(com.akine.identity.spi.AceptacionDeInvitacionDePaciente.class);
 	private final com.akine.offering.spi.OfertaDirectory ofertaDirectory =
 			mock(com.akine.offering.spi.OfertaDirectory.class);
 
@@ -152,7 +156,7 @@ class ColaboradorInvitacionServiceTest {
 						public java.util.Set<com.akine.organization.spi.Servicio> serviciosDe(long organizationId) {
 							return java.util.EnumSet.allOf(com.akine.organization.spi.Servicio.class);
 						}
-					});
+					}, java.util.List.of(verificacionDelPaciente), java.util.List.of(aceptacionDePaciente));
 	}
 
 	@Test
@@ -507,6 +511,76 @@ class ColaboradorInvitacionServiceTest {
 	private static final class MembershipAlreadyExistsException extends RuntimeException {
 	}
 
+	// =================================================================================
+	// Portal del paciente
+	// =================================================================================
+
+	private ColaboradorInvitacion pendienteDePaciente() {
+		return conId(new ColaboradorInvitacion(
+				ORG_ID, null, EMAIL_NORMALIZADO, "PACIENTE",
+				TokenDigest.of(TOKEN_PLANO), AHORA.plus(Duration.ofDays(14)), ADMIN_ID));
+	}
+
+	@Test
+	@DisplayName("paciente: aceptar sin documento es 400 y no crea membership")
+	void paciente_sin_documento() {
+		given(invitacionRepository.findByTokenHash(TokenDigest.of(TOKEN_PLANO)))
+				.willReturn(Optional.of(pendienteDePaciente()));
+
+		assertThatThrownBy(() -> servicio.aceptar(new InvitacionAceptacionCommand(
+				TOKEN_PLANO, "Ana", "Gomez", PASSWORD)))
+				.isInstanceOf(com.akine.identity.spi.IdentidadDelPacienteNoVerificadaException.class);
+		assertThatThrownBy(() -> servicio.verificarIdentidadDelPaciente(TOKEN_PLANO, " "))
+				.isInstanceOf(com.akine.identity.spi.IdentidadDelPacienteNoVerificadaException.class);
+		verify(membershipProvisioning, never()).createFromInvitation(anyLong(), any());
+	}
+
+	@Test
+	@DisplayName("paciente: con documento verificado, una membership de organizacion y aviso al portal")
+	void paciente_con_documento() {
+		ColaboradorInvitacion invitacion = pendienteDePaciente();
+		given(invitacionRepository.findByTokenHash(TokenDigest.of(TOKEN_PLANO)))
+				.willReturn(Optional.of(invitacion));
+		given(cuentaRepository.findByEmailNormalizado(EMAIL_NORMALIZADO)).willReturn(Optional.empty());
+		given(verificacionDelPaciente.coincide(ORG_ID, INVITACION_ID, "30111222")).willReturn(true);
+		given(membershipProvisioning.createFromInvitation(eq(ORG_ID), any())).willReturn(MEMBERSHIP_ID);
+
+		servicio.verificarIdentidadDelPaciente(TOKEN_PLANO, "30111222");
+		servicio.aceptar(new InvitacionAceptacionCommand(
+				TOKEN_PLANO, "Ana", "Gomez", PASSWORD, null, null, null, "30111222"));
+
+		verify(verificacionDelPaciente).verificar(ORG_ID, INVITACION_ID, "30111222");
+		ArgumentCaptor<InvitationMembershipCommand> vinculo =
+				ArgumentCaptor.forClass(InvitationMembershipCommand.class);
+		verify(membershipProvisioning).createFromInvitation(eq(ORG_ID), vinculo.capture());
+		assertThat(vinculo.getValue().consultorioId()).isNull();
+		assertThat(vinculo.getValue().roleCode()).isEqualTo("PACIENTE");
+		verify(aceptacionDePaciente).aceptada(eq(ORG_ID), eq(INVITACION_ID), anyLong(), eq(MEMBERSHIP_ID));
+	}
+
+	@Test
+	@DisplayName("paciente: la vista previa no muestra el correo")
+	void paciente_vista_previa_sin_correo() {
+		given(invitacionRepository.findByTokenHash(TokenDigest.of(TOKEN_PLANO)))
+				.willReturn(Optional.of(pendienteDePaciente()));
+		given(organizationDirectory.find(ORG_ID)).willReturn(Optional.of(
+				new com.akine.organization.spi.OrganizationSnapshot(ORG_ID, "Centro", true)));
+		given(cuentaRepository.findByEmailNormalizado(EMAIL_NORMALIZADO)).willReturn(Optional.empty());
+
+		InvitacionPreview preview = servicio.consultar(TOKEN_PLANO);
+		assertThat(preview.email()).isNull();
+		assertThat(preview.roleCode()).isEqualTo("PACIENTE");
+	}
+
+	@Test
+	@DisplayName("una invitacion de colaborador no pide documento ni avisa al portal")
+	void colaborador_no_pasa_por_el_portal() {
+		given(invitacionRepository.findByTokenHash(TokenDigest.of(TOKEN_PLANO)))
+				.willReturn(Optional.of(pendiente()));
+		servicio.verificarIdentidadDelPaciente(TOKEN_PLANO, null);
+		verify(verificacionDelPaciente, never()).verificar(anyLong(), anyLong(), any());
+	}
+
 	private ColaboradorInvitacion pendiente() {
 		return conId(new ColaboradorInvitacion(
 				ORG_ID, CONSULTORIO_ID, EMAIL_NORMALIZADO, ROL,
@@ -515,6 +589,72 @@ class ColaboradorInvitacionServiceTest {
 
 	private static ColaboradorInvitacion conId(ColaboradorInvitacion invitacion) {
 		return IdentityFixtures.conId(invitacion, INVITACION_ID);
+	}
+
+	@Test
+	@DisplayName("portal: impedimento dice si ya esta vinculado, si hay una pendiente, o nada")
+	void portal_impedimento() {
+		Cuenta existente = IdentityFixtures.conId(IdentityFixtures.cuentaActiva(), CUENTA_ID);
+		given(cuentaRepository.findByEmailNormalizado(EMAIL_NORMALIZADO))
+				.willReturn(Optional.of(existente));
+		given(contextDirectory.hasActiveMembership(CUENTA_ID, ORG_ID)).willReturn(true);
+		assertThat(servicio.impedimento(ORG_ID, EMAIL_TIPEADO))
+				.contains(com.akine.identity.spi.InvitacionAlPortal.Impedimento.YA_VINCULADO);
+
+		given(contextDirectory.hasActiveMembership(CUENTA_ID, ORG_ID)).willReturn(false);
+		given(invitacionRepository.findByOrganizationIdAndConsultorioIdIsNullAndEmailNormalizadoAndEstado(
+				ORG_ID, EMAIL_NORMALIZADO, EstadoInvitacion.PENDIENTE))
+				.willReturn(Optional.of(pendienteDePaciente()));
+		assertThat(servicio.impedimento(ORG_ID, EMAIL_TIPEADO))
+				.contains(com.akine.identity.spi.InvitacionAlPortal.Impedimento.INVITACION_PENDIENTE);
+
+		given(invitacionRepository.findByOrganizationIdAndConsultorioIdIsNullAndEmailNormalizadoAndEstado(
+				ORG_ID, EMAIL_NORMALIZADO, EstadoInvitacion.PENDIENTE))
+				.willReturn(Optional.empty());
+		assertThat(servicio.impedimento(ORG_ID, EMAIL_TIPEADO)).isEmpty();
+	}
+
+	@Test
+	@DisplayName("portal: reenviar renueva el token, manda el correo y audita")
+	void portal_reenviar() {
+		given(invitacionRepository.findByIdAndOrganizationId(INVITACION_ID, ORG_ID))
+				.willReturn(Optional.of(pendienteDePaciente()));
+
+		servicio.reenviar(ORG_ID, INVITACION_ID, ADMIN_ID);
+
+		verify(invitacionRepository).save(any());
+		verify(notificationOutbox).encolar(any());
+	}
+
+	@Test
+	@DisplayName("portal: cancelar una pendiente la cancela; una ya resuelta no se toca")
+	void portal_cancelar() {
+		ColaboradorInvitacion invitacion = pendienteDePaciente();
+		given(invitacionRepository.findByIdAndOrganizationId(INVITACION_ID, ORG_ID))
+				.willReturn(Optional.of(invitacion));
+		assertThat(servicio.siguePendiente(ORG_ID, INVITACION_ID)).isTrue();
+
+		servicio.cancelar(ORG_ID, INVITACION_ID, ADMIN_ID, "Revocado desde la ficha");
+		assertThat(invitacion.getEstado()).isEqualTo(EstadoInvitacion.CANCELADA);
+		assertThat(servicio.siguePendiente(ORG_ID, INVITACION_ID)).isFalse();
+
+		servicio.cancelar(ORG_ID, INVITACION_ID, ADMIN_ID, "otra vez");
+		verify(invitacionRepository, org.mockito.Mockito.times(1)).save(invitacion);
+		assertThat(servicio.siguePendiente(ORG_ID, INVITACION_ID + 1)).isFalse();
+	}
+
+	@Test
+	@DisplayName("portal y colaboradores no se cruzan: cada lado rechaza la invitacion del otro")
+	void portal_y_colaboradores_separados() {
+		given(invitacionRepository.findByIdAndOrganizationId(INVITACION_ID, ORG_ID))
+				.willReturn(Optional.of(pendiente()));
+		assertThatThrownBy(() -> servicio.reenviar(ORG_ID, INVITACION_ID, ADMIN_ID))
+				.isInstanceOf(InvitacionNotAccessibleException.class);
+
+		given(invitacionRepository.findByIdAndOrganizationId(INVITACION_ID, ORG_ID))
+				.willReturn(Optional.of(pendienteDePaciente()));
+		assertThatThrownBy(() -> servicio.reenviar(actor, INVITACION_ID))
+				.isInstanceOf(InvitacionNotAccessibleException.class);
 	}
 
 	/** Azucar para el {@code never()} sobre {@code createDirect}, que toma un boolean. */

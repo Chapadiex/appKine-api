@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.209.0
+  version: 0.210.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -121,6 +121,8 @@ tags:
 - description: Indicadores y alertas calculados sobre las sesiones cerradas de un
     caso clinico
   name: Evolucion del caso
+- description: Reglas del portal de cada centro
+  name: Portal del paciente - configuracion
 - description: "Convenios de la sede con planes de financiadores, y sus aranceles\
     \ (M16)"
   name: Convenios y aranceles
@@ -142,6 +144,8 @@ tags:
   name: Personas
 - description: "Contrato tecnico: salud y versionado"
   name: Platform
+- description: "Invitar, reenviar y revocar el acceso de una persona"
+  name: Portal del paciente - acceso
 - description: "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del\
     \ centro y de la plataforma"
   name: Pagos
@@ -201,6 +205,9 @@ tags:
 - description: "Alta, edicion, baja y disponibilidad de los espacios fisicos de una\
     \ sede"
   name: Espacios
+- description: "Turnos, tratamiento y clases del propio paciente. Toda operacion responde\
+    \ 403 portal-sin-acceso si la cuenta no tiene un acceso activo."
+  name: Portal del paciente
 paths:
   /api/v1/accounts/{accountId}/block:
     post:
@@ -25144,6 +25151,181 @@ paths:
       summary: Reintentar una notificacion fallida
       tags:
       - Notificaciones
+  /api/v1/organizations/{orgId}/portal:
+    get:
+      description: Requiere tenant:update. Un centro que nunca lo configuro responde
+        apagado y version 0.
+      operationId: getConfiguracionDelPortal
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionDelPortalResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionDelPortalResponse"
+          description: Configuracion
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin tenant:update
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Otra organizacion
+      summary: Reglas del portal del paciente
+      tags:
+      - Portal del paciente - configuracion
+    put:
+      description: "Reemplazo completo, con la version leida. Requiere tenant:update."
+      operationId: updateConfiguracionDelPortal
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateConfiguracionDelPortalRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionDelPortalResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionDelPortalResponse"
+          description: Configuracion con la version nueva
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Valores fuera de rango u oferta ajena o inactiva
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin tenant:update
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Otra organizacion
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La version quedo vieja
+      summary: Cambiar las reglas del portal
+      tags:
+      - Portal del paciente - configuracion
+  /api/v1/organizations/{orgId}/portal/invitacion-en-bloque:
+    get:
+      description: Requiere tenant:update. 204 si el centro nunca lo pidio.
+      operationId: getInvitacionEnBloque
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitacionEnBloqueResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/InvitacionEnBloqueResponse"
+          description: Ultimo pedido con sus contadores
+        "204":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitacionEnBloqueResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/InvitacionEnBloqueResponse"
+          description: Nunca se pidio
+      summary: El ultimo pedido de invitacion en bloque
+      tags:
+      - Portal del paciente - configuracion
+    post:
+      description: "Requiere tenant:update y el portal prendido. Invita en segundo\
+        \ plano, por tandas, a todos los pacientes vigentes con correo y documento\
+        \ que no tengan acceso."
+      operationId: iniciarInvitacionEnBloque
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitacionEnBloqueResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/InvitacionEnBloqueResponse"
+          description: Pedido en curso
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: portal-apagado o portal-invitacion-en-bloque-en-curso
+      summary: Invitar a los pacientes actuales
+      tags:
+      - Portal del paciente - configuracion
   /api/v1/organizations/{orgId}/recepcion:
     get:
       description: "El modo de cobro previo, valido para todas las sedes y servicios.\
@@ -29039,6 +29221,147 @@ paths:
       summary: Activar el perfil clinico de una persona
       tags:
       - Personas
+  /api/v1/personas/{personaId}/portal:
+    get:
+      description: "Requiere paciente:read. Si no se la puede invitar, motivoSinInvitar\
+        \ dice por que."
+      operationId: getAccesoAlPortal
+      parameters:
+      - in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccesoAlPortalResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/AccesoAlPortalResponse"
+          description: Estado del acceso
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La persona no existe en el centro
+      summary: Acceso de la persona al portal
+      tags:
+      - Portal del paciente - acceso
+    post:
+      description: Requiere paciente:manage. Manda el correo con el enlace; al aceptar
+        se pide el documento.
+      operationId: invitarAlPortal
+      parameters:
+      - in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccesoAlPortalResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/AccesoAlPortalResponse"
+          description: Invitada
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "portal-apagado, persona-sin-perfil-paciente, portal-sin-email,\
+            \ portal-sin-documento, portal-ya-es-colaborador o portal-acceso-existente"
+      summary: Invitar a la persona al portal
+      tags:
+      - Portal del paciente - acceso
+  /api/v1/personas/{personaId}/portal/reenvio:
+    post:
+      description: Requiere paciente:manage. El enlace anterior deja de servir.
+      operationId: reenviarInvitacionAlPortal
+      parameters:
+      - in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccesoAlPortalResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/AccesoAlPortalResponse"
+          description: Reenviada
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No hay una invitacion pendiente
+      summary: Volver a mandar la invitacion
+      tags:
+      - Portal del paciente - acceso
+  /api/v1/personas/{personaId}/portal/revocacion:
+    post:
+      description: "Requiere paciente:manage y motivo. Si ya entro, pierde el acceso\
+        \ en el proximo pedido."
+      operationId: revocarAccesoAlPortal
+      parameters:
+      - in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevocarAccesoAlPortalRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccesoAlPortalResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/AccesoAlPortalResponse"
+          description: Revocado
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La persona no tiene acceso
+      summary: Quitar el acceso al portal
+      tags:
+      - Portal del paciente - acceso
   /api/v1/personas/{personaId}/resumen:
     get:
       description: |-
@@ -31560,6 +31883,221 @@ paths:
       summary: Fijar la ventana para enmendar sesiones de la organizacion
       tags:
       - Sesiones
+  /api/v1/portal/clases:
+    get:
+      operationId: listarClasesDelPortal
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalClasesResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PortalClasesResponse"
+          description: OK
+      summary: "Inscripciones, asistencias y pases"
+      tags:
+      - Portal del paciente
+  /api/v1/portal/disponibilidad:
+    post:
+      description: "Recorta las fechas a la ventana del centro: desde la anticipacion\
+        \ minima hasta los dias hacia adelante. Hasta 60 horarios."
+      operationId: buscarDisponibilidadDelPortal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalDisponibilidadRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalHorarioResponse"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalHorarioResponse"
+          description: Horarios libres
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: portal-oferta-no-reservable
+      summary: Horarios libres de un servicio
+      tags:
+      - Portal del paciente
+  /api/v1/portal/inicio:
+    get:
+      operationId: getInicioDelPortal
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalInicioResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PortalInicioResponse"
+          description: OK
+      summary: Lo que el paciente ve al entrar
+      tags:
+      - Portal del paciente
+  /api/v1/portal/ofertas:
+    get:
+      operationId: listarOfertasDelPortal
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalOfertaResponse"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalOfertaResponse"
+          description: OK
+      summary: Servicios que el paciente puede reservar
+      tags:
+      - Portal del paciente
+  /api/v1/portal/tratamientos:
+    get:
+      operationId: listarTratamientosDelPortal
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalTratamientoResponse"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalTratamientoResponse"
+          description: OK
+      summary: "Tratamientos en curso, sin contenido clinico"
+      tags:
+      - Portal del paciente
+  /api/v1/portal/turnos:
+    get:
+      description: "PROXIMOS: los vivos del proximo ano, el mas cercano primero. PASADOS:\
+        \ los ultimos 180 dias, el mas nuevo primero, hasta 50."
+      operationId: listarTurnosDelPortal
+      parameters:
+      - description: PROXIMOS o PASADOS
+        in: query
+        name: cuando
+        required: false
+        schema:
+          type: string
+          default: PROXIMOS
+          enum:
+          - PROXIMOS
+          - PASADOS
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalTurnoResponse"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalTurnoResponse"
+          description: OK
+      summary: Turnos del paciente en todas las sedes
+      tags:
+      - Portal del paciente
+    post:
+      description: "Idempotency-Key obligatoria. Nunca sobreturno: sin lugar es 409\
+        \ slot-no-disponible."
+      operationId: reservarTurnoDelPortal
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortalReservaRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalTurnoResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PortalTurnoResponse"
+          description: Turno reservado
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "portal-oferta-no-reservable, portal-fuera-de-ventana, portal-tope-de-turnos,\
+            \ portal-plan-sin-sesiones, slot-no-disponible, slot-completo o recurso-ocupado"
+      summary: Reservar un turno
+      tags:
+      - Portal del paciente
+  /api/v1/portal/turnos/{turnoId}/cancelacion:
+    post:
+      operationId: cancelarTurnoDelPortal
+      parameters:
+      - in: path
+        name: turnoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Cancelado
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El turno no existe o es de otra persona
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: portal-cancelacion-fuera-de-plazo
+      summary: Cancelar un turno propio
+      tags:
+      - Portal del paciente
   /api/v1/public/compras:
     post:
       description: "Publico, sin sesion, limitado por IP. Cotiza en el servidor el\
@@ -32185,6 +32723,14 @@ components:
           example: Ana
           maxLength: 120
           minLength: 0
+        numeroDocumento:
+          type: string
+          description: "Solo en invitaciones de paciente (roleCode PACIENTE): numero\
+            \ de documento, que tiene que coincidir con el que tiene cargado el centro.\
+            \ Al quinto error la invitacion se cancela"
+          example: "30111222"
+          maxLength: 32
+          minLength: 0
         password:
           type: string
           format: password
@@ -32243,6 +32789,44 @@ components:
           description: Mensaje uniforme para mostrarle a la persona
           example: "Si el email corresponde a una cuenta, vas a recibir un correo\
             \ con las instrucciones."
+    AccesoAlPortalResponse:
+      type: object
+      description: "Acceso de una persona al portal del paciente, para su ficha"
+      properties:
+        activoDesde:
+          type: string
+          format: date-time
+        email:
+          type: string
+          description: "Correo al que se invito, o el de la persona si todavia no\
+            \ se la invito"
+        estado:
+          type: string
+          description: "SIN_INVITAR, INVITADO, ACTIVO o REVOCADO"
+          enum:
+          - SIN_INVITAR
+          - INVITADO
+          - ACTIVO
+          - REVOCADO
+        invitadoEn:
+          type: string
+          format: date-time
+        motivoSinInvitar:
+          type: string
+          description: Por que todavia no se la puede invitar; nulo si se puede o
+            ya tiene acceso
+          enum:
+          - PORTAL_APAGADO
+          - SIN_PERFIL
+          - SIN_EMAIL
+          - SIN_DOCUMENTO
+          - YA_ES_COLABORADOR
+          - INVITACION_PENDIENTE
+        revocadoEn:
+          type: string
+          format: date-time
+        revocadoMotivo:
+          type: string
     AccessTokenResponse:
       type: object
       description: "Access token de vida corta, para el header Authorization: Bearer"
@@ -37312,6 +37896,55 @@ components:
       required:
       - activa
       - version
+    ConfiguracionDelPortalResponse:
+      type: object
+      description: Reglas del portal del paciente del centro
+      properties:
+        anticipacionMinimaHoras:
+          type: integer
+          format: int32
+          description: Horas minimas entre la reserva y el turno
+          example: 2
+        cancelacionHastaHoras:
+          type: integer
+          format: int32
+          description: Hasta cuantas horas antes del turno el paciente puede cancelar
+          example: 24
+        diasHaciaAdelante:
+          type: integer
+          format: int32
+          description: Cuantos dias hacia adelante puede reservar
+          example: 30
+        habilitado:
+          type: boolean
+          description: Si los pacientes pueden entrar al portal
+        invitarAlActivar:
+          type: boolean
+          description: Si al dar de alta un paciente con correo y documento se lo
+            invita solo
+        maxTurnosFuturos:
+          type: integer
+          format: int32
+          description: Turnos futuros reservados desde el portal que un paciente puede
+            tener a la vez
+          example: 3
+        ofertasElegibles:
+          type: array
+          description: "Ofertas individuales activas del centro, para elegir cuales\
+            \ son reservables"
+          items:
+            $ref: "#/components/schemas/OfertaElegibleDelPortalResponse"
+        ofertasReservables:
+          type: array
+          description: Ofertas que el paciente puede reservar desde el portal
+          items:
+            type: integer
+            format: int64
+        version:
+          type: integer
+          format: int64
+          description: Version para el control optimista; 0 si el centro nunca lo
+            configuro
     ConfirmarAccion:
       type: object
       description: "La tarjeta de la accion tal como quedo. Exactamente un bloque,\
@@ -38490,6 +39123,7 @@ components:
           - SESION
           - LISTA_DE_ESPERA
           - TURNO_ANTERIOR
+          - PORTAL
           example: PLAN
         personaId:
           type: integer
@@ -45097,6 +45731,37 @@ components:
           type: string
           description: "Hora local de fin, EXCLUSIVA. La medianoche viaja como 24:00"
           example: 13:00
+    InvitacionEnBloqueResponse:
+      type: object
+      description: Pedido de invitar a todos los pacientes vigentes del centro
+      properties:
+        estado:
+          type: string
+          description: EN_CURSO o TERMINADO
+        id:
+          type: integer
+          format: int64
+        iniciadoEn:
+          type: string
+          format: date-time
+        invitados:
+          type: integer
+          format: int32
+        salteadosOtros:
+          type: integer
+          format: int32
+          description: Pacientes con un correo que ya tiene acceso al centro
+        salteadosSinDocumento:
+          type: integer
+          format: int32
+          description: Pacientes sin documento cargado
+        salteadosSinEmail:
+          type: integer
+          format: int32
+          description: Pacientes sin correo cargado
+        terminadoEn:
+          type: string
+          format: date-time
     InvitacionPreviewResponse:
       type: object
       description: Lo que el invitado necesita saber para decidir
@@ -47187,6 +47852,18 @@ components:
         sugerencia:
           $ref: "#/components/schemas/HorarioDisponible"
           description: El horario mas cercano si este no se puede
+    OfertaElegibleDelPortalResponse:
+      type: object
+      description: Una oferta individual activa del centro que se puede marcar como
+        reservable desde el portal
+      properties:
+        consultorioNombre:
+          type: string
+        nombre:
+          type: string
+        ofertaId:
+          type: integer
+          format: int64
     OfertaResponse:
       type: object
       description: Oferta de un servicio en una sede concreta
@@ -49366,6 +50043,269 @@ components:
       - cobroPrevio
       - organizationId
       - version
+    PortalAsistenciaResponse:
+      type: object
+      description: Una asistencia registrada a una clase
+      properties:
+        claseId:
+          type: integer
+          format: int64
+        inicio:
+          type: string
+          format: date-time
+        resultado:
+          type: string
+          description: "PRESENTE, PRESENTE_TARDE o AUSENTE"
+        titulo:
+          type: string
+    PortalClasesResponse:
+      type: object
+      description: "Clases del paciente: proximas inscripciones, asistencias de los\
+        \ ultimos 90 dias y pases"
+      properties:
+        asistencias:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAsistenciaResponse"
+        inscripciones:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalInscripcionResponse"
+        pases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalPaseResponse"
+    PortalDisponibilidadRequest:
+      type: object
+      description: Horarios libres de un servicio. Las fechas se recortan a la ventana
+        del centro
+      properties:
+        desde:
+          type: string
+          format: date
+          description: "Primer dia, en la fecha de la sede"
+        hasta:
+          type: string
+          format: date
+          description: "Ultimo dia, incluido"
+        ofertaId:
+          type: integer
+          format: int64
+        profesionalId:
+          type: integer
+          format: int64
+      required:
+      - ofertaId
+    PortalHorarioResponse:
+      type: object
+      description: Un horario libre para reservar
+      properties:
+        desde:
+          type: string
+          format: date-time
+        hasta:
+          type: string
+          format: date-time
+        profesionalId:
+          type: integer
+          format: int64
+        profesionalNombre:
+          type: string
+    PortalInicioResponse:
+      type: object
+      description: Lo que el paciente ve al entrar al portal
+      properties:
+        anticipacionMinimaHoras:
+          type: integer
+          format: int32
+          description: Horas minimas entre la reserva y el turno
+        cancelacionHastaHoras:
+          type: integer
+          format: int32
+          description: Hasta cuantas horas antes se cancela desde el portal
+        centro:
+          type: string
+        creditosVigentes:
+          type: integer
+          format: int32
+          description: Creditos de clases disponibles en pases vigentes
+        diasHaciaAdelante:
+          type: integer
+          format: int32
+          description: Dias hacia adelante que se pueden reservar
+        maxTurnosFuturos:
+          type: integer
+          format: int32
+          description: Turnos futuros que se pueden tener reservados desde el portal
+        nombre:
+          type: string
+        proximaClase:
+          $ref: "#/components/schemas/PortalInscripcionResponse"
+        proximoTurno:
+          $ref: "#/components/schemas/PortalTurnoResponse"
+        tratamientos:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalTratamientoResponse"
+    PortalInscripcionResponse:
+      type: object
+      description: Una clase a la que el paciente esta inscripto
+      properties:
+        claseId:
+          type: integer
+          format: int64
+        consultorioId:
+          type: integer
+          format: int64
+        estado:
+          type: string
+          description: "RESERVADA, CONFIRMADA o LISTA_ESPERA"
+        fin:
+          type: string
+          format: date-time
+        inicio:
+          type: string
+          format: date-time
+        posicionEspera:
+          type: integer
+          format: int32
+          description: "Lugar en la lista de espera, si esta en espera"
+        titulo:
+          type: string
+    PortalOfertaResponse:
+      type: object
+      description: Un servicio que el paciente puede reservar desde el portal
+      properties:
+        consultorioId:
+          type: integer
+          format: int64
+        consultorioNombre:
+          type: string
+        direccion:
+          type: string
+        duracionMinutos:
+          type: integer
+          format: int32
+        nombre:
+          type: string
+        ofertaId:
+          type: integer
+          format: int64
+        timezone:
+          type: string
+    PortalPaseResponse:
+      type: object
+      description: Un pase o abono del paciente
+      properties:
+        creditosDisponibles:
+          type: integer
+          format: int32
+        estado:
+          type: string
+        id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        tipo:
+          type: string
+        vigenciaHasta:
+          type: string
+          format: date
+        vigente:
+          type: boolean
+          description: Si hoy cubre una clase
+    PortalReservaRequest:
+      type: object
+      description: Reserva de un turno por el paciente
+      properties:
+        inicio:
+          type: string
+          format: date-time
+        ofertaId:
+          type: integer
+          format: int64
+        profesionalId:
+          type: integer
+          format: int64
+          description: "Profesional del horario elegido, como vino en la disponibilidad"
+      required:
+      - inicio
+      - ofertaId
+    PortalServicioDelPlanResponse:
+      type: object
+      description: "Un servicio del plan de tratamiento: cuantas sesiones se hicieron\
+        \ de cuantas"
+      properties:
+        nombre:
+          type: string
+        planificadas:
+          type: integer
+          format: int32
+        realizadas:
+          type: integer
+          format: int32
+    PortalTratamientoResponse:
+      type: object
+      description: "Un tratamiento en curso, sin contenido clinico: numero, estado,\
+        \ avance y proximo turno"
+      properties:
+        estado:
+          type: string
+        numeroCaso:
+          type: integer
+          format: int32
+        proximoTurno:
+          $ref: "#/components/schemas/PortalTurnoResponse"
+        servicios:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalServicioDelPlanResponse"
+    PortalTurnoResponse:
+      type: object
+      description: "Un turno del paciente, visto desde el portal"
+      properties:
+        cancelable:
+          type: boolean
+          description: Si todavia se puede cancelar desde el portal
+        cancelableHasta:
+          type: string
+          format: date-time
+          description: Hasta cuando se puede cancelar desde el portal
+        consultorioId:
+          type: integer
+          format: int64
+        consultorioNombre:
+          type: string
+        direccion:
+          type: string
+          description: "Direccion publica de la sede, si la publica"
+        estado:
+          type: string
+          description: "RESERVADO, CONFIRMADO, CANCELADO o AUSENTE"
+        fin:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        inicio:
+          type: string
+          format: date-time
+        ofertaId:
+          type: integer
+          format: int64
+        ofertaNombre:
+          type: string
+        origen:
+          type: string
+          description: PORTAL si lo reservo el propio paciente
+        profesionalNombre:
+          type: string
+        timezone:
+          type: string
+          description: "Zona horaria de la sede: la hora se muestra en esta zona"
+          example: America/Argentina/Cordoba
     PracticaDeOferta:
       type: object
       description: Practica que la oferta puede prestar
@@ -50330,6 +51270,19 @@ components:
       - https://akine.app/problems/modelo-ocupado
       - https://akine.app/problems/modelo-no-disponible
       - https://akine.app/problems/sugerencia-ya-respondida
+      - https://akine.app/problems/portal-documento-no-coincide
+      - https://akine.app/problems/portal-sin-acceso
+      - https://akine.app/problems/portal-apagado
+      - https://akine.app/problems/portal-sin-email
+      - https://akine.app/problems/portal-sin-documento
+      - https://akine.app/problems/portal-ya-es-colaborador
+      - https://akine.app/problems/portal-acceso-existente
+      - https://akine.app/problems/portal-invitacion-en-bloque-en-curso
+      - https://akine.app/problems/portal-oferta-no-reservable
+      - https://akine.app/problems/portal-fuera-de-ventana
+      - https://akine.app/problems/portal-tope-de-turnos
+      - https://akine.app/problems/portal-cancelacion-fuera-de-plazo
+      - https://akine.app/problems/portal-plan-sin-sesiones
     Producto:
       type: object
       description: Producto de pack del catalogo de una sede (RF-M29-001).
@@ -52631,6 +53584,7 @@ components:
           - SESION
           - LISTA_DE_ESPERA
           - TURNO_ANTERIOR
+          - PORTAL
           example: AGENDA
         personaId:
           type: integer
@@ -53274,6 +54228,15 @@ components:
         motivo:
           type: string
           example: Se cargo el egreso con un cero de mas
+          maxLength: 280
+          minLength: 0
+      required:
+      - motivo
+    RevocarAccesoAlPortalRequest:
+      type: object
+      properties:
+        motivo:
+          type: string
           maxLength: 280
           minLength: 0
       required:
@@ -55648,6 +56611,12 @@ components:
           type: integer
           format: int64
           example: 42
+        origen:
+          type: string
+          description: "Desde donde se reservo: AGENDA, DISPONIBILIDAD, PACIENTE (recepcion\
+            \ desde la ficha), PORTAL (el propio paciente), etc. Ausente en turnos\
+            \ viejos."
+          example: PORTAL
         personaId:
           type: integer
           format: int64
@@ -56318,6 +57287,56 @@ components:
           example: 2026-12-31
       required:
       - expectedVersion
+    UpdateConfiguracionDelPortalRequest:
+      type: object
+      description: "Reemplazo completo de las reglas del portal, con la version leida"
+      properties:
+        anticipacionMinimaHoras:
+          type: integer
+          format: int32
+          maximum: 168
+          minimum: 0
+        cancelacionHastaHoras:
+          type: integer
+          format: int32
+          maximum: 168
+          minimum: 0
+        diasHaciaAdelante:
+          type: integer
+          format: int32
+          maximum: 180
+          minimum: 1
+        habilitado:
+          type: boolean
+        invitarAlActivar:
+          type: boolean
+        maxTurnosFuturos:
+          type: integer
+          format: int32
+          maximum: 20
+          minimum: 1
+        ofertasReservables:
+          type: array
+          items:
+            type: integer
+            format: int64
+          maxItems: 500
+          minItems: 0
+        version:
+          type: integer
+          format: int64
+          description: Version leida
+          example: 0
+          minimum: 0
+      required:
+      - anticipacionMinimaHoras
+      - cancelacionHastaHoras
+      - diasHaciaAdelante
+      - habilitado
+      - invitarAlActivar
+      - maxTurnosFuturos
+      - ofertasReservables
+      - version
     UpdateConsultorioRequest:
       type: object
       description: Cambios a aplicar sobre una sede. Los campos omitidos no se tocan

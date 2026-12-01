@@ -41,7 +41,8 @@ public record TurnoView(
 		Long planId,
 		boolean sobreturno,
 		String observaciones,
-		Long turnoOrigenId) {
+		Long turnoOrigenId,
+		String origen) {
 
 	public static TurnoView de(Turno turno) {
 		return new TurnoView(
@@ -68,7 +69,8 @@ public record TurnoView(
 				turno.getPlanId(),
 				turno.isSobreturno(),
 				turno.getObservaciones(),
-				turno.getTurnoOrigenId());
+				turno.getTurnoOrigenId(),
+				turno.getOrigen() == null ? null : turno.getOrigen().name());
 	}
 
 	/** La misma vista con la hora de llegada de la recepcion, para el check-in deprecado de 05.04. */
@@ -77,6 +79,6 @@ public record TurnoView(
 				espacioId,
 				inicio, fin, estado, reservadoEn, confirmadoEn, motivoCancelacion, canceladoEn,
 				ausenteEn, reprogramadoEn, llegada, version, casoId, planId, sobreturno,
-				observaciones, turnoOrigenId);
+				observaciones, turnoOrigenId, origen);
 	}
 }

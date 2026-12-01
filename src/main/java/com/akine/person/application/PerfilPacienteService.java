@@ -72,6 +72,7 @@ public class PerfilPacienteService {
 	private final AuditTrail auditTrail;
 	private final PersonSupportAccessAuditor supportAccessAuditor;
 	private final PlanGate planGate;
+	private final java.util.List<com.akine.person.spi.PerfilDePacienteObserver> observadores;
 
 	public PerfilPacienteService(
 			PersonaRepositoryPort personas,
@@ -79,8 +80,10 @@ public class PerfilPacienteService {
 			PermissionGuard permissionGuard,
 			AuditTrail auditTrail,
 			PersonSupportAccessAuditor supportAccessAuditor,
-			PlanGate planGate) {
+			PlanGate planGate,
+			java.util.List<com.akine.person.spi.PerfilDePacienteObserver> observadores) {
 
+		this.observadores = java.util.List.copyOf(observadores);
 		this.personas = personas;
 		this.perfiles = perfiles;
 		this.permissionGuard = permissionGuard;
@@ -167,6 +170,7 @@ public class PerfilPacienteService {
 
 		auditar(persona, guardado, actor, motivo, ahora);
 		registrarSoporte(decision, actor, persona, ahora, "Activar perfil de paciente");
+		observadores.forEach(o -> o.activado(organizationId, personaId, actor.accountId()));
 
 		log.info("Perfil de paciente activado: personaId={} perfilId={} organizationId={}",
 				personaId, guardado.getId(), organizationId);
@@ -225,6 +229,7 @@ public class PerfilPacienteService {
 				AuditEvents.correlationId(),
 				ahora));
 		registrarSoporte(decision, actor, persona, ahora, "Dar de baja el perfil de paciente");
+		observadores.forEach(o -> o.desactivado(organizationId, personaId, actor.accountId(), motivo));
 
 		log.info("Perfil de paciente dado de baja: personaId={} perfilId={} organizationId={}",
 				personaId, guardado.getId(), organizationId);

@@ -86,14 +86,18 @@ public class PersonaService {
 	private final PersonSupportAccessAuditor supportAccessAuditor;
 	private final ZonaDeOrganizacion zonaDeOrganizacion;
 
+	private final java.util.List<com.akine.person.spi.PerfilDePacienteObserver> observadoresDelPerfil;
+
 	public PersonaService(
 			PersonaRepositoryPort personas,
 			PerfilPacienteRepositoryPort perfiles,
 			PermissionGuard permissionGuard,
 			AuditTrail auditTrail,
 			PersonSupportAccessAuditor supportAccessAuditor,
-			ZonaDeOrganizacion zonaDeOrganizacion) {
+			ZonaDeOrganizacion zonaDeOrganizacion,
+			java.util.List<com.akine.person.spi.PerfilDePacienteObserver> observadoresDelPerfil) {
 
+		this.observadoresDelPerfil = java.util.List.copyOf(observadoresDelPerfil);
 		this.personas = personas;
 		this.perfiles = perfiles;
 		this.permissionGuard = permissionGuard;
@@ -320,6 +324,9 @@ public class PersonaService {
 			perfiles.save(perfil);
 			detalles.put("perfilPacienteDadoDeBaja", String.valueOf(perfil.getId()));
 		});
+		if (!detalles.isEmpty()) {
+			observadoresDelPerfil.forEach(o -> o.desactivado(organizationId, personaId, actor.accountId(), motivo));
+		}
 
 		auditar(AuditEvents.PERSONA_DEACTIVATED, guardada, actor,
 				"ACTIVO", "INACTIVO", motivo, detalles, ahora);

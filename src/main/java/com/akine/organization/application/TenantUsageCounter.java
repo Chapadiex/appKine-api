@@ -63,7 +63,7 @@ public class TenantUsageCounter {
 			case MAX_CONSULTORIOS ->
 					consultorioRepository.countByOrganizationIdAndActiveTrue(organizationId);
 			case MAX_MIEMBROS_ACTIVOS ->
-					membershipRepository.countByOrganizationIdAndActiveTrue(organizationId);
+					membershipRepository.contarMiembrosActivosSinPacientes(organizationId);
 			case MAX_PROFESIONALES ->
 					membershipRepository.contarProfesionalesActivos(organizationId);
 			case MAX_PACIENTES -> deOtroModulo(limit, organizationId);

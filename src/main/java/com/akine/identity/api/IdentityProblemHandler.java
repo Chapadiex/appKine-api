@@ -184,6 +184,16 @@ public class IdentityProblemHandler {
 	 * hay nada que enumerar porque el motivo habla de lo que la persona acaba de tipear, no de
 	 * si existe algo en la base. Un "invalida" a secas la dejaria adivinando que le falta.
 	 */
+	/** Portal del paciente: el documento falta o no coincide. No dice cual de las dos. */
+	@ExceptionHandler(com.akine.identity.spi.IdentidadDelPacienteNoVerificadaException.class)
+	public ProblemDetail handleIdentidadDelPaciente(
+			com.akine.identity.spi.IdentidadDelPacienteNoVerificadaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+		problem.setTitle("Documento no verificado");
+		problem.setType(com.akine.platform.spi.problem.ProblemType.PORTAL_DOCUMENTO_NO_COINCIDE.uri());
+		return problem;
+	}
+
 	@ExceptionHandler(PasswordPolicyViolationException.class)
 	public ProblemDetail handlePasswordPolicy(PasswordPolicyViolationException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(

@@ -107,4 +107,7 @@ public interface OfertaDirectory {
 	 * (AKINE-asistente-acciones §6.3).
 	 */
 	List<OfertaSnapshot> activasDeLaSede(long organizationId, long consultorioId);
+
+	/** Las ofertas activas de todas las sedes de la organizacion, ordenadas por nombre. */
+	List<OfertaSnapshot> activasDeLaOrganizacion(long organizationId);
 }

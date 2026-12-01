@@ -169,6 +169,15 @@ public class AgendaService {
 		long organizationId = exigirContexto(actor);
 		ConsultorioSnapshot sede = exigirSedeDelTenant(organizationId, consultorioId);
 		exigirLectura(actor, organizationId, consultorioId);
+		return calcular(organizationId, sede, consultorioId, ofertaId, desde, hasta, profesionalId);
+	}
+
+	/**
+	 * El motor sin el chequeo de permisos: lo usa la autogestion del paciente
+	 * ({@link AutogestionDeTurnosService}), que ya autorizo por su lado. Misma grilla que ve recepcion.
+	 */
+	public AgendaView calcular(long organizationId, ConsultorioSnapshot sede, long consultorioId, long ofertaId,
+			LocalDate desde, LocalDate hasta, Long profesionalId) {
 
 		VentanaDeAgenda.exigirValida(desde, hasta);
 
