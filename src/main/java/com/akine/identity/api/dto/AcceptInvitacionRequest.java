@@ -70,14 +70,25 @@ public record AcceptInvitacionRequest(
 		@Size(max = 40, message = "La version de los terminos no puede superar los 40 caracteres")
 		String versionTerminos,
 		@Schema(description = "Correcciones al perfil precargado en un alta manual")
-		@Valid PerfilDeInvitacion perfil) {
+		@Valid PerfilDeInvitacion perfil,
+		@Schema(description = "Solo en invitaciones de paciente (roleCode PACIENTE): numero de documento, "
+				+ "que tiene que coincidir con el que tiene cargado el centro. Al quinto error la invitacion "
+				+ "se cancela", example = "30111222")
+		@Size(max = 32, message = "El documento no puede superar los 32 caracteres")
+		String numeroDocumento) {
+
+	public AcceptInvitacionRequest(String token, String nombre, String apellido, String password,
+			Boolean aceptaTerminos, String versionTerminos, PerfilDeInvitacion perfil) {
+		this(token, nombre, apellido, password, aceptaTerminos, versionTerminos, perfil, null);
+	}
+
 	public AcceptInvitacionRequest(String token, String nombre, String apellido, String password,
 			Boolean aceptaTerminos, String versionTerminos) {
-		this(token, nombre, apellido, password, aceptaTerminos, versionTerminos, null);
+		this(token, nombre, apellido, password, aceptaTerminos, versionTerminos, null, null);
 	}
 
 	/** Aceptacion sin datos de terminos, la de antes de DP-45. */
 	public AcceptInvitacionRequest(String token, String nombre, String apellido, String password) {
-		this(token, nombre, apellido, password, null, null, null);
+		this(token, nombre, apellido, password, null, null, null, null);
 	}
 }

@@ -45,7 +45,17 @@ public final class EmailTemplates {
 					saludo + ",\n\nPara activar tu cuenta entra en este enlace:\n" + enlace
 							+ "\n\nEl enlace se usa una sola vez. Si no pediste esta cuenta, "
 							+ "ignora este mensaje." + FIRMA);
-			case INVITACION_COLABORADOR -> "si".equals(payload.get("altaDeCentro"))
+			case INVITACION_COLABORADOR -> "si".equals(payload.get("paraPaciente"))
+					? new EmailMessage(
+							destinatario,
+							"Tu acceso a " + payload.getOrDefault("organizacionNombre", "tu centro"),
+							saludo + ",\n\n" + payload.getOrDefault("organizacionNombre", "Tu centro")
+									+ " te da acceso a su portal para pacientes: desde el telefono vas a "
+									+ "poder ver y reservar tus turnos, seguir tu tratamiento y tus "
+									+ "clases.\n\nPara crear tu acceso entra en este enlace:\n" + enlace
+									+ "\n\nVas a necesitar tu numero de documento. El enlace se usa una "
+									+ "sola vez." + FIRMA)
+					: "si".equals(payload.get("altaDeCentro"))
 					? new EmailMessage(
 							destinatario,
 							"Tu centro " + payload.getOrDefault("organizacionNombre", "")

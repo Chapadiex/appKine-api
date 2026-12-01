@@ -48,6 +48,10 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import com.akine.identity.spi.AceptacionDeInvitacionDePaciente;
+import com.akine.identity.spi.IdentidadDelPacienteNoVerificadaException;
+import com.akine.identity.spi.InvitacionAlPortal;
+import com.akine.identity.spi.VerificacionDeIdentidadDelPaciente;
 
 /**
  * Ciclo de vida de la invitacion a colaborar (RF-M05-001, RF-M05-002, AKINE-02.03).
@@ -95,7 +99,10 @@ import tools.jackson.databind.json.JsonMapper;
  * preferible: el que llega primero entra, y el tope del plan se mide sobre gente que trabaja.
  */
 @Service
-public class ColaboradorInvitacionService {
+public class ColaboradorInvitacionService implements InvitacionAlPortal {
+
+	/** Rol de las invitaciones del portal del paciente. */
+	static final String ROL_PACIENTE = "PACIENTE";
 
 	private static final Logger log = LoggerFactory.getLogger(ColaboradorInvitacionService.class);
 	private static final ObjectMapper JSON = JsonMapper.builder().build();
@@ -126,6 +133,9 @@ public class ColaboradorInvitacionService {
 	private final TerminosService terminosService;
 	private final OfertaDirectory ofertaDirectory;
 	private final ServiciosDelCentro serviciosDelCentro;
+	/** Lista y no campo simple: sin el modulo portal (slices de test) queda vacia. */
+	private final List<VerificacionDeIdentidadDelPaciente> verificacionDelPaciente;
+	private final List<AceptacionDeInvitacionDePaciente> aceptacionesDePaciente;
 
 	@SuppressWarnings("java:S107")
 	public ColaboradorInvitacionService(
@@ -145,8 +155,12 @@ public class ColaboradorInvitacionService {
 			IdentityClock clock,
 			TerminosService terminosService,
 			OfertaDirectory ofertaDirectory,
-			ServiciosDelCentro serviciosDelCentro) {
+			ServiciosDelCentro serviciosDelCentro,
+			List<VerificacionDeIdentidadDelPaciente> verificacionDelPaciente,
+			List<AceptacionDeInvitacionDePaciente> aceptacionesDePaciente) {
 
+		this.verificacionDelPaciente = List.copyOf(verificacionDelPaciente);
+		this.aceptacionesDePaciente = List.copyOf(aceptacionesDePaciente);
 		this.invitacionRepository = invitacionRepository;
 		this.cuentaRepository = cuentaRepository;
 		this.membershipProvisioning = membershipProvisioning;
@@ -263,6 +277,71 @@ public class ColaboradorInvitacionService {
 	public InvitacionView invitarDuenioDesdePlataforma(long organizationId, String email, long actorAccountId) {
 		return crear(organizationId, new InvitacionAltaCommand(email, "ORG_ADMIN", null), null,
 				actorAccountId, clock.now());
+	}
+
+	// =================================================================================
+	// Portal del paciente (identity.spi.InvitacionAlPortal)
+	// =================================================================================
+
+	@Override
+	@Transactional
+	public long emitir(long organizationId, String email, long actorAccountId) {
+		return crear(organizationId, new InvitacionAltaCommand(email, ROL_PACIENTE, null), null,
+				actorAccountId, clock.now()).id();
+	}
+
+	@Override
+	@Transactional
+	public void reenviar(long organizationId, long invitacionId, long actorAccountId) {
+		Instant ahora = clock.now();
+		ColaboradorInvitacion invitacion = deUnPaciente(invitacionId, organizationId);
+		String tokenPlano = tokenGenerator.nuevoToken();
+		invitacion.reenviar(TokenDigest.of(tokenPlano), ahora.plus(TipoTokenVerificacion.INVITACION.vigencia()));
+		ColaboradorInvitacion persistida = invitacionRepository.save(invitacion);
+		encolarCorreo(persistida, tokenPlano, actorAccountId);
+		IdentityAuditEvents.registrarInvitacion(auditTrail, IdentityAuditEvents.INVITACION_REENVIADA,
+				organizationId, null, invitacionId, actorAccountId, null, null, Map.of(), null, ahora);
+	}
+
+	@Override
+	@Transactional
+	public void cancelar(long organizationId, long invitacionId, long actorAccountId, String motivo) {
+		Instant ahora = clock.now();
+		ColaboradorInvitacion invitacion = deUnPaciente(invitacionId, organizationId);
+		if (invitacion.getEstado() != EstadoInvitacion.PENDIENTE) {
+			return;
+		}
+		invitacion.cancelar(motivo, ahora);
+		invitacionRepository.save(invitacion);
+		IdentityAuditEvents.registrarInvitacion(auditTrail, IdentityAuditEvents.INVITACION_CANCELADA,
+				organizationId, null, invitacionId, actorAccountId, EstadoInvitacion.PENDIENTE.name(),
+				EstadoInvitacion.CANCELADA.name(), Map.of(), motivo, ahora);
+	}
+
+	/**
+	 * Primer paso de aceptar una invitacion de paciente: el documento. Fuera de toda transaccion
+	 * de {@code identity} a proposito: la verificacion confirma su propio contador de intentos
+	 * aunque falle, y no puede quedar anidada en una transaccion que despues se revierte.
+	 * Para cualquier otro rol no hace nada.
+	 */
+	public void verificarIdentidadDelPaciente(String tokenPlano, String numeroDocumento) {
+		ColaboradorInvitacion invitacion = porToken(tokenPlano, clock.now());
+		if (!ROL_PACIENTE.equals(invitacion.getRoleCode())) {
+			return;
+		}
+		if (numeroDocumento == null || numeroDocumento.isBlank() || verificacionDelPaciente.isEmpty()) {
+			throw new IdentidadDelPacienteNoVerificadaException();
+		}
+		verificacionDelPaciente.getFirst().verificar(
+				invitacion.getOrganizationId(), invitacion.getId(), numeroDocumento);
+	}
+
+	private ColaboradorInvitacion deUnPaciente(long invitacionId, long organizationId) {
+		ColaboradorInvitacion invitacion = cargarDelTenant(invitacionId, organizationId);
+		if (!ROL_PACIENTE.equals(invitacion.getRoleCode())) {
+			throw new InvitacionNotAccessibleException();
+		}
+		return invitacion;
 	}
 
 	private InvitacionView crear(long organizationId, InvitacionAltaCommand command,
@@ -444,6 +523,13 @@ public class ColaboradorInvitacionService {
 				.findByEmailNormalizado(invitacion.getEmailNormalizado())
 				.isEmpty();
 
+		if (ROL_PACIENTE.equals(invitacion.getRoleCode())) {
+			// La vista previa de un paciente no muestra el correo: quien tiene el enlace todavia
+			// no probo que es esa persona, y el correo es un dato del padron.
+			return new InvitacionPreview(organizacion.name(), null, ROL_PACIENTE, null,
+					invitacion.getExpiraEn(), requiereRegistro, null, List.of());
+		}
+
 		return new InvitacionPreview(
 				organizacion.name(),
 				consultorioNombre,
@@ -486,6 +572,13 @@ public class ColaboradorInvitacionService {
 	public ResultadoAceptacion aceptar(InvitacionAceptacionCommand command) {
 		Instant ahora = clock.now();
 		ColaboradorInvitacion invitacion = porToken(command.token(), ahora);
+		boolean esPaciente = ROL_PACIENTE.equals(invitacion.getRoleCode());
+		if (esPaciente && (command.numeroDocumento() == null || verificacionDelPaciente.isEmpty()
+				|| !verificacionDelPaciente.getFirst().coincide(
+						invitacion.getOrganizationId(), invitacion.getId(), command.numeroDocumento()))) {
+			// Segunda barrera: el controller ya verifico y conto el intento.
+			throw new IdentidadDelPacienteNoVerificadaException();
+		}
 		DatosAltaManual manual = datosManualesDe(invitacion);
 		if (manual != null && command.perfil() != null) {
 			manual = manual.conPerfil(command.perfil());
@@ -531,6 +624,12 @@ public class ColaboradorInvitacionService {
 
 		invitacion.aceptar(cuenta.getId(), membershipId, ahora);
 		invitacionRepository.save(invitacion);
+		if (esPaciente) {
+			for (AceptacionDeInvitacionDePaciente aceptacion : aceptacionesDePaciente) {
+				aceptacion.aceptada(invitacion.getOrganizationId(), invitacion.getId(), cuenta.getId(),
+						membershipId);
+			}
+		}
 
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("membershipId", String.valueOf(membershipId));
@@ -683,6 +782,9 @@ public class ColaboradorInvitacionService {
 		datos.put("invitadoPor", nombreDelInvitante(invitadaPorAccountId));
 		if (esAltaDelCentro(invitacion)) {
 			datos.put("altaDeCentro", "si");
+		}
+		if (ROL_PACIENTE.equals(invitacion.getRoleCode())) {
+			datos.put("paraPaciente", "si");
 		}
 		notificationOutbox.validarDatosPlantilla(datos);
 

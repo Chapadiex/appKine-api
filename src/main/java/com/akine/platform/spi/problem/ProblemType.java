@@ -1527,7 +1527,38 @@ public enum ProblemType {
 	MODELO_NO_DISPONIBLE("modelo-no-disponible"),
 
 	/** La sugerencia ya tiene respuesta; la primera no se pisa (409). */
-	SUGERENCIA_YA_RESPONDIDA("sugerencia-ya-respondida");
+	SUGERENCIA_YA_RESPONDIDA("sugerencia-ya-respondida"),
+
+	// =================================================================================
+	// Portal del paciente (30/11/2026, docs/diseno/AKINE-portal-del-paciente.md)
+	// =================================================================================
+
+	/** 400: al aceptar la invitacion, el documento falta o no coincide con el del padron. */
+	PORTAL_DOCUMENTO_NO_COINCIDE("portal-documento-no-coincide"),
+	/** 403: la cuenta no tiene un acceso al portal activo, el portal esta apagado o el perfil se dio de baja. */
+	PORTAL_SIN_ACCESO("portal-sin-acceso"),
+	/** 409: el centro no tiene el portal habilitado. */
+	PORTAL_APAGADO("portal-apagado"),
+	/** 409: la persona no tiene correo cargado. */
+	PORTAL_SIN_EMAIL("portal-sin-email"),
+	/** 409: la persona no tiene documento cargado. */
+	PORTAL_SIN_DOCUMENTO("portal-sin-documento"),
+	/** 409: el correo ya es de un colaborador del centro. */
+	PORTAL_YA_ES_COLABORADOR("portal-ya-es-colaborador"),
+	/** 409: la persona ya tiene un acceso invitado o activo. */
+	PORTAL_ACCESO_EXISTENTE("portal-acceso-existente"),
+	/** 409: ya hay una invitacion en bloque en curso en el centro. */
+	PORTAL_INVITACION_EN_BLOQUE_EN_CURSO("portal-invitacion-en-bloque-en-curso"),
+	/** 409: la oferta no esta habilitada para reservar desde el portal. */
+	PORTAL_OFERTA_NO_RESERVABLE("portal-oferta-no-reservable"),
+	/** 409: el horario esta antes de la anticipacion minima o despues de la ventana del centro. */
+	PORTAL_FUERA_DE_VENTANA("portal-fuera-de-ventana"),
+	/** 409: el paciente ya tiene el maximo de turnos futuros reservados desde el portal. */
+	PORTAL_TOPE_DE_TURNOS("portal-tope-de-turnos"),
+	/** 409: ya paso el plazo para cancelar desde el portal. */
+	PORTAL_CANCELACION_FUERA_DE_PLAZO("portal-cancelacion-fuera-de-plazo"),
+	/** 409: el plan de tratamiento no tiene sesiones disponibles para ese servicio. */
+	PORTAL_PLAN_SIN_SESIONES("portal-plan-sin-sesiones");
 
 	/** Prefijo unico de los {@code type} del proyecto (ADR-0005). */
 	public static final String BASE = "https://akine.app/problems/";

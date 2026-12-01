@@ -179,10 +179,14 @@ public class InvitacionPublicaController {
 	public ResponseEntity<AcceptedInvitacionResponse> accept(
 			@Valid @RequestBody AcceptInvitacionRequest request) {
 
+		// Portal del paciente: el documento se verifica antes y aparte, para que el intento fallido
+		// quede contado aunque la aceptacion no ocurra. Para otros roles no hace nada.
+		invitacionService.verificarIdentidadDelPaciente(request.token(), request.numeroDocumento());
 		return ResponseEntity.ok(AcceptedInvitacionResponse.de(
 				invitacionService.aceptar(new InvitacionAceptacionCommand(
 						request.token(), request.nombre(), request.apellido(), request.password(),
-						request.aceptaTerminos(), request.versionTerminos(), request.perfil()))));
+						request.aceptaTerminos(), request.versionTerminos(), request.perfil(),
+						request.numeroDocumento()))));
 	}
 
 	// Produces explicito por lo mismo que en AccountRegistrationController.activate: sin cuerpo

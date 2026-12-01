@@ -118,6 +118,26 @@ class EmailTemplatesTest {
 	}
 
 	@Test
+	@DisplayName("la invitacion de un paciente habla del portal y pide el documento, no de trabajo")
+	void la_invitacion_del_paciente_habla_del_portal() {
+		EmailMessage mensaje = EmailTemplates.render(
+				NotificationType.INVITACION_COLABORADOR,
+				DESTINATARIO,
+				SanitizedPayload.of(Map.of(
+						"organizacionNombre", "Kine Sur",
+						"invitadoPor", "Ana Recepcion",
+						"paraPaciente", "si")),
+				ENLACE);
+
+		assertThat(mensaje.asunto()).isEqualTo("Tu acceso a Kine Sur");
+		assertThat(mensaje.cuerpo())
+				.contains("portal para pacientes")
+				.contains("numero de documento")
+				.contains(ENLACE)
+				.doesNotContain("trabajar");
+	}
+
+	@Test
 	@DisplayName("la invitacion sin datos de render usa textos neutros y no imprime null")
 	void la_invitacion_sin_datos_usa_textos_neutros() {
 		// "Hola null," y "null te invito a null" es el bug clasico de un template con getters
