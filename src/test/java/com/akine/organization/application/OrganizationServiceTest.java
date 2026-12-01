@@ -84,6 +84,7 @@ class OrganizationServiceTest {
 				org.springframework.data.domain.PageRequest.of(0, 20);
 		org.mockito.BDDMockito.given(organizationRepository.listForPlatform(
 						org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+						org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
 						org.mockito.ArgumentMatchers.any()))
 				.willReturn(org.springframework.data.domain.Page.empty());
 
@@ -91,8 +92,8 @@ class OrganizationServiceTest {
 		organizationService.listForPlatform("   ", null, pagina);
 
 		verify(organizationRepository)
-				.listForPlatform("%50\\%\\_a\\\\b%", SubscriptionStatus.ACTIVA, pagina);
-		verify(organizationRepository).listForPlatform("%", null, pagina);
+				.listForPlatform("%50\\%\\_a\\\\b%", SubscriptionStatus.ACTIVA, null, null, pagina);
+		verify(organizationRepository).listForPlatform("%", null, null, null, pagina);
 	}
 
 	/** Devuelve las entidades ya con id, como haria la base al insertarlas. */

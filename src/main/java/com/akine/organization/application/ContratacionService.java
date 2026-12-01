@@ -86,6 +86,12 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 		return contratacionRepository.conAdicional(organizationIds, Adicional.IA);
 	}
 
+	/** Los centros con el servicio y con o sin la IA (filtros del listado de plataforma). */
+	@Transactional(readOnly = true)
+	public Set<Long> centrosCon(Servicio servicio, Boolean ia) {
+		return contratacionRepository.centrosCon(servicio, Adicional.IA, ia);
+	}
+
 	/** Los servicios de cada centro dado (una consulta para la pagina del listado). */
 	@Transactional(readOnly = true)
 	public java.util.Map<Long, Set<Servicio>> serviciosDe(java.util.Collection<Long> organizationIds) {

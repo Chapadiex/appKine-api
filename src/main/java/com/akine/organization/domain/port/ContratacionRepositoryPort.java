@@ -45,6 +45,13 @@ public interface ContratacionRepositoryPort {
 	Set<Long> conAdicional(java.util.Collection<Long> organizationIds, Adicional adicional);
 
 	/**
+	 * Todos los centros que tienen el servicio y, segun {@code adicional}, tienen o no el adicional
+	 * (01/12/2026, filtros del listado de plataforma). Un centro sin contratacion definida tiene todo.
+	 * Cada condicion en {@code null} no filtra.
+	 */
+	Set<Long> centrosCon(Servicio servicio, Adicional adicional, Boolean conAdicional);
+
+	/**
 	 * Los servicios de cada centro dado, con la misma regla que {@link #serviciosDe}: sin contratacion
 	 * definida, todos. Una sola consulta para una pagina entera; un centro sin suscripcion no viene.
 	 */

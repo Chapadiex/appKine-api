@@ -306,8 +306,22 @@ public class OrganizationService {
 	@Transactional(readOnly = true)
 	public Page<OrganizationListing> listForPlatform(
 			String q, SubscriptionStatus status, Pageable pageable) {
-		Page<OrganizationListing> pagina =
-				organizationRepository.listForPlatform(patronDeBusqueda(q), status, pageable);
+		return listForPlatform(q, status, FiltroDeCentros.NINGUNO, pageable);
+	}
+
+	/**
+	 * Igual, con los filtros rapidos de plan, servicio e IA (01/12/2026). Servicio e IA viven en la
+	 * contratacion, fuera de la suscripcion: se resuelven primero los centros que los cumplen y la
+	 * consulta pagina sobre ellos.
+	 */
+	@Transactional(readOnly = true)
+	public Page<OrganizationListing> listForPlatform(
+			String q, SubscriptionStatus status, FiltroDeCentros filtro, Pageable pageable) {
+		java.util.Collection<Long> recorte = filtro.porContratacion()
+				? contratacionService.centrosCon(filtro.servicio(), filtro.ia())
+				: null;
+		Page<OrganizationListing> pagina = organizationRepository.listForPlatform(
+				patronDeBusqueda(q), status, filtro.plan(), recorte, pageable);
 		java.util.List<Long> ids = pagina.getContent().stream().map(OrganizationListing::id).toList();
 		java.util.Set<Long> conIa = contratacionService.conIa(ids);
 		var servicios = contratacionService.serviciosDe(ids);

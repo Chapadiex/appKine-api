@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.210.0
+  version: 0.211.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -30481,7 +30481,9 @@ paths:
         \ miembros, sedes, consumo de limites ni datos de pacientes. Reservado a la\
         \ administracion de plataforma, igual que la lectura y el cambio del plan.\
         \ El tamano de pagina se acota a 100: pedir mas devuelve ese maximo, no un\
-        \ error. DP-45: sort ordena por nombre, slug o creadaEn; sin el, por nombre."
+        \ error. DP-45: sort ordena por nombre, slug, creadaEn, plan o estado; sin\
+        \ el, por nombre. Filtros opcionales por plan, servicio contratado y adicional\
+        \ de IA (01/12/2026)."
       operationId: listPlatformOrganizations
       parameters:
       - description: Texto a buscar en el nombre o el slug del centro
@@ -30503,6 +30505,29 @@ paths:
           - ACTIVA
           - SUSPENDIDA
           - CANCELADA
+      - description: "Codigo del plan. Sin el, todos los planes"
+        example: BASE
+        in: query
+        name: plan
+        required: false
+        schema:
+          type: string
+      - description: "Servicio contratado. Sin el, cualquiera"
+        example: KINESIOLOGIA
+        in: query
+        name: servicio
+        required: false
+        schema:
+          type: string
+          enum:
+          - KINESIOLOGIA
+          - ACTIVIDADES
+      - description: "true: con el adicional de IA; false: sin el. Sin el, todos"
+        in: query
+        name: ia
+        required: false
+        schema:
+          type: boolean
       - description: "Numero de pagina, base cero"
         example: 0
         in: query
@@ -30537,6 +30562,10 @@ paths:
           - "slug,desc"
           - "creadaEn,asc"
           - "creadaEn,desc"
+          - "plan,asc"
+          - "plan,desc"
+          - "estado,asc"
+          - "estado,desc"
       responses:
         "200":
           content:

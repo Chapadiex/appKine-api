@@ -57,7 +57,7 @@ class PlatformOrganizationControllerTest {
 	@DisplayName("El admin de plataforma recibe la pagina con los datos minimos de cada centro")
 	void plataforma_recibe_la_pagina() throws Exception {
 		given(organizationService.listForPlatform(
-				eq("norte"), eq(SubscriptionStatus.SUSPENDIDA), any()))
+				eq("norte"), eq(SubscriptionStatus.SUSPENDIDA), any(), any()))
 				.willReturn(new PageImpl<>(List.of(centro()), PageRequest.of(0, 20), 1));
 
 		mockMvc.perform(get(RUTA).param("q", "norte").param("status", "SUSPENDIDA")
@@ -81,14 +81,15 @@ class PlatformOrganizationControllerTest {
 	@Test
 	@DisplayName("Un tamano de pagina desmedido se acota a 100 y una pagina negativa pasa a 0")
 	void paginado_acotado() throws Exception {
-		given(organizationService.listForPlatform(any(), any(), any()))
+		given(organizationService.listForPlatform(any(), any(), any(), any()))
 				.willReturn(new PageImpl<>(List.of(), PageRequest.of(0, 100), 0));
 
 		mockMvc.perform(get(RUTA).param("page", "-3").param("size", "5000")
 						.with(ApiActors.platformAdmin(1L)))
 				.andExpect(status().isOk());
 
-		verify(organizationService).listForPlatform(null, null, PageRequest.of(0, 100,
+		verify(organizationService).listForPlatform(null, null,
+				new com.akine.organization.application.FiltroDeCentros(null, null, null), PageRequest.of(0, 100,
 				org.springframework.data.domain.Sort.by("name").and(org.springframework.data.domain.Sort.by("id"))));
 	}
 

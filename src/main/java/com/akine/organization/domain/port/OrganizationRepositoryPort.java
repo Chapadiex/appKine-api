@@ -53,7 +53,9 @@ public interface OrganizationRepositoryPort {
 	 * @param patron patron de {@code LIKE} con los comodines del cliente ya escapados, comparado
 	 *               contra el nombre y el slug
 	 * @param status estado de la suscripcion, o {@code null} para no filtrar
+	 * @param plan   codigo del plan, o {@code null} para no filtrar
+	 * @param ids    los unicos centros posibles, o {@code null} para no recortar
 	 */
-	Page<OrganizationListing> listForPlatform(
-			String patron, SubscriptionStatus status, Pageable pageable);
+	Page<OrganizationListing> listForPlatform(String patron, SubscriptionStatus status, String plan,
+			java.util.Collection<Long> ids, Pageable pageable);
 }
