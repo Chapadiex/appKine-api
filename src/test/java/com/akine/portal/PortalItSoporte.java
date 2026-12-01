@@ -121,7 +121,7 @@ public final class PortalItSoporte {
 
 	public Respuesta aceptar(String token, String documento) {
 		return post("/api/v1/auth/invitations/accept", null, """
-				{"token":"%s","nombre":"Ana","apellido":"Sintetica","password":"%s",
+				{"token":"%s","nombre":"Ana","password":"%s",
 				 "aceptaTerminos":true,"versionTerminos":"","numeroDocumento":%s}""".formatted(
 				token, PASSWORD, documento == null ? "null" : "\"" + documento + "\""));
 	}

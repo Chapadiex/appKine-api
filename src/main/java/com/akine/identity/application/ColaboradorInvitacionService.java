@@ -774,7 +774,9 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 		Cuenta cuenta = new Cuenta(
 				invitacion.getEmailNormalizado(),
 				nombre.strip(),
-				apellido == null ? null : apellido.strip(),
+				// La pantalla lo pide como opcional y la columna es NOT NULL: sin esto, aceptar sin
+				// apellido terminaba en un 409 "choca con un dato existente" que no decia nada.
+				apellido == null ? "" : apellido.strip(),
 				passwordHasher.hash(command.password()));
 
 		// Nace PENDIENTE_ACTIVACION —lo fija la maquina de estados— y se activa en el acto: el
