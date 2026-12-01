@@ -57,14 +57,14 @@ import java.time.LocalDate;
  *                    despues, por que esta copia dice algo distinto de lo que el convenio dice hoy
  */
 public record ArancelCongelado(
-		long convenioId,
+		Long convenioId,
 		String convenioCodigo,
 		String convenioNombre,
 		String modalidad,
 		long financiadorId,
 		long planId,
 		long practicaId,
-		long arancelId,
+		Long arancelId,
 		BigDecimal importeTotal,
 		BigDecimal importeFinanciador,
 		BigDecimal coseguro,
@@ -73,5 +73,30 @@ public record ArancelCongelado(
 		boolean requeriaAutorizacion,
 		boolean requeriaCredencial,
 		LocalDate vigenteEl,
-		Instant capturadoEl) {
+		Instant capturadoEl,
+		Long reglaId) {
+
+	/** La forma de siempre, por convenio y arancel (sin regla de cobertura). */
+	@SuppressWarnings("java:S107")
+	public ArancelCongelado(
+			Long convenioId, String convenioCodigo, String convenioNombre, String modalidad,
+			long financiadorId, long planId, long practicaId, Long arancelId,
+			BigDecimal importeTotal, BigDecimal importeFinanciador, BigDecimal coseguro,
+			String moneda, boolean requeriaOrden, boolean requeriaAutorizacion,
+			boolean requeriaCredencial, LocalDate vigenteEl, Instant capturadoEl) {
+
+		this(convenioId, convenioCodigo, convenioNombre, modalidad, financiadorId, planId,
+				practicaId, arancelId, importeTotal, importeFinanciador, coseguro, moneda,
+				requeriaOrden, requeriaAutorizacion, requeriaCredencial, vigenteEl, capturadoEl,
+				null);
+	}
+
+	/**
+	 * V66: salio de una regla de cobertura (V65). Entonces {@code importeTotal} es el arancel de la
+	 * practica y {@code coseguro} ya esta calculado: no se recalcula con el precio de la oferta. El
+	 * convenio es opcional: si el plan tiene uno aporta requisitos y tope; si no, viaja nulo.
+	 */
+	public boolean porRegla() {
+		return reglaId != null;
+	}
 }

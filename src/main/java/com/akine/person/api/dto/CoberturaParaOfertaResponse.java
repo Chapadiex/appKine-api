@@ -46,9 +46,12 @@ public record CoberturaParaOfertaResponse(
 	@Schema(name = "CoberturaParaOfertaArancel",
 			description = "Arancel de una practica de la oferta bajo la cobertura")
 	public record Arancel(
-			@Schema(description = "Convenio del que salio", example = "140") long convenioId,
-			@Schema(description = "Codigo del convenio", example = "OSDE-2026") String convenioCodigo,
-			@Schema(description = "Arancel", example = "901") long arancelId,
+			@Schema(description = "Convenio del que salio. Nulo si salio de una regla de cobertura y el "
+					+ "plan no tiene convenio", example = "140", nullable = true) Long convenioId,
+			@Schema(description = "Codigo del convenio", example = "OSDE-2026", nullable = true)
+			String convenioCodigo,
+			@Schema(description = "Arancel del convenio. Nulo si salio de una regla de cobertura",
+					example = "901", nullable = true) Long arancelId,
 			@Schema(description = "Null si es el arancel general de la practica; el id de la oferta "
 					+ "si es el arancel especifico de la oferta (RF-M16-008)", example = "34")
 			Long ofertaId,

@@ -95,7 +95,69 @@ de rango y vigencia invertida responden 400 con el motivo.
   `definirArancelDePractica`, que la pantalla de la fase 3 todavía no ofrece para prácticas nuevas.
 - El nombre de la práctica se edita por el catálogo (`catalogo:manage`), no por estos endpoints (D8).
 
-## 7. Tests
+## 7. Fase 4: la prestación se cobra con las reglas (`V66`, contrato `0.209.0`)
+
+### Un solo punto de corte
+
+Todo lo que decide si una cobertura cubre y cuánto —devengo del cierre, recepción (modalidad
+COBERTURA, elegibilidad y coseguro a cobrar), asistente y cobertura por oferta— pasa por
+`contracting.spi.ArancelDirectory`. Ahí está el corte:
+
+- **La práctica tiene arancel propio (`practica_arancel`)**: se resuelve por reglas con
+  `ResolutorDeCobertura`. A es el arancel de la práctica y el coseguro viene calculado. El convenio
+  vigente del plan (o de la sede), si existe, aporta requisitos documentales y tope de sesiones
+  (D3); si no existe, viajan en falso y sin tope.
+- **No lo tiene**: convenio y arancel de convenio, A el precio de la oferta, como hasta `V65`.
+
+`ArancelVigente` y `ArancelCongelado` suman `reglaId` (y `porRegla()`); `convenioId` y
+`arancelId` pasan a admitir nulo. `conPrecio` no recalcula una regla con el precio de la oferta.
+
+El precio **particular** también sale del arancel de la práctica (la primera candidata de DP-11 con
+arancel): el devengo particular, la cotización y la exigencia de precio del cierre (`409
+oferta-sin-precio` sólo si no hay ni arancel de práctica ni precio de oferta).
+
+### La foto
+
+`obligacion.snapshot_regla_id` guarda la regla aplicada. `ck_obligacion_snapshot_convenio_coherente`
+se relaja: una fila con cobertura exige arancel de convenio **o** regla, y código y nombre del
+convenio sólo si hay convenio; plan, cobertura, práctica, importes y requisitos siguen obligatorios.
+`Obligacion.getSnapshotDeConvenio()` usa el plan como señal de "hubo cobertura". La respuesta
+`ConvenioAplicado` suma `reglaId` y deja nulos `convenioId` y `arancelId` cuando no hay convenio
+(contrato 0.209.0).
+
+### Siembra
+
+`V66` copia cada arancel de convenio vigente de una práctica con arancel propio como regla MONTO
+(financiador, plan, sede, práctica, importe, intersección de vigencias). Los aranceles de una
+oferta puntual no tienen equivalente y no se copian. No duplica una combinación que ya tenga regla.
+
+### Design challenge de la fase 4
+
+1. **Ownership.** Sólo una columna nueva en `obligacion` (de `billing`). La siembra escribe en
+   `regla_cobertura` (de `contracting`) desde una migración.
+2. **Ciclos.** `billing → contracting.spi.CoberturaPorReglasDirectory` (para el precio particular);
+   `billing` ya dependía de `contracting.spi`. ArchUnit pasa.
+3. **Tenant.** La siembra cruza por `organization_id` en los tres joins.
+4. **Reglas maestras.** Obligación, cobro y caja siguen separados: sólo cambia de dónde salen los
+   importes de la obligación.
+5. **Baja lógica.** No se borra nada.
+6. **Contrato.** `ConvenioAplicado.convenioId`/`arancelId` pasan a nulables y se suma `reglaId`;
+   `CoberturaParaOferta.arancel.convenioId`/`arancelId` también. Para el cliente generado son
+   campos ya opcionales.
+7. **Ruta crítica.** Reglas y aranceles existen desde la fase 2; la pantalla, desde la fase 3.
+8. **El caso que rompe el diseño.** Una regla vale para un plan sin convenio: antes la recepción lo
+   marcaba "sin cobertura aplicable" y el CHECK rechazaba la foto. Ahora la cobertura aplica, la
+   foto queda sin convenio, sin requisitos y sin tope. Consecuencia declarada: RF-M21-003 no tiene
+   qué controlar para esa prestación.
+
+### Límites de la fase 4
+
+- Requisitos documentales y tope mensual siguen viviendo en el convenio: una obra social cargada
+  sólo con reglas no exige orden, autorización ni credencial, y no tiene tope.
+- `ArancelService.resolver` (endpoint `aranceles/efectivo`, sin pantalla) no pasó al corte.
+- Mientras una práctica no tenga arancel propio, sigue por convenio: conviven los dos modelos.
+
+## 8. Tests
 
 `ResolutorDeCoberturaTest` (los 12 casos del requerimiento y los criterios 1, 7 y 9),
 `CoberturasIT` (contra PostgreSQL: criterios 1, 3, 4, 5 y 6, y la carrera) y
