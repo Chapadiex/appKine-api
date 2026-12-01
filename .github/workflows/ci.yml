@@ -79,15 +79,14 @@ jobs:
       # junta las fallas de una vez. Ademas:
       #   - reintenta dos veces un test que falla (los ITs de concurrencia son intermitentes);
       #     el reporte lo cuenta como "Flakes" y no como falla.
-      #   - ITs en 4 procesos: el runner de un repo publico tiene 4 CPU. En local quedan 2.
+      #   - ITs en 2 procesos, igual que en local: con 4 (api #242) tardo mas, 700 s contra 600-663 s.
       - name: Build y tests
         run: |
           set -o pipefail
           ./mvnw -B --no-transfer-progress verify \
             -Dmaven.test.failure.ignore=true \
             -Djacoco.haltOnFailure=false \
-            -Dakine.test.reintentos=2 \
-            -Dakine.it.procesos=4 2>&1 | tee build.log
+            -Dakine.test.reintentos=2 2>&1 | tee build.log
 
       # Doble red: si el contrato quedo desalineado y de algun modo el gate no lo detecto,
       # el diff lo delata igual.
