@@ -40,6 +40,9 @@ class SanitizedPayloadTest {
 						// V140: direccion y coordenadas de la sede, solo si la sede las publica. Dato
 						// del centro, no de la persona; el enlace lo arma el template.
 						"consultorioDireccion", "consultorioLatitud", "consultorioLongitud",
+						// Google Calendar (26/11/2026): inicio y fin del turno o la clase en UTC. Dos
+						// instantes y nada mas; el enlace lo arma el template, como el de "como llegar".
+						"calendarioInicio", "calendarioFin",
 						// "Tu turno cambio": sede de antes y marcas sin nombre de profesional o box.
 						"consultorioNombreAnterior", "cambioProfesional", "cambioEspacio",
 						// AKINE-08.08: los avisos de pases (RF-M26-008). Producto, vencimiento y saldo.
