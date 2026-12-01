@@ -49,8 +49,13 @@ public class MisTerminosController {
 			content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
 					schema = @Schema(implementation = MisTerminosResponse.class)))
 	public ResponseEntity<MisTerminosResponse> ver() {
-		long cuentaId = IdentityApiActor.principal().accountId();
-		return ResponseEntity.ok(MisTerminosResponse.de(terminosService.estado(cuentaId)));
+		var principal = IdentityApiActor.principal();
+		TerminosService.Estado estado = terminosService.estado(principal.accountId());
+		// El administrador de plataforma no acepta terminos (ver TerminosPendientesInterceptor).
+		if (principal.platformAdmin() && estado.pendiente()) {
+			estado = new TerminosService.Estado(estado.versionVigente(), estado.url(), false, null);
+		}
+		return ResponseEntity.ok(MisTerminosResponse.de(estado));
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
