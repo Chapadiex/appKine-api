@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 /** Seguridad abierta y actor de prueba para los slices {@code @WebMvcTest} del portal. */
 @TestConfiguration
@@ -30,8 +31,7 @@ public class PortalSliceSoporte {
 
 	@Bean
 	SecurityFilterChain portalSliceSecurityFilterChain(HttpSecurity http) throws Exception {
-		http.csrf(csrf -> csrf.disable())
-				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+		http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
 		return http.build();
 	}
@@ -41,9 +41,11 @@ public class PortalSliceSoporte {
 				new RequestTenantContext(CUENTA, ORG, SEDE, rol, TenantOperationalStatus.ACTIVA)));
 	}
 
+	/** Actor de prueba; lleva el token CSRF porque la cadena del slice no apaga CSRF. */
 	public static RequestPostProcessor autenticado() {
-		return authentication(new UsernamePasswordAuthenticationToken(
+		RequestPostProcessor actor = authentication(new UsernamePasswordAuthenticationToken(
 				new Principal(CUENTA), "n/a", List.of()));
+		return request -> csrf().postProcessRequest(actor.postProcessRequest(request));
 	}
 
 	private record Principal(long accountId) implements AuthenticatedPrincipal {
