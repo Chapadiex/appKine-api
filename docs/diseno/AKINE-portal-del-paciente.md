@@ -152,7 +152,7 @@ profesionales.
 actuales" invita a todos los pacientes vigentes con correo y documento que no tengan acceso. Corre
 en segundo plano por tandas a través del outbox, es idempotente (no reinvita a quien ya está
 invitado o activo) y al terminar informa cuántos invitó y cuántos salteó por falta de correo o de
-documento. *(Pendiente de confirmar por el usuario; ver §10.)*
+documento. *(Confirmado por el usuario el 30/11/2026.)*
 
 **Revocación.** Automática al desactivar el perfil de paciente o dar de baja a la persona; manual
 desde la ficha, con motivo. Revocar da de baja la membership `PACIENTE` y corta la sesión en el
@@ -384,7 +384,8 @@ Pocos tests, los que protegen lo que no puede fallar:
 16. La reserva se asocia al caso y al plan cuando hay exactamente uno que incluye ese servicio, y
     gasta sesiones del plan.
 17. Origen nuevo `PORTAL` para los turnos.
-18. **A confirmar:** "Invitar a los pacientes actuales" en bloque (§5.3).
+
+Decidido por el usuario además de §4: "Invitar a los pacientes actuales" en bloque (§5.3).
 
 ## 11. Lo que queda para quien implementa
 
