@@ -35,11 +35,16 @@ public record CobroDeSuscripcionResponse(
 		BigDecimal totalUsd,
 		@Schema(description = "Intento de pago que lo origino; nulo en los cobros manuales", example = "7",
 				nullable = true)
-		Long intentoId) {
+		Long intentoId,
+		@Schema(description = "Cuando se anulo. Ausente = vigente (01/12/2026)")
+		java.time.Instant anuladoEn,
+		@Schema(description = "Por que se anulo", example = "Cargado por error")
+		String motivoAnulacion) {
 
 	public static CobroDeSuscripcionResponse from(CobroView view) {
 		return new CobroDeSuscripcionResponse(view.id(), view.periodoDesde(), view.periodoHasta(), view.meses(),
 				view.nota(), view.registradoPor(), view.registradoEn(),
-				view.origen(), view.total(), view.totalUsd(), view.intentoId());
+				view.origen(), view.total(), view.totalUsd(), view.intentoId(),
+				view.anuladoEn(), view.motivoAnulacion());
 	}
 }

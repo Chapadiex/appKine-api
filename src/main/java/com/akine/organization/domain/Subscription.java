@@ -158,6 +158,14 @@ public class Subscription extends TimestampedEntity {
 		this.pagadoHasta = hasta;
 	}
 
+	/** Vuelve atras el periodo pagado al anular el ultimo cobro (01/12/2026). */
+	public void revertirPagadoHasta(Instant hasta) {
+		if (hasta == null || (pagadoHasta != null && hasta.isAfter(pagadoHasta))) {
+			throw new IllegalArgumentException("Anular un cobro solo puede acortar el periodo pagado");
+		}
+		this.pagadoHasta = hasta;
+	}
+
 	/** Indica si la suscripcion habilita mutaciones de negocio. */
 	public boolean allowsBusinessMutations() {
 		return active && estadoEfectivo(Instant.now()) == SubscriptionStatus.ACTIVA;

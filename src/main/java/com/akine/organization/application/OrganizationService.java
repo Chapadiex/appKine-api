@@ -333,6 +333,7 @@ public class OrganizationService {
 				new java.util.HashMap<>();
 		if (!ids.isEmpty() && cobroRepository != null) {
 			cobroRepository.findAllByOrganizationIdInOrderByRegistradoEnDescIdDesc(ids)
+					.stream().filter(cobro -> !cobro.isAnulado())
 					.forEach(cobro -> ultimoCobro.putIfAbsent(cobro.getOrganizationId(), cobro));
 		}
 		return pagina.map(centro -> {

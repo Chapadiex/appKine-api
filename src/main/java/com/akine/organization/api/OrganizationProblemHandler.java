@@ -149,6 +149,14 @@ public class OrganizationProblemHandler {
 		return noEncontrado();
 	}
 
+	@ExceptionHandler(com.akine.organization.domain.exception.CobroNoAnulableException.class)
+	public ProblemDetail handleCobroNoAnulable(com.akine.organization.domain.exception.CobroNoAnulableException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("El cobro no se puede anular");
+		problem.setType(CONFLICT);
+		return problem;
+	}
+
 	@ExceptionHandler(com.akine.organization.domain.exception.AjusteDeContratacionNotFoundException.class)
 	public ProblemDetail handleAjusteNotFound(
 			com.akine.organization.domain.exception.AjusteDeContratacionNotFoundException exception) {

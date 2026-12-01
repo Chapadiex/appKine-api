@@ -1,5 +1,7 @@
 package com.akine.organization.domain;
 
+import com.akine.organization.domain.exception.CobroNoAnulableException;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -72,6 +74,16 @@ public class SubscriptionCobro {
 	/** Intento de pago que lo origino; referencia logica (la FK la agrega el modulo de pagos). */
 	@Column(name = "intento_id", updatable = false)
 	private Long intentoId;
+
+	/** Anulacion (01/12/2026, V69): el cobro queda en el historial y deja de contar. */
+	@Column(name = "anulado_en")
+	private Instant anuladoEn;
+
+	@Column(name = "anulado_por")
+	private Long anuladoPor;
+
+	@Column(name = "motivo_anulacion", length = 200)
+	private String motivoAnulacion;
 
 	protected SubscriptionCobro() {
 		// Requerido por JPA.
@@ -171,6 +183,28 @@ public class SubscriptionCobro {
 
 	public BigDecimal getTotalUsd() {
 		return totalUsd;
+	}
+
+	public Instant getAnuladoEn() {
+		return anuladoEn;
+	}
+
+	public String getMotivoAnulacion() {
+		return motivoAnulacion;
+	}
+
+	public boolean isAnulado() {
+		return anuladoEn != null;
+	}
+
+	/** Lo anula; el periodo pagado lo vuelve atras el servicio, que tiene la suscripcion bloqueada. */
+	public void anular(String motivo, Long actorAccountId, Instant ahora) {
+		if (anuladoEn != null) {
+			throw new CobroNoAnulableException("El cobro ya está anulado");
+		}
+		this.anuladoEn = ahora;
+		this.anuladoPor = actorAccountId;
+		this.motivoAnulacion = motivo;
 	}
 
 	public Long getIntentoId() {

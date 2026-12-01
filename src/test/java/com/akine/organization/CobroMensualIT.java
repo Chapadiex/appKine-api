@@ -89,6 +89,27 @@ class CobroMensualIT {
 	}
 
 	@Test
+	@DisplayName("anular el ultimo cobro manual lo deja en el historial y vuelve atras el periodo; otro que no es el ultimo no")
+	void anular_el_ultimo_cobro() {
+		long org = altaEnPrueba().organizationId();
+		CobroView primero = cobros.registrar(org, 1, null, PLATAFORMA);
+		CobroView segundo = cobros.registrar(org, 2, null, PLATAFORMA);
+
+		assertThatThrownBy(() -> cobros.anularUltimo(org, primero.id(), "No es el ultimo", PLATAFORMA))
+				.isInstanceOf(com.akine.organization.domain.exception.AjusteDeContratacionNotFoundException.class);
+
+		CobroView anulado = cobros.anularUltimo(org, segundo.id(), "  Cargado por error ", PLATAFORMA);
+		assertThat(anulado.anuladoEn()).isNotNull();
+		assertThat(anulado.motivoAnulacion()).isEqualTo("Cargado por error");
+		assertThat(contratacion.ver(org).pagadoHasta()).isEqualTo(primero.periodoHasta());
+		assertThat(cobros.historial(org)).hasSize(2);
+
+		CobroView tercero = cobros.registrar(org, 1, null, PLATAFORMA);
+		assertThat(tercero.periodoDesde()).as("el periodo sigue desde el ultimo cobro vigente")
+				.isEqualTo(primero.periodoHasta());
+	}
+
+	@Test
 	@DisplayName("pasado el cierre el contexto se rechaza, el selector lo muestra sin acceso, se avisa una vez y cobrar lo devuelve")
 	void sin_acceso_hasta_pagar() {
 		AltaDeCentroPlataformaService.Resultado centro = altaEnPrueba();

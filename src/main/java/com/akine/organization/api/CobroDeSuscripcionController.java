@@ -91,6 +91,38 @@ public class CobroDeSuscripcionController {
 				cobros.registrar(orgId, request.meses(), request.nota(), actor.accountId())));
 	}
 
+	@PostMapping(path = "/{cobroId}/anulacion", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(
+			operationId = "anularCobroDeSuscripcion",
+			summary = "Anular el ultimo cobro cargado a mano",
+			description = """
+					Solo el ultimo cobro vigente y de origen MANUAL; uno de Mercado Pago se devuelve en 					Mercado Pago. El cobro queda en el historial con anuladoEn y el motivo, y pagadoHasta 					vuelve al fin del cobro vigente anterior o, si no hay, al inicio del anulado. 					Reservado a la administracion de plataforma (01/12/2026).""")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Cobro anulado",
+					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+							schema = @Schema(implementation = CobroDeSuscripcionResponse.class))),
+			@ApiResponse(responseCode = "400", description = "Sin motivo, o de mas de 200 caracteres",
+					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+							schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "403", description = "Reservado a la administracion de plataforma",
+					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+							schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "404", description = "El centro no existe, o el cobro no es el ultimo vigente",
+					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+							schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "409", description = "El cobro es de Mercado Pago o ya esta anulado",
+					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+							schema = @Schema(implementation = ProblemDetail.class)))})
+	public ResponseEntity<CobroDeSuscripcionResponse> anular(
+			@Parameter(description = "Identificador de la organizacion", example = "1") @PathVariable long orgId,
+			@Parameter(description = "Identificador del cobro", example = "1") @PathVariable long cobroId,
+			@Valid @RequestBody com.akine.organization.api.dto.AnularCobroRequest request) {
+		ApiActor actor = ApiActor.current(tenantContextHolder);
+		authorizationGuard.requirePlatformAdmin(actor.platformAdmin());
+		return ResponseEntity.ok(CobroDeSuscripcionResponse.from(
+				cobros.anularUltimo(orgId, cobroId, request.motivo(), actor.accountId())));
+	}
+
 	@GetMapping
 	@Operation(
 			operationId = "listCobrosDeSuscripcion",

@@ -143,6 +143,49 @@ public class CobroDeSuscripcionService {
 		return CobroView.de(cobro);
 	}
 
+	/**
+	 * Anula el ultimo cobro vigente, solo si se cargo a mano (01/12/2026): uno de Mercado Pago se
+	 * devuelve en Mercado Pago. El periodo pagado vuelve al fin del cobro vigente anterior o, si no
+	 * hay, al inicio del anulado. No vuelve a PRUEBA: un centro que paso a contrato sigue activo.
+	 */
+	@Transactional
+	public CobroView anularUltimo(long organizationId, long cobroId, String motivo, Long actorAccountId) {
+		organizationRepository.findByIdAndActiveTrue(organizationId)
+				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+		Subscription subscription = subscriptionRepository.findByOrganizationIdForUpdate(organizationId)
+				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+		List<SubscriptionCobro> vigentes = cobroRepository
+				.findAllByOrganizationIdOrderByRegistradoEnDescIdDesc(organizationId).stream()
+				.filter(c -> !c.isAnulado())
+				.toList();
+		if (vigentes.isEmpty() || !vigentes.get(0).getId().equals(cobroId)) {
+			throw new com.akine.organization.domain.exception.AjusteDeContratacionNotFoundException(
+					"Solo se anula el último cobro vigente");
+		}
+		SubscriptionCobro cobro = vigentes.get(0);
+		if (cobro.getOrigen() != OrigenDeCobro.MANUAL) {
+			throw new com.akine.organization.domain.exception.CobroNoAnulableException(
+					"Un cobro de Mercado Pago se devuelve en Mercado Pago");
+		}
+		Instant ahora = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+		Instant pagadoAntes = subscription.getPagadoHasta();
+		Instant vuelveA = vigentes.size() > 1 ? vigentes.get(1).getPeriodoHasta() : cobro.getPeriodoDesde();
+		cobro.anular(motivo.strip(), actorAccountId, ahora);
+		cobroRepository.save(cobro);
+		subscription.revertirPagadoHasta(vuelveA);
+		Subscription guardada = subscriptionRepository.save(subscription);
+
+		Map<String, String> detalles = new LinkedHashMap<>();
+		detalles.put("cobroId", String.valueOf(cobro.getId()));
+		detalles.put("motivo", motivo.strip());
+		auditTrail.record(new AuditEntry(
+				organizationId, null, actorAccountId, AuditEvents.SUBSCRIPTION_COBRO_ANULADO,
+				AuditEvents.ENTITY_SUBSCRIPTION, guardada.getId(),
+				pagadoAntes == null ? null : pagadoAntes.toString(), vuelveA.toString(),
+				detalles, null, AuditEvents.correlationId(), ahora));
+		return CobroView.de(cobro);
+	}
+
 	/** Historial de cobros del centro, el mas nuevo primero. */
 	@Transactional(readOnly = true)
 	public List<CobroView> historial(long organizationId) {
@@ -156,12 +199,13 @@ public class CobroDeSuscripcionService {
 	/** Un cobro registrado, para responder. */
 	public record CobroView(long id, Instant periodoDesde, Instant periodoHasta, int meses, String nota,
 			Long registradoPor, Instant registradoEn, OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd,
-			Long intentoId) {
+			Long intentoId, Instant anuladoEn, String motivoAnulacion) {
 
 		static CobroView de(SubscriptionCobro cobro) {
 			return new CobroView(cobro.getId(), cobro.getPeriodoDesde(), cobro.getPeriodoHasta(),
 					cobro.getMeses(), cobro.getNota(), cobro.getRegistradoPor(), cobro.getRegistradoEn(),
-					cobro.getOrigen(), cobro.getTotal(), cobro.getTotalUsd(), cobro.getIntentoId());
+					cobro.getOrigen(), cobro.getTotal(), cobro.getTotalUsd(), cobro.getIntentoId(),
+					cobro.getAnuladoEn(), cobro.getMotivoAnulacion());
 		}
 	}
 }
