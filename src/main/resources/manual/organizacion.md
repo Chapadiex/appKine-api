@@ -4,7 +4,7 @@ titulo: Organización
 grupo: Configuración
 rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/recepcion", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
 permisos: []
-relacionadas: [sedes, colaboradores, biblioteca, primeros-pasos]
+relacionadas: [sedes, colaboradores, biblioteca, primeros-pasos, portal-del-paciente]
 palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
 ---
 

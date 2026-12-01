@@ -394,3 +394,22 @@ Decidido por el usuario además de §4: "Invitar a los pacientes actuales" en bl
   `portal_acceso.invitacion_id` y el `role_code`.
 - Cómo se marca "origen Paciente" en las vistas de agenda existentes.
 - Íconos de la PWA y textos de las pantallas (voseo, sin jerga).
+
+## 12. Registro de implementación del backend (01/12/2026)
+
+Lo que cambió respecto de este diseño al implementarlo. El detalle de cada decisión está en el
+ledger de la rama (`Ruling:`).
+
+- **Rutas de staff:** la configuración vive en `/api/v1/organizations/{orgId}/portal` (y
+  `/invitacion-en-bloque`), siguiendo la convención del resto de la API.
+- **Correo:** se reusa el tipo `INVITACION_COLABORADOR` con la clave `paraPaciente`; un tipo nuevo
+  obligaba a replicar el trato especial que ya tiene en tres clases de `identity`.
+- **Documento:** se verifica en un paso aparte, antes de aceptar, para que el intento fallido quede
+  contado aunque la aceptación no ocurra; la aceptación vuelve a mirarlo como segunda barrera.
+- **Revocado con sesión abierta:** el filtro de contexto responde **404** (la membership ya no
+  existe) antes de llegar al portal; el web trata 403 y 404 de `/portal` como "sin acceso".
+- **Profesional:** si la reserva no lo trae y la oferta lo exige, se toma el del horario libre.
+- **Fuera del portal:** ofertas grupales (las clases son de solo lectura) y casos ya cerrados en el
+  tratamiento (`ContextoClinicoDeAgenda` sólo expone los activos).
+- **Origen:** `TurnoResponse.origen` nuevo; `TurnoDelDia` no lo lleva.
+- **Contrato 0.209.0:** 16 operaciones nuevas (498 → 514).
