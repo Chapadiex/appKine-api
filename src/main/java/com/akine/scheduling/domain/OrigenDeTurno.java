@@ -17,5 +17,11 @@ public enum OrigenDeTurno {
 	PROFESIONAL,
 	SESION,
 	LISTA_DE_ESPERA,
-	TURNO_ANTERIOR
+	TURNO_ANTERIOR,
+	/**
+	 * Reservado por el propio paciente desde el portal (30/11/2026). Distinto de {@link #PACIENTE},
+	 * que es recepcion reservando desde la ficha de la persona. Ademas de trazabilidad, el portal lo
+	 * usa para contar su propio tope de turnos futuros: es la unica lectura fuera de la reserva.
+	 */
+	PORTAL
 }

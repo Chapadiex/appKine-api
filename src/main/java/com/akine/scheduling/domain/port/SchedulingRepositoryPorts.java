@@ -182,6 +182,16 @@ public final class SchedulingRepositoryPorts {
 		long contarDeLaPersonaEnSede(
 				long organizationId, long consultorioId, long personaId, boolean soloFuturos, Instant ahora);
 
+		/** Portal del paciente: un turno del centro por id, en cualquier sede. Quien llama compara la persona. */
+		Optional<Turno> findByIdEnOrganizacion(long organizationId, long turnoId);
+
+		/** Portal del paciente: sus turnos en todas las sedes con inicio en {@code [desde, hasta)}, cancelados incluidos. */
+		List<Turno> findDeLaPersonaEnOrganizacion(long organizationId, long personaId, Instant desde, Instant hasta);
+
+		/** Portal del paciente: sus turnos vivos y futuros reservados con ese origen, en todo el centro. */
+		long contarFuturosDeLaPersonaPorOrigen(
+				long organizationId, long personaId, com.akine.scheduling.domain.OrigenDeTurno origen, Instant ahora);
+
 		/**
 		 * Los turnos vivos de una oferta dentro de una ventana.
 		 *

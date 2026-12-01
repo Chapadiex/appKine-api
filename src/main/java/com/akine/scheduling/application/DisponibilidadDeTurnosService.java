@@ -181,7 +181,8 @@ public class DisponibilidadDeTurnosService {
 				|| slot.desde().atZone(zona).toLocalTime().isBefore(pedido.horaHasta());
 	}
 
-	private List<HorarioDisponibleView> conNombres(
+	/** Sin @Transactional y publica: la usa la autogestion del paciente dentro de su transaccion. No es API. */
+	public List<HorarioDisponibleView> conNombres(
 			long organizationId, List<AgendaView.SlotDisponible> slots) {
 
 		Map<Long, String> profesionales = nombres.profesionales(organizationId,

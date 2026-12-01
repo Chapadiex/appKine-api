@@ -111,7 +111,11 @@ public record TurnoResponse(
 
 		@Schema(description = "Turno original cuando este nace de un cambio de sede. Ausente si no es un "
 				+ "traslado.", example = "4100")
-		Long turnoOrigenId) {
+		Long turnoOrigenId,
+
+		@Schema(description = "Desde donde se reservo: AGENDA, DISPONIBILIDAD, PACIENTE (recepcion desde la ficha), "
+				+ "PORTAL (el propio paciente), etc. Ausente en turnos viejos.", example = "PORTAL")
+		String origen) {
 
 	public static TurnoResponse de(TurnoView vista) {
 		return new TurnoResponse(
@@ -122,6 +126,6 @@ public record TurnoResponse(
 				vista.motivoCancelacion(), vista.canceladoEn(), vista.ausenteEn(),
 				vista.reprogramadoEn(), vista.llegadaEn(), vista.version(),
 				vista.casoId(), vista.planId(), vista.sobreturno(),
-				vista.observaciones(), vista.turnoOrigenId());
+				vista.observaciones(), vista.turnoOrigenId(), vista.origen());
 	}
 }
