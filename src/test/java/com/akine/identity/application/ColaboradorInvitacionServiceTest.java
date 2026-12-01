@@ -591,6 +591,72 @@ class ColaboradorInvitacionServiceTest {
 		return IdentityFixtures.conId(invitacion, INVITACION_ID);
 	}
 
+	@Test
+	@DisplayName("portal: impedimento dice si ya esta vinculado, si hay una pendiente, o nada")
+	void portal_impedimento() {
+		Cuenta existente = IdentityFixtures.conId(IdentityFixtures.cuentaActiva(), CUENTA_ID);
+		given(cuentaRepository.findByEmailNormalizado(EMAIL_NORMALIZADO))
+				.willReturn(Optional.of(existente));
+		given(contextDirectory.hasActiveMembership(CUENTA_ID, ORG_ID)).willReturn(true);
+		assertThat(servicio.impedimento(ORG_ID, EMAIL_TIPEADO))
+				.contains(com.akine.identity.spi.InvitacionAlPortal.Impedimento.YA_VINCULADO);
+
+		given(contextDirectory.hasActiveMembership(CUENTA_ID, ORG_ID)).willReturn(false);
+		given(invitacionRepository.findByOrganizationIdAndConsultorioIdIsNullAndEmailNormalizadoAndEstado(
+				ORG_ID, EMAIL_NORMALIZADO, EstadoInvitacion.PENDIENTE))
+				.willReturn(Optional.of(pendienteDePaciente()));
+		assertThat(servicio.impedimento(ORG_ID, EMAIL_TIPEADO))
+				.contains(com.akine.identity.spi.InvitacionAlPortal.Impedimento.INVITACION_PENDIENTE);
+
+		given(invitacionRepository.findByOrganizationIdAndConsultorioIdIsNullAndEmailNormalizadoAndEstado(
+				ORG_ID, EMAIL_NORMALIZADO, EstadoInvitacion.PENDIENTE))
+				.willReturn(Optional.empty());
+		assertThat(servicio.impedimento(ORG_ID, EMAIL_TIPEADO)).isEmpty();
+	}
+
+	@Test
+	@DisplayName("portal: reenviar renueva el token, manda el correo y audita")
+	void portal_reenviar() {
+		given(invitacionRepository.findByIdAndOrganizationId(INVITACION_ID, ORG_ID))
+				.willReturn(Optional.of(pendienteDePaciente()));
+
+		servicio.reenviar(ORG_ID, INVITACION_ID, ADMIN_ID);
+
+		verify(invitacionRepository).save(any());
+		verify(notificationOutbox).encolar(any());
+	}
+
+	@Test
+	@DisplayName("portal: cancelar una pendiente la cancela; una ya resuelta no se toca")
+	void portal_cancelar() {
+		ColaboradorInvitacion invitacion = pendienteDePaciente();
+		given(invitacionRepository.findByIdAndOrganizationId(INVITACION_ID, ORG_ID))
+				.willReturn(Optional.of(invitacion));
+		assertThat(servicio.siguePendiente(ORG_ID, INVITACION_ID)).isTrue();
+
+		servicio.cancelar(ORG_ID, INVITACION_ID, ADMIN_ID, "Revocado desde la ficha");
+		assertThat(invitacion.getEstado()).isEqualTo(EstadoInvitacion.CANCELADA);
+		assertThat(servicio.siguePendiente(ORG_ID, INVITACION_ID)).isFalse();
+
+		servicio.cancelar(ORG_ID, INVITACION_ID, ADMIN_ID, "otra vez");
+		verify(invitacionRepository, org.mockito.Mockito.times(1)).save(invitacion);
+		assertThat(servicio.siguePendiente(ORG_ID, INVITACION_ID + 1)).isFalse();
+	}
+
+	@Test
+	@DisplayName("portal y colaboradores no se cruzan: cada lado rechaza la invitacion del otro")
+	void portal_y_colaboradores_separados() {
+		given(invitacionRepository.findByIdAndOrganizationId(INVITACION_ID, ORG_ID))
+				.willReturn(Optional.of(pendiente()));
+		assertThatThrownBy(() -> servicio.reenviar(ORG_ID, INVITACION_ID, ADMIN_ID))
+				.isInstanceOf(InvitacionNotAccessibleException.class);
+
+		given(invitacionRepository.findByIdAndOrganizationId(INVITACION_ID, ORG_ID))
+				.willReturn(Optional.of(pendienteDePaciente()));
+		assertThatThrownBy(() -> servicio.reenviar(actor, INVITACION_ID))
+				.isInstanceOf(InvitacionNotAccessibleException.class);
+	}
+
 	/** Azucar para el {@code never()} sobre {@code createDirect}, que toma un boolean. */
 	private static boolean anyBooleanValue() {
 		return org.mockito.ArgumentMatchers.anyBoolean();
