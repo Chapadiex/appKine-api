@@ -49822,6 +49822,11 @@ components:
           format: int64
           description: Identificador de la organizacion
           example: 1
+        mesesDelPeriodo:
+          type: integer
+          format: int32
+          description: Meses que cubre el ultimo cobro (1 a 12). Ausente sin cobros
+          example: 3
         name:
           type: string
           description: Nombre del centro
@@ -49832,6 +49837,12 @@ components:
           description: "Hasta cuando esta pagada la suscripcion, instante UTC. Ausente\
             \ = sin control de cobro (el centro opera como siempre)"
           example: 2026-12-19T03:00:00Z
+        periodoDesde:
+          type: string
+          format: date-time
+          description: Inicio del periodo pagado vigente (el del ultimo cobro). Ausente
+            sin cobros
+          example: 2026-11-19T03:00:00Z
         planCode:
           type: string
           description: Codigo del plan contratado

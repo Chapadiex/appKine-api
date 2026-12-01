@@ -58,7 +58,12 @@ public record PlatformOrganizationResponse(
 		SituacionDeCobro situacionDeCobro,
 		@Schema(description = "Instante en que se cierra el acceso si no paga: pagadoHasta + 18 dias. Ausente "
 				+ "sin control de cobro", example = "2027-01-06T03:00:00Z")
-		Instant cierreEl) {
+		Instant cierreEl,
+		@Schema(description = "Inicio del periodo pagado vigente (el del ultimo cobro). Ausente sin cobros",
+				example = "2026-11-19T03:00:00Z")
+		Instant periodoDesde,
+		@Schema(description = "Meses que cubre el ultimo cobro (1 a 12). Ausente sin cobros", example = "3")
+		Integer mesesDelPeriodo) {
 
 	public static PlatformOrganizationResponse from(OrganizationListing listing) {
 		return from(listing, Instant.now());
@@ -78,6 +83,8 @@ public record PlatformOrganizationResponse(
 				listing.servicios().stream().sorted().toList(),
 				listing.pagadoHasta(),
 				SituacionDeCobro.de(listing.pagadoHasta(), ahora),
-				SituacionDeCobro.cierreEl(listing.pagadoHasta()));
+				SituacionDeCobro.cierreEl(listing.pagadoHasta()),
+				listing.periodoDesde(),
+				listing.mesesDelPeriodo());
 	}
 }

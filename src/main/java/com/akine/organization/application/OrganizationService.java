@@ -57,6 +57,7 @@ public class OrganizationService {
 	private final PlanCatalogService planCatalogService;
 	private final AuditTrail auditTrail;
 	private final ContratacionService contratacionService;
+	private final com.akine.organization.domain.port.SubscriptionCobroRepositoryPort cobroRepository;
 
 	public OrganizationService(
 			OrganizationRepositoryPort organizationRepository,
@@ -65,8 +66,10 @@ public class OrganizationService {
 			SubscriptionTransitionRepositoryPort transitionRepository,
 			PlanCatalogService planCatalogService,
 			AuditTrail auditTrail,
-			ContratacionService contratacionService) {
+			ContratacionService contratacionService,
+			com.akine.organization.domain.port.SubscriptionCobroRepositoryPort cobroRepository) {
 		this.contratacionService = contratacionService;
+		this.cobroRepository = cobroRepository;
 		this.organizationRepository = organizationRepository;
 		this.consultorioRepository = consultorioRepository;
 		this.subscriptionRepository = subscriptionRepository;
@@ -325,8 +328,20 @@ public class OrganizationService {
 		java.util.List<Long> ids = pagina.getContent().stream().map(OrganizationListing::id).toList();
 		java.util.Set<Long> conIa = contratacionService.conIa(ids);
 		var servicios = contratacionService.serviciosDe(ids);
-		return pagina.map(centro -> centro.conContratacion(conIa.contains(centro.id()),
-				servicios.getOrDefault(centro.id(), java.util.Set.of())));
+		// El periodo vigente sale del ultimo cobro de cada centro (01/12/2026).
+		java.util.Map<Long, com.akine.organization.domain.SubscriptionCobro> ultimoCobro =
+				new java.util.HashMap<>();
+		if (!ids.isEmpty() && cobroRepository != null) {
+			cobroRepository.findAllByOrganizationIdInOrderByRegistradoEnDescIdDesc(ids)
+					.forEach(cobro -> ultimoCobro.putIfAbsent(cobro.getOrganizationId(), cobro));
+		}
+		return pagina.map(centro -> {
+			var cobro = ultimoCobro.get(centro.id());
+			return centro.conContratacion(conIa.contains(centro.id()),
+							servicios.getOrDefault(centro.id(), java.util.Set.of()))
+					.conPeriodo(cobro == null ? null : cobro.getPeriodoDesde(),
+							cobro == null ? null : cobro.getMeses());
+		});
 	}
 
 	/**

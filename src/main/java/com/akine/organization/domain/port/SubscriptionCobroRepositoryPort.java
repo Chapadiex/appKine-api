@@ -12,4 +12,8 @@ public interface SubscriptionCobroRepositoryPort {
 
 	/** Cobros de un centro, el mas nuevo primero. */
 	List<SubscriptionCobro> findAllByOrganizationIdOrderByRegistradoEnDescIdDesc(Long organizationId);
+
+	/** Los cobros de varios centros, del mas nuevo al mas viejo (listado de plataforma). */
+	List<SubscriptionCobro> findAllByOrganizationIdInOrderByRegistradoEnDescIdDesc(
+			java.util.Collection<Long> organizationIds);
 }
