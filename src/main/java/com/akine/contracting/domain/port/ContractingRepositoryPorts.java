@@ -126,6 +126,10 @@ public final class ContractingRepositoryPorts {
 		 * financiador no se bloquea por tener planes —no cascadea y no impide— pero el numero se
 		 * registra en la auditoria, para que seis meses despues se sepa cuanto arrastraba esa baja.
 		 */
+		/** Los planes de TODOS los financiadores de la organizacion, por nombre (pantalla Coberturas). */
+		List<PlanCobertura> findAllByOrganizationIdAndActiveOrderByNombreAsc(
+				Long organizationId, boolean active);
+
 		long countByOrganizationIdAndFinanciadorIdAndActive(
 				Long organizationId, Long financiadorId, boolean active);
 	}
