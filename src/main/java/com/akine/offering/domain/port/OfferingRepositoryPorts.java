@@ -198,6 +198,10 @@ public final class OfferingRepositoryPorts {
 		List<OfertaServicioConsultorio> findAllByOrganizationIdAndConsultorioIdOrderByNombreComercialAsc(
 				Long organizationId, Long consultorioId);
 
+		/** Las activas de todas las sedes de la organizacion. La usa el portal del paciente. */
+		List<OfertaServicioConsultorio> findAllByOrganizationIdAndActiveOrderByNombreComercialAsc(
+				Long organizationId, boolean active);
+
 		/** Solo las vigentes administrativamente. Base del selector que excluye inactivas. */
 		List<OfertaServicioConsultorio>
 				findAllByOrganizationIdAndConsultorioIdAndActiveOrderByNombreComercialAsc(

@@ -69,6 +69,10 @@ public interface OfertaRepository
 			Long organizationId, Long consultorioId);
 
 	@Override
+	List<OfertaServicioConsultorio> findAllByOrganizationIdAndActiveOrderByNombreComercialAsc(
+			Long organizationId, boolean active);
+
+	@Override
 	List<OfertaServicioConsultorio>
 			findAllByOrganizationIdAndConsultorioIdAndActiveOrderByNombreComercialAsc(
 					Long organizationId, Long consultorioId, boolean active);
