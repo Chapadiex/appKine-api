@@ -71,6 +71,15 @@ Cancelar libera el lugar, que vuelve a la agenda. El turno no se borra: queda co
 historial. Si alguien de la lista de espera puede usar ese horario, aparece un aviso con **Ver
 lista de espera**.
 
+### Que el paciente agende el turno en su Google Calendar
+
+Si el paciente tiene correo cargado, el aviso del turno que le llega al reservar o reprogramar trae
+el enlace **Agregalo a tu Google Calendar**: lo abre con su cuenta y el turno le queda agendado.
+
+Si no tiene correo, o lo pide por otro medio, abrí el turno y, bajo el cuándo, tocá **Copiar enlace
+para el paciente** y mandáselo por el medio que uses. **Agregar a Google Calendar** abre el mismo
+enlace en otra pestaña. Los dos aparecen mientras el turno está reservado o confirmado.
+
 ### Reprogramar un turno
 
 1. Abrí el turno y tocá **Reprogramar**.

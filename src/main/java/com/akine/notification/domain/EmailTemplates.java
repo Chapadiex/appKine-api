@@ -2,6 +2,9 @@ package com.akine.notification.domain;
 
 import com.akine.notification.spi.NotificationType;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 /**
  * Redaccion de los mails de 01.02. Castellano, texto plano, sin HTML (RF-M26-001).
  *
@@ -93,8 +96,17 @@ public final class EmailTemplates {
 					saludo + ",\n\nSe libero un lugar y ya estas inscripto en la clase del "
 							+ payload.getOrDefault("claseInicio", "horario reservado")
 							+ sede(payload)
-							+ ".\n\nEl lugar ya es tuyo: no hace falta que confirmes nada. Si no "
+							+ "." + agendar(payload, tituloDeClase(payload))
+							+ "\n\nEl lugar ya es tuyo: no hace falta que confirmes nada. Si no "
 							+ "podes asistir, avisale al centro para liberarlo." + FIRMA);
+			case INSCRIPCION_A_CLASE -> new EmailMessage(
+					destinatario,
+					"Tu clase en " + payload.getOrDefault("consultorioNombre", "AKINE"),
+					saludo + ",\n\nTe inscribimos en la clase del "
+							+ payload.getOrDefault("claseInicio", "horario acordado")
+							+ sede(payload) + "." + agendar(payload, tituloDeClase(payload))
+							+ "\n\nSi no podes asistir, avisale al centro con anticipacion para "
+							+ "liberar el lugar." + FIRMA);
 			// AKINE E-5 (RF-M26-002/003). Fecha, hora, sede y servicio, y NADA MAS: ni el
 			// profesional, ni el motivo de una cancelacion —texto libre que puede ser clinico—, ni
 			// un id interno. RN-M26-002.
@@ -104,6 +116,7 @@ public final class EmailTemplates {
 					saludo + ",\n\nTe reservamos un turno" + servicio(payload)
 							+ " para el " + payload.getOrDefault("turnoInicio", "horario acordado")
 							+ sede(payload) + "." + comoLlegar(payload)
+							+ agendar(payload, tituloDeTurno(payload))
 							+ "\n\nSi no podes asistir, avisale al centro con anticipacion para "
 							+ "liberar el lugar." + FIRMA);
 			case TURNO_CANCELADO -> new EmailMessage(
@@ -237,6 +250,7 @@ case ABONO_RENOVACION_APAGADA -> new EmailMessage(
 					"Cambio el horario de tu turno en " + payload.getOrDefault("consultorioNombre", "AKINE"),
 					saludo + ",\n\nTu turno" + servicio(payload) + anterior(payload)
 							+ " paso al " + inicio + sede(payload) + "." + comoLlegar(payload)
+							+ agendar(payload, tituloDeTurno(payload))
 							+ "\n\nSi el nuevo horario no te queda bien, comunicate con el centro." + FIRMA);
 		}
 
@@ -260,6 +274,7 @@ case ABONO_RENOVACION_APAGADA -> new EmailMessage(
 				saludo + ",\n\nHubo cambios en tu turno" + servicio(payload) + " del "
 						+ (inicioAnterior != null ? inicioAnterior : inicio) + ":\n" + cambios
 						+ "\n\nTu turno queda para el " + inicio + sede(payload) + "." + comoLlegar(payload)
+						+ agendar(payload, tituloDeTurno(payload))
 						+ "\n\nSi el cambio no te queda bien, comunicate con el centro." + FIRMA);
 	}
 
@@ -283,6 +298,49 @@ case ABONO_RENOVACION_APAGADA -> new EmailMessage(
 					.append(latitud).append(',').append(longitud);
 		}
 		return texto.toString();
+	}
+
+	/**
+	 * El enlace "Agregar a Google Calendar" (26/11/2026). Vacio si el payload no trae los dos
+	 * instantes: las filas viejas del outbox salen con el texto de siempre.
+	 *
+	 * <p>Usa la plantilla publica de Google ({@code action=TEMPLATE}): no hace falta cuenta ni OAuth
+	 * del lado de AKINE, el paciente lo abre con su propia cuenta y el evento queda en su calendario.
+	 * Como "como llegar", la URL se arma ACA: en el payload viajan sólo dos instantes UTC
+	 * ({@code yyyyMMdd'T'HHmmss'Z'}). El titulo y el lugar repiten lo que el mail ya dice, nada mas
+	 * (RN-M26-002): ni profesional ni titulo de la clase.
+	 */
+	static String agendar(SanitizedPayload payload, String titulo) {
+		String inicio = payload.getOrDefault("calendarioInicio", null);
+		String fin = payload.getOrDefault("calendarioFin", null);
+		if (inicio == null || fin == null) {
+			return "";
+		}
+		String lugar = payload.getOrDefault("consultorioDireccion",
+				payload.getOrDefault("consultorioNombre", null));
+		StringBuilder url = new StringBuilder("https://calendar.google.com/calendar/render?action=TEMPLATE")
+				.append("&text=").append(codificar(titulo))
+				.append("&dates=").append(inicio).append('/').append(fin)
+				.append("&details=").append(codificar(
+						"Si no podes asistir, avisale al centro con anticipacion."));
+		if (lugar != null) {
+			url.append("&location=").append(codificar(lugar));
+		}
+		return "\nAgregalo a tu Google Calendar: " + url;
+	}
+
+	private static String tituloDeTurno(SanitizedPayload payload) {
+		String sede = payload.getOrDefault("consultorioNombre", null);
+		return "Turno" + servicio(payload) + (sede == null ? "" : " - " + sede);
+	}
+
+	private static String tituloDeClase(SanitizedPayload payload) {
+		String sede = payload.getOrDefault("consultorioNombre", null);
+		return "Clase" + (sede == null ? "" : " - " + sede);
+	}
+
+	private static String codificar(String texto) {
+		return URLEncoder.encode(texto, StandardCharsets.UTF_8).replace("+", "%20");
 	}
 
 	private static String autorizante(SanitizedPayload payload) {

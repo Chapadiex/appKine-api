@@ -193,6 +193,48 @@ class EmailTemplatesTest {
 	}
 
 	@Test
+	@DisplayName("con inicio y fin el aviso trae el enlace para agendarlo en Google Calendar, sin profesional")
+	void el_turno_reservado_se_puede_agendar() {
+		EmailMessage mensaje = EmailTemplates.render(
+				NotificationType.TURNO_RESERVADO,
+				DESTINATARIO,
+				SanitizedPayload.of(Map.of(
+						"nombre", "Ana",
+						"turnoInicio", "01/03/2027 a las 09:00",
+						"consultorioNombre", "Sede Centro",
+						"servicioNombre", "Kinesiologia",
+						"calendarioInicio", "20270301T120000Z",
+						"calendarioFin", "20270301T124500Z")),
+				null);
+
+		assertThat(mensaje.cuerpo()).contains(
+				"Agregalo a tu Google Calendar: https://calendar.google.com/calendar/render?action=TEMPLATE"
+						+ "&text=Turno%20de%20Kinesiologia%20-%20Sede%20Centro"
+						+ "&dates=20270301T120000Z/20270301T124500Z")
+				.contains("&location=Sede%20Centro");
+	}
+
+	@Test
+	@DisplayName("la inscripcion a una clase se avisa con el enlace para agendarla y sin el titulo")
+	void la_inscripcion_a_clase_se_puede_agendar() {
+		EmailMessage mensaje = EmailTemplates.render(
+				NotificationType.INSCRIPCION_A_CLASE,
+				DESTINATARIO,
+				SanitizedPayload.of(Map.of(
+						"nombre", "Ana",
+						"claseInicio", "02/03/2027 a las 18:00",
+						"consultorioNombre", "Sede Centro",
+						"calendarioInicio", "20270302T210000Z",
+						"calendarioFin", "20270302T220000Z")),
+				null);
+
+		assertThat(mensaje.asunto()).isEqualTo("Tu clase en Sede Centro");
+		assertThat(mensaje.cuerpo())
+				.contains("Te inscribimos en la clase del 02/03/2027 a las 18:00 en Sede Centro.")
+				.contains("&text=Clase%20-%20Sede%20Centro&dates=20270302T210000Z/20270302T220000Z");
+	}
+
+	@Test
 	@DisplayName("V140: con direccion publica el aviso dice la direccion, y con coordenadas el enlace para llegar")
 	void el_turno_reservado_dice_como_llegar() {
 		EmailMessage conCoordenadas = EmailTemplates.render(
