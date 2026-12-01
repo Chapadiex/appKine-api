@@ -156,11 +156,15 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 			TerminosService terminosService,
 			OfertaDirectory ofertaDirectory,
 			ServiciosDelCentro serviciosDelCentro,
+			// @Lazy: el portal depende de este servicio (InvitacionAlPortal) y este del portal.
+			// Sin el proxy perezoso el ciclo no arranca; con el, la lista se resuelve al usarla.
+			@org.springframework.context.annotation.Lazy
 			List<VerificacionDeIdentidadDelPaciente> verificacionDelPaciente,
+			@org.springframework.context.annotation.Lazy
 			List<AceptacionDeInvitacionDePaciente> aceptacionesDePaciente) {
 
-		this.verificacionDelPaciente = List.copyOf(verificacionDelPaciente);
-		this.aceptacionesDePaciente = List.copyOf(aceptacionesDePaciente);
+		this.verificacionDelPaciente = verificacionDelPaciente;
+		this.aceptacionesDePaciente = aceptacionesDePaciente;
 		this.invitacionRepository = invitacionRepository;
 		this.cuentaRepository = cuentaRepository;
 		this.membershipProvisioning = membershipProvisioning;
@@ -282,6 +286,21 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 	// =================================================================================
 	// Portal del paciente (identity.spi.InvitacionAlPortal)
 	// =================================================================================
+
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<Impedimento> impedimento(long organizationId, String email) {
+		String emailNormalizado = EmailNormalizado.of(email);
+		boolean vinculado = cuentaRepository.findByEmailNormalizado(emailNormalizado)
+				.filter(cuenta -> contextDirectory.hasActiveMembership(cuenta.getId(), organizationId))
+				.isPresent();
+		if (vinculado) {
+			return Optional.of(Impedimento.YA_VINCULADO);
+		}
+		return pendienteDe(organizationId, null, emailNormalizado).isPresent()
+				? Optional.of(Impedimento.INVITACION_PENDIENTE)
+				: Optional.empty();
+	}
 
 	@Override
 	@Transactional

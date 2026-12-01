@@ -10,6 +10,21 @@ package com.akine.identity.spi;
  */
 public interface InvitacionAlPortal {
 
+	/** Por que no se puede invitar a ese correo, sin lanzar. */
+	enum Impedimento {
+		/** El correo ya tiene una membership vigente en el centro (colaborador u otro paciente). */
+		YA_VINCULADO,
+		/** Ya hay una invitacion pendiente para ese correo en el centro. */
+		INVITACION_PENDIENTE
+	}
+
+	/**
+	 * Pregunta antes de {@link #emitir}: quien invita dentro de una transaccion ajena (el alta de
+	 * un paciente) no puede dejar que {@code emitir} lance, porque la excepcion marca esa
+	 * transaccion para revertir aunque se la atrape.
+	 */
+	java.util.Optional<Impedimento> impedimento(long organizationId, String email);
+
 	/**
 	 * @return el id de la invitacion emitida
 	 * @throws RuntimeException {@code ColaboradorYaVinculadoException} si el correo ya es miembro,

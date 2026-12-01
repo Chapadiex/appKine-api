@@ -85,7 +85,7 @@ class PerfilPacienteServiceTest {
 	@BeforeEach
 	void setUp() {
 		service = new PerfilPacienteService(
-				personas, perfiles, permissionGuard, auditTrail, supportAccessAuditor, planGate);
+				personas, perfiles, permissionGuard, auditTrail, supportAccessAuditor, planGate, java.util.List.of());
 		given(permissionGuard.requirePermission(any()))
 				.willReturn(PermissionDecision.concedida("ORGANIZACION", false));
 		given(personas.findByIdAndOrganizationId(PERSONA_ID, ORG_ID))
