@@ -146,18 +146,9 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 		Set<String> efectivos = new LinkedHashSet<>();
 
 		if (isPlatformAdmin(accountId, ahora)) {
-			boolean conSoporte = hasSupportAccess(accountId, organizationId, ahora);
-			RolePermissions.baseOf(RoleCode.PLATFORM_ADMIN)
-					.forEach((codigo, alcance) -> {
-						if (alcance == PermissionScope.GLOBAL
-								|| (alcance == PermissionScope.SOPORTE && conSoporte)) {
-							efectivos.add(codigo.code());
-						}
-						// RESTRINGIDO nunca entra: exige ademas un permiso clinico explicito
-						// que no existe hasta F4. Que no aparezca en la lista es correcto y es
-						// lo que el frontend tiene que ver.
-					});
-			return Set.copyOf(efectivos);
+			// Dentro de una organizacion la plataforma no tiene ningun permiso (01/12/2026,
+			// decision del usuario): ver evaluarComoPlataforma.
+			return Set.of();
 		}
 
 		Optional<Membership> gobernante = membershipGobernante(accountId, organizationId, consultorioId, ahora);
@@ -366,6 +357,10 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 	/**
 	 * Decision para un administrador de plataforma.
 	 *
+	 * <p><b>Desde el 01/12/2026 la plataforma no tiene permisos dentro de ninguna organizacion</b>
+	 * (decision del usuario): lo que sigue describe el modelo anterior, que ya no rige con
+	 * {@code organizationId}. Sin organizacion solo concede los {@code GLOBAL} (catalogo comun).
+	 *
 	 * <p>Tres caminos, y la diferencia entre ellos es la que la matriz seccion 6 establece:
 	 * <ul>
 	 *   <li><b>{@code GLOBAL}</b> —administrar el contrato del tenant, sus colaboradores, su
@@ -389,20 +384,17 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 			return PermissionDecision.rechazada(DenialKind.NO_PERMISSION);
 		}
 
-		Long organizationId = query.organizationId();
-		boolean conSoporte = organizationId != null
-				&& hasSupportAccess(query.accountId(), organizationId, at);
-
-		return switch (base.get()) {
-			case GLOBAL -> PermissionDecision.concedida(
-					PermissionScope.GLOBAL.name(), conSoporte);
-			case SOPORTE -> conSoporte
-					? PermissionDecision.concedida(PermissionScope.SOPORTE.name(), true)
-					: PermissionDecision.rechazada(DenialKind.NO_PERMISSION);
-			// Restringido: soporte MAS permiso clinico explicito. El segundo no existe en F1.
-			case RESTRINGIDO -> PermissionDecision.rechazada(DenialKind.NO_PERMISSION);
-			default -> PermissionDecision.rechazada(DenialKind.NO_PERMISSION);
-		};
+		// 01/12/2026, decision del usuario: desde la plataforma no se entra a ninguna parte de la
+		// aplicacion de una organizacion ni de sus sedes, ni con acceso de soporte. Toda consulta
+		// atada a una organizacion se responde como si no existiera (404, igual que cross-tenant).
+		// Lo que la plataforma opera vive en /api/v1/platform y se autoriza por su rol; aca solo
+		// queda lo que no es de ningun tenant: el catalogo comun.
+		if (query.organizationId() != null) {
+			return PermissionDecision.rechazada(DenialKind.OUT_OF_SCOPE);
+		}
+		return base.get() == PermissionScope.GLOBAL
+				? PermissionDecision.concedida(PermissionScope.GLOBAL.name(), false)
+				: PermissionDecision.rechazada(DenialKind.NO_PERMISSION);
 	}
 
 	/**

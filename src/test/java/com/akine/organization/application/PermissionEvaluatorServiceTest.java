@@ -471,13 +471,14 @@ class PermissionEvaluatorServiceTest {
 	class Plataforma {
 
 		@Test
-		@DisplayName("Administra el contrato del tenant sin necesitar membership")
+		@DisplayName("Dentro de una organizacion la plataforma no tiene ningun permiso (01/12/2026)")
 		void administra_sin_membership() {
 			conRolDePlataforma();
 
-			assertThat(decidir(PermissionCode.TENANT_MANAGE, null).granted()).isTrue();
-			assertThat(decidir(PermissionCode.COLABORADOR_MANAGE, null).grantedByScope())
-					.isEqualTo(PermissionScope.GLOBAL.name());
+			PermissionDecision decision = decidir(PermissionCode.TENANT_MANAGE, null);
+			assertThat(decision.granted()).isFalse();
+			assertThat(decision.denial()).isEqualTo(DenialKind.OUT_OF_SCOPE);
+			assertThat(decidir(PermissionCode.COLABORADOR_MANAGE, null).granted()).isFalse();
 			verify(membershipRepository, never())
 					.findAllByOrganizationIdAndAccountIdAndActiveTrueOrderByIdAsc(anyLong(), anyLong());
 		}
@@ -506,22 +507,19 @@ class PermissionEvaluatorServiceTest {
 			PermissionDecision decision = decidir(PermissionCode.AUDITORIA_READ_CLINICA, null);
 
 			assertThat(decision.granted()).isFalse();
-			assertThat(decision.denial()).isEqualTo(DenialKind.NO_PERMISSION);
+			assertThat(decision.denial()).isEqualTo(DenialKind.OUT_OF_SCOPE);
 		}
 
 		@Test
-		@DisplayName("Con soporte vigente, la decision lo informa para que se audite el USO")
+		@DisplayName("Ni con soporte vigente entra a la organizacion (01/12/2026)")
 		void el_uso_del_soporte_se_informa() {
-			// La matriz §7 exige auditar CADA operacion amparada por soporte, no solo el
-			// otorgamiento. El evaluador no puede escribir ese evento —no sabe cual fue la
-			// operacion— asi que lo informa y el llamador lo registra.
 			conRolDePlataforma();
 			conSoporteVigente();
 
 			PermissionDecision decision = decidir(PermissionCode.COLABORADOR_MANAGE, null);
 
-			assertThat(decision.granted()).isTrue();
-			assertThat(decision.viaSupportAccess()).isTrue();
+			assertThat(decision.granted()).isFalse();
+			assertThat(decision.denial()).isEqualTo(DenialKind.OUT_OF_SCOPE);
 		}
 
 		@Test
@@ -654,33 +652,19 @@ class PermissionEvaluatorServiceTest {
 		}
 
 		@Test
-		@DisplayName("Un administrador de plataforma ve los globales y nunca la auditoria clinica")
+		@DisplayName("Un administrador de plataforma no tiene permisos dentro de una organizacion")
 		void los_de_un_admin_de_plataforma() {
 			conRolDePlataforma();
-			given(supportAccessRepository.findAllByOrganizationIdAndAccountIdAndActiveTrue(
-					ORG_ID, ACCOUNT_ID)).willReturn(List.of());
 
-			assertThat(evaluator.effectivePermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID))
-					.contains("tenant:manage", "colaborador:manage")
-					// RESTRINGIDO nunca entra: exige un permiso clinico que no existe en F1, y
-					// mostrarlo en la lista le prometeria al frontend algo que el backend niega.
-					.doesNotContain("auditoria:read-clinica")
-					// Y SOPORTE tampoco entra sin un support_access vigente. tenant:read y
-					// auditoria:read son de alcance SOPORTE desde que se cerro el agujero de
-					// AuthorizationGuard: sin soporte, el administrador de plataforma no lee
-					// los datos ni el rastro del tenant, y la lista tiene que decir eso.
-					.doesNotContain("tenant:read", "auditoria:read");
+			assertThat(evaluator.effectivePermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID)).isEmpty();
 		}
 
 		@Test
-		@DisplayName("Con soporte vigente, la lista del admin de plataforma suma las de SOPORTE")
+		@DisplayName("Ni con soporte vigente: la lista sigue vacia (01/12/2026)")
 		void los_de_un_admin_de_plataforma_con_soporte() {
 			conRolDePlataforma();
-			conSoporteVigente();
 
-			assertThat(evaluator.effectivePermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID))
-					.contains("tenant:read", "auditoria:read")
-					.doesNotContain("auditoria:read-clinica");
+			assertThat(evaluator.effectivePermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID)).isEmpty();
 		}
 
 		@Test
