@@ -21,13 +21,16 @@ import java.util.Objects;
  * @param credencialVencida la credencial estaba vencida ese dia. Alerta, no excluye (B-2)
  * @param vigenteEl         dia de la prestacion en la zona de la sede, contra el que se resolvio
  * @param capturadoEn       instante UTC en que se congelo
+ * @param convenioId        V66: nulo si la cobertura salio de una regla y el plan no tiene convenio
+ * @param arancelId         V66: nulo si salio de una regla de cobertura
+ * @param reglaId           V66: la regla de cobertura que se aplico; nulo si salio de un convenio
  */
 public record SnapshotDeConvenio(
-		long convenioId,
+		Long convenioId,
 		String convenioCodigo,
 		String convenioNombre,
 		long planId,
-		long arancelId,
+		Long arancelId,
 		long practicaId,
 		long coberturaId,
 		BigDecimal importeTotal,
@@ -38,11 +41,32 @@ public record SnapshotDeConvenio(
 		boolean requeriaCredencial,
 		boolean credencialVencida,
 		LocalDate vigenteEl,
-		Instant capturadoEn) {
+		Instant capturadoEn,
+		Long reglaId) {
+
+	/** La copia de un convenio y su arancel, sin regla de cobertura. */
+	@SuppressWarnings("java:S107")
+	public SnapshotDeConvenio(
+			Long convenioId, String convenioCodigo, String convenioNombre, long planId,
+			Long arancelId, long practicaId, long coberturaId, BigDecimal importeTotal,
+			BigDecimal importeFinanciador, BigDecimal coseguro, boolean requeriaOrden,
+			boolean requeriaAutorizacion, boolean requeriaCredencial, boolean credencialVencida,
+			LocalDate vigenteEl, Instant capturadoEn) {
+
+		this(convenioId, convenioCodigo, convenioNombre, planId, arancelId, practicaId, coberturaId,
+				importeTotal, importeFinanciador, coseguro, requeriaOrden, requeriaAutorizacion,
+				requeriaCredencial, credencialVencida, vigenteEl, capturadoEn, null);
+	}
 
 	public SnapshotDeConvenio {
-		Objects.requireNonNull(convenioCodigo, "convenioCodigo");
-		Objects.requireNonNull(convenioNombre, "convenioNombre");
+		if (arancelId == null && reglaId == null) {
+			throw new IllegalArgumentException(
+					"La copia necesita el arancel del convenio o la regla de cobertura que se aplico");
+		}
+		if (convenioId != null) {
+			Objects.requireNonNull(convenioCodigo, "convenioCodigo");
+			Objects.requireNonNull(convenioNombre, "convenioNombre");
+		}
 		Objects.requireNonNull(importeTotal, "importeTotal");
 		Objects.requireNonNull(importeFinanciador, "importeFinanciador");
 		Objects.requireNonNull(coseguro, "coseguro");

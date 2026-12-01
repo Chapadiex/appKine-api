@@ -150,6 +150,10 @@ public class Obligacion {
 	@Column(name = "snapshot_arancel_id", updatable = false)
 	private Long snapshotArancelId;
 
+	/** V66: la regla de cobertura que se aplico (V65). Nula si salio de un arancel de convenio. */
+	@Column(name = "snapshot_regla_id", updatable = false)
+	private Long snapshotReglaId;
+
 	@Column(name = "snapshot_plan_id", updatable = false)
 	private Long snapshotPlanId;
 
@@ -314,6 +318,7 @@ public class Obligacion {
 		o.alertaPracticaNoHabilitada = alertaPracticaNoHabilitada;
 		o.snapshotConvenioId = snapshot.convenioId();
 		o.snapshotArancelId = snapshot.arancelId();
+		o.snapshotReglaId = snapshot.reglaId();
 		o.snapshotPlanId = snapshot.planId();
 		o.snapshotConvenioCodigo = snapshot.convenioCodigo();
 		o.snapshotConvenioNombre = snapshot.convenioNombre();
@@ -637,7 +642,8 @@ public class Obligacion {
 	 * <p>Se arma de las columnas propias: no vuelve a preguntarle nada a {@code contracting}.
 	 */
 	public Optional<SnapshotDeConvenio> getSnapshotDeConvenio() {
-		if (snapshotConvenioId == null) {
+		// V66: el plan esta en toda copia con cobertura; el convenio no (una regla sin convenio).
+		if (snapshotPlanId == null) {
 			return Optional.empty();
 		}
 		return Optional.of(new SnapshotDeConvenio(
@@ -656,6 +662,7 @@ public class Obligacion {
 				Boolean.TRUE.equals(snapshotRequeriaCredencial),
 				Boolean.TRUE.equals(snapshotCredencialVencida),
 				snapshotVigenteEl,
-				snapshotCapturadoEn));
+				snapshotCapturadoEn,
+				snapshotReglaId));
 	}
 }

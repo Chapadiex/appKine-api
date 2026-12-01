@@ -19,20 +19,23 @@ import java.time.LocalDate;
 				+ "prestacion (RF-M21-003).")
 public record ConvenioAplicadoResponse(
 
-		@Schema(example = "12")
-		long convenioId,
+		@Schema(description = "Convenio aplicado. Nulo si salio de una regla de cobertura y el plan "
+				+ "no tiene convenio", example = "12", nullable = true)
+		Long convenioId,
 
-		@Schema(description = "Codigo del convenio, inmutable", example = "OSDE-2026")
+		@Schema(description = "Codigo del convenio, inmutable", example = "OSDE-2026", nullable = true)
 		String convenioCodigo,
 
-		@Schema(description = "Nombre del convenio el dia de la prestacion", example = "OSDE 2026")
+		@Schema(description = "Nombre del convenio el dia de la prestacion", example = "OSDE 2026",
+				nullable = true)
 		String convenioNombre,
 
 		@Schema(example = "4")
 		long planId,
 
-		@Schema(example = "77")
-		long arancelId,
+		@Schema(description = "Arancel del convenio. Nulo si salio de una regla de cobertura",
+				example = "77", nullable = true)
+		Long arancelId,
 
 		@Schema(description = "Cobertura del paciente que se aplico", example = "310")
 		long coberturaId,
@@ -63,13 +66,17 @@ public record ConvenioAplicadoResponse(
 
 		@Schema(description = "Dia de la prestacion, en la zona de la sede, contra el que se resolvio",
 				example = "2026-10-06")
-		LocalDate vigenteEl) {
+		LocalDate vigenteEl,
+
+		@Schema(description = "Regla de cobertura que se aplico (V65). Nula si salio de un arancel "
+				+ "de convenio", example = "501", nullable = true)
+		Long reglaId) {
 
 	static ConvenioAplicadoResponse de(ObligacionView.ConvenioAplicado c) {
 		return c == null ? null : new ConvenioAplicadoResponse(
 				c.convenioId(), c.convenioCodigo(), c.convenioNombre(), c.planId(), c.arancelId(),
 				c.coberturaId(), c.importeTotal(), c.importeFinanciador(), c.coseguro(),
 				c.requeriaOrden(), c.requeriaAutorizacion(), c.requeriaCredencial(),
-				c.credencialVencida(), c.vigenteEl());
+				c.credencialVencida(), c.vigenteEl(), c.reglaId());
 	}
 }

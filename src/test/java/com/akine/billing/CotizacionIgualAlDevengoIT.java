@@ -117,6 +117,114 @@ class CotizacionIgualAlDevengoIT {
 	// Operaciones
 	// =================================================================================
 
+	// =================================================================================
+	// V66: la practica con arancel propio se cobra por reglas de cobertura
+	// =================================================================================
+
+	@Test
+	@DisplayName("regla de cobertura: la cotizacion y la deuda salen del arancel de la practica y la regla")
+	void regla_de_cobertura() {
+		Fixture f = crearFixture();
+		arancelDeLaPractica(f, "20000.00");
+		long regla = regla(f, "PORCENTAJE", "80");
+
+		Cotizacion cotizacion = cotizar(f);
+		long sesion = insertarSesion(f);
+		cerrar(f, sesion);
+
+		assertThat(cotizacion.condicion()).isEqualTo(Cotizacion.COBERTURA);
+		assertThat(cotizacion.precioParticular()).isEqualByComparingTo("20000.00");
+		assertThat(cotizacion.importeFinanciador()).isEqualByComparingTo("16000.00");
+		assertThat(cotizacion.aCobrarAlPaciente()).isEqualByComparingTo("4000.00");
+		List<Map<String, Object>> filas = obligacionesDe(sesion);
+		assertThat(filas).extracting(fila -> fila.get("concepto"))
+				.containsExactly("FINANCIADOR", "COSEGURO");
+		assertThat((BigDecimal) filas.get(0).get("importe_original"))
+				.isEqualByComparingTo(cotizacion.importeFinanciador());
+		assertThat((BigDecimal) filas.get(1).get("importe_original"))
+				.isEqualByComparingTo(cotizacion.aCobrarAlPaciente());
+		assertThat(filas.get(0).get("snapshot_regla_id")).isEqualTo(regla);
+		assertThat(filas.get(0).get("snapshot_arancel_id")).isNull();
+		// El convenio de la sede sigue aportando los requisitos documentales (D3).
+		assertThat(filas.get(0).get("snapshot_convenio_id")).isEqualTo(f.convenio());
+		assertThat(filas.get(0).get("snapshot_requeria_orden")).isEqualTo(true);
+		assertThat((BigDecimal) filas.get(0).get("snapshot_importe_total"))
+				.isEqualByComparingTo("20000.00");
+
+		// Criterio 2: cambiar el arancel despues no toca lo ya atendido, y lo nuevo se recalcula.
+		jdbc.update("UPDATE practica_arancel SET importe = 22000.00 WHERE organization_id = ?",
+				f.organizationId());
+		assertThat((BigDecimal) obligacionesDe(sesion).get(0).get("importe_original"))
+				.isEqualByComparingTo("16000.00");
+		Cotizacion despues = cotizar(f);
+		assertThat(despues.importeFinanciador()).isEqualByComparingTo("17600.00");
+		assertThat(despues.aCobrarAlPaciente()).isEqualByComparingTo("4400.00");
+	}
+
+	@Test
+	@DisplayName("regla sin convenio: cubre igual, y la foto queda sin convenio ni requisitos")
+	void regla_sin_convenio() {
+		Fixture f = crearFixture();
+		jdbc.update("""
+				UPDATE convenio SET active = false, deleted_at = CURRENT_TIMESTAMP,
+				                    deactivation_reason = 'Reemplazado por reglas de cobertura'
+				 WHERE id = ?""", f.convenio());
+		arancelDeLaPractica(f, "20000.00");
+		regla(f, "MONTO", "12000");
+
+		Cotizacion cotizacion = cotizar(f);
+		long sesion = insertarSesion(f);
+		cerrar(f, sesion);
+
+		assertThat(cotizacion.condicion()).isEqualTo(Cotizacion.COBERTURA);
+		assertThat(cotizacion.aCobrarAlPaciente()).isEqualByComparingTo("8000.00");
+		List<Map<String, Object>> filas = obligacionesDe(sesion);
+		assertThat(filas).extracting(fila -> fila.get("concepto"))
+				.containsExactly("FINANCIADOR", "COSEGURO");
+		assertThat(filas.get(0).get("snapshot_convenio_id")).isNull();
+		assertThat(filas.get(0).get("snapshot_requeria_orden")).isEqualTo(false);
+		assertThat((BigDecimal) filas.get(1).get("importe_original"))
+				.isEqualByComparingTo("8000.00");
+	}
+
+	@Test
+	@DisplayName("exclusion: no se atiende, y el particular cobra el arancel de la practica")
+	void exclusion_cobra_el_arancel_como_particular() {
+		Fixture f = crearFixture();
+		arancelDeLaPractica(f, "20000.00");
+		regla(f, "PORCENTAJE", "80");
+		regla(f, "NO_CUBRE", null);
+
+		Cotizacion cotizacion = cotizar(f);
+		long sesion = insertarSesion(f);
+		cerrar(f, sesion);
+
+		assertThat(cotizacion.condicion()).isEqualTo(Cotizacion.PARTICULAR);
+		assertThat(cotizacion.aCobrarAlPaciente()).isEqualByComparingTo("20000.00");
+		assertThat(obligacionesDe(sesion)).singleElement().satisfies(fila -> {
+			assertThat(fila.get("concepto")).isEqualTo("PARTICULAR");
+			assertThat((BigDecimal) fila.get("importe_original")).isEqualByComparingTo("20000.00");
+		});
+	}
+
+	private void arancelDeLaPractica(Fixture f, String importe) {
+		jdbc.update("""
+				INSERT INTO practica_arancel (organization_id, practica_id, servicio_id, importe,
+				                              moneda, version, created_at, updated_at)
+				VALUES (?, ?, ?, CAST(? AS numeric), 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", f.organizationId(), f.practica(), f.servicio(), importe);
+	}
+
+	/** Una regla para todos los planes, practicas y sedes del servicio. */
+	private long regla(Fixture f, String tipo, String valor) {
+		return insertar("""
+				INSERT INTO regla_cobertura (organization_id, financiador_id, servicio_id, tipo, valor,
+				                             vigencia_desde, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, CAST(? AS numeric), '2020-01-01', 0, CURRENT_TIMESTAMP,
+				        CURRENT_TIMESTAMP)
+				""", f.organizationId(), f.financiador(), f.servicio(), tipo, valor);
+	}
+
 	private Cotizacion cotizar(Fixture f) {
 		return cotizador.cotizar(f.organizationId(), f.consultorioId(), f.personaId(), f.ofertaId(),
 				null, hoy());
@@ -151,7 +259,10 @@ class CotizacionIgualAlDevengoIT {
 			long historiaClinicaId,
 			long ofertaId,
 			long cobertura,
-			long convenio) {
+			long convenio,
+			long servicio,
+			long practica,
+			long financiador) {
 
 		com.akine.encounter.application.OperatingActor profesional() {
 			return new com.akine.encounter.application.OperatingActor(
@@ -279,7 +390,7 @@ class CotizacionIgualAlDevengoIT {
 				""", org, sede, convenio, kine);
 
 		return new Fixture(org, sede, profesional, membership, persona, historia, oferta, cobertura,
-				convenio);
+				convenio, servicio, kine, financiador);
 	}
 
 	private long cuenta(String prefijo) {

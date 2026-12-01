@@ -4,6 +4,7 @@ import com.akine.billing.domain.port.ObligacionRepositoryPort;
 import com.akine.contracting.spi.ArancelCongelado;
 import com.akine.contracting.spi.ArancelDirectory;
 import com.akine.contracting.spi.ArancelVigente;
+import com.akine.contracting.spi.CoberturaPorReglasDirectory;
 import com.akine.contracting.spi.ConvenioDeLaSede;
 import com.akine.contracting.spi.Coseguro;
 import com.akine.offering.spi.OfertaDirectory;
@@ -70,8 +71,29 @@ public class CotizadorDeAtencion {
 	private final PracticasDeOfertaDirectory practicasDeOferta;
 	private final ConsultorioDirectory consultorios;
 	private final OfertaDirectory ofertas;
+	private final CoberturaPorReglasDirectory reglas;
 
 	@Autowired
+	@SuppressWarnings("java:S107")
+	public CotizadorDeAtencion(
+			ObligacionRepositoryPort obligaciones,
+			CoberturasAplicablesDirectory coberturas,
+			ArancelDirectory aranceles,
+			PracticasDeOfertaDirectory practicasDeOferta,
+			ConsultorioDirectory consultorios,
+			OfertaDirectory ofertas,
+			CoberturaPorReglasDirectory reglas) {
+
+		this.obligaciones = obligaciones;
+		this.coberturas = coberturas;
+		this.aranceles = aranceles;
+		this.practicasDeOferta = practicasDeOferta;
+		this.consultorios = consultorios;
+		this.ofertas = ofertas;
+		this.reglas = reglas;
+	}
+
+	/** Sin aranceles por practica (V65): el precio particular es siempre el de la oferta. */
 	public CotizadorDeAtencion(
 			ObligacionRepositoryPort obligaciones,
 			CoberturasAplicablesDirectory coberturas,
@@ -80,12 +102,33 @@ public class CotizadorDeAtencion {
 			ConsultorioDirectory consultorios,
 			OfertaDirectory ofertas) {
 
-		this.obligaciones = obligaciones;
-		this.coberturas = coberturas;
-		this.aranceles = aranceles;
-		this.practicasDeOferta = practicasDeOferta;
-		this.consultorios = consultorios;
-		this.ofertas = ofertas;
+		this(obligaciones, coberturas, aranceles, practicasDeOferta, consultorios, ofertas, null);
+	}
+
+	/**
+	 * V66: el arancel de la practica que se cobraria como particular: el de la primera candidata
+	 * (DP-11) que tenga arancel propio. Vacio si ninguna lo tiene: entonces manda el precio de la
+	 * oferta, como antes.
+	 */
+	public Optional<BigDecimal> arancelParticular(
+			long organizationId, long consultorioId, long ofertaId, Set<Long> practicasRealizadas,
+			LocalDate dia) {
+
+		if (reglas == null) {
+			return Optional.empty();
+		}
+		List<PracticaDeOferta> declaradas =
+				practicasDeOferta.practicasHabilitadas(organizationId, consultorioId, ofertaId);
+		for (long practicaId : candidatas(practicasRealizadas, declaradas)) {
+			Optional<BigDecimal> arancel = reglas
+					.resolver(organizationId, null, null, practicaId, consultorioId, dia)
+					.map(p -> p.cobertura().arancel())
+					.filter(importe -> importe.signum() > 0);
+			if (arancel.isPresent()) {
+				return arancel;
+			}
+		}
+		return Optional.empty();
 	}
 
 	/** Como se obtiene el arancel de una cobertura para una practica. Vacio = no aplica. */
@@ -177,6 +220,10 @@ public class CotizadorDeAtencion {
 			long organizationId, long consultorioId, long personaId, CoberturaAplicable cobertura,
 			ArancelCongelado arancel, LocalDate dia) {
 
+		if (arancel.convenioId() == null) {
+			// V66: una regla sin convenio del plan no tiene tope de sesiones.
+			return null;
+		}
 		Integer tope = aranceles.topeDeSesionesMensual(organizationId, arancel.convenioId());
 		if (tope == null || tope <= 0) {
 			return null;
@@ -274,7 +321,9 @@ public class CotizadorDeAtencion {
 				.orElseThrow(() -> new IllegalArgumentException("No encontré esa oferta en la sede"));
 		Optional<PrecioDeOferta> precioDeOferta =
 				ofertas.precioVigenteEl(organizationId, consultorioId, ofertaId, fecha);
-		BigDecimal precio = precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null);
+		// V66: si la practica principal tiene arancel propio, ese es el precio particular.
+		BigDecimal precio = arancelParticular(organizationId, consultorioId, ofertaId, Set.of(), fecha)
+				.orElse(precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null));
 		String moneda = precioDeOferta.map(PrecioDeOferta::moneda).orElse(MONEDA_POR_DEFECTO);
 		boolean admiteObraSocial = precioDeOferta.map(PrecioDeOferta::admiteObraSocial).orElse(false);
 
@@ -347,15 +396,25 @@ public class CotizadorDeAtencion {
 		}
 
 		String alcance = aranceles.conveniosActivos(organizationId, consultorioId).stream()
-				.filter(c -> c.convenioId() == arancel.convenioId())
+				.filter(c -> Long.valueOf(c.convenioId()).equals(arancel.convenioId()))
 				.findFirst()
 				.map(c -> c.delPlan() ? "PLAN" : "SEDE")
 				.orElse(null);
 		BigDecimal financiador = arancel.importeFinanciador();
-		e.paso(planDe(cobertura) + " tiene convenio " + ("PLAN".equals(alcance) ? "del plan"
-				: "de la sede") + " (" + arancel.convenioNombre() + "): paga " + pesos(financiador) + ".");
+		if (arancel.porRegla()) {
+			// V66: A es el arancel de la practica y el coseguro sale de la regla de cobertura.
+			precio = arancel.importeTotal();
+			e.paso("Arancel de la práctica: " + pesos(precio) + ".");
+			e.paso(planDe(cobertura) + " tiene una regla de cobertura: paga " + pesos(financiador)
+					+ ".");
+		}
+		else {
+			e.paso(planDe(cobertura) + " tiene convenio " + ("PLAN".equals(alcance) ? "del plan"
+					: "de la sede") + " (" + arancel.convenioNombre() + "): paga "
+					+ pesos(financiador) + ".");
+		}
 
-		BigDecimal coseguro = Coseguro.de(precio, financiador);
+		BigDecimal coseguro = arancel.porRegla() ? arancel.coseguro() : Coseguro.de(precio, financiador);
 		if (precio == null) {
 			e.paso("Sin precio particular, el coseguro es $ 0.");
 		}
@@ -368,7 +427,7 @@ public class CotizadorDeAtencion {
 		}
 
 		Optional<TopeEvaluado> tope = resolucion.topes().stream()
-				.filter(t -> !t.alcanzado() && t.convenioId() == arancel.convenioId()
+				.filter(t -> !t.alcanzado() && Long.valueOf(t.convenioId()).equals(arancel.convenioId())
 						&& t.cobertura().coberturaId() == cobertura.coberturaId())
 				.findFirst();
 		tope.ifPresent(t -> e.paso("Tope de " + t.tope() + " sesiones por mes: lleva " + t.usadas()

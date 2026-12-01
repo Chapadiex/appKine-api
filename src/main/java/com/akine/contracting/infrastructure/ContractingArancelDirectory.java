@@ -1,11 +1,18 @@
 package com.akine.contracting.infrastructure;
 
 import com.akine.contracting.domain.Convenio;
+import com.akine.contracting.domain.PracticaArancel;
+import com.akine.contracting.domain.ReglaCobertura;
 import com.akine.contracting.domain.ResolutorDeArancel;
 import com.akine.contracting.spi.ArancelCongelado;
 import com.akine.contracting.spi.ArancelDirectory;
+import com.akine.contracting.spi.ArancelVigente;
+import com.akine.contracting.spi.CoberturaResuelta;
 import com.akine.contracting.spi.ConvenioDeLaSede;
+import com.akine.contracting.spi.MotivoSinArancel;
+import com.akine.contracting.spi.ReglaDeCobertura;
 import com.akine.contracting.spi.ResolucionDeArancel;
+import com.akine.contracting.spi.ResolutorDeCobertura;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,12 +47,19 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 
 	private final ConvenioRepository convenios;
 	private final ConvenioArancelRepository aranceles;
+	private final PracticaArancelRepository arancelesDePractica;
+	private final ReglaCoberturaRepository reglas;
 
 	public ContractingArancelDirectory(
-			ConvenioRepository convenios, ConvenioArancelRepository aranceles) {
+			ConvenioRepository convenios,
+			ConvenioArancelRepository aranceles,
+			PracticaArancelRepository arancelesDePractica,
+			ReglaCoberturaRepository reglas) {
 
 		this.convenios = convenios;
 		this.aranceles = aranceles;
+		this.arancelesDePractica = arancelesDePractica;
+		this.reglas = reglas;
 	}
 
 	@Override
@@ -63,6 +77,16 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 		List<Convenio> candidatos =
 				convenios.findActivosPorAlcance(organizationId, consultorioId, financiadorId, planId);
 
+		// V66: una practica con arancel propio (V65) se resuelve por reglas de cobertura. El convenio
+		// del plan, si hay uno vigente, sigue aportando requisitos y tope de sesiones (D3).
+		Optional<PracticaArancel> arancelDePractica =
+				arancelesDePractica.findByPractica(organizationId, practicaId);
+		if (arancelDePractica.isPresent()) {
+			return porReglas(organizationId, consultorioId, financiadorId, planId,
+					arancelDePractica.get(), ResolutorDeArancel.convenioAplicable(candidatos, fecha),
+					fecha);
+		}
+
 		// Los aranceles se leen solo si hay convenio: en el caso mas frecuente —paciente
 		// particular, sin convenio con ese plan— esa segunda consulta no se usaria para nada.
 		return ResolutorDeArancel.convenioAplicable(candidatos, fecha)
@@ -73,6 +97,55 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 						ofertaId,
 						fecha))
 				.orElseGet(() -> ResolutorDeArancel.resolver(List.of(), List.of(), practicaId, fecha));
+	}
+
+	/**
+	 * La regla que se aplica, como arancel vigente: A es el arancel de la practica, B lo que paga la
+	 * obra social y el coseguro ya viene calculado. Sin cobertura (sin regla o con exclusion) no hay
+	 * arancel: se cobra como particular, igual que sin convenio.
+	 */
+	@SuppressWarnings("java:S107")
+	private ResolucionDeArancel porReglas(
+			long organizationId, long consultorioId, long financiadorId, long planId,
+			PracticaArancel arancel, Optional<Convenio> convenio, LocalDate fecha) {
+
+		List<ReglaDeCobertura> delFinanciador =
+				reglas.findAllByFinanciador(organizationId, financiadorId).stream()
+						.map(ReglaCobertura::comoRegla)
+						.toList();
+		CoberturaResuelta cobertura = ResolutorDeCobertura.resolver(delFinanciador, planId,
+				arancel.getServicioId(), arancel.getPracticaId(), consultorioId, fecha,
+				arancel.getImporte());
+		if (!cobertura.conCobertura()) {
+			// Sin regla o con "No se atiende": la obra social no paga esta practica ese dia.
+			return ResolucionDeArancel.sinArancel(MotivoSinArancel.SIN_ARANCEL_VIGENTE);
+		}
+		ReglaDeCobertura regla = cobertura.regla();
+		Convenio delPlan = convenio.orElse(null);
+		return ResolucionDeArancel.resuelta(new ArancelVigente(
+				delPlan == null ? null : delPlan.getId(),
+				delPlan == null ? null : delPlan.getCodigo(),
+				delPlan == null ? null : delPlan.getNombre(),
+				delPlan == null ? null : delPlan.getModalidad().name(),
+				financiadorId,
+				planId,
+				arancel.getPracticaId(),
+				null,
+				cobertura.arancel(),
+				cobertura.pagaFinanciador(),
+				cobertura.coseguro(),
+				arancel.getMoneda(),
+				delPlan != null && delPlan.isRequiereOrden(),
+				delPlan != null && delPlan.isRequiereAutorizacion(),
+				delPlan != null && delPlan.isRequiereCredencial(),
+				delPlan == null ? null : delPlan.getLimiteSesionesMensual(),
+				delPlan == null ? null : delPlan.getVigenciaDesde(),
+				delPlan == null ? null : delPlan.getVigenciaHasta(),
+				regla.vigenciaDesde(),
+				regla.vigenciaHasta(),
+				fecha,
+				null,
+				regla.id()));
 	}
 
 	@Override

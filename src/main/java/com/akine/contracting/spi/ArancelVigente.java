@@ -36,14 +36,14 @@ import java.time.LocalDate;
  *                              de la oferta si salio el especifico de esa oferta (RF-M16-008)
  */
 public record ArancelVigente(
-		long convenioId,
+		Long convenioId,
 		String convenioCodigo,
 		String convenioNombre,
 		String modalidad,
 		long financiadorId,
 		long planId,
 		long practicaId,
-		long arancelId,
+		Long arancelId,
 		BigDecimal importeTotal,
 		BigDecimal importeFinanciador,
 		BigDecimal coseguro,
@@ -57,7 +57,35 @@ public record ArancelVigente(
 		LocalDate arancelVigenciaDesde,
 		LocalDate arancelVigenciaHasta,
 		LocalDate resueltoPara,
-		Long ofertaId) {
+		Long ofertaId,
+		Long reglaId) {
+
+	/** B-3: un arancel de convenio, sin regla de cobertura. */
+	@SuppressWarnings("java:S107")
+	public ArancelVigente(
+			Long convenioId, String convenioCodigo, String convenioNombre, String modalidad,
+			long financiadorId, long planId, long practicaId, Long arancelId,
+			BigDecimal importeTotal, BigDecimal importeFinanciador, BigDecimal coseguro,
+			String moneda, boolean requiereOrden, boolean requiereAutorizacion,
+			boolean requiereCredencial, Integer limiteSesionesMensual,
+			LocalDate convenioVigenciaDesde, LocalDate convenioVigenciaHasta,
+			LocalDate arancelVigenciaDesde, LocalDate arancelVigenciaHasta,
+			LocalDate resueltoPara, Long ofertaId) {
+
+		this(convenioId, convenioCodigo, convenioNombre, modalidad, financiadorId, planId,
+				practicaId, arancelId, importeTotal, importeFinanciador, coseguro, moneda,
+				requiereOrden, requiereAutorizacion, requiereCredencial, limiteSesionesMensual,
+				convenioVigenciaDesde, convenioVigenciaHasta, arancelVigenciaDesde,
+				arancelVigenciaHasta, resueltoPara, ofertaId, null);
+	}
+
+	/**
+	 * V66: salio de una regla de cobertura. {@code importeTotal} es el arancel de la practica y el
+	 * coseguro ya esta calculado; las vigencias "del arancel" son las de la regla.
+	 */
+	public boolean porRegla() {
+		return reglaId != null;
+	}
 
 	/**
 	 * La forma anterior a B-3: un arancel GENERAL de la practica, sin oferta.
@@ -90,6 +118,10 @@ public record ArancelVigente(
 	 * paciente.
 	 */
 	public ArancelVigente conPrecio(BigDecimal precioDeLaOferta) {
+		if (porRegla()) {
+			// El arancel de la practica ya es A: el precio de la oferta no interviene.
+			return this;
+		}
 		BigDecimal cos = precioDeLaOferta == null ? null
 				: Coseguro.de(precioDeLaOferta, importeFinanciador);
 		BigDecimal total = cos == null ? null : importeFinanciador.add(cos);
