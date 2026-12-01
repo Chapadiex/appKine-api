@@ -30637,6 +30637,58 @@ paths:
       summary: Dar de alta un centro
       tags:
       - Contratacion
+  /api/v1/platform/organizations/{orgId}/cargos/{cargoId}/resolucion:
+    post:
+      description: "Solo un cargo PENDIENTE. Pagado no extiende el periodo: eso lo\
+        \ hace un cobro. Reservado a la administracion de plataforma."
+      operationId: resolverCargoDeSuscripcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Identificador del cargo
+        example: 1
+        in: path
+        name: cargoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolverCargoRequest"
+        required: true
+      responses:
+        "204":
+          description: Resuelto
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Nota de mas de 200 caracteres
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El cargo no existe, es de otro centro o ya no esta pendiente"
+      summary: Registrar pagado o anular un cargo de ajuste
+      tags:
+      - Contratacion
   /api/v1/platform/organizations/{orgId}/cobros:
     get:
       description: "Todos los cobros registrados al centro, el mas nuevo primero.\
@@ -30774,7 +30826,9 @@ paths:
         \ adicionales. Con contratar=true una suscripcion en PRUEBA pasa a ACTIVA.\
         \ Bajar de plan no toca lo que ya existe: solo rechaza las altas que excedan\
         \ el tope nuevo. Reservado a la administracion de plataforma. Version vieja:\
-        \ 409 concurrent-modification."
+        \ 409 concurrent-modification. Con \t\t\t\t\trigeDesde futuro el cambio queda\
+        \ programado (la respuesta es la contratacion de hoy) y \t\t\t\t\treemplaza\
+        \ al que hubiera; con costo mayor que cero queda un cargo pendiente."
       operationId: updateContratacionDeCentro
       parameters:
       - description: Identificador de la organizacion
@@ -30824,6 +30878,75 @@ paths:
           description: "La version quedo vieja, o la suscripcion esta suspendida o\
             \ cancelada"
       summary: Cambiar la contratacion de un centro
+      tags:
+      - Contratacion
+  /api/v1/platform/organizations/{orgId}/contratacion/ajustes:
+    get:
+      description: "El cambio de contratacion que rige desde una fecha futura, si\
+        \ hay, y los cargos de ajuste (pendientes, pagados y anulados). Reservado\
+        \ a la administracion de plataforma."
+      operationId: getAjustesDeContratacion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AjustesDeContratacionResponse"
+          description: Ajustes del centro
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El centro no existe
+      summary: Cambio programado y cargos de ajuste de un centro
+      tags:
+      - Contratacion
+  /api/v1/platform/organizations/{orgId}/contratacion/cambio-programado:
+    delete:
+      description: "Lo deja CANCELADO: la contratacion sigue como esta. Reservado\
+        \ a la administracion de plataforma."
+      operationId: cancelarCambioProgramado
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Cancelado
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El centro no existe o no tiene cambio programado
+      summary: Cancelar el cambio de contratacion programado
       tags:
       - Contratacion
   /api/v1/platform/organizations/{orgId}/subscription:
@@ -33625,6 +33748,19 @@ components:
       required:
       - motivo
       - version
+    AjustesDeContratacionResponse:
+      type: object
+      description: Cambio de contratacion programado y cargos de ajuste de un centro
+        (01/12/2026)
+      properties:
+        cambioProgramado:
+          $ref: "#/components/schemas/CambioProgramadoResponse"
+          description: El cambio que rige desde una fecha futura. Ausente si no hay
+        cargos:
+          type: array
+          description: "Cargos de ajuste, del mas nuevo al mas viejo"
+          items:
+            $ref: "#/components/schemas/CargoDeSuscripcionResponse"
     AlcanceDeSerie:
       type: object
       description: "Que turnos toca una operacion con alcance y cuales deja como estan.\
@@ -35821,6 +35957,41 @@ components:
           type: integer
           format: int64
           example: 7
+    CambioProgramadoResponse:
+      type: object
+      description: Cambio de contratacion programado
+      properties:
+        adicionales:
+          type: array
+          description: Adicionales que tendra
+          items:
+            type: string
+            enum:
+            - IA
+        costo:
+          type: number
+          description: "Costo que se cargara al aplicarse, en dolares. Ausente = sin\
+            \ costo"
+        planCode:
+          type: string
+          description: Codigo del plan nuevo
+          example: CRECIMIENTO
+        planNombre:
+          type: string
+          description: Nombre del plan nuevo
+          example: Consultorio
+        rigeDesde:
+          type: string
+          format: date-time
+          description: "Desde cuando rige, instante UTC"
+        servicios:
+          type: array
+          description: Servicios que tendra
+          items:
+            type: string
+            enum:
+            - KINESIOLOGIA
+            - ACTIVIDADES
     CancelInvitacionRequest:
       type: object
       description: Motivo con el que se retira una invitacion pendiente
@@ -36020,6 +36191,46 @@ components:
           example: 2026-11-28T12:00:00Z
       required:
       - arsPorUsd
+    CargoDeSuscripcionResponse:
+      type: object
+      description: Cargo de ajuste de la suscripcion
+      properties:
+        concepto:
+          type: string
+          description: Concepto
+          example: "Cambio de contratación: Inicial → Consultorio"
+        creadoEn:
+          type: string
+          format: date-time
+          description: Cuando se genero
+        estado:
+          type: string
+          description: "PENDIENTE, PAGADO o ANULADO"
+          enum:
+          - PENDIENTE
+          - PAGADO
+          - ANULADO
+          example: PENDIENTE
+        id:
+          type: integer
+          format: int64
+          description: Identificador del cargo
+          example: 1
+        importe:
+          type: number
+          description: Importe
+          example: 12.5
+        moneda:
+          type: string
+          description: Moneda ISO 4217
+          example: USD
+        nota:
+          type: string
+          description: Nota del pago o la anulacion
+        resueltoEn:
+          type: string
+          format: date-time
+          description: Cuando se pago o anulo
     CasoAdministrativoResponse:
       type: object
       description: "Caso clinico sin contenido clinico: numero, estado, fechas y equipo\
@@ -53757,6 +53968,20 @@ components:
       required:
       - accion
       - expectedVersion
+    ResolverCargoRequest:
+      type: object
+      description: Pago o anulacion de un cargo de ajuste pendiente
+      properties:
+        nota:
+          type: string
+          description: "Medio de pago, comprobante o motivo de la anulacion"
+          example: Transferencia
+          maxLength: 200
+          minLength: 0
+        pagado:
+          type: boolean
+          description: "true: se registra pagado; false: se anula"
+          example: true
     ResolverPagoRequest:
       type: object
       description: Resolucion de un pago a revisar sin registrar cobro
@@ -57521,11 +57746,24 @@ components:
           description: "Si la suscripcion esta en PRUEBA, pasarla a ACTIVA. Fuera\
             \ de prueba no hace nada"
           example: false
+        costo:
+          type: number
+          description: "Costo del cambio en dolares (diferencia prorrateada, por ejemplo).\
+            \ Mayor que cero queda como cargo pendiente del centro; ausente o cero,\
+            \ sin costo"
+          example: 12.5
+          minimum: 0
         planCode:
           type: string
           description: Codigo de un plan ofrecido
           example: CRECIMIENTO
           minLength: 1
+        rigeDesde:
+          type: string
+          format: date-time
+          description: "Desde cuando rige el cambio, instante UTC. Ausente o ya pasado\
+            \ = en el acto; futuro = queda programado y se aplica ese dia (01/12/2026)"
+          example: 2027-01-01T03:00:00Z
         servicios:
           type: array
           description: "Servicios, al menos uno"

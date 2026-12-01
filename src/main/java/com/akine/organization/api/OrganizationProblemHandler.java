@@ -149,6 +149,12 @@ public class OrganizationProblemHandler {
 		return noEncontrado();
 	}
 
+	@ExceptionHandler(com.akine.organization.domain.exception.AjusteDeContratacionNotFoundException.class)
+	public ProblemDetail handleAjusteNotFound(
+			com.akine.organization.domain.exception.AjusteDeContratacionNotFoundException exception) {
+		return noEncontrado();
+	}
+
 	@ExceptionHandler(PedidoDeCambioDePlanNotFoundException.class)
 	public ProblemDetail handlePedidoDeCambioDePlanNotFound(PedidoDeCambioDePlanNotFoundException exception) {
 		return noEncontrado();

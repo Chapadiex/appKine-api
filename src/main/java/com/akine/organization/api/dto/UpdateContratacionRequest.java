@@ -25,5 +25,13 @@ public record UpdateContratacionRequest(
 		boolean contratar,
 		@Schema(description = "Version leida de la contratacion", example = "0")
 		@NotNull(message = "La versión de la contratación es obligatoria")
-		Long version) {
+		Long version,
+		@Schema(description = "Desde cuando rige el cambio, instante UTC. Ausente o ya pasado = en el acto; "
+				+ "futuro = queda programado y se aplica ese dia (01/12/2026)", example = "2027-01-01T03:00:00Z")
+		java.time.Instant rigeDesde,
+		@Schema(description = "Costo del cambio en dolares (diferencia prorrateada, por ejemplo). Mayor que "
+				+ "cero queda como cargo pendiente del centro; ausente o cero, sin costo", example = "12.50")
+		@jakarta.validation.constraints.DecimalMin(value = "0", message = "El costo no puede ser negativo")
+		@jakarta.validation.constraints.Digits(integer = 10, fraction = 2, message = "El costo tiene hasta dos decimales")
+		java.math.BigDecimal costo) {
 }

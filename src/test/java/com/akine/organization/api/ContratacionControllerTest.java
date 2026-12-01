@@ -50,6 +50,9 @@ class ContratacionControllerTest {
 	@MockitoBean
 	private TenantContextHolder tenantContextHolder;
 
+	@MockitoBean
+	private com.akine.organization.application.AjustesDeContratacionService ajustes;
+
 	@Test
 	@DisplayName("El centro lee su contratacion: servicios y adicionales ordenados, prueba y version")
 	void el_centro_lee_su_contratacion() throws Exception {
@@ -98,8 +101,8 @@ class ContratacionControllerTest {
 	@Test
 	@DisplayName("Cambiar la contratacion pasa plan, servicios, adicionales, contratar y version al servicio")
 	void cambiar() throws Exception {
-		given(contratacionService.cambiar(7L, "BASE", EnumSet.of(Servicio.KINESIOLOGIA),
-				EnumSet.noneOf(Adicional.class), true, 4L, 1L))
+		given(ajustes.cambiar(7L, "BASE", EnumSet.of(Servicio.KINESIOLOGIA),
+				EnumSet.noneOf(Adicional.class), true, 4L, null, null, 1L))
 				.willReturn(vista(EnumSet.of(Servicio.KINESIOLOGIA)));
 
 		mockMvc.perform(put("/api/v1/platform/organizations/7/contratacion").with(ApiActors.platformAdmin(1L))
