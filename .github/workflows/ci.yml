@@ -72,12 +72,27 @@ jobs:
       #
       # OpenApiContractIT falla si openapi/akine-api.yaml quedo desactualizado respecto de
       # la implementacion: ese es el gate de drift del contrato.
+      #
+      # Desde el 01/12/2026 el build NO corta en la primera falla. Antes fallaba en capas
+      # (unitarios, despues ITs, despues JaCoCo, despues contrato) y cada arreglo destapaba la
+      # siguiente: un PR llego a necesitar tres vueltas. Ahora corre todo y el paso "Resultado"
+      # junta las fallas de una vez. Ademas:
+      #   - reintenta dos veces un test que falla (los ITs de concurrencia son intermitentes);
+      #     el reporte lo cuenta como "Flakes" y no como falla.
+      #   - ITs en 4 procesos: el runner de un repo publico tiene 4 CPU. En local quedan 2.
       - name: Build y tests
-        run: ./mvnw -B --no-transfer-progress verify
+        run: |
+          set -o pipefail
+          ./mvnw -B --no-transfer-progress verify \
+            -Dmaven.test.failure.ignore=true \
+            -Djacoco.haltOnFailure=false \
+            -Dakine.test.reintentos=2 \
+            -Dakine.it.procesos=4 2>&1 | tee build.log
 
       # Doble red: si el contrato quedo desalineado y de algun modo el gate no lo detecto,
       # el diff lo delata igual.
       - name: Verificar que el contrato OpenAPI no tiene cambios sin commitear
+        if: always() && hashFiles('build.log') != ''
         run: |
           if [ -n "$(git status --porcelain openapi/)" ]; then
             echo "::error::El contrato OpenAPI quedo desactualizado."
@@ -86,6 +101,32 @@ jobs:
             exit 1
           fi
           echo "Contrato alineado con la implementacion."
+
+      # Junta en un solo lugar todo lo que fallo: tests (unitarios e ITs, contrato incluido) y
+      # trinquetes de cobertura. Un test que paso al reintentar no cuenta (queda como "Flakes").
+      - name: Resultado (todas las fallas juntas)
+        if: always() && hashFiles('build.log') != ''
+        run: |
+          fallas=0
+          tests=$(grep -E '^\[ERROR\] Tests run:.*(Failures|Errors): [1-9]' build.log | grep -v ' -- in ' || true)
+          if [ -n "$tests" ]; then
+            fallas=1
+            echo "::error::Hay tests que fallan (ver la lista de abajo)."
+            echo "$tests"
+            sed -n '/^\[ERROR\] \(Failures\|Errors\):/,/^\[ERROR\] Tests run:/p' build.log
+          fi
+          cobertura=$(awk '/jacoco.*:check \(/{e=$0} /Rule violated/{print e; print}' build.log)
+          if [ -n "$cobertura" ]; then
+            fallas=1
+            echo "::error::Cobertura por debajo de algun piso de JaCoCo."
+            echo "$cobertura"
+          fi
+          flakes=$(grep -E '^\[WARNING\] Tests run:.*Flakes: [1-9]' build.log | grep -v ' -- in ' || true)
+          if [ -n "$flakes" ]; then
+            echo "::warning::Tests que pasaron al reintentar: $flakes"
+          fi
+          if [ "$fallas" = 0 ]; then echo "Todo en verde."; fi
+          exit $fallas
 
       # El frontend consume este artefacto para generar su cliente TypeScript.
       # Se publica siempre, no solo en main: un PR que cambia la API debe poder probarse

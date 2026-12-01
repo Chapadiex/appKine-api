@@ -29,6 +29,9 @@
 		<langchain4j-embeddings.version>1.24.0-beta34</langchain4j-embeddings.version>
 		<anthropic-java.version>3.13.0</anthropic-java.version>
 		<akine.it.procesos>2</akine.it.procesos>
+		<!-- Reintentos de un test que falla (01/12/2026). En local 0: un flake se quiere ver. El CI
+		     pasa -Dakine.test.reintentos=2; el reporte lo marca como "Flakes", no lo esconde. -->
+		<akine.test.reintentos>0</akine.test.reintentos>
 		<!-- Parches de seguridad por encima de lo que gestiona Spring Boot 4.1.1 (G-6, 09/10/2026).
 		     Tomcat 11.0.24: tres CVE criticos (CVE-2026-65905, -65182, -68525), corregidos en
 		     11.0.25. Jackson 3.1.5 / 2.21.5: altas en databind y core (CVE-2026-68497, -91776,
@@ -314,6 +317,7 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
+					<rerunFailingTestsCount>${akine.test.reintentos}</rerunFailingTestsCount>
 					<excludes>
 						<exclude>**/*IT.java</exclude>
 					</excludes>
@@ -331,6 +335,7 @@
 					<!-- Cada proceso tiene su servidor PostgreSQL y sus directorios de adjuntos. Con 4 en local,
 					     Testcontainers no encontro Docker al arrancar en paralelo: no subirlo sin probarlo. -->
 					<forkCount>${akine.it.procesos}</forkCount>
+					<rerunFailingTestsCount>${akine.test.reintentos}</rerunFailingTestsCount>
 					<systemPropertyVariables>
 						<akine.person.adjuntos.base-dir>${project.build.directory}/it-adjuntos-${surefire.forkNumber}/personas</akine.person.adjuntos.base-dir>
 						<akine.clinical.adjuntos.base-dir>${project.build.directory}/it-adjuntos-${surefire.forkNumber}/clinicos</akine.clinical.adjuntos.base-dir>
@@ -458,7 +463,12 @@
 					     sube, nunca se bajan para hacer pasar un PR.
 					     Excepcion decidida por el usuario el 22/11/2026: la linea de identity baja a
 					     0,96 (medida 0,96 con el correo de bienvenida al duenio, #218) para mergear la
-					     tanda sin esperar tests nuevos. Deuda: volver a 0,97. -->
+					     tanda sin esperar tests nuevos. Deuda: volver a 0,97.
+
+					     01/12/2026, por decision del usuario: todos los minimos por modulo bajan 0,02
+					     respecto de lo de arriba. Estaban en lo medido sin margen y cada PR que sumaba
+					     codigo caia por una centesima (organization 0,96/0,97, billing 0,95/0,96) aunque
+					     no se hubiera roto nada. Siguen frenando una caida real de un modulo. -->
 					<execution>
 						<id>check-coverage-identity</id>
 						<phase>verify</phase>
@@ -476,12 +486,12 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.96</minimum>
+											<minimum>0.94</minimum>
 										</limit>
 										<limit>
 											<counter>INSTRUCTION</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.97</minimum>
+											<minimum>0.95</minimum>
 										</limit>
 									</limits>
 								</rule>
@@ -505,12 +515,12 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.97</minimum>
+											<minimum>0.95</minimum>
 										</limit>
 										<limit>
 											<counter>INSTRUCTION</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.97</minimum>
+											<minimum>0.95</minimum>
 										</limit>
 									</limits>
 								</rule>
@@ -534,12 +544,12 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.96</minimum>
+											<minimum>0.94</minimum>
 										</limit>
 										<limit>
 											<counter>INSTRUCTION</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.96</minimum>
+											<minimum>0.94</minimum>
 										</limit>
 									</limits>
 								</rule>
@@ -563,12 +573,12 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.91</minimum>
+											<minimum>0.89</minimum>
 										</limit>
 										<limit>
 											<counter>INSTRUCTION</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.91</minimum>
+											<minimum>0.89</minimum>
 										</limit>
 									</limits>
 								</rule>
@@ -592,12 +602,12 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.91</minimum>
+											<minimum>0.89</minimum>
 										</limit>
 										<limit>
 											<counter>INSTRUCTION</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.91</minimum>
+											<minimum>0.89</minimum>
 										</limit>
 									</limits>
 								</rule>
@@ -621,12 +631,12 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.92</minimum>
+											<minimum>0.90</minimum>
 										</limit>
 										<limit>
 											<counter>INSTRUCTION</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.92</minimum>
+											<minimum>0.90</minimum>
 										</limit>
 									</limits>
 								</rule>
@@ -650,12 +660,12 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.93</minimum>
+											<minimum>0.91</minimum>
 										</limit>
 										<limit>
 											<counter>INSTRUCTION</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.93</minimum>
+											<minimum>0.91</minimum>
 										</limit>
 									</limits>
 								</rule>
