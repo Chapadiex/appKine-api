@@ -32,6 +32,8 @@ public final class PortalRepositoryPorts {
 
 		Optional<com.akine.portal.domain.PortalInvitacionEnBloque> ultimoDe(long organizationId);
 
+		Optional<com.akine.portal.domain.PortalInvitacionEnBloque> porId(long id);
+
 		/** Un pedido EN_CURSO cualquiera, bloqueado; otro worker lo saltea. */
 		Optional<com.akine.portal.domain.PortalInvitacionEnBloque> tomarUnoEnCurso();
 

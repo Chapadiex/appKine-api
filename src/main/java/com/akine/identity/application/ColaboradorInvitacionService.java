@@ -323,6 +323,14 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public boolean siguePendiente(long organizationId, long invitacionId) {
+		return invitacionRepository.findByIdAndOrganizationId(invitacionId, organizationId)
+				.map(i -> i.getEstado() == EstadoInvitacion.PENDIENTE)
+				.orElse(false);
+	}
+
+	@Override
 	@Transactional
 	public void cancelar(long organizationId, long invitacionId, long actorAccountId, String motivo) {
 		Instant ahora = clock.now();
@@ -353,6 +361,15 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 		}
 		verificacionDelPaciente.getFirst().verificar(
 				invitacion.getOrganizationId(), invitacion.getId(), numeroDocumento);
+	}
+
+	/** Las invitaciones de pacientes se gestionan desde la ficha de la persona, no desde Colaboradores. */
+	private ColaboradorInvitacion deUnColaborador(long invitacionId, long organizationId) {
+		ColaboradorInvitacion invitacion = cargarDelTenant(invitacionId, organizationId);
+		if (ROL_PACIENTE.equals(invitacion.getRoleCode())) {
+			throw new InvitacionNotAccessibleException();
+		}
+		return invitacion;
 	}
 
 	private ColaboradorInvitacion deUnPaciente(long invitacionId, long organizationId) {
@@ -436,7 +453,7 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 				: invitacionRepository.findByOrganizationIdAndEstadoOrderByCreatedAtDesc(
 						organizationId, estado);
 
-		return invitaciones.stream().map(invitacion -> InvitacionView.de(invitacion, ahora)).toList();
+		return invitaciones.stream().filter(i -> !ROL_PACIENTE.equals(i.getRoleCode())).map(invitacion -> InvitacionView.de(invitacion, ahora)).toList();
 	}
 
 	/**
@@ -452,7 +469,7 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 		long organizationId = exigirContexto(actor);
 		Instant ahora = clock.now();
 
-		ColaboradorInvitacion invitacion = cargarDelTenant(invitacionId, organizationId);
+		ColaboradorInvitacion invitacion = deUnColaborador(invitacionId, organizationId);
 		permissionGuard.requirePermission(new PermissionQuery(
 				actor.accountId(), PERMISO_GESTION_DE_COLABORADORES, organizationId,
 				invitacion.getConsultorioId(), null, ahora));
@@ -487,7 +504,7 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 		long organizationId = exigirContexto(actor);
 		Instant ahora = clock.now();
 
-		ColaboradorInvitacion invitacion = cargarDelTenant(invitacionId, organizationId);
+		ColaboradorInvitacion invitacion = deUnColaborador(invitacionId, organizationId);
 		permissionGuard.requirePermission(new PermissionQuery(
 				actor.accountId(), PERMISO_GESTION_DE_COLABORADORES, organizationId,
 				invitacion.getConsultorioId(), null, ahora));

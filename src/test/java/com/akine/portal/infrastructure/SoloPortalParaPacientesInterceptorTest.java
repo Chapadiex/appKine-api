@@ -58,7 +58,10 @@ class SoloPortalParaPacientesInterceptorTest {
 			"GET, /api/v1/personas",
 			"PUT, /api/v1/organizations/7/marca",
 			"GET, /api/v1/organizations/7/portal",
-			"GET, /api/v1/personas/5/portal"})
+			"GET, /api/v1/personas/5/portal",
+			"GET, /api/v1/memberships",
+			"GET, /api/v1/mediciones/definiciones",
+			"GET, /api/v1/versionado"})
 	void bloqueado(String metodo, String ruta) {
 		assertThatThrownBy(() -> con("PACIENTE").preHandle(pedido(metodo, ruta), new MockHttpServletResponse(), HANDLER))
 				.isInstanceOf(AccessDeniedException.class);

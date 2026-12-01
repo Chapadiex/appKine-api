@@ -115,6 +115,14 @@ public class AutogestionDeTurnosService implements AutogestionDeTurnos {
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public java.util.Optional<TurnoDelPaciente> yaReservado(long organizationId, long personaId, String idempotencyKey) {
+		return turnos.findByIdempotencyKey(organizationId, idempotencyKey)
+				.filter(t -> Objects.equals(t.getPersonaId(), personaId))
+				.map(t -> proyectar(organizationId, List.of(t)).getFirst());
+	}
+
+	@Override
 	@Transactional
 	public TurnoDelPaciente cancelar(long organizationId, long personaId, long turnoId, long accountId) {
 		Turno turno = turnos.findByIdEnOrganizacion(organizationId, turnoId)

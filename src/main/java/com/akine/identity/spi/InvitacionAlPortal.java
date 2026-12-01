@@ -35,6 +35,12 @@ public interface InvitacionAlPortal {
 	/** Rota el token y vuelve a mandar el correo. */
 	void reenviar(long organizationId, long invitacionId, long actorAccountId);
 
+	/**
+	 * Si la invitacion sigue esperando respuesta. {@code false} si el paciente la rechazo, alguien la
+	 * cancelo o ya se acepto: el portal deja de tratarla como pendiente.
+	 */
+	boolean siguePendiente(long organizationId, long invitacionId);
+
 	/** Cancela la invitacion pendiente; si ya se resolvio, no hace nada. */
 	void cancelar(long organizationId, long invitacionId, long actorAccountId, String motivo);
 }

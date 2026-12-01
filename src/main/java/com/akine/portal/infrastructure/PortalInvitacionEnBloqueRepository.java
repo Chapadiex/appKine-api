@@ -22,8 +22,13 @@ public interface PortalInvitacionEnBloqueRepository
 	}
 
 	@Override
+	default Optional<PortalInvitacionEnBloque> porId(long id) {
+		return findById(id);
+	}
+
+	@Override
 	@Query(value = """
 			SELECT * FROM portal_invitacion_en_bloque WHERE estado = 'EN_CURSO'
-			 ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED""", nativeQuery = true)
+			 ORDER BY updated_at, id LIMIT 1 FOR UPDATE SKIP LOCKED""", nativeQuery = true)
 	Optional<PortalInvitacionEnBloque> tomarUnoEnCurso();
 }

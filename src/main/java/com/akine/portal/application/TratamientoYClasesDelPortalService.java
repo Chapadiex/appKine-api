@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,10 +36,12 @@ public class TratamientoYClasesDelPortalService {
 	private final TurnosDelPortalService turnos;
 	private final OrganizationDirectory organizaciones;
 	private final AuditTrail auditTrail;
+	private final com.akine.organization.spi.ZonaDeOrganizacion zonas;
 
 	public TratamientoYClasesDelPortalService(TitularDelPortal titular, ContextoClinicoDeAgenda contextoClinico,
 			ActividadDePersona actividad, TurnosDelPortalService turnos, OrganizationDirectory organizaciones,
-			AuditTrail auditTrail) {
+			AuditTrail auditTrail, com.akine.organization.spi.ZonaDeOrganizacion zonas) {
+		this.zonas = zonas;
 		this.titular = titular;
 		this.contextoClinico = contextoClinico;
 		this.actividad = actividad;
@@ -120,6 +121,6 @@ public class TratamientoYClasesDelPortalService {
 		return new ClasesDelPortal(
 				actividad.inscripcionesVigentes(t.organizationId(), t.personaId(), ahora),
 				actividad.asistencias(t.organizationId(), t.personaId(), ahora.minus(Duration.ofDays(90)), ahora),
-				actividad.pases(t.organizationId(), t.personaId(), LocalDate.ofInstant(ahora, ZoneOffset.UTC)));
+				actividad.pases(t.organizationId(), t.personaId(), LocalDate.ofInstant(ahora, zonas.de(t.organizationId()))));
 	}
 }

@@ -30,6 +30,13 @@ public interface AutogestionDeTurnos {
 	TurnoDelPaciente reservar(ReservaDelPaciente reserva);
 
 	/**
+	 * El turno que ya creo esa clave para esa persona, si lo hay. El portal lo mira antes de
+	 * cualquier regla: un reintento de red devuelve el mismo turno aunque el horario ya no este libre
+	 * o ya no este dentro de la ventana.
+	 */
+	java.util.Optional<TurnoDelPaciente> yaReservado(long organizationId, long personaId, String idempotencyKey);
+
+	/**
 	 * Cancela un turno propio, atribuido al paciente.
 	 *
 	 * @throws RuntimeException {@code TurnoNotAccessibleException} (404) si no existe o no es de esa persona

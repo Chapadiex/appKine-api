@@ -9,7 +9,6 @@ import com.akine.portal.domain.exception.ReglaDelPortalException;
 import com.akine.portal.domain.port.PortalRepositoryPorts;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -31,10 +30,15 @@ public class InvitacionEnBloqueService {
 	private final AccesoAlPortalService accesos;
 	private final PacientesVigentesDirectory pacientes;
 	private final AuditTrail auditTrail;
+	private final org.springframework.transaction.support.TransactionTemplate transacciones;
+	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InvitacionEnBloqueService.class);
 
 	public InvitacionEnBloqueService(PortalRepositoryPorts.InvitacionEnBloquePort pedidos,
 			ConfiguracionDelPortalService configuracion, AccesoAlPortalService accesos,
-			PacientesVigentesDirectory pacientes, AuditTrail auditTrail) {
+			PacientesVigentesDirectory pacientes, AuditTrail auditTrail,
+			org.springframework.transaction.PlatformTransactionManager transactionManager) {
+		this.transacciones = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+		this.transacciones.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
 		this.pedidos = pedidos;
 		this.configuracion = configuracion;
 		this.accesos = accesos;
@@ -80,36 +84,74 @@ public class InvitacionEnBloqueService {
 		return pedidos.ultimoDe(organizationId).map(PedidoView::de);
 	}
 
+	private record Tanda(long pedidoId, long organizationId, long actorAccountId, List<Long> personas) {
+	}
+
 	/**
-	 * Avanza una tanda del primer pedido en curso. {@code false} si no habia ninguno.
-	 * Si el centro apago el portal en el medio, el pedido termina sin invitar a nadie mas.
+	 * Avanza una tanda del pedido en curso que hace mas que no avanza. {@code false} si no habia ninguno.
+	 *
+	 * <p><b>Una transaccion por persona</b>, no una por tanda: si una invitacion falla (una carrera con
+	 * la invitacion manual, el outbox), en una sola transaccion la tanda entera se revertia y el
+	 * proximo tick volvia a fallar en la misma persona, para siempre. Asi la falla cuenta como
+	 * salteada y el cursor sigue. Sin el metodo transaccional: cada paso abre la suya.
 	 */
-	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public boolean procesarUnaTanda() {
+		Tanda tanda = transacciones.execute(estado -> tomarTanda());
+		if (tanda == null) {
+			return false;
+		}
+		int invitados = 0;
+		int sinEmail = 0;
+		int sinDocumento = 0;
+		int otros = 0;
+		for (Long personaId : tanda.personas()) {
+			AccesoAlPortalService.Resultado resultado;
+			try {
+				resultado = accesos.invitarSiCorresponde(tanda.organizationId(), personaId, tanda.actorAccountId());
+			} catch (RuntimeException falla) {
+				log.warn("Invitacion en bloque: no se pudo invitar a personaId={} organizationId={}", personaId,
+						tanda.organizationId(), falla);
+				resultado = AccesoAlPortalService.Resultado.OTRO;
+			}
+			switch (resultado) {
+				case INVITADO -> invitados++;
+				case SIN_EMAIL -> sinEmail++;
+				case SIN_DOCUMENTO -> sinDocumento++;
+				case OTRO -> otros++;
+				case YA_TENIA_ACCESO -> { }
+			}
+		}
+		int i = invitados;
+		int e = sinEmail;
+		int d = sinDocumento;
+		int o = otros;
+		transacciones.executeWithoutResult(estado -> cerrarTanda(tanda, i, e, d, o));
+		return true;
+	}
+
+	private Tanda tomarTanda() {
 		Optional<PortalInvitacionEnBloque> tomado = pedidos.tomarUnoEnCurso();
 		if (tomado.isEmpty()) {
-			return false;
+			return null;
 		}
 		PortalInvitacionEnBloque pedido = tomado.get();
 		long org = pedido.getOrganizationId();
 		List<Long> personas = configuracion.politicaDe(org).isHabilitado()
 				? pacientes.siguientes(org, pedido.getUltimoPersonaId(), TANDA)
 				: List.of();
-		for (Long personaId : personas) {
-			switch (accesos.invitarSiCorresponde(org, personaId, pedido.getPedidoPorAccountId())) {
-				case INVITADO -> pedido.contarInvitado();
-				case SIN_EMAIL -> pedido.contarSinEmail();
-				case SIN_DOCUMENTO -> pedido.contarSinDocumento();
-				case OTRO -> pedido.contarOtro();
-				case YA_TENIA_ACCESO -> { }
-			}
-			pedido.avanzar(personaId);
+		return new Tanda(pedido.getId(), org, pedido.getPedidoPorAccountId(), personas);
+	}
+
+	private void cerrarTanda(Tanda tanda, int invitados, int sinEmail, int sinDocumento, int otros) {
+		PortalInvitacionEnBloque pedido = pedidos.porId(tanda.pedidoId()).orElseThrow();
+		pedido.sumar(invitados, sinEmail, sinDocumento, otros);
+		if (!tanda.personas().isEmpty()) {
+			pedido.avanzar(tanda.personas().getLast());
 		}
-		if (personas.size() < TANDA) {
+		if (tanda.personas().size() < TANDA && pedido.enCurso()) {
 			pedido.terminar(Instant.now());
 		}
 		pedidos.saveAndFlush(pedido);
-		return true;
 	}
 
 	private static ReglaDelPortalException enCurso() {

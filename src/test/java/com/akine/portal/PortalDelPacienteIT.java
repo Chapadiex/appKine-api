@@ -112,6 +112,19 @@ class PortalDelPacienteIT {
 	}
 
 	@Test
+	@DisplayName("el reintento con la misma clave devuelve el mismo turno aunque el horario ya no este libre")
+	void reintento_idempotente() {
+		Usuario ana = s.pacienteConAcceso(admin, "ana", "30111229");
+		String clave = UUID.randomUUID().toString();
+		String cuerpo = "{\"ofertaId\":" + ofertaId + ",\"inicio\":\"" + proximoLunes + "\"}";
+		Respuesta primera = s.postIdempotente("/api/v1/portal/turnos", ana.token(), cuerpo, clave);
+		assertThat(primera.status()).as(primera.body()).isEqualTo(201);
+		Respuesta segunda = s.postIdempotente("/api/v1/portal/turnos", ana.token(), cuerpo, clave);
+		assertThat(segunda.status()).as(segunda.body()).isEqualTo(201);
+		assertThat(segunda.json().get("id").asLong()).isEqualTo(primera.json().get("id").asLong());
+	}
+
+	@Test
 	@DisplayName("cancelar despues del plazo del centro es 409 y el turno sigue vivo")
 	void cancelacion_fuera_de_plazo() {
 		Usuario ana = s.pacienteConAcceso(admin, "ana", "30111225");

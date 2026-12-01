@@ -25,11 +25,13 @@ import java.util.regex.Pattern;
 public class SoloPortalParaPacientesInterceptor implements HandlerInterceptor {
 
 	private static final List<String> PREFIJOS_PERMITIDOS = List.of(
-			"/api/v1/portal/", "/api/v1/me", "/api/v1/auth/", "/api/v1/terms", "/api/v1/version",
-			"/api/v1/public/");
+			"/api/v1/portal", "/api/v1/me", "/api/v1/auth", "/api/v1/terms", "/api/v1/version",
+			"/api/v1/public");
 
 	/** La marca del centro y sus logos: el shell del portal los muestra. Solo lectura. */
 	private static final Pattern MARCA = Pattern.compile("^/api/v1/organizations/\\d+/marca(/logo/[A-Za-z_-]+)?$");
+
+	private static final org.springframework.web.util.UrlPathHelper RUTAS = new org.springframework.web.util.UrlPathHelper();
 
 	private final ObjectProvider<TenantContextHolder> tenantContextHolder;
 
@@ -48,8 +50,10 @@ public class SoloPortalParaPacientesInterceptor implements HandlerInterceptor {
 		if (!"PACIENTE".equals(rol)) {
 			return true;
 		}
-		String ruta = request.getRequestURI().substring(request.getContextPath().length());
-		if (PREFIJOS_PERMITIDOS.stream().anyMatch(ruta::startsWith)) {
+		// Decodificada y sin context path, como platform.RequestPaths (que este modulo no puede importar).
+		String ruta = RUTAS.getPathWithinApplication(request);
+		// Con borde de segmento: "/api/v1/me" no puede abrir "/api/v1/memberships" ni "/api/v1/mediciones".
+		if (PREFIJOS_PERMITIDOS.stream().anyMatch(p -> ruta.equals(p) || ruta.startsWith(p + "/"))) {
 			return true;
 		}
 		if ("GET".equals(request.getMethod()) && MARCA.matcher(ruta).matches()) {

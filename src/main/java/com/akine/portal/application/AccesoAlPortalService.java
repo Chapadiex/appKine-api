@@ -75,18 +75,37 @@ public class AccesoAlPortalService {
 	// Desde la ficha de la persona
 	// =================================================================================
 
-	@Transactional(readOnly = true)
+	@Transactional
 	public AccesoAlPortalView estado(OperatingActor actor, long personaId) {
 		long org = exigir(actor, PACIENTE_READ);
 		exigirPersona(org, personaId);
+		vivo(org, personaId);
 		return vista(org, personaId);
+	}
+
+	/**
+	 * El acceso no revocado de la persona, con una correccion: si quedo INVITADO pero la invitacion
+	 * ya no espera respuesta (el paciente la rechazo, o alguien la cancelo desde identity), se da por
+	 * terminado. Sin esto la persona quedaba "invitada" para siempre y no se la podia volver a invitar.
+	 */
+	private Optional<PortalAcceso> vivo(long org, long personaId) {
+		Optional<PortalAcceso> acceso = accesos.vivoDeLaPersona(org, personaId);
+		if (acceso.isPresent() && acceso.get().getEstado() == EstadoDeAcceso.INVITADO
+				&& acceso.get().getInvitacionId() != null
+				&& !invitaciones.siguePendiente(org, acceso.get().getInvitacionId())) {
+			PortalAcceso trabado = acceso.get();
+			trabado.revocar(trabado.getInvitadoPorAccountId(), "La invitacion se rechazo o se cancelo", Instant.now());
+			accesos.saveAndFlush(trabado);
+			return Optional.empty();
+		}
+		return acceso;
 	}
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public AccesoAlPortalView invitar(OperatingActor actor, long personaId) {
 		long org = exigir(actor, PACIENTE_MANAGE);
 		exigirPersona(org, personaId);
-		if (accesos.vivoDeLaPersona(org, personaId).isPresent()) {
+		if (vivo(org, personaId).isPresent()) {
 			throw ReglaDelPortalException.conflicto(ProblemType.PORTAL_ACCESO_EXISTENTE,
 					"Ya tiene acceso", "La persona ya fue invitada o ya tiene acceso al portal.");
 		}
@@ -101,7 +120,7 @@ public class AccesoAlPortalService {
 	@Transactional
 	public AccesoAlPortalView reenviar(OperatingActor actor, long personaId) {
 		long org = exigir(actor, PACIENTE_MANAGE);
-		PortalAcceso acceso = accesos.vivoDeLaPersona(org, personaId)
+		PortalAcceso acceso = vivo(org, personaId)
 				.filter(a -> a.getEstado() == EstadoDeAcceso.INVITADO)
 				.orElseThrow(() -> new PortalNoEncontradoException("La persona no tiene una invitacion pendiente"));
 		invitaciones.reenviar(org, acceso.getInvitacionId(), actor.accountId());
@@ -136,7 +155,7 @@ public class AccesoAlPortalService {
 	 */
 	@Transactional(isolation = Isolation.READ_COMMITTED)
 	public Resultado invitarSiCorresponde(long organizationId, long personaId, long actorAccountId) {
-		if (accesos.vivoDeLaPersona(organizationId, personaId).isPresent()) {
+		if (vivo(organizationId, personaId).isPresent()) {
 			return Resultado.YA_TENIA_ACCESO;
 		}
 		Optional<MotivoSinInvitar> motivo = impedimento(organizationId, personaId);

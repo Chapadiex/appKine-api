@@ -141,8 +141,13 @@ public class TurnosDelPortalService {
 	public TurnoDelPortal reservar(OperatingActor actor, long ofertaId, Instant inicio, Long profesionalId,
 			String idempotencyKey) {
 		Titular t = titular.exigir(actor);
-		OfertaSnapshot oferta = reservable(t, ofertaId);
 		Instant ahora = Instant.now();
+		// Antes que cualquier regla: el reintento de red de una reserva que ya entro devuelve ese turno.
+		Optional<TurnoDelPaciente> reintento = autogestion.yaReservado(t.organizationId(), t.personaId(), idempotencyKey);
+		if (reintento.isPresent()) {
+			return conPlazo(reintento.get(), t.politica(), ahora);
+		}
+		OfertaSnapshot oferta = reservable(t, ofertaId);
 		ReglasDelPortal.exigirVentana(inicio, ahora, t.politica());
 
 		Optional<CasoParaReservar> caso = ReglasDelPortal.casoCompatible(

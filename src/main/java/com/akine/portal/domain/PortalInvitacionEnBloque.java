@@ -71,6 +71,13 @@ public class PortalInvitacionEnBloque extends MarcaTemporal {
 		this.ultimoPersonaId = ultimoPersonaId;
 	}
 
+	public void sumar(int invitados, int sinEmail, int sinDocumento, int otros) {
+		this.invitados += invitados;
+		this.salteadosSinEmail += sinEmail;
+		this.salteadosSinDocumento += sinDocumento;
+		this.salteadosOtros += otros;
+	}
+
 	public void contarInvitado() { invitados++; }
 	public void contarSinEmail() { salteadosSinEmail++; }
 	public void contarSinDocumento() { salteadosSinDocumento++; }

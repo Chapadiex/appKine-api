@@ -384,6 +384,11 @@ public class MembershipService implements MembershipProvisioning,
 		// Su tope es MAX_PACIENTES, que ya se cobro al activar el perfil.
 		if (rol != RoleCode.PACIENTE) {
 			exigirCupoDeMiembros(organizationId);
+		} else if (command.consultorioId() == null) {
+			java.util.Optional<Long> reactivada = reactivarAccesoDePaciente(organizationId, command);
+			if (reactivada.isPresent()) {
+				return reactivada.get();
+			}
 		}
 		exigirCupoDeProfesionales(organizationId, command.accountId(), rol);
 		bloquearTenant(organizationId);
@@ -689,16 +694,37 @@ public class MembershipService implements MembershipProvisioning,
 		if (membership.getRoleCode() != RoleCode.PACIENTE) {
 			throw new IllegalStateException("Solo se revoca por este camino una membership PACIENTE");
 		}
-		if (membership.getEstado() == MembershipEstado.REVOCADA) {
+		// Suspender y no revocar: REVOCADA es terminal y el unique (org, cuenta, alcance) no deja crear
+		// otra fila, asi que una persona a la que se le quito el acceso nunca podria volver a aceptar.
+		// Suspendida no autentica igual, y createFromInvitation la reactiva si se la vuelve a invitar.
+		if (membership.getEstado() != MembershipEstado.ACTIVA) {
 			return;
 		}
 		Instant ahora = Instant.now();
-		MembershipEstado anterior = membership.getEstado();
-		membership.revocar(actorAccountId, motivo, ahora);
-		auditar(AuditEvents.MEMBERSHIP_REVOKED, AuditEvents.ENTITY_MEMBERSHIP, membership,
-				actorAccountId, anterior.name(), MembershipEstado.REVOCADA.name(), motivo,
+		membership.suspender();
+		auditar(AuditEvents.MEMBERSHIP_SUSPENDED, AuditEvents.ENTITY_MEMBERSHIP, membership,
+				actorAccountId, MembershipEstado.ACTIVA.name(), MembershipEstado.SUSPENDIDA.name(), motivo,
 				Map.of("origen", "portal-del-paciente"), ahora);
 		membershipRepository.save(membership);
+	}
+
+	/**
+	 * Una membership PACIENTE de organizacion que ya existe para la cuenta, suspendida por una baja
+	 * anterior del portal: se reactiva en vez de insertar otra fila. Vacio si no hay ninguna.
+	 */
+	private java.util.Optional<Long> reactivarAccesoDePaciente(long organizationId, InvitationMembershipCommand command) {
+		return membershipRepository.findByOrganizationIdAndAccountIdAndConsultorioIdIsNull(
+						organizationId, command.accountId())
+				.filter(m -> m.getRoleCode() == RoleCode.PACIENTE && m.getEstado() == MembershipEstado.SUSPENDIDA)
+				.map(m -> {
+					Instant ahora = Instant.now();
+					m.reactivar();
+					auditar(AuditEvents.MEMBERSHIP_REACTIVATED, AuditEvents.ENTITY_MEMBERSHIP, m,
+							command.accountId(), MembershipEstado.SUSPENDIDA.name(), MembershipEstado.ACTIVA.name(),
+							"Aceptacion de la invitacion " + command.invitacionId(),
+							Map.of("origen", "portal-del-paciente"), ahora);
+					return membershipRepository.saveAndFlush(m).getId();
+				});
 	}
 
 	/**

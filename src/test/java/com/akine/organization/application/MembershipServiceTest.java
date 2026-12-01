@@ -952,14 +952,14 @@ class MembershipServiceTest {
 	}
 
 	@Test
-	@DisplayName("revocar el acceso de un paciente da de baja su membership y lo audita")
+	@DisplayName("quitar el acceso de un paciente suspende su membership (reversible) y lo audita")
 	void revocar_acceso_de_paciente() {
 		Membership paciente = deOtraCuenta(RoleCode.PACIENTE);
 		objetivo(paciente);
 
 		service.revocar(ORG_ID, MEMBERSHIP_ID, ACCOUNT_ID, "Perfil de paciente desactivado");
 
-		assertThat(paciente.getEstado()).isEqualTo(MembershipEstado.REVOCADA);
+		assertThat(paciente.getEstado()).isEqualTo(MembershipEstado.SUSPENDIDA);
 		assertThat(auditoria().details()).containsEntry("origen", "portal-del-paciente");
 	}
 

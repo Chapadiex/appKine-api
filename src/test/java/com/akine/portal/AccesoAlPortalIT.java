@@ -132,6 +132,44 @@ class AccesoAlPortalIT {
 		assertThat(baja.status()).as(baja.body()).isEqualTo(200);
 		assertThat(s.estadoDelAcceso(persona)).isEqualTo("REVOCADO");
 		assertThat(jdbc.queryForObject("SELECT estado FROM membership WHERE account_id = ? AND organization_id = ?",
-				String.class, paciente.cuentaId(), admin.organizationId())).isEqualTo("REVOCADA");
+				String.class, paciente.cuentaId(), admin.organizationId())).isEqualTo("SUSPENDIDA");
+	}
+
+	@Test
+	@DisplayName("revocado, se lo vuelve a invitar y puede volver a entrar con la misma cuenta")
+	void revocar_y_volver_a_invitar() {
+		Usuario admin = s.crearCentro("vuelve");
+		s.prenderPortal(admin, 3);
+		Usuario paciente = s.pacienteConAcceso(admin, "cami", "30111227");
+		long persona = s.personaDe(paciente);
+		String email = jdbc.queryForObject("SELECT email_normalizado FROM cuenta WHERE id = ?", String.class,
+				paciente.cuentaId());
+
+		assertThat(s.post("/api/v1/personas/" + persona + "/portal/revocacion", admin.token(),
+				"{\"motivo\":\"Pausa\"}").status()).isEqualTo(200);
+		Respuesta invitar = s.post("/api/v1/personas/" + persona + "/portal", admin.token(), "");
+		assertThat(invitar.status()).as(invitar.body()).isEqualTo(200);
+
+		Respuesta aceptada = s.aceptar(s.tokenDeLaInvitacion(persona), "30111227");
+		assertThat(aceptada.status()).as(aceptada.body()).isEqualTo(200);
+		assertThat(s.estadoDelAcceso(persona)).isEqualTo("ACTIVO");
+		Usuario deNuevo = s.iniciarSesion(email, PortalItSoporte.PASSWORD, admin);
+		assertThat(s.get("/api/v1/portal/inicio", deNuevo.token()).status()).isEqualTo(200);
+	}
+
+	@Test
+	@DisplayName("si el paciente rechaza la invitacion, el centro puede volver a invitarlo")
+	void rechazo_no_traba_el_acceso() {
+		Usuario admin = s.crearCentro("rechazo");
+		s.prenderPortal(admin, 3);
+		long persona = s.crearPersona(admin, correo(), "30111228");
+		s.activarPerfil(admin, persona);
+		String token = s.tokenDeLaInvitacion(persona);
+		assertThat(s.post("/api/v1/auth/invitations/decline", null, "{\"token\":\"" + token + "\"}").status())
+				.isIn(200, 204);
+
+		Respuesta estado = s.get("/api/v1/personas/" + persona + "/portal", admin.token());
+		assertThat(estado.json().get("estado").asString()).isEqualTo("REVOCADO");
+		assertThat(s.post("/api/v1/personas/" + persona + "/portal", admin.token(), "").status()).isEqualTo(200);
 	}
 }
