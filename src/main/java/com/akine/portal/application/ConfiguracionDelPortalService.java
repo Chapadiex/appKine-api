@@ -32,9 +32,12 @@ public class ConfiguracionDelPortalService {
 	private final OfertaDirectory ofertas;
 	private final PermissionGuard permissionGuard;
 	private final AuditTrail auditTrail;
+	private final com.akine.organization.spi.ConsultorioDirectory consultorios;
 
 	public ConfiguracionDelPortalService(PortalRepositoryPorts.PoliticaPort politicas,
-			OfertaDirectory ofertas, PermissionGuard permissionGuard, AuditTrail auditTrail) {
+			OfertaDirectory ofertas, PermissionGuard permissionGuard, AuditTrail auditTrail,
+			com.akine.organization.spi.ConsultorioDirectory consultorios) {
+		this.consultorios = consultorios;
 		this.politicas = politicas;
 		this.ofertas = ofertas;
 		this.permissionGuard = permissionGuard;
@@ -50,7 +53,8 @@ public class ConfiguracionDelPortalService {
 	@Transactional(readOnly = true)
 	public ConfiguracionDelPortalView leer(OperatingActor actor, long organizationId) {
 		exigirAdministrador(actor, organizationId);
-		return vista(politicaDe(organizationId), politicas.ofertasReservables(organizationId));
+		return vista(politicaDe(organizationId), politicas.ofertasReservables(organizationId))
+				.conElegibles(elegibles(organizationId));
 	}
 
 	@Transactional
@@ -88,7 +92,7 @@ public class ConfiguracionDelPortalService {
 		auditTrail.record(new AuditEntry(organizationId, null, actor.accountId(),
 				AuditEvents.PORTAL_CONFIGURACION_ACTUALIZADA, AuditEvents.ENTITY_ORGANIZATION, organizationId,
 				null, null, detalles, null, AuditEvents.correlationId(), Instant.now()));
-		return vista(guardada, cambio.ofertasReservables());
+		return vista(guardada, cambio.ofertasReservables()).conElegibles(elegibles(organizationId));
 	}
 
 	void exigirAdministrador(OperatingActor actor, long organizationId) {
@@ -118,6 +122,17 @@ public class ConfiguracionDelPortalService {
 		return new ConfiguracionDelPortalView(p.getOrganizationId(), p.getVersion(), p.isHabilitado(),
 				p.isInvitarAlActivar(), p.getAnticipacionMinimaHoras(), p.getCancelacionHastaHoras(),
 				p.getMaxTurnosFuturos(), p.getDiasHaciaAdelante(), Set.copyOf(ofertasReservables));
+	}
+
+	/** Las ofertas activas e individuales del centro, con su sede: las que se pueden marcar como reservables. */
+	private java.util.List<ConfiguracionDelPortalView.OfertaElegible> elegibles(long organizationId) {
+		java.util.Map<Long, String> sedes = new java.util.HashMap<>();
+		return ofertas.activasDeLaOrganizacion(organizationId).stream()
+				.filter(o -> !o.grupal())
+				.map(o -> new ConfiguracionDelPortalView.OfertaElegible(o.id(), o.nombreComercial(),
+						sedes.computeIfAbsent(o.consultorioId(), id -> consultorios.find(organizationId, id)
+								.map(com.akine.organization.spi.ConsultorioSnapshot::name).orElse(""))))
+				.toList();
 	}
 
 	public record ActualizacionDePolitica(boolean habilitado, boolean invitarAlActivar,

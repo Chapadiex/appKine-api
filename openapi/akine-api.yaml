@@ -37430,6 +37430,12 @@ components:
           description: Turnos futuros reservados desde el portal que un paciente puede
             tener a la vez
           example: 3
+        ofertasElegibles:
+          type: array
+          description: "Ofertas individuales activas del centro, para elegir cuales\
+            \ son reservables"
+          items:
+            $ref: "#/components/schemas/OfertaElegibleDelPortalResponse"
         ofertasReservables:
           type: array
           description: Ofertas que el paciente puede reservar desde el portal
@@ -47304,6 +47310,18 @@ components:
         sugerencia:
           $ref: "#/components/schemas/HorarioDisponible"
           description: El horario mas cercano si este no se puede
+    OfertaElegibleDelPortalResponse:
+      type: object
+      description: Una oferta individual activa del centro que se puede marcar como
+        reservable desde el portal
+      properties:
+        consultorioNombre:
+          type: string
+        nombre:
+          type: string
+        ofertaId:
+          type: integer
+          format: int64
     OfertaResponse:
       type: object
       description: Oferta de un servicio en una sede concreta
