@@ -2,6 +2,7 @@ package com.akine.scheduling.api;
 
 import com.akine.platform.spi.problem.ProblemType;
 import com.akine.scheduling.domain.exception.CantidadConfirmadaDesactualizadaException;
+import com.akine.scheduling.domain.exception.CobroPrevioPendienteException;
 import com.akine.scheduling.domain.exception.ConsultorioNoAccesibleException;
 import com.akine.scheduling.domain.exception.ContextoClinicoInvalidoException;
 import com.akine.scheduling.domain.exception.EntradaDeEsperaCerradaException;
@@ -23,6 +24,7 @@ import com.akine.scheduling.domain.exception.RecepcionNotAccessibleException;
 import com.akine.scheduling.domain.exception.RecursoOcupadoException;
 import com.akine.scheduling.domain.exception.TransicionDeRecepcionNoPermitidaException;
 import com.akine.scheduling.domain.exception.SlotCompletoException;
+import com.akine.scheduling.domain.exception.SobreturnoTopeAlcanzadoException;
 import com.akine.scheduling.domain.exception.SlotNoDisponibleException;
 import com.akine.scheduling.domain.exception.TransicionDeTurnoNoPermitidaException;
 import com.akine.scheduling.domain.exception.TurnoConAtencionException;
@@ -237,6 +239,16 @@ public class SchedulingProblemHandler {
 		return problem;
 	}
 
+	@ExceptionHandler(SobreturnoTopeAlcanzadoException.class)
+	public ProblemDetail handleSobreturnoTope(SobreturnoTopeAlcanzadoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(ProblemType.SOBRETURNO_TOPE_ALCANZADO.uri());
+		problem.setTitle("El horario no admite mas sobreturnos");
+		problem.setProperty("tope", exception.getTope());
+		return problem;
+	}
+
 	@ExceptionHandler(RecursoOcupadoException.class)
 	public ProblemDetail handleRecursoOcupado(RecursoOcupadoException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
@@ -345,6 +357,20 @@ public class SchedulingProblemHandler {
 		problem.setType(RECEPCION_TRANSICION_NO_PERMITIDA);
 		problem.setTitle("La recepcion no admite esa operacion");
 		problem.setProperty("motivo", exception.getMotivo());
+		return problem;
+	}
+
+	@ExceptionHandler(CobroPrevioPendienteException.class)
+	public ProblemDetail handleCobroPrevioPendiente(CobroPrevioPendienteException exception) {
+		log.debug("Cobro previo pendiente: turnoId={}", exception.getTurnoId());
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+				HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(ProblemType.COBRO_PREVIO_PENDIENTE.uri());
+		problem.setTitle("Falta cobrar antes de pasar a la sala de espera");
+		if (exception.getImporteSugerido() != null) {
+			problem.setProperty("importeSugerido", exception.getImporteSugerido());
+			problem.setProperty("moneda", exception.getMoneda());
+		}
 		return problem;
 	}
 

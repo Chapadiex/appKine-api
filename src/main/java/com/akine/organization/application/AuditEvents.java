@@ -114,6 +114,8 @@ final class AuditEvents {
 
 	/** Funciones de IA que el centro decidio usar. */
 	static final String ORGANIZATION_IA_UPDATED = "ORGANIZATION_IA_UPDATED";
+	/** El centro cambio como recibe a sus pacientes (cobro previo). */
+	static final String ORGANIZATION_RECEPCION_UPDATED = "ORGANIZATION_RECEPCION_UPDATED";
 	static final String ORGANIZATION_IA_CONSENTIMIENTO_ACEPTADO = "ORGANIZATION_IA_CONSENTIMIENTO_ACEPTADO";
 
 	/** La plataforma cambio el plan, los servicios o los adicionales de un centro (18/11/2026). */
@@ -121,6 +123,16 @@ final class AuditEvents {
 
 	/** La plataforma registro un cobro de la suscripcion de un centro (19/11/2026). */
 	static final String SUBSCRIPTION_COBRO_REGISTRADO = "SUBSCRIPTION_COBRO_REGISTRADO";
+
+	/** La plataforma cargo una tanda de precios y descuentos de la suscripcion (27/11/2026). */
+	static final String PRECIOS_CAMBIADOS = "PRECIOS_CAMBIADOS";
+
+	static final String ENTITY_PRECIO = "Precio";
+
+	/** La plataforma cargo un tipo de cambio para cobrar en pesos los precios en dolares (28/11/2026). */
+	static final String TIPO_DE_CAMBIO_CAMBIADO = "TIPO_DE_CAMBIO_CAMBIADO";
+
+	static final String ENTITY_TIPO_DE_CAMBIO = "TipoDeCambio";
 
 	/** Llego un pedido de prueba gratis desde la landing. */
 	static final String SOLICITUD_PRUEBA_RECIBIDA = "SOLICITUD_PRUEBA_RECIBIDA";
@@ -137,6 +149,35 @@ final class AuditEvents {
 	static final String PEDIDO_PLAN_RESUELTO = "PEDIDO_PLAN_RESUELTO";
 
 	static final String ENTITY_PEDIDO_PLAN = "PedidoDeCambioDePlan";
+
+	/** Un centro inicio un pago con Mercado Pago (27/11/2026): se creo el intento. */
+	static final String PAGO_INTENTO_CREADO = "PAGO_INTENTO_CREADO";
+
+	/** Mercado Pago aprobo el pago y se registro el cobro. */
+	static final String PAGO_APROBADO = "PAGO_APROBADO";
+
+	/** Aprobado en Mercado Pago sin cobro registrado: monto distinto o suscripcion que no lo admite. */
+	static final String PAGO_A_REVISAR = "PAGO_A_REVISAR";
+
+	/** Devolucion o contracargo de un pago aprobado. */
+	static final String PAGO_DEVUELTO = "PAGO_DEVUELTO";
+
+	/** La plataforma registro el cobro de un pago que estaba a revisar. */
+	static final String PAGO_COBRO_REGISTRADO = "PAGO_COBRO_REGISTRADO";
+
+	/** La plataforma cerro un pago a revisar sin registrar cobro. */
+	static final String PAGO_RESUELTO_SIN_COBRO = "PAGO_RESUELTO_SIN_COBRO";
+
+	/** Compra directa desde la landing (tramo B): se creo el intento y la compra. */
+	static final String COMPRA_DIRECTA_CREADA = "COMPRA_DIRECTA_CREADA";
+
+	/** Compra directa: el alta termino, el centro existe y el cobro quedo acreditado. */
+	static final String COMPRA_DIRECTA_ACREDITADA = "COMPRA_DIRECTA_ACREDITADA";
+
+	/** Compra directa: el alta no termino y la compra quedo a revisar. */
+	static final String COMPRA_DIRECTA_A_REVISAR = "COMPRA_DIRECTA_A_REVISAR";
+
+	static final String ENTITY_INTENTO_DE_PAGO = "IntentoDePago";
 
 	static final String ENTITY_ORGANIZATION = "Organization";
 	static final String ENTITY_SUBSCRIPTION = "Subscription";

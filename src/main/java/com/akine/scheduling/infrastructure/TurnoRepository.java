@@ -201,6 +201,28 @@ public interface TurnoRepository extends JpaRepository<Turno, Long>, TurnoReposi
 			@Param("profesionalMembershipId") long profesionalMembershipId,
 			@Param("inicio") Instant inicio);
 
+	@Override
+	@Query("""
+			SELECT COUNT(t) FROM Turno t
+			 WHERE t.organizationId = :organizationId
+			   AND t.consultorioId = :consultorioId
+			   AND t.sobreturno = true
+			   AND t.deletedAt IS NULL
+			   AND t.inicio < :fin
+			   AND t.fin > :inicio
+			   AND ((:profesionalMembershipId = -1L AND t.ofertaId = :ofertaId)
+			        OR t.profesionalMembershipId = :profesionalMembershipId)
+			   AND t.id <> :turnoExcluidoId
+			""")
+	long contarSobreturnosQueCruzan(
+			@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId,
+			@Param("ofertaId") long ofertaId,
+			@Param("profesionalMembershipId") long profesionalMembershipId,
+			@Param("inicio") Instant inicio,
+			@Param("fin") Instant fin,
+			@Param("turnoExcluidoId") long turnoExcluidoId);
+
 	/** Por solapamiento y sin filtrar por sede: un profesional no se desdobla entre dos sedes. */
 	@Override
 	@Query("""

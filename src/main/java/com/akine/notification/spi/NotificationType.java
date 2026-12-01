@@ -99,6 +99,12 @@ public enum NotificationType {
 	 */
 	PEDIDO_DE_PRUEBA_RECIBIDO(false),
 
+	/**
+	 * A la plataforma (27/11/2026, pago con Mercado Pago): un pago quedo a revisar, fue devuelto o
+	 * entro un segundo pago aprobado. Dice el centro, el motivo y el estado; el detalle esta en Pagos.
+	 */
+	PAGO_A_REVISAR(false),
+
 	/** Al duenio: a su prueba gratis le quedan pocos dias. */
 	PRUEBA_POR_VENCER(false),
 

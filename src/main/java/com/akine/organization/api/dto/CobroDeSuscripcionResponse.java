@@ -1,8 +1,10 @@
 package com.akine.organization.api.dto;
 
 import com.akine.organization.application.CobroDeSuscripcionService.CobroView;
+import com.akine.organization.domain.OrigenDeCobro;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Schema(description = "Un cobro de la suscripcion registrado por la plataforma")
@@ -22,10 +24,22 @@ public record CobroDeSuscripcionResponse(
 		@Schema(description = "Cuenta de plataforma que lo registro", example = "1")
 		Long registradoPor,
 		@Schema(description = "Instante del registro", example = "2026-11-19T15:00:00Z")
-		Instant registradoEn) {
+		Instant registradoEn,
+		@Schema(description = "Como llego el cobro: MANUAL o MERCADO_PAGO", example = "MANUAL")
+		OrigenDeCobro origen,
+		@Schema(description = "Importe cobrado en pesos; nulo en los cobros manuales", example = "45000.00",
+				nullable = true)
+		BigDecimal total,
+		@Schema(description = "El mismo importe en dolares, como se cotizo; nulo en los cobros manuales",
+				example = "37.50", nullable = true)
+		BigDecimal totalUsd,
+		@Schema(description = "Intento de pago que lo origino; nulo en los cobros manuales", example = "7",
+				nullable = true)
+		Long intentoId) {
 
 	public static CobroDeSuscripcionResponse from(CobroView view) {
 		return new CobroDeSuscripcionResponse(view.id(), view.periodoDesde(), view.periodoHasta(), view.meses(),
-				view.nota(), view.registradoPor(), view.registradoEn());
+				view.nota(), view.registradoPor(), view.registradoEn(),
+				view.origen(), view.total(), view.totalUsd(), view.intentoId());
 	}
 }

@@ -6,6 +6,7 @@ import com.akine.organization.domain.Membership;
 import com.akine.organization.domain.MembershipSelection;
 import com.akine.organization.domain.Organization;
 import com.akine.organization.domain.OperationalStatus;
+import com.akine.organization.domain.PermissionCode;
 import com.akine.organization.domain.Subscription;
 import com.akine.organization.domain.exception.ContextNotAuthorizedException;
 import com.akine.organization.domain.port.AccountActiveContextRepositoryPort;
@@ -17,6 +18,8 @@ import com.akine.organization.spi.AccountContextDirectory;
 import com.akine.organization.spi.ActiveContext;
 import com.akine.organization.spi.AuthorizedContext;
 import com.akine.organization.spi.MembershipSnapshot;
+import com.akine.organization.spi.PermissionEvaluator;
+import com.akine.organization.spi.PermissionQuery;
 import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
 import org.slf4j.Logger;
@@ -56,6 +59,7 @@ public class AccountContextService implements AccountContextDirectory {
 	private final SubscriptionRepositoryPort subscriptionRepository;
 	private final AccountActiveContextRepositoryPort activeContextRepository;
 	private final AuditTrail auditTrail;
+	private final PermissionEvaluator permissionEvaluator;
 
 	public AccountContextService(
 			MembershipRepositoryPort membershipRepository,
@@ -63,7 +67,9 @@ public class AccountContextService implements AccountContextDirectory {
 			ConsultorioRepositoryPort consultorioRepository,
 			SubscriptionRepositoryPort subscriptionRepository,
 			AccountActiveContextRepositoryPort activeContextRepository,
-			AuditTrail auditTrail) {
+			AuditTrail auditTrail,
+			PermissionEvaluator permissionEvaluator) {
+		this.permissionEvaluator = permissionEvaluator;
 		this.membershipRepository = membershipRepository;
 		this.organizationRepository = organizationRepository;
 		this.consultorioRepository = consultorioRepository;
@@ -161,6 +167,36 @@ public class AccountContextService implements AccountContextDirectory {
 				.isPresent();
 	}
 
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>Mismas condiciones que {@link #isContextAuthorized} (membership vigente que cubre la sede,
+	 * organizacion y sede activas) salvo el estado, que tiene que ser exactamente
+	 * {@link OperationalStatus#SIN_ACCESO}; ademas la cuenta necesita {@code tenant:update} en la
+	 * organizacion. El estado se mira primero: para cualquier otro centro no se evalua nada mas.
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public boolean admiteSoloPago(long accountId, long organizationId, long consultorioId) {
+		boolean sinAcceso = estadoOperativo(organizationId)
+				.filter(estado -> estado == OperationalStatus.SIN_ACCESO)
+				.isPresent();
+		if (!sinAcceso || organizationRepository.findByIdAndActiveTrue(organizationId).isEmpty()) {
+			return false;
+		}
+		Instant ahora = Instant.now();
+		List<Membership> vigentes = membershipsDe(accountId, organizationId).stream()
+				.filter(m -> m.isValidAt(ahora))
+				.toList();
+		if (MembershipSelection.applicableAt(vigentes, consultorioId, ahora).isEmpty()
+				|| consultorioRepository.findByIdAndOrganizationIdAndActiveTrue(consultorioId, organizationId)
+						.isEmpty()) {
+			return false;
+		}
+		return permissionEvaluator.evaluate(PermissionQuery.of(
+				accountId, PermissionCode.TENANT_UPDATE.code(), organizationId, ahora)).granted();
+	}
+
 	@Override
 	@Transactional(readOnly = true)
 	public Optional<ActiveContext> activeContext(long accountId) {
@@ -185,7 +221,8 @@ public class AccountContextService implements AccountContextDirectory {
 	@Override
 	@Transactional
 	public ActiveContext selectContext(long accountId, long organizationId, long consultorioId) {
-		if (!isContextAuthorized(accountId, organizationId, consultorioId)) {
+		if (!isContextAuthorized(accountId, organizationId, consultorioId)
+				&& !admiteSoloPago(accountId, organizationId, consultorioId)) {
 			log.info("Seleccion de contexto rechazada: accountId={} organizationId={}",
 					accountId, organizationId);
 			throw new ContextNotAuthorizedException(accountId, organizationId, consultorioId);

@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.199.0
+  version: 0.206.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -62,6 +62,9 @@ tags:
   name: Dictado
 - description: Manual de usuario por pantalla
   name: Manual
+- description: "Ingreso de pagos de financiadores, diferencias y estado de cuenta\
+    \ (M21)"
+  name: Liquidaciones
 - description: Deuda derivada de prestaciones. No es el cobro ni la caja (M18)
   name: Obligaciones
 - description: "Bloqueo, desbloqueo y baja logica de cuentas de la propia organizacion"
@@ -76,6 +79,9 @@ tags:
   name: Series de turnos
 - description: Alta self-service y habilitacion de la cuenta
   name: Registro y activacion
+- description: "Orden, autorizacion, bono o planilla de la obra social, adjuntos al\
+    \ turno o a la sesion"
+  name: Documentos de prestacion
 - description: "Que horarios se pueden reservar, y si uno puntual se puede"
   name: Disponibilidad
 - description: "Plan, servicios, adicionales y prueba gratis de un centro"
@@ -91,6 +97,8 @@ tags:
   name: Agenda
 - description: "Dinero recibido, sus medios y sus imputaciones (M19)"
   name: Cobros
+- description: "Si el centro cobra antes de atender, y con que fuerza"
+  name: Recepcion del centro
 - description: Coberturas particulares y financiadas de un paciente (M08)
   name: Coberturas del paciente
 - description: "Que se aplico REALMENTE en la atencion, donde, por quien y con que\
@@ -132,6 +140,9 @@ tags:
   name: Personas
 - description: "Contrato tecnico: salud y versionado"
   name: Platform
+- description: "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del\
+    \ centro y de la plataforma"
+  name: Pagos
 - description: "Llegada, validacion administrativa, espera y llamado (M13, DP-16)"
   name: Recepcion
 - description: Cierres y aperturas puntuales de una sede o de un profesional
@@ -2680,6 +2691,118 @@ paths:
       summary: La agenda de la sede para operar
       tags:
       - Disponibilidad
+  /api/v1/consultorios/{consultorioId}/agenda/politica:
+    get:
+      description: Cuantos sobreturnos admite una misma franja. `maxSobreturnosPorFranja`
+        ausente = sin tope; `0` = la sede no admite sobreturnos. Una sede que nunca
+        la guardo responde sin tope y con `version` 0. Exige `turno:read`.
+      operationId: verPoliticaDeAgenda
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeAgenda"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeAgenda"
+          description: La politica vigente
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `turno:read`
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+      summary: Ver la politica de agenda de la sede
+      tags:
+      - Turnos
+    put:
+      description: |-
+        Fija cuantos sobreturnos admite una misma franja: ausente = sin tope, `0` = ninguno, hasta 20. Vale desde el proximo sobreturno; los que ya existen no se tocan. Con el tope alcanzado, reservar un sobreturno responde 409 `sobreturno-tope-alcanzado`.
+
+        Exige `agenda:horario` con alcance de sede u organizacion; con alcance propio, 403. Queda en la auditoria.
+      operationId: cambiarPoliticaDeAgenda
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CambiarPoliticaDeAgenda"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeAgenda"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeAgenda"
+          description: La politica como quedo
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Tope fuera de 0 a 20, o sin version"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `agenda:horario` sobre la sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La version quedo vieja (`concurrent-modification`)
+      summary: Cambiar la politica de agenda de la sede
+      tags:
+      - Turnos
   /api/v1/consultorios/{consultorioId}/aranceles/efectivo:
     get:
       description: |-
@@ -8402,6 +8525,136 @@ paths:
       summary: Cuenta corriente de un financiador
       tags:
       - Presentaciones
+  /api/v1/consultorios/{consultorioId}/financiadores/{financiadorId}/estado-de-cuenta:
+    get:
+      description: |-
+        Totales, lo atendido que falta presentar, las liquidaciones presentadas con saldo —de la mas vieja a la mas nueva, con los dias desde que se presentaron—, el saldo por tramo de antiguedad y los ultimos pagos.
+
+        **De toda la organizacion**, igual que la cuenta corriente: la relacion con la obra social no es de una sede. La sede de la ruta solo decide el acceso.
+      operationId: verEstadoDeCuentaDeFinanciador
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: financiadorId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EstadoDeCuentaDeFinanciador"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/EstadoDeCuentaDeFinanciador"
+          description: El estado de cuenta
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El financiador no existe
+      summary: Cuanto debe una obra social y desde cuando
+      tags:
+      - Liquidaciones
+  /api/v1/consultorios/{consultorioId}/financiadores/{financiadorId}/ingresos:
+    post:
+      description: |-
+        Una transferencia suele pagar mas de una liquidacion. Este pedido la reparte: cada parte queda como un pago contra su liquidacion, con su movimiento de caja, y todas comparten `ingresoId`.
+
+        **Todo o nada:** si una parte supera el saldo de su liquidacion, no se registra ninguna. **Lo imputado tiene que sumar lo ingresado:** no hay plata que entre sin decir que paga.
+
+        Las liquidaciones tienen que ser de esa obra social y de esta sede. El pago se imputa a la liquidacion, no a sus renglones: al cerrarla, cada sesion queda paga por lo presentado menos su debito.
+      operationId: registrarIngresoDeFinanciador
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: financiadorId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrarIngresoDeFinanciador"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngresoDeFinanciador"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/IngresoDeFinanciador"
+          description: Ingreso registrado
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin imputaciones, una liquidacion repetida, o lo imputado\
+            \ no suma lo ingresado"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El financiador o una liquidacion no existen en la sede
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`presentacion-saldo-insuficiente`, `presentacion-estado-invalido`,\
+            \ `caja-no-abierta` o `idempotency-key-conflict`"
+      summary: Registrar un ingreso de la obra social repartido entre liquidaciones
+      tags:
+      - Liquidaciones
   /api/v1/consultorios/{consultorioId}/honorarios/borrador:
     get:
       description: |-
@@ -9139,6 +9392,82 @@ paths:
       summary: Ver una obligacion
       tags:
       - Obligaciones
+  /api/v1/consultorios/{consultorioId}/obligaciones/{obligacionId}/baja-de-saldo:
+    post:
+      description: |-
+        La otra salida del resto de un debito parcial: en vez de presentarlo de nuevo, se resigna con motivo. La deuda queda saldada y se guarda cuanto se dio de baja, por que y quien.
+
+        Solo para una deuda **de un financiador, cobrada en parte y que no este en una liquidacion viva**. Una deuda sin ningun cobro se anula con `anularObligacion`.
+      operationId: darDeBajaSaldoDeObligacion
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: obligacionId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DarDeBajaSaldoDeObligacion"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaldoDadoDeBaja"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/SaldoDadoDeBaja"
+          description: El importe dado de baja
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin motivo o sin version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La deuda no existe en la sede
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`obligacion-ya-presentada`, `conflict` (no es una deuda de\
+            \ financiador cobrada en parte) o `concurrent-modification`"
+      summary: Dar de baja lo que queda de una deuda del financiador
+      tags:
+      - Liquidaciones
   /api/v1/consultorios/{consultorioId}/ofertas:
     get:
       description: |-
@@ -11321,6 +11650,131 @@ paths:
       summary: Detalle de un lote
       tags:
       - Presentaciones
+  /api/v1/consultorios/{consultorioId}/presentaciones/{presentacionId}/ajustes:
+    get:
+      operationId: ajustesDePresentacion
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: presentacionId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AjusteDePresentacion"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AjusteDePresentacion"
+          description: Del mas viejo al mas nuevo
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La liquidacion no existe
+      summary: Las retenciones y descuentos de una liquidacion
+      tags:
+      - Liquidaciones
+    post:
+      description: |-
+        Para cuando la obra social paga menos **sin desconocer ninguna prestacion**: retiene impuestos o descuenta gastos. Baja el saldo de la liquidacion y no libera ningun renglon: esa plata no se vuelve a presentar.
+
+        Si lo que pasa es que no reconoce una prestacion, es un **debito** sobre el renglon. Solo sobre una liquidacion presentada; no se edita ni se borra.
+      operationId: registrarAjusteDePresentacion
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: presentacionId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrarAjusteDePresentacion"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AjusteDePresentacion"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/AjusteDePresentacion"
+          description: Ajuste registrado
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Tipo, importe o motivo invalidos"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La liquidacion no existe
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: '`presentacion-saldo-insuficiente` o `presentacion-estado-invalido`'
+      summary: Registrar una retencion o un descuento de la obra social
+      tags:
+      - Liquidaciones
   /api/v1/consultorios/{consultorioId}/presentaciones/{presentacionId}/anulacion:
     post:
       description: |-
@@ -15826,6 +16280,69 @@ paths:
       summary: Turnos de una persona en la sede
       tags:
       - Turnos
+  /api/v1/consultorios/{consultorioId}/turnos/reasignacion-en-lote:
+    post:
+      description: |-
+        Para los turnos de un profesional que falta. Cada turno se mueve **por separado**, con los mismos controles, evento, auditoria y aviso (`TURNO_REPROGRAMADO`) que `reprogramarTurno`: el destino tiene que estar habilitado para el servicio, atender a esa hora y tener lugar.
+
+        `profesionalesDestino` va en orden de preferencia: cada turno queda con el primero que puede. Un turno sin lugar con ninguno vuelve `SIN_LUGAR` y **no se toca**. Un rechazo no deshace los demas. Cada turno reasignado dice si el aviso al paciente quedo en cola o si no tiene correo.
+
+        Hasta 200 turnos por pedido. Exige `turno:manage` con alcance de sede: con alcance propio los items vuelven `RECHAZADO` con `forbidden`.
+      operationId: reasignarTurnosEnLote
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReasignarTurnosEnLote"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReasignacionEnLote"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ReasignacionEnLote"
+          description: Un resultado por turno
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Lote vacio o de mas de 200, sin profesionales de destino o\
+            \ sin motivo"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin contexto de trabajo activo
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+      summary: "Pasar varios turnos a otro profesional, a la misma hora"
+      tags:
+      - Turnos
   /api/v1/consultorios/{consultorioId}/turnos/{turnoId}:
     get:
       description: |-
@@ -16607,7 +17124,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TransicionDeRecepcion"
+              $ref: "#/components/schemas/PasarAEspera"
         required: true
       responses:
         "200":
@@ -16646,7 +17163,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Estado que no lo admite (`recepcion-transicion-no-permitida`),\
-            \ o la version quedo vieja"
+            \ falta el cobro obligatorio (`cobro-previo-pendiente`: se cobra, o quien\
+            \ tiene `consultorio:manage` repite el pedido con `motivoSinCobro`), o\
+            \ la version quedo vieja"
       summary: Pasar a la sala de espera
       tags:
       - Recepcion
@@ -19796,7 +20315,7 @@ paths:
 
         lastSelected marca el ultimo contexto elegido, revalidado: si dejo de estar habilitado no lo trae ninguno.
 
-        Al final van, con sinAcceso=true, los contextos de los centros cerrados por falta de pago: no se pueden elegir (seleccionarlos responde 404) y estan para que la pantalla muestre el motivo en vez de hacer desaparecer el centro.
+        Al final van, con sinAcceso=true, los contextos de los centros cerrados por falta de pago: solo quien tiene tenant:update en el centro puede elegirlos, y ese contexto solo alcanza las operaciones de pago (para el resto responde 404). Estan para que la pantalla muestre el motivo en vez de hacer desaparecer el centro.
 
         Este endpoint no cambia el contexto activo. Seleccionarlo renueva el token, y eso lo publica el modulo de identidad en 01.02 como POST /api/v1/auth/context.
       operationId: listMyContexts
@@ -24189,6 +24708,98 @@ paths:
       summary: Reintentar una notificacion fallida
       tags:
       - Notificaciones
+  /api/v1/organizations/{orgId}/recepcion:
+    get:
+      description: "El modo de cobro previo, valido para todas las sedes y servicios.\
+        \ Requiere ser miembro vigente. Un centro que nunca lo edito responde APAGADO\
+        \ con version 0."
+      operationId: getPoliticaDeRecepcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeRecepcion"
+          description: Politica de recepcion
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No hay sesion autenticada o falta el contexto
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+      summary: Como recibe el centro a sus pacientes
+      tags:
+      - Recepcion del centro
+    put:
+      description: |-
+        Requiere tenant:update (solo el ORG_ADMIN). El cambio vale desde la proxima transicion de cada recepcion: no modifica las que ya pasaron a la sala de espera.
+
+        La version enviada se compara antes de mutar; si quedo vieja, 409 concurrent-modification.
+      operationId: updatePoliticaDeRecepcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePoliticaDeRecepcionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoliticaDeRecepcion"
+          description: "Politica actualizada, con la version nueva"
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta el modo o la version
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: Elegir si el centro cobra antes de atender
+      tags:
+      - Recepcion del centro
   /api/v1/organizations/{orgId}/roles/{roleCode}/permisos-otorgables:
     get:
       description: |-
@@ -24283,6 +24894,219 @@ paths:
       summary: Suscripcion vigente del tenant
       tags:
       - Suscripciones
+  /api/v1/organizations/{orgId}/subscription/cotizacion:
+    get:
+      description: "Calcula lo que cuesta lo que el centro tiene contratado (plan\
+        \ con sus servicios e IA) por 1 a 12 meses, con el descuento del mayor escalon\
+        \ que alcanza. Montos en dolares, IVA incluido, y el total en pesos al tipo\
+        \ de cambio vigente, que es lo que se paga. Si falta el precio de algo contratado\
+        \ o el tipo de cambio, responde 409 precio-no-definido. Requiere tenant:update\
+        \ (el ORG_ADMIN del centro). Funciona aunque el pago en linea este apagado."
+      operationId: cotizarSuscripcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Meses a cotizar, de 1 a 12"
+        example: 6
+        in: query
+        name: meses
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CotizacionResponse"
+          description: Cotizacion
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Meses fuera de 1 a 12
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin tenant:update o sin contexto de trabajo activo
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta el precio de algo contratado o el tipo de cambio (precio-no-definido)
+      summary: Cotizar la contratacion del centro por una cantidad de meses
+      tags:
+      - Pagos
+  /api/v1/organizations/{orgId}/subscription/pagos:
+    get:
+      description: "Los ultimos 50 intentos de pago, el mas nuevo primero. Requiere\
+        \ tenant:update. Con el pago en linea apagado responde 404."
+      operationId: listarPagosDeSuscripcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IntentoDePagoResponse"
+          description: "Intentos, el mas nuevo primero"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin tenant:update o sin contexto de trabajo
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Pago en linea apagado, o centro de otro tenant"
+      summary: Pagos con Mercado Pago del centro
+      tags:
+      - Pagos
+    post:
+      description: "Cotiza lo contratado por los meses pedidos, crea el intento con\
+        \ ese total congelado y la preferencia de Checkout Pro, y devuelve la URL\
+        \ a la que redirigir. El cliente no manda montos. Idempotente por Idempotency-Key:\
+        \ la misma clave devuelve el mismo intento. Funciona con el centro en solo\
+        \ lectura o sin acceso por falta de pago. Requiere tenant:update. Con el pago\
+        \ en linea apagado responde 404."
+      operationId: crearPagoDeSuscripcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Clave de idempotencia del intento, hasta 100 caracteres"
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrearPagoRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagoIniciadoResponse"
+          description: Intento creado; redirigir a initPoint
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Meses fuera de 1 a 12 o falta Idempotency-Key
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin tenant:update o sin contexto de trabajo
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Pago en linea apagado, o centro de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Suscripcion suspendida o cancelada por la plataforma (pago-no-admitido),\
+            \ falta un precio (precio-no-definido) o la clave se uso con otros meses\
+            \ (idempotency-key-conflict)"
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Mercado Pago no respondio (pago-no-disponible)
+      summary: Pagar la suscripcion con Mercado Pago
+      tags:
+      - Pagos
+  /api/v1/organizations/{orgId}/subscription/pagos/{intentoId}:
+    get:
+      description: "El estado real del intento, que es lo que muestra la pantalla\
+        \ al volver de Mercado Pago (no el status de la URL, que se puede editar).\
+        \ Requiere tenant:update. Con el pago en linea apagado responde 404."
+      operationId: verPagoDeSuscripcion
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Identificador publico del intento
+        in: path
+        name: intentoId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntentoDePagoResponse"
+          description: Intento de pago
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin tenant:update o sin contexto de trabajo
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, es de otro centro, o el pago en linea esta apagado"
+      summary: Estado de un pago con Mercado Pago
+      tags:
+      - Pagos
   /api/v1/organizations/{orgId}/subscription/pedido-de-cambio:
     get:
       description: En cualquier estado; 204 si el centro nunca pidio. Requiere tenant:update.
@@ -25156,6 +25980,9 @@ paths:
           - AUTORIZACION
           - COMPROBANTE
           - OTRO
+          - ORDEN_MEDICA
+          - BONO
+          - PLANILLA_ASISTENCIA
       - description: Incluir tambien los dados de baja
         in: query
         name: incluirDadosDeBaja
@@ -25260,6 +26087,9 @@ paths:
           - AUTORIZACION
           - COMPROBANTE
           - OTRO
+          - ORDEN_MEDICA
+          - BONO
+          - PLANILLA_ASISTENCIA
       - description: Titulo con el que describirlo. Opcional
         in: query
         name: titulo
@@ -26982,6 +27812,298 @@ paths:
       summary: Dar de baja un dato declarado sin revisar
       tags:
       - Datos declarados
+  /api/v1/personas/{personaId}/documentos-de-prestacion:
+    get:
+      description: |-
+        RQ-REC-10. Los documentos vigentes del paciente adjuntos a ese turno O a esa sesion. Sin ninguno de los dos filtros, todos los del paciente. Devuelve la metadata, nunca el contenido.
+
+        Lo puede ver quien tiene paciente:read, turno:read o sesion:register en la sede del contexto.
+      operationId: listarDocumentosDePrestacion
+      parameters:
+      - description: Paciente de la prestacion
+        example: 42
+        in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Solo los de este turno
+        example: 880
+        in: query
+        name: turnoId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Solo los de esta sesion
+        example: 77
+        in: query
+        name: sesionId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentoDePrestacion"
+          description: "Documentos, mas nuevos primero"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo activo, o sin ninguno de los tres\
+            \ permisos"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La persona no existe, o es de otra organizacion"
+      summary: Listar los documentos de una prestacion
+      tags:
+      - Documentos de prestacion
+    post:
+      description: |-
+        RQ-REC-09. Sube el archivo y lo deja adjunto al turno, a la sesion, a la orden o a la autorizacion, en un paso. Al menos uno de los cuatro tiene que venir.
+
+        EL ARCHIVO SE GUARDA UNA SOLA VEZ, como adjunto del paciente: tambien aparece entre sus documentos. Se aceptan PDF, PNG y JPEG, decididos por los bytes.
+
+        Si viene ordenId o autorizacionId y esa orden o autorizacion todavia no tenia documento, queda enlazada a este.
+
+        ES IDEMPOTENTE: el mismo archivo para el mismo turno y sesion devuelve 200 con el documento que ya estaba.
+
+        Lo puede hacer quien tiene paciente:manage, turno:manage o sesion:register en la sede del contexto.
+      operationId: adjuntarDocumentoDePrestacion
+      parameters:
+      - description: Paciente de la prestacion
+        example: 42
+        in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Que papel es
+        in: query
+        name: tipo
+        required: true
+        schema:
+          type: string
+          enum:
+          - ORDEN
+          - AUTORIZACION
+          - BONO
+          - PLANILLA
+          - OTRO
+      - description: Titulo con el que describirlo. Opcional
+        in: query
+        name: titulo
+        required: false
+        schema:
+          type: string
+      - description: Turno al que se adjunta
+        example: 880
+        in: query
+        name: turnoId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Sesion a la que se adjunta
+        example: 77
+        in: query
+        name: sesionId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Orden medica que respalda
+        example: 12
+        in: query
+        name: ordenId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - description: Autorizacion que respalda
+        example: 9
+        in: query
+        name: autorizacionId
+        required: false
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+                  description: "El archivo. PDF, PNG o JPEG"
+              required:
+              - archivo
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentoDePrestacion"
+          description: Ese archivo ya estaba adjunto a esa prestacion
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentoDePrestacion"
+          description: Documento adjuntado
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Tipo de archivo no permitido, archivo demasiado grande, o\
+            \ falta a que se adjunta"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo activo, o sin ninguno de los tres\
+            \ permisos"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La persona, la orden o la autorizacion no existen, o son de\
+            \ otra organizacion"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La persona esta dada de baja
+      summary: Adjuntar el documento de una prestacion
+      tags:
+      - Documentos de prestacion
+  /api/v1/personas/{personaId}/documentos-de-prestacion/{documentoId}:
+    delete:
+      description: |-
+        Quita el VINCULO, con motivo obligatorio. El archivo sigue entre los documentos del paciente y se da de baja, si corresponde, desde ahi.
+
+        Un documento ya quitado responde 409.
+      operationId: quitarDocumentoDePrestacion
+      parameters:
+      - in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: documentoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuitarDocumentoDePrestacionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentoDePrestacion"
+          description: Documento quitado de la prestacion
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta el motivo
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo activo, o sin ninguno de los tres\
+            \ permisos"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La persona o el documento no existen, o son de otra organizacion"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El documento ya estaba quitado, o la version no coincide"
+      summary: Quitar el documento de una prestacion
+      tags:
+      - Documentos de prestacion
+  /api/v1/personas/{personaId}/documentos-de-prestacion/{documentoId}/contenido:
+    get:
+      description: |-
+        Entrega los bytes del adjunto, con el tipo detectado al subir y el nombre original en Content-Disposition. Es el mismo archivo que se descarga desde los adjuntos del paciente; aca alcanza con paciente:read, turno:read o sesion:register.
+
+        Cada descarga se audita.
+      operationId: descargarDocumentoDePrestacion
+      parameters:
+      - in: path
+        name: personaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: documentoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/octet-stream: {}
+          description: El contenido del archivo
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo activo, o sin ninguno de los tres\
+            \ permisos"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La persona o el documento no existen, son de otra organizacion,\
+            \ o el documento ya se quito de la prestacion"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El almacenamiento no tiene el contenido
+      summary: Descargar el documento de una prestacion
+      tags:
+      - Documentos de prestacion
   /api/v1/personas/{personaId}/elegibilidad:
     get:
       description: |-
@@ -27476,7 +28598,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: La persona esta dada de baja
+          description: "La persona esta dada de baja, o el plan no admite mas pacientes\
+            \ activos (plan-limit-exceeded, limitCode MAX_PACIENTES)"
       summary: Activar el perfil clinico de una persona
       tags:
       - Personas
@@ -29041,6 +30164,221 @@ paths:
       summary: Conceder acceso de soporte sobre una organizacion
       tags:
       - Plataforma
+  /api/v1/platform/pagos:
+    get:
+      description: "Los intentos de pago de todos los centros, los mas nuevos primero,\
+        \ filtrables por estado y por nombre del centro (en una compra directa sin\
+        \ centro, el que se compro). Trae ademas el total a revisar. Con estado A_REVISAR\
+        \ incluye las compras directas que llevan mas de 5 minutos creando el centro\
+        \ (altaTrabada), y el total las cuenta. Reservado a la administracion de plataforma.\
+        \ El tamano de pagina se acota a 100."
+      operationId: listarPagosDePlataforma
+      parameters:
+      - description: "Estado; sin el, todos"
+        example: A_REVISAR
+        in: query
+        name: estado
+        required: false
+        schema:
+          type: string
+          enum:
+          - CREADO
+          - PENDIENTE
+          - APROBADO
+          - RECHAZADO
+          - VENCIDO
+          - A_REVISAR
+          - DEVUELTO
+      - description: Texto a buscar en el nombre del centro
+        example: movimiento
+        in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - description: "Pagina, base cero"
+        example: 0
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - description: Elementos por pagina
+        example: 10
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntentoDePagoPageResponse"
+          description: Pagina de pagos
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: Bandeja de pagos de la plataforma
+      tags:
+      - Pagos
+  /api/v1/platform/pagos/{referencia}/registrar-cobro:
+    post:
+      description: "Registra el cobro con los meses y el total del intento y lo pasa\
+        \ a APROBADO. Si la suscripcion esta SUSPENDIDA o CANCELADA, 409 subscription-suspended:\
+        \ se reactiva primero. Una compra directa (origen COMPRA) no admite esta accion,\
+        \ 409 conflict: se usa Reintentar el alta. Si el intento ya no esta a revisar,\
+        \ o Mercado Pago ya informo el pago devuelto o con contracargo, 409 conflict.\
+        \ Reservado a la administracion de plataforma."
+      operationId: registrarCobroDePago
+      parameters:
+      - description: Referencia publica del intento
+        in: path
+        name: referencia
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntentoDePagoDePlataformaResponse"
+          description: Cobro registrado
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No existe el intento
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Suscripcion que no admite cobro, intento ya resuelto o pago\
+            \ devuelto en Mercado Pago"
+      summary: Registrar el cobro de un pago a revisar
+      tags:
+      - Pagos
+  /api/v1/platform/pagos/{referencia}/reintentar-alta:
+    post:
+      description: "Vuelve a correr, en el acto, el alta del centro de una compra\
+        \ directa a revisar o trabada: crea el centro activo, invita al comprador\
+        \ como duenio y acredita el pago. Si ya estaba creado no hace nada. Si vuelve\
+        \ a fallar, queda a revisar con el motivo nuevo (se lee en motivoRevision).\
+        \ Solo se reintenta una compra trabada o a revisar con causaRevision ALTA_FALLIDA.\
+        \ 409 conflict si no es una compra directa, si se cerro sin cobro, si todavia\
+        \ no tiene un pago aprobado o si esta a revisar por otro monto o un segundo\
+        \ pago. Reservado a la administracion de plataforma."
+      operationId: reintentarAltaDeCompra
+      parameters:
+      - description: Referencia publica del intento
+        in: path
+        name: referencia
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntentoDePagoDePlataformaResponse"
+          description: "Resultado del alta: estadoCompra LISTA o A_REVISAR"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No existe el intento
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No es una compra directa, se cerro sin cobro, no tiene pago\
+            \ aprobado o su causa no admite reintentar"
+      summary: Reintentar el alta de una compra directa
+      tags:
+      - Pagos
+  /api/v1/platform/pagos/{referencia}/resolver:
+    post:
+      description: "Lo pasa a RECHAZADO con la nota como motivo (obligatoria, hasta\
+        \ 200 caracteres) y queda auditado; una compra directa queda CERRADA y no\
+        \ se reintenta mas (la devolucion se hace en Mercado Pago). Si el intento\
+        \ ya no esta a revisar, 409 conflict. Reservado a la administracion de plataforma."
+      operationId: resolverPagoSinCobro
+      parameters:
+      - description: Referencia publica del intento
+        in: path
+        name: referencia
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolverPagoRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntentoDePagoDePlataformaResponse"
+          description: Pago resuelto sin cobro
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta la nota o es demasiado larga
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No existe el intento
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El intento ya no esta a revisar
+      summary: Resolver un pago a revisar sin cobro
+      tags:
+      - Pagos
   /api/v1/platform/pedidos-de-cambio-de-plan:
     get:
       description: "Los mas nuevos primero, filtrables por estado y por nombre del\
@@ -29206,6 +30544,87 @@ paths:
       summary: Rechazar un pedido de cambio de plan
       tags:
       - Pedidos de cambio de plan
+  /api/v1/platform/precios:
+    get:
+      description: "Lo mismo que el listado publico: precios en dolares, escalones\
+        \ y tipo de cambio vigente. Reservado a la administracion de plataforma."
+      operationId: getPreciosDePlataforma
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreciosVigentesResponse"
+          description: Precios y escalones vigentes
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: "Precios y descuentos vigentes, para la plataforma"
+      tags:
+      - Pagos
+    post:
+      description: "Inserta una tanda completa con un mismo vigenteDesde, ahora si\
+        \ no se manda: un precio en dolares por cada plan ofrecido y cada combinacion\
+        \ de servicios (ACTIVIDADES, KINESIOLOGIA, AMBOS), el de la IA y todos los\
+        \ escalones. Nunca edita ni borra lo anterior: lo vigente es la tanda de mayor\
+        \ vigenteDesde que ya llego. Los precios son finales, IVA incluido; el tipo\
+        \ de cambio se carga aparte. Sin escalones, queda un escalon de 2 meses al\
+        \ 0 %. Queda auditado. Reservado a la administracion de plataforma."
+      operationId: cargarPrecios
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CargarPreciosRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreciosVigentesResponse"
+          description: Tanda cargada; trae lo vigente desde su fecha
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Un precio o un escalon invalido o repetido
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: Cargar una tanda de precios y descuentos
+      tags:
+      - Pagos
+  /api/v1/platform/precios/historial:
+    get:
+      description: "Todas las tandas cargadas, la de vigenteDesde mas nuevo primero.\
+        \ Reservado a la administracion de plataforma."
+      operationId: getHistorialDePrecios
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PreciosVigentesResponse"
+          description: "Tandas, la mas nueva primero. Vacio si no hay"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: Historial de tandas de precios
+      tags:
+      - Pagos
   /api/v1/platform/resumen:
     get:
       description: "Centros por estado de su suscripcion (activos, en prueba, por\
@@ -29543,6 +30962,86 @@ paths:
       summary: Cerrar un acceso de soporte antes de su vencimiento
       tags:
       - Plataforma
+  /api/v1/platform/tipo-de-cambio:
+    get:
+      description: El tipo de cambio con que hoy se cobran en pesos los precios en
+        dolares; vigente nulo si todavia no se cargo ninguno. Reservado a la administracion
+        de plataforma.
+      operationId: getTipoDeCambioDePlataforma
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TipoDeCambioDePlataformaResponse"
+          description: "Tipo de cambio vigente, o nulo"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: Tipo de cambio vigente
+      tags:
+      - Pagos
+    post:
+      description: "Inserta un tipo de cambio (pesos por dolar) desde vigenteDesde,\
+        \ ahora si no se manda. Nunca edita ni borra lo anterior: lo vigente es el\
+        \ de mayor vigenteDesde que ya llego. No puede ser retroactivo ni repetir\
+        \ la vigencia de otro. Un intento de pago ya creado conserva el tipo de cambio\
+        \ con que se cotizo. Queda auditado. Reservado a la administracion de plataforma."
+      operationId: cargarTipoDeCambio
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CargarTipoDeCambioRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TipoDeCambioResponse"
+          description: Tipo de cambio cargado
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Valor fuera de rango, vigencia retroactiva o repetida"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: Cargar un tipo de cambio
+      tags:
+      - Pagos
+  /api/v1/platform/tipo-de-cambio/historial:
+    get:
+      description: "Todos los tipos de cambio cargados, el de vigenteDesde mas nuevo\
+        \ primero. Reservado a la administracion de plataforma."
+      operationId: getHistorialDeTipoDeCambio
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TipoDeCambioResponse"
+          description: "Tipos de cambio, el mas nuevo primero. Vacio si no hay"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: Historial de tipos de cambio
+      tags:
+      - Pagos
   /api/v1/politica-de-enmienda:
     get:
       description: "Cuantos dias desde el cierre se puede enmendar una sesion (DP-43).\
@@ -29625,6 +31124,193 @@ paths:
       summary: Fijar la ventana para enmendar sesiones de la organizacion
       tags:
       - Sesiones
+  /api/v1/public/compras:
+    post:
+      description: "Publico, sin sesion, limitado por IP. Cotiza en el servidor el\
+        \ plan, los servicios, la IA y los meses (el cliente no manda montos), guarda\
+        \ la compra con el total congelado y crea la preferencia de Checkout Pro,\
+        \ que vuelve a /compra/resultado?ref=<referencia> del frontend. Pago en una\
+        \ sola cuota. El centro se crea, activo y sin prueba, cuando Mercado Pago\
+        \ aprueba el pago, y el comprador recibe una invitacion para fijar su contrasena.\
+        \ Idempotente por Idempotency-Key sobre el pedido entero: la misma clave con\
+        \ otro pedido es 409. Si llega el campo trampa (sitioWeb) responde igual,\
+        \ antes de validar el cuerpo o Idempotency-Key, y no guarda nada. Con el pago\
+        \ en linea apagado responde 404."
+      operationId: comprarCentro
+      parameters:
+      - description: "Clave de idempotencia de la compra, hasta 100 caracteres. Obligatoria:\
+          \ sin ella responde 400"
+        in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompraDirectaRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompraIniciadaResponse"
+          description: Compra creada; redirigir a initPoint
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Falta un dato, un dato invalido, ningun servicio, zona horaria\
+            \ invalida, falta Idempotency-Key, o no se aceptaron los terminos vigentes\
+            \ (errors.aceptaTerminos o errors.versionTerminos)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Pago en linea apagado, o el plan no existe o no se ofrece"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Falta un precio o el tipo de cambio (precio-no-definido),\
+            \ o la clave se uso con otro pedido (idempotency-key-conflict)"
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Demasiados pedidos desde esta direccion
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Mercado Pago no respondio (pago-no-disponible)
+      security: []
+      summary: Comprar un centro desde la landing
+      tags:
+      - Pagos
+  /api/v1/public/compras/{referencia}:
+    get:
+      description: "Publico, sin sesion. Solo el estado y el correo enmascarado: nunca\
+        \ otros datos del comprador. Si el pago todavia no se conoce, lo consulta\
+        \ a Mercado Pago por la referencia y lo procesa por el mismo camino que la\
+        \ notificacion; si el centro lleva mas de 2 minutos creandose, relanza el\
+        \ alta. Una referencia que no existe responde VENCIDA. La pagina de resultado\
+        \ la consulta cada pocos segundos; nunca lee el status de la URL. Con el pago\
+        \ en linea apagado responde 404."
+      operationId: verCompraDeCentro
+      parameters:
+      - description: Referencia publica de la compra
+        in: path
+        name: referencia
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EstadoDeCompraResponse"
+          description: Estado de la compra
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Pago en linea apagado
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Demasiadas consultas desde esta direccion
+      security: []
+      summary: Estado de una compra desde la landing
+      tags:
+      - Pagos
+  /api/v1/public/mercadopago/notificaciones:
+    post:
+      description: "Publica: la llama Mercado Pago. Valida x-signature si viene, consulta\
+        \ el pago con el access token y lo aplica al intento por external_reference.\
+        \ Idempotente. Con el pago en linea apagado responde 404."
+      operationId: recibirNotificacionDeMercadoPago
+      parameters:
+      - in: header
+        name: x-signature
+        required: false
+        schema:
+          type: string
+      - in: header
+        name: x-request-id
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: type
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: topic
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: data.id
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: id
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: string
+      responses:
+        "200":
+          description: Recibida (procesada o ignorada)
+        "401":
+          description: Firma presente con HMAC invalido
+        "404":
+          description: Pago en linea apagado
+        "500":
+          description: Error inesperado; Mercado Pago reintenta
+      security: []
+      summary: Notificacion de pago de Mercado Pago
+      tags:
+      - Pagos
+  /api/v1/public/precios:
+    get:
+      description: "Publico, sin sesion y cacheable un minuto. Precios mensuales finales\
+        \ en dolares (IVA incluido), uno por plan y combinacion de servicios mas la\
+        \ IA, escalones de descuento por cantidad de meses y el tipo de cambio vigente\
+        \ con que se paga en pesos (nulo si no hay). Con listas vacias, todavia no\
+        \ se cargaron: el armador de la landing se ve sin precios. pagoEnLinea dice\
+        \ si se puede comprar en linea; con false la landing oculta Comprar ahora."
+      operationId: getPreciosPublicos
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreciosVigentesResponse"
+          description: Precios y escalones vigentes
+      security: []
+      summary: "Precios, descuentos y tipo de cambio vigentes de la suscripcion"
+      tags:
+      - Pagos
   /api/v1/public/solicitudes-de-prueba:
     post:
       description: "Publico, sin sesion, limitado por IP. Responde siempre 202 con\
@@ -30589,6 +32275,9 @@ components:
           - AUTORIZACION
           - COMPROBANTE
           - OTRO
+          - ORDEN_MEDICA
+          - BONO
+          - PLANILLA_ASISTENCIA
           example: CREDENCIAL_COBERTURA
         checksumSha256:
           type: string
@@ -30832,6 +32521,34 @@ components:
           example: 9001
       required:
       - obligacionId
+    AjusteDePresentacion:
+      type: object
+      description: Una retencion o descuento registrado
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 12
+        importe:
+          type: number
+          example: 2550.0
+        motivo:
+          type: string
+          example: Retencion de ingresos brutos 3 %
+        presentacionId:
+          type: integer
+          format: int64
+          example: 88
+        registradoEn:
+          type: string
+          format: date-time
+          example: 2026-12-04T14:02:00Z
+        tipo:
+          type: string
+          enum:
+          - RETENCION
+          - DESCUENTO
+          example: RETENCION
     AjusteDeSaldoDePase:
       type: object
       description: Ajuste manual del saldo (RF-M29-005). Exige `pase:adjust` y motivo.
@@ -31938,9 +33655,10 @@ components:
         sinAcceso:
           type: boolean
           description: "true si el centro esta cerrado por falta de pago (suscripcion\
-            \ sin acceso): el contexto se muestra para explicar el motivo pero no\
-            \ se puede elegir. Estos elementos van al final y nunca traen lastSelected\
-            \ en true"
+            \ sin acceso): el contexto se muestra para explicar el motivo. Solo quien\
+            \ tiene tenant:update en el centro puede elegirlo, y ese contexto solo\
+            \ alcanza las operaciones de pago; para el resto responde 404. Estos elementos\
+            \ van al final y nunca traen lastSelected en true"
           example: false
     AutorizacionElegibleResponse:
       type: object
@@ -32285,6 +34003,24 @@ components:
           type: integer
           format: int64
           example: 77
+    AvisoAlPaciente:
+      type: object
+      description: "El aviso sale por correo. Sin correo en la ficha no se avisa:\
+        \ la recepcion tiene que llamar, y para eso viaja el telefono."
+      properties:
+        estado:
+          type: string
+          description: "ENCOLADO: el correo quedo en la cola de envio. SIN_CORREO:\
+            \ la ficha no tiene correo y no se aviso."
+          enum:
+          - ENCOLADO
+          - SIN_CORREO
+          example: SIN_CORREO
+        telefono:
+          type: string
+          description: "Solo en SIN_CORREO: el telefono de la ficha. Ausente si tampoco\
+            \ tiene"
+          example: "3515550101"
     BajaDeAdjuntoClinicoRequest:
       type: object
       description: Baja logica de un adjunto clinico. El contenido se sigue descargando
@@ -32841,6 +34577,28 @@ components:
           example: 2027-02-28
       required:
       - expectedVersion
+    CambiarPoliticaDeAgenda:
+      type: object
+      description: "La politica de agenda de la sede, completa."
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: Version que devolvio la ultima lectura (0 si nunca se guardo)
+          example: 0
+          minimum: 0
+        maxSobreturnosPorFranja:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Sobreturnos que admite una misma franja. Ausente = sin tope;
+            0 = ninguno.
+          example: 2
+          maximum: 20
+          minimum: 0
+      required:
+      - expectedVersion
     CambioDeAgenda:
       type: object
       description: "Un cambio en la agenda de un profesional: horario habitual, excepcion\
@@ -33157,6 +34915,49 @@ components:
       required:
       - items
       - motivo
+    CargarPreciosRequest:
+      type: object
+      description: "Tanda completa de precios y descuentos de la suscripcion, en dolares.\
+        \ Reemplaza a la vigente: hay que mandar un precio por cada plan ofrecido\
+        \ y cada combinacion de servicios, el de la IA y todos los escalones, no solo\
+        \ los que cambian"
+      properties:
+        escalones:
+          type: array
+          description: Todos los escalones de descuento. Vacio = sin descuentos
+          items:
+            $ref: "#/components/schemas/EscalonACargar"
+        precios:
+          type: array
+          description: "Todos los precios mensuales en dolares, IVA incluido"
+          items:
+            $ref: "#/components/schemas/PrecioACargar"
+          minItems: 1
+        vigenteDesde:
+          type: string
+          format: date-time
+          description: "Desde cuando rige; sin dato, desde ahora"
+          example: 2026-12-01T03:00:00Z
+      required:
+      - precios
+    CargarTipoDeCambioRequest:
+      type: object
+      description: "Un tipo de cambio nuevo: pesos por dolar con que se cobran los\
+        \ precios desde vigenteDesde"
+      properties:
+        arsPorUsd:
+          type: number
+          description: "Pesos argentinos por dolar, mayor a cero y hasta 100000, con\
+            \ hasta dos decimales"
+          example: 1200.0
+        vigenteDesde:
+          type: string
+          format: date-time
+          description: "Desde cuando rige; sin dato, desde ahora. No puede ser anterior\
+            \ a ahora"
+          example: 2026-11-28T12:00:00Z
+      required:
+      - arsPorUsd
     CasoAdministrativoResponse:
       type: object
       description: "Caso clinico sin contenido clinico: numero, estado, fechas y equipo\
@@ -34184,6 +35985,9 @@ components:
           - AUTORIZACION
           - COMPROBANTE
           - OTRO
+          - ORDEN_MEDICA
+          - BONO
+          - PLANILLA_ASISTENCIA
           example: CREDENCIAL_COBERTURA
         titulo:
           type: string
@@ -34671,6 +36475,13 @@ components:
           format: int64
           description: Identificador del cobro
           example: 12
+        intentoId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: Intento de pago que lo origino; nulo en los cobros manuales
+          example: 7
         meses:
           type: integer
           format: int32
@@ -34680,6 +36491,13 @@ components:
           type: string
           description: Nota libre de quien lo registro
           example: Transferencia del 19/11
+        origen:
+          type: string
+          description: "Como llego el cobro: MANUAL o MERCADO_PAGO"
+          enum:
+          - MANUAL
+          - MERCADO_PAGO
+          example: MANUAL
         periodoDesde:
           type: string
           format: date-time
@@ -34702,6 +36520,19 @@ components:
           format: int64
           description: Cuenta de plataforma que lo registro
           example: 1
+        total:
+          type:
+          - number
+          - "null"
+          description: Importe cobrado en pesos; nulo en los cobros manuales
+          example: 45000.0
+        totalUsd:
+          type:
+          - number
+          - "null"
+          description: "El mismo importe en dolares, como se cotizo; nulo en los cobros\
+            \ manuales"
+          example: 37.5
     ColoresDeInterfaz:
       type: object
       description: "Colores de las zonas de la interfaz para un tema. Cada uno es\
@@ -34760,6 +36591,123 @@ components:
           description: "La sesion que hace de baseline. **Ausente si no hay ninguna**,\
             \ y eso no es un error"
           example: 488
+    CompraDirectaRequest:
+      type: object
+      description: "Compra directa de un centro desde la landing publica: lo elegido,\
+        \ el comprador y el centro"
+      properties:
+        aceptaTerminos:
+          type: boolean
+          description: "Acepta los terminos y condiciones. Obligatorio en true: GET\
+            \ /api/v1/terms da la version vigente"
+        adicionales:
+          type: array
+          description: "Adicionales contratados, sin repetir; vacio o ausente = ninguno"
+          items:
+            type: string
+            enum:
+            - IA
+        apellido:
+          type: string
+          description: Apellido
+          example: Gomez
+          maxLength: 80
+          minLength: 0
+        ciudad:
+          type: string
+          description: "Ciudad, opcional"
+          example: Cordoba
+          maxLength: 120
+          minLength: 0
+        email:
+          type: string
+          format: email
+          description: "Correo del comprador: recibe la invitacion para fijar su contrasena\
+            \ y entrar como duenio"
+          example: ana@centro.com
+          maxLength: 254
+          minLength: 0
+        meses:
+          type: integer
+          format: int32
+          description: "Meses a pagar, de 1 a 12"
+          example: 3
+          maximum: 12
+          minimum: 1
+        nombre:
+          type: string
+          description: Nombre de quien compra
+          example: Ana
+          maxLength: 80
+          minLength: 0
+        nombreCentro:
+          type: string
+          description: Nombre del centro; tambien es el de su primera sede
+          example: Centro Movimiento
+          maxLength: 120
+          minLength: 0
+        planCode:
+          type: string
+          description: Codigo del plan ofrecido
+          example: BASE
+          maxLength: 40
+          minLength: 0
+        servicios:
+          type: array
+          description: "Servicios contratados, al menos uno y sin repetir"
+          items:
+            type: string
+            enum:
+            - KINESIOLOGIA
+            - ACTIVIDADES
+          minItems: 1
+        sitioWeb:
+          type: string
+          description: "Campo que una persona deja vacio. Si llega con texto, la compra\
+            \ se ignora y la respuesta tiene la misma forma"
+          maxLength: 200
+          minLength: 0
+        telefono:
+          type: string
+          description: "Telefono, opcional"
+          example: +54 351 555 1234
+          maxLength: 40
+          minLength: 0
+        versionTerminos:
+          type: string
+          description: "Version de los terminos que se acepto, la versionVigente de\
+            \ GET /api/v1/terms. Tiene que coincidir exacta"
+          example: 2026-11-28
+          maxLength: 40
+          minLength: 0
+        zonaHoraria:
+          type: string
+          description: Zona horaria IANA del centro; vacia = America/Argentina/Cordoba
+          example: America/Argentina/Cordoba
+          maxLength: 64
+          minLength: 0
+      required:
+      - apellido
+      - email
+      - meses
+      - nombre
+      - nombreCentro
+      - planCode
+      - servicios
+    CompraIniciadaResponse:
+      type: object
+      description: "Compra creada: el frontend redirige a initPoint (Checkout Pro\
+        \ de Mercado Pago)"
+      properties:
+        initPoint:
+          type: string
+          description: URL a la que se redirige para pagar
+        referencia:
+          type: string
+          format: uuid
+          description: Referencia publica de la compra; la pagina de resultado la
+            consulta
+          example: 3f6c2a9e-8b1d-4c7a-9e2f-1a2b3c4d5e6f
     ConectarBotDeTelegram:
       type: object
       properties:
@@ -35402,6 +37350,12 @@ components:
           - SUSPENDIDA
           - CANCELADA
           example: PRUEBA
+        maxPacientes:
+          type: integer
+          format: int32
+          description: Tope de pacientes activos del plan (personas con perfil de
+            paciente vigente); ausente = sin tope
+          example: 60
         maxProfesionales:
           type: integer
           format: int32
@@ -35426,7 +37380,7 @@ components:
         planNombre:
           type: string
           description: Nombre del plan
-          example: Plan Intermedio
+          example: Consultorio
         pruebaHasta:
           type: string
           format: date-time
@@ -35639,6 +37593,69 @@ components:
           type: boolean
           description: Si la fecha consultada cae dentro de la vigencia. DISTINTO
             de estado
+    CotizacionResponse:
+      type: object
+      description: "Cuanto cuesta la contratacion del centro por una cantidad de meses.\
+        \ Montos en dolares, IVA incluido; se paga totalArs en pesos al tipo de cambio\
+        \ arsPorUsd"
+      properties:
+        arsPorUsd:
+          type: number
+          description: "Tipo de cambio vigente: pesos por dolar"
+          example: 1200.0
+        descuentoUsd:
+          type: number
+          description: "Lo que se descuenta, en dolares"
+          example: 144.0
+        desglose:
+          type: array
+          description: De donde sale el mensual
+          items:
+            $ref: "#/components/schemas/LineaResponse"
+        mensualUsd:
+          type: number
+          description: "Lo contratado, por mes, en dolares"
+          example: 80.0
+        meses:
+          type: integer
+          format: int32
+          description: Meses cotizados
+          example: 12
+        porcentajeDescuento:
+          type: number
+          description: Porcentaje de descuento aplicado
+          example: 15.0
+        subtotalUsd:
+          type: number
+          description: "Mensual por los meses, sin descuento, en dolares"
+          example: 960.0
+        tipoDeCambioDesde:
+          type: string
+          format: date-time
+          description: Desde cuando rige ese tipo de cambio
+          example: 2026-11-28T12:00:00Z
+        totalArs:
+          type: number
+          description: "Lo que se paga en pesos (totalUsd x arsPorUsd), a centavos"
+          example: 979200.0
+        totalUsd:
+          type: number
+          description: "Total en dolares, a centavos"
+          example: 816.0
+    CrearPagoRequest:
+      type: object
+      description: Pago de la suscripcion con Mercado Pago. El monto lo calcula el
+        servidor
+      properties:
+        meses:
+          type: integer
+          format: int32
+          description: "Meses que se pagan, de 1 a 12"
+          example: 6
+          maximum: 12
+          minimum: 1
+      required:
+      - meses
     CrearPlanTratamientoRequest:
       type: object
       description: Alta de un Plan de Tratamiento. Nace en BORRADOR (RF-M11-001)
@@ -37507,6 +39524,25 @@ components:
           format: int32
           description: Lugares otorgados
           example: 6
+    DarDeBajaSaldoDeObligacion:
+      type: object
+      description: Resigna lo que queda de una deuda del financiador
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: Version que devolvio la ultima lectura de la deuda
+          example: 3
+          minimum: 0
+        motivo:
+          type: string
+          description: Por que no se vuelve a presentar. **Obligatorio.**
+          example: La obra social no reconoce la sesion y no admite reclamo
+          maxLength: 280
+          minLength: 0
+      required:
+      - expectedVersion
+      - motivo
     DarDeBajaTratamiento:
       type: object
       description: Baja LOGICA de una intervencion. La fila no se borra y su orden
@@ -38320,6 +40356,95 @@ components:
             bug de huso se vea en la respuesta en vez de deducirse de instantes corridos
             una hora
           example: America/Argentina/Cordoba
+    DocumentoDePrestacion:
+      type: object
+      description: "Documento de la obra social adjunto a un turno, una sesion, una\
+        \ orden o una autorizacion. El archivo es un adjunto del paciente"
+      properties:
+        adjuntoId:
+          type: integer
+          format: int64
+          description: Adjunto del paciente que guarda el archivo
+          example: 17
+        autorizacionId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Autorizacion que respalda, o null"
+          example: 9
+        cargadoEn:
+          type: string
+          format: date-time
+          description: Instante UTC en que se adjunto
+        cargadoPor:
+          type: integer
+          format: int64
+          description: Cuenta que lo adjunto
+          example: 8
+        contentType:
+          type: string
+          description: Tipo detectado por los bytes
+          example: application/pdf
+        id:
+          type: integer
+          format: int64
+          description: Identificador del documento de prestacion
+          example: 31
+        nombreArchivo:
+          type: string
+          description: Nombre original del archivo
+          example: orden.pdf
+        oficial:
+          type: boolean
+          description: Si es el documento que la obra social pide para liquidar
+          example: true
+        ordenId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Orden medica que respalda, o null"
+          example: 12
+        sesionId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Sesion a la que se adjunto, o null"
+          example: 77
+        tamanoBytes:
+          type: integer
+          format: int64
+          description: Tamano en bytes
+          example: 184320
+        tipo:
+          type: string
+          description: Que papel es
+          enum:
+          - ORDEN
+          - AUTORIZACION
+          - BONO
+          - PLANILLA
+          - OTRO
+          example: ORDEN
+        titulo:
+          type:
+          - string
+          - "null"
+          description: "Titulo con el que se describio, o null"
+        turnoId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "Turno al que se adjunto, o null"
+          example: 880
+        version:
+          type: integer
+          format: int64
+          description: Version para el bloqueo optimista
+          example: 0
     DuracionPropia:
       type: object
       description: "Cuanto tarda un profesional en esta oferta, cuando no es lo que\
@@ -39134,6 +41259,39 @@ components:
       required:
       - expectedVersion
       - integrantes
+    EscalonACargar:
+      type: object
+      description: Un escalon de descuento por cantidad de meses
+      properties:
+        mesesDesde:
+          type: integer
+          format: int32
+          description: "Desde cuantos meses aplica, de 2 a 12"
+          example: 6
+        porcentaje:
+          type: number
+          description: "Porcentaje de descuento, de 0 a 50"
+          example: 10.0
+      required:
+      - porcentaje
+    EscalonDeDescuentoResponse:
+      type: object
+      description: Un escalon de descuento
+      properties:
+        mesesDesde:
+          type: integer
+          format: int32
+          description: Desde cuantos meses aplica
+          example: 6
+        porcentaje:
+          type: number
+          description: Porcentaje de descuento
+          example: 10.0
+        vigenteDesde:
+          type: string
+          format: date-time
+          description: Desde cuando rige
+          example: 2026-12-01T03:00:00Z
     EspacioAvailabilityResponse:
       type: object
       description: Disponibilidad de un espacio para la ventana consultada
@@ -39365,6 +41523,88 @@ components:
           format: int64
           description: Version a reenviar para editar
           example: 0
+    EstadoDeCompraResponse:
+      type: object
+      description: Estado de una compra directa para la pagina publica de resultado.
+        Sin datos del comprador salvo el correo enmascarado
+      properties:
+        emailEnmascarado:
+          type: string
+          description: Correo del comprador enmascarado; nulo si la referencia no
+            existe
+          example: a•••@centro.com
+        estado:
+          type: string
+          description: "ESPERANDO_PAGO, PAGO_PENDIENTE (efectivo sin acreditar), RECHAZADO,\
+            \ PROVISIONANDO (creando el centro), LISTA (se envio la invitacion), A_REVISAR\
+            \ (AKINE lo revisa y escribe) o VENCIDA (sin pago, o referencia inexistente)"
+          enum:
+          - ESPERANDO_PAGO
+          - PAGO_PENDIENTE
+          - RECHAZADO
+          - PROVISIONANDO
+          - LISTA
+          - A_REVISAR
+          - DEVUELTA
+          - VENCIDA
+        referencia:
+          type: string
+          format: uuid
+          description: Referencia publica de la compra
+    EstadoDeCuentaDeFinanciador:
+      type: object
+      description: Cuanto debe una obra social y desde cuando. De toda la organizacion.
+      properties:
+        antiguedad:
+          type: array
+          description: "El saldo segun cuanto hace que se presento. Siempre los cuatro\
+            \ tramos, en orden."
+          items:
+            $ref: "#/components/schemas/TramoDeAntiguedad"
+        financiadorId:
+          type: integer
+          format: int64
+          example: 31
+        financiadorNombre:
+          type: string
+          example: OSDE
+        liquidaciones:
+          type: array
+          description: "Las liquidaciones presentadas con saldo, de la mas vieja a\
+            \ la mas nueva"
+          items:
+            $ref: "#/components/schemas/LiquidacionConSaldo"
+        pagos:
+          type: array
+          description: "Los ultimos 30 pagos, del mas nuevo al mas viejo"
+          items:
+            $ref: "#/components/schemas/PagoDeFinanciador"
+        prestacionesSinPresentar:
+          type: integer
+          format: int32
+          example: 14
+        saldo:
+          type: number
+          description: "Lo presentado que todavia no se explico: presentado - debitado\
+            \ - retenido - cobrado"
+          example: 99000.0
+        sinPresentar:
+          type: number
+          description: Lo atendido que todavia no esta en ninguna liquidacion
+          example: 42000.0
+        totalCobrado:
+          type: number
+          example: 380000.0
+        totalDebitado:
+          type: number
+          example: 12000.0
+        totalPresentado:
+          type: number
+          example: 500000.0
+        totalRetenido:
+          type: number
+          description: Retenciones y descuentos
+          example: 9000.0
     EstadoDelMotorResponse:
       type: object
       description: Servidor de modelos de lenguaje (Ollama) del despliegue y proveedor
@@ -40273,6 +42513,7 @@ components:
           - MAX_CONSULTORIOS
           - MAX_MIEMBROS_ACTIVOS
           - MAX_PROFESIONALES
+          - MAX_PACIENTES
           example: MAX_CONSULTORIOS
         tope:
           type: integer
@@ -41544,6 +43785,24 @@ components:
       required:
       - importe
       - obligacionId
+    ImputacionDeIngreso:
+      type: object
+      description: Cuanto del ingreso va a una liquidacion
+      properties:
+        importe:
+          type: number
+          description: Cuanto le corresponde. No puede superar su saldo.
+          example: 85000.0
+          minimum: 0.01
+        presentacionId:
+          type: integer
+          format: int64
+          description: La liquidacion
+          example: 88
+          exclusiveMinimum: 0
+      required:
+      - importe
+      - presentacionId
     ImputacionEnTarjeta:
       type: object
       properties:
@@ -41651,6 +43910,22 @@ components:
             $ref: "#/components/schemas/GrupoDelManualResponse"
       required:
       - grupos
+    IngresoDeFinanciador:
+      type: object
+      description: Un ingreso y los pagos en que quedo repartido
+      properties:
+        importe:
+          type: number
+          example: 150000.0
+        ingresoId:
+          type: string
+          format: uuid
+          description: Lo comparten todos los pagos de este ingreso
+        pagos:
+          type: array
+          description: "Un pago por liquidacion, cada uno con su movimiento de caja"
+          items:
+            $ref: "#/components/schemas/PagoDeFinanciador"
     IngresoSinInscripcion:
       type: object
       description: "Inscribe y marca en un solo acto. Es la unica operacion de esta\
@@ -41897,6 +44172,242 @@ components:
           example: TRATANTE
       required:
       - profesionalMembershipId
+    IntentoDePagoDePlataformaResponse:
+      type: object
+      description: Un intento de pago visto desde la plataforma
+      properties:
+        altaTrabada:
+          type: boolean
+          description: "Compra directa creando el centro desde hace mas de 5 minutos:\
+            \ se cuenta a revisar y admite Reintentar el alta"
+        arsPorUsd:
+          type: number
+          description: "Tipo de cambio congelado: pesos por dolar"
+          example: 1200.0
+        causaRevision:
+          type:
+          - string
+          - "null"
+          description: "Por que la compra directa quedo a revisar o se cerro sola:\
+            \ MONTO_DISTINTO (Mercado Pago informo otro monto o moneda), ALTA_FALLIDA\
+            \ (el pago esta bien y el centro no se pudo crear: admite Reintentar el\
+            \ alta), DEVUELTO (devuelto en Mercado Pago antes de crear el centro)\
+            \ o SEGUNDO_PAGO (pago aprobado para una compra que ya no esperaba pago).\
+            \ Nulo si no aplica"
+          enum:
+          - MONTO_DISTINTO
+          - ALTA_FALLIDA
+          - DEVUELTO
+          - SEGUNDO_PAGO
+        cobroId:
+          type: integer
+          format: int64
+          description: "Cobro registrado por este pago, si lo hay"
+        creadoEn:
+          type: string
+          format: date-time
+          description: Cuando se creo
+        estado:
+          type: string
+          description: Estado del intento
+          enum:
+          - CREADO
+          - PENDIENTE
+          - APROBADO
+          - RECHAZADO
+          - VENCIDO
+          - A_REVISAR
+          - DEVUELTO
+        estadoCompra:
+          type: string
+          description: "Avance de la compra directa (ESPERANDO_PAGO, PROVISIONANDO,\
+            \ LISTA, A_REVISAR, CERRADA); nulo si el intento es de un centro"
+          enum:
+          - ESPERANDO_PAGO
+          - PROVISIONANDO
+          - LISTA
+          - A_REVISAR
+          - CERRADA
+        estadoMp:
+          type: string
+          description: Ultimo estado informado por Mercado Pago
+        meses:
+          type: integer
+          format: int32
+          example: 3
+        moneda:
+          type: string
+          example: ARS
+        motivoRevision:
+          type: string
+          description: "Por que esta a revisar, o la nota con que se resolvio sin\
+            \ cobro"
+        nombreCentro:
+          type: string
+          description: "Nombre del centro; en una compra directa sin centro, el que\
+            \ se compro"
+          example: Centro Movimiento
+        organizationId:
+          type: integer
+          format: int64
+          description: El centro; nulo en una compra directa que todavia no lo creo
+          example: 7
+        origen:
+          type: string
+          description: "CENTRO: lo pago un centro existente. COMPRA: compra directa\
+            \ desde la landing"
+          enum:
+          - CENTRO
+          - COMPRA
+        pagoMpId:
+          type: string
+          description: Id del pago en Mercado Pago
+        planCode:
+          type: string
+          example: BASE
+        referencia:
+          type: string
+          format: uuid
+          description: Referencia publica del intento
+        resueltoEn:
+          type: string
+          format: date-time
+          description: Cuando se resolvio
+        total:
+          type: number
+          description: "Total en pesos que cobra Mercado Pago, congelado al crear\
+            \ el intento"
+          example: 162000.0
+        totalUsd:
+          type: number
+          description: "Total en dolares, congelado al crear el intento"
+          example: 135.0
+    IntentoDePagoPageResponse:
+      type: object
+      description: Pagina de pagos de la bandeja de la plataforma
+      properties:
+        aRevisar:
+          type: integer
+          format: int64
+          description: "Pagos A_REVISAR en total, sin filtro: el numero de la bandeja"
+          example: 2
+        content:
+          type: array
+          description: "Pagos de esta pagina, los mas nuevos primero"
+          items:
+            $ref: "#/components/schemas/IntentoDePagoDePlataformaResponse"
+        page:
+          type: integer
+          format: int32
+          description: "Numero de pagina, base cero"
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Elementos por pagina
+          example: 10
+        totalElements:
+          type: integer
+          format: int64
+          description: Total que cumple el filtro
+          example: 4
+        totalPages:
+          type: integer
+          format: int32
+          description: Total de paginas
+          example: 1
+    IntentoDePagoResponse:
+      type: object
+      description: Un intento de pago de la suscripcion con Mercado Pago
+      properties:
+        adicionales:
+          type: array
+          description: Adicionales contratados al crear el intento
+          items:
+            type: string
+            enum:
+            - IA
+          uniqueItems: true
+        arsPorUsd:
+          type: number
+          description: "Tipo de cambio congelado al crear el intento: pesos por dolar"
+          example: 1200.0
+        cobroId:
+          type: integer
+          format: int64
+          description: "Cobro registrado por este pago, si ya se aprobo"
+        creadoEn:
+          type: string
+          format: date-time
+          description: Cuando se creo
+        detalleEstadoMp:
+          type: string
+          description: Ultimo detalle informado por Mercado Pago
+        estado:
+          type: string
+          description: "Estado del intento. VENCIDO: se creo y no se pago en 48 h"
+          enum:
+          - CREADO
+          - PENDIENTE
+          - APROBADO
+          - RECHAZADO
+          - VENCIDO
+          - A_REVISAR
+          - DEVUELTO
+        expiraEn:
+          type: string
+          format: date-time
+          description: Hasta cuando se puede pagar
+        initPoint:
+          type: string
+          description: URL de Checkout Pro; nula si no se pudo crear la preferencia
+        intentoId:
+          type: string
+          format: uuid
+          description: Identificador publico del intento
+        meses:
+          type: integer
+          format: int32
+          description: Meses que se pagan
+          example: 6
+        moneda:
+          type: string
+          description: Moneda ISO 4217
+          example: ARS
+        montoMensualUsd:
+          type: number
+          description: "Precio mensual cotizado en dolares, IVA incluido"
+          example: 65.0
+        planCode:
+          type: string
+          description: Plan contratado al crear el intento
+          example: BASE
+        porcentajeDescuento:
+          type: number
+          description: "Descuento aplicado, en porcentaje"
+          example: 10.0
+        resueltoEn:
+          type: string
+          format: date-time
+          description: "Cuando termino (aprobado, rechazado)"
+        servicios:
+          type: array
+          description: Servicios contratados al crear el intento
+          items:
+            type: string
+            enum:
+            - KINESIOLOGIA
+            - ACTIVIDADES
+          uniqueItems: true
+        total:
+          type: number
+          description: "Total a pagar en pesos (totalUsd x arsPorUsd), congelado al\
+            \ crear el intento: es lo que cobra Mercado Pago"
+          example: 421200.0
+        totalUsd:
+          type: number
+          description: "Total en dolares, congelado al crear el intento"
+          example: 351.0
     InterpretacionDto:
       type: object
       description: "Lo que el asistente entendio de una pregunta. El cliente lo devuelve\
@@ -42323,6 +44834,7 @@ components:
           - MAX_CONSULTORIOS
           - MAX_MIEMBROS_ACTIVOS
           - MAX_PROFESIONALES
+          - MAX_PACIENTES
           example: MAX_CONSULTORIOS
         currentUsage:
           type: integer
@@ -42400,6 +44912,89 @@ components:
           example: 7
         titulo:
           type: string
+    LineaResponse:
+      type: object
+      description: "Lo que aporta un concepto al mensual, en dolares"
+      properties:
+        codigo:
+          type: string
+          description: "Plan en PLAN, IA en ADICIONAL"
+          example: CRECIMIENTO
+        concepto:
+          type: string
+          description: Concepto
+          enum:
+          - PLAN
+          - ADICIONAL
+          example: PLAN
+        mensualUsd:
+          type: number
+          description: Dolares por mes
+          example: 65.0
+        servicios:
+          type:
+          - string
+          - "null"
+          description: Combinacion de servicios en PLAN; nula en ADICIONAL
+          enum:
+          - ACTIVIDADES
+          - KINESIOLOGIA
+          - AMBOS
+          example: AMBOS
+    LiquidacionConSaldo:
+      type: object
+      description: Una liquidacion presentada que todavia tiene saldo
+      properties:
+        consultorioId:
+          type: integer
+          format: int64
+          description: La sede que la armo
+          example: 7
+        diasDesdePresentada:
+          type: integer
+          format: int32
+          example: 25
+        estado:
+          type: string
+          enum:
+          - PRESENTADA
+          - FACTURADA
+          example: PRESENTADA
+        numero:
+          type: integer
+          format: int32
+          example: 14
+        periodoDesde:
+          type: string
+          format: date
+          example: 2026-10-01
+        periodoHasta:
+          type: string
+          format: date
+          example: 2026-10-31
+        presentacionId:
+          type: integer
+          format: int64
+          example: 88
+        presentadaEn:
+          type: string
+          format: date-time
+          example: 2026-11-03T13:10:00Z
+        saldo:
+          type: number
+          example: 57000.0
+        totalCobrado:
+          type: number
+          example: 60000.0
+        totalDebitado:
+          type: number
+          example: 3000.0
+        totalPresentado:
+          type: number
+          example: 120000.0
+        totalRetenido:
+          type: number
+          example: 0.0
     LiquidacionDeHonorarios:
       type: object
       description: "Una liquidacion de honorarios por clase confirmada, con el snapshot\
@@ -43671,6 +46266,7 @@ components:
           - PASE_SALDO_BAJO
           - ABONO_RENOVACION_APAGADA
           - PEDIDO_DE_PRUEBA_RECIBIDO
+          - PAGO_A_REVISAR
           - PRUEBA_POR_VENCER
           - PRUEBA_VENCIDA
           - SUSCRIPCION_POR_VENCER
@@ -44500,6 +47096,13 @@ components:
           type: number
           description: "Decimal exacto, nunca float"
           example: 85000.0
+        ingresoId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: Lo comparten las partes de un mismo ingreso repartido entre
+            varias liquidaciones. Ausente en un pago suelto.
         medio:
           type: string
           enum:
@@ -44529,6 +47132,19 @@ components:
           type: string
           format: date-time
           example: 2026-09-18T14:02:00Z
+    PagoIniciadoResponse:
+      type: object
+      description: "Pago creado: el frontend redirige a initPoint (Checkout Pro de\
+        \ Mercado Pago)"
+      properties:
+        initPoint:
+          type: string
+          description: URL de Checkout Pro a la que se redirige para pagar
+        intentoId:
+          type: string
+          format: uuid
+          description: Identificador publico del intento de pago
+          example: 3f6c2a9e-8b1d-4c7a-9e2f-1a2b3c4d5e6f
     PanelDePlataformaResponse:
       type: object
       description: "Estado general de la plataforma: lo que necesita atencion y lo\
@@ -44542,6 +47158,11 @@ components:
         centros:
           $ref: "#/components/schemas/CentrosDelPanelResponse"
           description: Centros vigentes por estado de su suscripcion
+        pagosARevisar:
+          type: integer
+          format: int64
+          description: "Pagos de Mercado Pago a revisar, sin resolver"
+          example: 1
         pedidosPendientes:
           type: integer
           format: int64
@@ -44739,6 +47360,28 @@ components:
       - fragmento
       - pasajeId
       - titulo
+    PasarAEspera:
+      type: object
+      description: Paso a la sala de espera. `motivoSinCobro` solo hace falta cuando
+        el centro exige el cobro previo y se decide pasar igual.
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: "Version que devolvio la ultima lectura de la recepcion. Si\
+            \ otro operador la movio entre medio, la transicion se rechaza con 409."
+          example: 1
+          minimum: 0
+        motivoSinCobro:
+          type: string
+          description: "Por que se pasa sin cobrar, cuando el cobro previo es obligatorio.\
+            \ Exige `consultorio:manage` y queda en el historial de la recepcion.\
+            \ Se ignora si no hay cobro pendiente."
+          example: "Paga al salir: viene con el acompanante"
+          maxLength: 200
+          minLength: 0
+      required:
+      - expectedVersion
     Pase:
       type: object
       description: "Pase comprado por una Persona (RF-M29-002). Nombre, precio, moneda,\
@@ -45053,11 +47696,11 @@ components:
         planNombre:
           type: string
           description: Nombre del plan pedido
-          example: Plan Intermedio
+          example: Consultorio
         planNombreAnterior:
           type: string
           description: Nombre del plan que tenia al pedir
-          example: Plan Base
+          example: Inicial
         resueltoEn:
           type: string
           format: date-time
@@ -45605,6 +48248,7 @@ components:
           - MAX_CONSULTORIOS
           - MAX_MIEMBROS_ACTIVOS
           - MAX_PROFESIONALES
+          - MAX_PACIENTES
           example: MAX_CONSULTORIOS
         unlimited:
           type: boolean
@@ -45639,7 +48283,7 @@ components:
         name:
           type: string
           description: Nombre comercial del plan
-          example: Plan Base
+          example: Inicial
         ofrecido:
           type: boolean
           description: "Si la plataforma lo ofrece hoy al dar de alta o cambiar la\
@@ -45851,7 +48495,7 @@ components:
         planName:
           type: string
           description: Nombre comercial del plan contratado
-          example: Plan Base
+          example: Inicial
         pruebaHasta:
           type: string
           format: date-time
@@ -45971,7 +48615,7 @@ components:
         planName:
           type: string
           description: Nombre comercial del plan contratado
-          example: Plan Base
+          example: Inicial
         startedAt:
           type: string
           format: date-time
@@ -45992,6 +48636,27 @@ components:
           description: Version para bloqueo optimista. Es la expectedVersion del cambio
             de plan
           example: 0
+    PoliticaDeAgenda:
+      type: object
+      description: Lo que la sede decide sobre su agenda.
+      properties:
+        consultorioId:
+          type: integer
+          format: int64
+          example: 20
+        maxSobreturnosPorFranja:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Sobreturnos que admite una misma franja. Ausente = sin tope;
+            0 = ninguno.
+          example: 2
+        version:
+          type: integer
+          format: int64
+          description: Version para el proximo cambio. 0 si nunca se guardo.
+          example: 1
     PoliticaDeEnmienda:
       type: object
       description: Dias desde el cierre en que una sesion se puede enmendar. Rige
@@ -46034,6 +48699,35 @@ components:
       required:
       - exigePrepago
       - expectedVersion
+    PoliticaDeRecepcion:
+      type: object
+      description: Como recibe el centro a sus pacientes
+      properties:
+        cobroPrevio:
+          type: string
+          description: "`APAGADO`: no se pide cobrar antes de atender. `AVISO`: la\
+            \ recepcion muestra el cobro pendiente y deja seguir. `OBLIGATORIO`: sin\
+            \ el cobro no se pasa a la sala de espera, salvo excepcion con motivo."
+          enum:
+          - APAGADO
+          - AVISO
+          - OBLIGATORIO
+          example: AVISO
+        organizationId:
+          type: integer
+          format: int64
+          description: Identificador de la organizacion
+          example: 1
+        version:
+          type: integer
+          format: int64
+          description: Version para el bloqueo optimista; 0 si el centro nunca la
+            edito
+          example: 0
+      required:
+      - cobroPrevio
+      - organizationId
+      - version
     PracticaDeOferta:
       type: object
       description: Practica que la oferta puede prestar
@@ -46109,6 +48803,40 @@ components:
           description: "Practicas de la oferta, activas e inactivas, en orden de alta"
           items:
             $ref: "#/components/schemas/PracticaDeOferta"
+    PrecioACargar:
+      type: object
+      description: Un precio mensual en dolares
+      properties:
+        codigo:
+          type: string
+          description: "Codigo del plan en PLAN, IA en ADICIONAL"
+          example: BASE
+        concepto:
+          type: string
+          description: Que se cobra
+          enum:
+          - PLAN
+          - ADICIONAL
+          example: PLAN
+        montoMensual:
+          type: number
+          description: "Dolares por mes, IVA incluido, hasta dos decimales (maximo\
+            \ 4000)"
+          example: 20.0
+        servicios:
+          type:
+          - string
+          - "null"
+          description: Combinacion de servicios del plan; obligatoria en PLAN y vacia
+            en ADICIONAL
+          enum:
+          - ACTIVIDADES
+          - KINESIOLOGIA
+          - AMBOS
+          example: AMBOS
+      required:
+      - concepto
+      - montoMensual
     PrecioParticularResponse:
       type: object
       description: Precio particular de la oferta para un periodo
@@ -46161,6 +48889,68 @@ components:
         vigente:
           type: boolean
           description: Si es el precio que rige hoy
+    PrecioResponse:
+      type: object
+      description: Un precio mensual en dolares
+      properties:
+        codigo:
+          type: string
+          description: "Plan en PLAN, IA en ADICIONAL"
+          example: BASE
+        concepto:
+          type: string
+          description: Que se cobra
+          enum:
+          - PLAN
+          - ADICIONAL
+          example: PLAN
+        montoMensual:
+          type: number
+          description: "Dolares por mes, IVA incluido"
+          example: 20.0
+        servicios:
+          type:
+          - string
+          - "null"
+          description: Combinacion de servicios en PLAN; nula en ADICIONAL
+          enum:
+          - ACTIVIDADES
+          - KINESIOLOGIA
+          - AMBOS
+          example: AMBOS
+        vigenteDesde:
+          type: string
+          format: date-time
+          description: Desde cuando rige
+          example: 2026-12-01T03:00:00Z
+    PreciosVigentesResponse:
+      type: object
+      description: "Precios mensuales en dolares (finales, IVA incluido), escalones\
+        \ de descuento y tipo de cambio con que se cobran en pesos. Listas vacias\
+        \ si todavia no se cargaron"
+      properties:
+        escalones:
+          type: array
+          description: "Escalones de descuento por cantidad de meses, de menor a mayor"
+          items:
+            $ref: "#/components/schemas/EscalonDeDescuentoResponse"
+        pagoEnLinea:
+          type: boolean
+          description: "Solo en la consulta publica: true si se puede comprar en linea\
+            \ (el pago con Mercado Pago esta prendido, hay tipo de cambio vigente\
+            \ y precio para cada plan, combinacion y la IA). Con false la landing\
+            \ oculta Comprar ahora. En las consultas de la plataforma, siempre false"
+        precios:
+          type: array
+          description: "Precios mensuales en dolares: uno por plan y combinacion de\
+            \ servicios, y el de la IA"
+          items:
+            $ref: "#/components/schemas/PrecioResponse"
+        tipoDeCambio:
+          type: "null"
+          $ref: "#/components/schemas/TipoDeCambioVigenteResponse"
+          description: Tipo de cambio vigente; nulo si no se cargo ninguno o en una
+            tanda del historial
     PrepagoDeRecepcion:
       type: object
       description: "Prepago de la recepcion: se calcula al leer con la politica de\
@@ -46172,6 +48962,15 @@ components:
           format: int64
           description: "El anticipo (cobro) registrado, cuando esta REGISTRADO"
           example: 88
+        concepto:
+          type: string
+          description: "Que se cobra cuando esta PENDIENTE: `PARTICULAR` (precio del\
+            \ centro) o `COSEGURO` (precio del centro menos lo que paga la obra social,\
+            \ cotizado con la cobertura validada en la recepcion)."
+          enum:
+          - PARTICULAR
+          - COSEGURO
+          example: COSEGURO
         estado:
           type: string
           description: "`NO_EXIGIDO` (la oferta no lo exige, la atencion se resolvio\
@@ -46196,11 +48995,18 @@ components:
           type: string
           description: Moneda ISO 4217 del importe sugerido o del anticipo
           example: ARS
+        obligatorio:
+          type: boolean
+          description: "El centro exige el cobro y todavia falta: pasar a la sala\
+            \ de espera responde 409 `cobro-previo-pendiente`."
+          example: false
         saldoAFavor:
           type: number
           description: Lo que el anticipo todavia no imputo ni reintegro. Al cerrar
             la sesion se imputa solo a la deuda del paciente
           example: 8500.0
+      required:
+      - obligatorio
     Presentacion:
       type: object
       description: "Lote reclamado a un financiador (M21). **No es un cobro y no es\
@@ -46287,8 +49093,8 @@ components:
           example: 2026-08-31
         saldo:
           type: number
-          description: "`totalPresentado - totalDebitado - totalCobrado`. **Conciliar\
-            \ exige que sea cero**: no hay cierre con diferencia."
+          description: "`totalPresentado - totalDebitado - totalRetenido - totalCobrado`.\
+            \ **Conciliar exige que sea cero**: no hay cierre con diferencia."
           example: 0.0
         totalCobrado:
           type: number
@@ -46302,6 +49108,11 @@ components:
           type: number
           description: Suma de las prestaciones. Se congela al confirmar.
           example: 100000.0
+        totalRetenido:
+          type: number
+          description: "Retenciones y descuentos de la obra social (0.203.0). Entra\
+            \ en el saldo: `totalPresentado - totalDebitado - totalRetenido - totalCobrado`."
+          example: 2550.0
         version:
           type: integer
           format: int64
@@ -46327,6 +49138,15 @@ components:
           type: string
           format: date-time
           description: Ausente si no se debito
+        documentoOficial:
+          type:
+          - boolean
+          - "null"
+          description: "Si la sesion tiene el documento oficial de la obra social\
+            \ (orden, autorizacion, bono o planilla). Es un aviso y nunca bloquea\
+            \ la liquidacion. Nulo cuando no se calculo: solo viene en el detalle\
+            \ del lote"
+          example: true
         estado:
           type: string
           description: "`INCLUIDO`, `ACEPTADO` y `DEBITADO_PARCIAL` mantienen tomada\
@@ -46352,6 +49172,18 @@ components:
         importeDebitado:
           type: number
           description: Lo que el financiador rechazo
+          example: 0.0
+        importePagado:
+          type: number
+          description: "Lo que la obra social pago por este renglon (0.203.0). Se\
+            \ conoce al cerrar la liquidacion: lo presentado menos su debito. Cero\
+            \ mientras no se cierre."
+          example: 8500.0
+        importePendiente:
+          type: number
+          description: "Lo que todavia se espera cobrar por este renglon: lo presentado\
+            \ menos su debito, mientras la liquidacion no se cierre. Cero una vez\
+            \ cerrada, debitado o anulado."
           example: 0.0
         importePresentado:
           type: number
@@ -46621,6 +49453,9 @@ components:
       - https://akine.app/problems/invalid-subscription-transition
       - https://akine.app/problems/plan-limit-exceeded
       - https://akine.app/problems/feature-not-available
+      - https://akine.app/problems/precio-no-definido
+      - https://akine.app/problems/pago-no-admitido
+      - https://akine.app/problems/pago-no-disponible
       - https://akine.app/problems/pedido-de-plan-pendiente
       - https://akine.app/problems/pedido-sin-cambios
       - https://akine.app/problems/pedido-excede-limites
@@ -46680,6 +49515,7 @@ components:
       - https://akine.app/problems/slot-no-disponible
       - https://akine.app/problems/slot-completo
       - https://akine.app/problems/recurso-ocupado
+      - https://akine.app/problems/sobreturno-tope-alcanzado
       - https://akine.app/problems/plan-sin-sesiones
       - https://akine.app/problems/contexto-clinico-invalido
       - https://akine.app/problems/espacio-no-elegible
@@ -46689,6 +49525,7 @@ components:
       - https://akine.app/problems/turno-transicion-no-permitida
       - https://akine.app/problems/turno-con-atencion
       - https://akine.app/problems/recepcion-transicion-no-permitida
+      - https://akine.app/problems/cobro-previo-pendiente
       - https://akine.app/problems/turno-no-atendible
       - https://akine.app/problems/sesion-ajena
       - https://akine.app/problems/sesion-cerrada
@@ -47287,6 +50124,27 @@ components:
           format: date
         valor:
           type: number
+    QuitarDocumentoDePrestacionRequest:
+      type: object
+      description: Quita el documento de la prestacion. El archivo sigue entre los
+        documentos del paciente
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: "Version que el cliente leyo. Si no coincide, la operacion\
+            \ se rechaza con 409 en vez de pisar el cambio ajeno"
+          example: 0
+          minimum: 0
+        motivo:
+          type: string
+          description: Motivo declarado. Obligatorio
+          example: Se adjunto al turno equivocado
+          maxLength: 280
+          minLength: 0
+      required:
+      - expectedVersion
+      - motivo
     ReabrirCasoClinicoRequest:
       type: object
       description: Reapertura de un Caso Clinico cerrado
@@ -47305,6 +50163,65 @@ components:
       required:
       - expectedVersion
       - motivo
+    ReasignacionEnLote:
+      type: object
+      description: Que paso con cada turno del lote. Un turno sin lugar o rechazado
+        no se toca ni deshace los demas.
+      properties:
+        reasignados:
+          type: integer
+          format: int32
+          description: Cuantos quedaron con otro profesional
+          example: 4
+        rechazados:
+          type: integer
+          format: int32
+          description: Cuantos se rechazaron por otro motivo
+          example: 0
+        resultados:
+          type: array
+          description: "Un resultado por turno, en el orden del pedido; un id repetido\
+            \ aparece una vez"
+          items:
+            $ref: "#/components/schemas/ResultadoDeReasignacionEnLote"
+        sinLugar:
+          type: integer
+          format: int32
+          description: Cuantos no tuvieron lugar con ningun profesional de destino
+          example: 1
+    ReasignarTurnosEnLote:
+      type: object
+      description: "Turnos a pasar a otro profesional sin cambiar la hora, cada uno\
+        \ con la version que se leyo."
+      properties:
+        items:
+          type: array
+          description: "Los turnos, de 1 a 200"
+          items:
+            $ref: "#/components/schemas/TurnoAReasignarEnLote"
+          maxItems: 200
+          minItems: 0
+        motivo:
+          type: string
+          description: Por que se pasan. **Obligatorio** (DP-04).
+          example: Licencia del profesional
+          maxLength: 300
+          minLength: 0
+        profesionalesDestino:
+          type: array
+          description: "Profesionales de destino (membership de la sede), en orden\
+            \ de preferencia. Cada turno queda con el primero que tiene lugar a esa\
+            \ hora. De 1 a 20."
+          items:
+            type: integer
+            format: int64
+            exclusiveMinimum: 0
+          maxItems: 20
+          minItems: 0
+      required:
+      - items
+      - motivo
+      - profesionalesDestino
     Recepcion:
       type: object
       description: "Recepcion de un turno: llegada, validacion administrativa, espera\
@@ -47415,7 +50332,7 @@ components:
         motivo:
           type: string
           description: Por que se rechaza; lo ve el centro
-          example: El plan Plus requiere convenio anual
+          example: El plan Centro requiere convenio anual
           maxLength: 500
           minLength: 0
         version:
@@ -47657,6 +50574,34 @@ components:
       - lastName
       - organizationName
       - password
+    RegistrarAjusteDePresentacion:
+      type: object
+      description: "Una retencion o un descuento de la obra social sobre la liquidacion.\
+        \ No es un debito: la prestacion queda paga y no vuelve a presentarse."
+      properties:
+        importe:
+          type: number
+          description: Cuanto. No puede superar el saldo de la liquidacion.
+          example: 2550.0
+          minimum: 0.01
+        motivo:
+          type: string
+          description: Que se retuvo o se desconto
+          example: Retencion de ingresos brutos 3 %
+          maxLength: 280
+          minLength: 0
+        tipo:
+          type: string
+          description: "RETENCION: impuestos retenidos en el pago. DESCUENTO: gastos,\
+            \ bonificaciones u otro descuento pactado."
+          enum:
+          - RETENCION
+          - DESCUENTO
+          example: RETENCION
+      required:
+      - importe
+      - motivo
+      - tipo
     RegistrarAntecedenteRequest:
       type: object
       description: Alta de un antecedente clinico
@@ -48066,6 +51011,57 @@ components:
       required:
       - fecha
       - numero
+    RegistrarIngresoDeFinanciador:
+      type: object
+      description: La plata que entro de la obra social y a que liquidaciones corresponde.
+        Lo imputado tiene que sumar exactamente lo ingresado.
+      properties:
+        fechaPago:
+          type: string
+          format: date
+          description: Cuando pago la obra social
+          example: 2026-12-04
+        idempotencyKey:
+          type: string
+          description: Clave del cliente para que un doble click no registre dos veces
+            el mismo ingreso
+          example: 1d5b9a6e-0f2c-4b6f-9a1e-77c0b6b2f001
+          maxLength: 56
+          minLength: 0
+        importe:
+          type: number
+          description: Lo que entro. Decimal exacto.
+          example: 150000.0
+          minimum: 0.01
+        imputaciones:
+          type: array
+          description: "A que liquidaciones corresponde, de 1 a 50. Cada una aparece\
+            \ una sola vez."
+          items:
+            $ref: "#/components/schemas/ImputacionDeIngreso"
+          maxItems: 50
+          minItems: 0
+        medio:
+          type: string
+          description: Como llego. Con `EFECTIVO` hace falta una jornada de caja abierta.
+          enum:
+          - EFECTIVO
+          - TRANSFERENCIA
+          - TARJETA_DEBITO
+          - TARJETA_CREDITO
+          - OTRO
+          example: TRANSFERENCIA
+        referencia:
+          type: string
+          description: "Numero de comprobante: transferencia, cheque o recibo"
+          example: TRF-4471029
+          maxLength: 80
+          minLength: 0
+      required:
+      - fechaPago
+      - importe
+      - imputaciones
+      - medio
     RegistrarMedicion:
       type: object
       description: Valor medido. Exactamente uno de los tres campos de valor segun
@@ -48934,6 +51930,19 @@ components:
       required:
       - accion
       - expectedVersion
+    ResolverPagoRequest:
+      type: object
+      description: Resolucion de un pago a revisar sin registrar cobro
+      properties:
+        nota:
+          type: string
+          description: "Que se hizo con el pago (por ejemplo, devuelto por fuera);\
+            \ queda en el intento"
+          example: Se devolvio el importe por transferencia
+          maxLength: 200
+          minLength: 0
+      required:
+      - nota
     RespuestaAsistenteResponse:
       type: object
       description: La respuesta del asistente de datos
@@ -49105,6 +52114,9 @@ components:
       type: object
       description: Lo que paso con un turno del lote
       properties:
+        aviso:
+          $ref: "#/components/schemas/AvisoAlPaciente"
+          description: "Solo en CANCELADO: que paso con el aviso al paciente"
         detalle:
           type: string
           description: "Solo en RECHAZADO: explicacion legible"
@@ -49181,6 +52193,44 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ItemDeLoteDeAsistencia"
+    ResultadoDeReasignacionEnLote:
+      type: object
+      description: Lo que paso con un turno del lote
+      properties:
+        aviso:
+          $ref: "#/components/schemas/AvisoAlPaciente"
+          description: "Solo en REASIGNADO: que paso con el aviso al paciente"
+        detalle:
+          type: string
+          description: "En SIN_LUGAR y RECHAZADO: explicacion legible"
+        problemType:
+          type: string
+          description: "En SIN_LUGAR, el del ultimo profesional probado (slot-no-disponible,\
+            \ slot-completo, recurso-ocupado). En RECHAZADO, el que habria recibido\
+            \ la reprogramacion suelta (not-found, forbidden, turno-con-atencion,\
+            \ turno-transicion-no-permitida, concurrent-modification, validation-error)"
+        profesionalAnteriorId:
+          type: integer
+          format: int64
+          description: "Solo en REASIGNADO: el profesional que lo tenia"
+          example: 71
+        resultado:
+          type: string
+          description: "REASIGNADO: quedo con otro profesional, a la misma hora. SIN_LUGAR:\
+            \ ningun profesional de destino puede a esa hora; el turno no se toco.\
+            \ RECHAZADO: no se movio por otro motivo; ver problemType."
+          enum:
+          - REASIGNADO
+          - SIN_LUGAR
+          - RECHAZADO
+          example: REASIGNADO
+        turno:
+          $ref: "#/components/schemas/Turno"
+          description: El turno despues del intento. Ausente si no existe en la sede
+        turnoId:
+          type: integer
+          format: int64
+          example: 4100
     ResultadoDeVenta:
       type: object
       description: "El pase vendido y su deuda, sin cobro."
@@ -49478,6 +52528,18 @@ components:
           type: boolean
           description: La vigencia cubre ese dia
           example: true
+    SaldoDadoDeBaja:
+      type: object
+      description: Lo que se dio de baja
+      properties:
+        importe:
+          type: number
+          description: El importe resignado
+          example: 1500.0
+        obligacionId:
+          type: integer
+          format: int64
+          example: 4100
     SeccionDeReporteResponse:
       type: object
       description: Una seccion del reporte
@@ -50600,7 +53662,7 @@ components:
         planName:
           type: string
           description: Nombre comercial del plan contratado
-          example: Plan Base
+          example: Inicial
         startedAt:
           type: string
           format: date-time
@@ -51145,6 +54207,47 @@ components:
           description: "Cursor OPACO para pedir la pagina siguiente. null significa\
             \ que no hay mas, no que hubo un error. Su formato puede cambiar sin aviso:\
             \ la unica forma valida de obtener uno es haber leido la pagina anterior"
+    TipoDeCambioDePlataformaResponse:
+      type: object
+      description: El tipo de cambio vigente para la plataforma
+      properties:
+        vigente:
+          type: "null"
+          $ref: "#/components/schemas/TipoDeCambioResponse"
+          description: El vigente; nulo si todavia no se cargo ninguno (sin el no
+            se cotiza en pesos)
+    TipoDeCambioResponse:
+      type: object
+      description: "Un tipo de cambio cargado por la plataforma: pesos por dolar con\
+        \ que se cobran los precios"
+      properties:
+        arsPorUsd:
+          type: number
+          description: Pesos argentinos por dolar
+          example: 1200.0
+        cargadoPor:
+          type: integer
+          format: int64
+          description: Cuenta de plataforma que lo cargo
+          example: 1
+        vigenteDesde:
+          type: string
+          format: date-time
+          description: Desde cuando rige
+          example: 2026-11-28T12:00:00Z
+    TipoDeCambioVigenteResponse:
+      type: object
+      description: Tipo de cambio con que se cobran en pesos los precios en dolares
+      properties:
+        arsPorUsd:
+          type: number
+          description: Pesos por dolar
+          example: 1200.0
+        vigenteDesde:
+          type: string
+          format: date-time
+          description: Desde cuando rige
+          example: 2026-12-01T03:00:00Z
     TotalPorMedioDeCaja:
       type: object
       properties:
@@ -51236,6 +54339,25 @@ components:
           type: number
         registrado:
           type: number
+    TramoDeAntiguedad:
+      type: object
+      description: Saldo pendiente de un tramo de dias desde la presentacion
+      properties:
+        liquidaciones:
+          type: integer
+          format: int32
+          example: 2
+        saldo:
+          type: number
+          example: 54000.0
+        tramo:
+          type: string
+          enum:
+          - HASTA_30
+          - DE_31_A_60
+          - DE_61_A_90
+          - MAS_DE_90
+          example: DE_31_A_60
     TranscripcionDeDictado:
       type: object
       properties:
@@ -51697,6 +54819,25 @@ components:
             \ o marcar ausencia."
           example: 0
     TurnoACancelarEnLote:
+      type: object
+      description: Un turno del lote
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: Version que devolvio la ultima lectura del turno
+          example: 0
+          minimum: 0
+        turnoId:
+          type: integer
+          format: int64
+          description: Id del turno
+          example: 4100
+          exclusiveMinimum: 0
+      required:
+      - expectedVersion
+      - turnoId
+    TurnoAReasignarEnLote:
       type: object
       description: Un turno del lote
       properties:
@@ -53178,6 +56319,28 @@ components:
             \ sigue ACTIVO y deja de ofrecerse despues de esa fecha"
       required:
       - expectedVersion
+    UpdatePoliticaDeRecepcionRequest:
+      type: object
+      description: "Como recibe el centro a sus pacientes. Reemplazo completo, con\
+        \ la version leida"
+      properties:
+        cobroPrevio:
+          type: string
+          description: Cobro antes de atender
+          enum:
+          - APAGADO
+          - AVISO
+          - OBLIGATORIO
+          example: OBLIGATORIO
+        version:
+          type: integer
+          format: int64
+          description: Version leida
+          example: 0
+          minimum: 0
+      required:
+      - cobroPrevio
+      - version
     UpdateServicioRequest:
       type: object
       description: Campos a modificar de un servicio del catalogo global

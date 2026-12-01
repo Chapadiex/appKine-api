@@ -9,6 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +30,7 @@ import com.akine.platform.spi.tenant.MembershipDirectory;
 import com.akine.platform.spi.tenant.RequestTenantContext;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import com.akine.platform.spi.tenant.TenantMembership;
+import com.akine.platform.spi.tenant.TenantOperationalStatus;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -124,7 +127,9 @@ public class TenantContextFilter extends OncePerRequestFilter {
 			"/api/v1/terms",
 			// 19/11/2026: los terminos de la propia cuenta. Se aceptan apenas se inicia sesion,
 			// antes de elegir sede: la aceptacion es de la persona, no de un tenant.
-			"/api/v1/me/terminos");
+			"/api/v1/me/terminos",
+			// 27/11/2026: las notificaciones de Mercado Pago son publicas y no son de ningun tenant.
+			"/api/v1/public/mercadopago/notificaciones");
 
 	/**
 	 * Prefijos exceptuados. Actuator y la documentacion del contrato son infraestructura, no
@@ -154,10 +159,20 @@ public class TenantContextFilter extends OncePerRequestFilter {
 			"/actuator",
 			"/v3/api-docs",
 			"/swagger-ui",
-			"/api/v1/auth");
+			"/api/v1/auth",
+			// 28/11/2026, tramo B: la compra directa y su estado son publicos y no son de ningun tenant.
+			"/api/v1/public/compras");
 
 	/** Metodos sin efecto de escritura: siempre permitidos con la suscripcion suspendida. */
 	private static final List<String> METODOS_DE_LECTURA = List.of("GET", "HEAD", "OPTIONS", "TRACE");
+
+	/**
+	 * Las rutas que un centro {@code SIN_ACCESO} puede usar para pagar: {@code cotizacion},
+	 * {@code pagos} y {@code pagos/{uuid}}. Grupos: orgId, recurso, intento.
+	 */
+	private static final Pattern RUTA_DE_PAGO = Pattern.compile(
+			"^/api/v1/organizations/(\\d{1,18})/subscription/(cotizacion|pagos)"
+					+ "(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$");
 
 	/**
 	 * Este filtro es de seguridad y no puede depender de que Jackson este configurado de una
@@ -250,9 +265,11 @@ public class TenantContextFilter extends OncePerRequestFilter {
 
 		TenantMembership membership = resuelta.get();
 
-		if (!membership.operationalStatus().allowsContextUsage()) {
-			// CANCELADA o BAJA: el contexto de esa organizacion no puede usarse. Tampoco se
-			// distingue de "no existe", por el mismo motivo que arriba.
+		if (!membership.operationalStatus().allowsContextUsage()
+				&& !esPagoSinAcceso(membership.operationalStatus(), organizationId, request)) {
+			// CANCELADA, BAJA o SIN_ACCESO: el contexto de esa organizacion no puede usarse. Tampoco
+			// se distingue de "no existe", por el mismo motivo que arriba. La unica salvedad es
+			// pagar estando SIN_ACCESO (esPagoSinAcceso).
 			log.debug("Contexto rechazado por estado operativo {}: org={}",
 					membership.operationalStatus(), organizationId);
 			responderNoEncontrado(request, response);
@@ -346,6 +363,39 @@ public class TenantContextFilter extends OncePerRequestFilter {
 		// quedaria sin resolucion de tenant, que es exactamente el agujero a evitar.
 		return PREFIJOS_EXCEPTUADOS.stream()
 				.anyMatch(prefijo -> ruta.equals(prefijo) || ruta.startsWith(prefijo + "/"));
+	}
+
+	/**
+	 * Pagar con el centro cerrado por falta de pago (27/11/2026, docs/diseno/AKINE-pago-mercadopago.md
+	 * §7). Un centro {@code SIN_ACCESO} no abre su contexto, salvo para las cuatro operaciones con
+	 * que se sale de ese estado: cotizar, crear el pago, listarlos y ver uno. La excepcion es
+	 * deliberadamente angosta:
+	 *
+	 * <ul>
+	 *   <li>solo {@code SIN_ACCESO}: CANCELADA y BAJA siguen cerradas del todo;</li>
+	 *   <li>solo esas rutas y metodos, por expresion anclada (sin prefijos ni comodines), y con el
+	 *       {@code orgId} de la ruta igual al del contexto del token;</li>
+	 *   <li>el permiso lo sigue exigiendo el controller ({@code tenant:update}, el ORG_ADMIN): el
+	 *       filtro solo deja pasar, no autoriza.</li>
+	 * </ul>
+	 */
+	private boolean esPagoSinAcceso(
+			TenantOperationalStatus estado, long organizationId, HttpServletRequest request) {
+		if (estado != TenantOperationalStatus.SIN_ACCESO) {
+			return false;
+		}
+		String metodo = request.getMethod().toUpperCase(java.util.Locale.ROOT);
+		Matcher ruta = RUTA_DE_PAGO.matcher(rutaDe(request));
+		if (!ruta.matches() || Long.parseLong(ruta.group(1)) != organizationId) {
+			return false;
+		}
+		boolean pagos = "pagos".equals(ruta.group(2));
+		boolean conIntento = ruta.group(3) != null;
+		if (!pagos && conIntento) {
+			return false;
+		}
+		// GET de las tres; POST solo para crear el pago.
+		return "GET".equals(metodo) || ("POST".equals(metodo) && pagos && !conIntento);
 	}
 
 	/**

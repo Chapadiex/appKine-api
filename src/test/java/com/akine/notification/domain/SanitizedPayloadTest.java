@@ -48,6 +48,8 @@ class SanitizedPayloadTest {
 						"abonosAfectados", "renovacionAutorizadaPor",
 						// Prueba gratis (18/11/2026).
 						"pruebaVencimiento", "pedidoServicios", "pedidoSedes",
+						// Pago con Mercado Pago a revisar (27/11/2026): motivo y estado.
+						"pagoMotivo", "pagoEstado",
 						"diasRestantes", "suscripcionVencimiento", "suscripcionSoloLectura", "suscripcionCierre");
 	}
 

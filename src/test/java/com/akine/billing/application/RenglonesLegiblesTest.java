@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -54,6 +55,7 @@ class RenglonesLegiblesTest {
 		given(datos.coberturas(eq(ORG), any())).willReturn(Map.of(310L,
 				new CoberturaDeLiquidacion(310L, "AF-1", "OSDE", "Plan 310")));
 		given(datos.autorizacionesPorSesion(eq(ORG), any())).willReturn(Map.of(77L, "AUT-9"));
+		given(datos.sesionesConDocumentoOficial(eq(ORG), any())).willReturn(Set.of(77L));
 		given(catalogo.findPractica(eq(ORG), eq(55L), any())).willReturn(Optional.of(
 				new CatalogoSnapshot(55L, null, "KIN_SESION", "Sesion de kinesiologia", null, null,
 						true, true, null, null, 0L)));
@@ -68,6 +70,7 @@ class RenglonesLegiblesTest {
 			assertThat(renglon.practicaCodigo()).isEqualTo("KIN_SESION");
 			assertThat(renglon.practicaNombre()).isEqualTo("Sesion de kinesiologia");
 			assertThat(renglon.autorizacionNumero()).isEqualTo("AUT-9");
+			assertThat(renglon.documentoOficial()).isTrue();
 		});
 		// La practica repetida se busca una sola vez: 500 renglones no son 500 consultas.
 		verify(catalogo, times(1)).findPractica(anyLong(), anyLong(), any());
@@ -90,7 +93,7 @@ class RenglonesLegiblesTest {
 		return new PresentacionItemView(id, 40L, EstadoItemPresentacion.INCLUIDO,
 				new BigDecimal("7000.00"), BigDecimal.ZERO, null, null, 128L, 77L,
 				LocalDate.of(2026, 9, 15), "Sesion", Instant.parse("2026-10-01T12:00:00Z"), 0L,
-				null, null, null, null, null, null, null);
+				null, null, null, null, null, null, null, null);
 	}
 
 	private static SnapshotDeConvenio snapshot(long coberturaId) {

@@ -94,6 +94,12 @@ public enum ProblemType {
 	PLAN_LIMIT_EXCEEDED("plan-limit-exceeded"),
 	/** El plan contratado no incluye la funcionalidad pedida. */
 	FEATURE_NOT_AVAILABLE("feature-not-available"),
+	/** Falta el precio vigente de algo contratado: no se puede cotizar ni cobrar (409, 27/11/2026). */
+	PRECIO_NO_DEFINIDO("precio-no-definido"),
+	/** La suscripcion esta SUSPENDIDA o CANCELADA por la plataforma: no se crea un pago en linea (409). */
+	PAGO_NO_ADMITIDO("pago-no-admitido"),
+	/** Mercado Pago no respondio al crear o consultar un pago (502, 27/11/2026). */
+	PAGO_NO_DISPONIBLE("pago-no-disponible"),
 	/** El centro ya tiene un pedido de cambio de plan esperando respuesta (409, 25/11/2026). */
 	PEDIDO_DE_PLAN_PENDIENTE("pedido-de-plan-pendiente"),
 	/** El pedido de cambio de plan es igual a lo contratado (400). */
@@ -282,6 +288,11 @@ public enum ProblemType {
 	 */
 	RECURSO_OCUPADO("recurso-ocupado"),
 	/**
+	 * La franja ya tiene todos los sobreturnos que la sede admite (politica de agenda, V56). Lleva
+	 * {@code tope}; con {@code 0} la sede no admite sobreturnos y la pantalla no ofrece la accion.
+	 */
+	SOBRETURNO_TOPE_ALCANZADO("sobreturno-tope-alcanzado"),
+	/**
 	 * El plan no tiene sesiones por programar para esa prestacion. Lleva {@code pendientes} y
 	 * {@code pedidas}: la pantalla dice cuantas quedan en vez de "no se puede".
 	 */
@@ -333,6 +344,12 @@ public enum ProblemType {
 	 * la pantalla refresca la recepcion, no el turno.
 	 */
 	RECEPCION_TRANSICION_NO_PERMITIDA("recepcion-transicion-no-permitida"),
+	/**
+	 * El centro exige cobrar antes de atender y el turno no tiene anticipo (409, RQ-REC-04). Lleva
+	 * {@code importeSugerido} y {@code moneda} cuando se pudieron calcular. Se resuelve cobrando, o
+	 * repitiendo el pedido con {@code motivoSinCobro} quien administra la sede.
+	 */
+	COBRO_PREVIO_PENDIENTE("cobro-previo-pendiente"),
 
 	// --- Atencion (M14) --------------------------------------------------------------------
 	/**

@@ -93,7 +93,8 @@ public class MeContextController {
 					habilitado no lo trae ninguno.
 
 					Al final van, con sinAcceso=true, los contextos de los centros cerrados por falta \
-					de pago: no se pueden elegir (seleccionarlos responde 404) y estan para que la \
+					de pago: solo quien tiene tenant:update en el centro puede elegirlos, y ese contexto solo \
+					alcanza las operaciones de pago (para el resto responde 404). Estan para que la \
 					pantalla muestre el motivo en vez de hacer desaparecer el centro.
 
 					Este endpoint no cambia el contexto activo. Seleccionarlo renueva el token, y \

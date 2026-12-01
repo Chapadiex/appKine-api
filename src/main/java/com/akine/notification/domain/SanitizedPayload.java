@@ -49,6 +49,10 @@ public final class SanitizedPayload {
 			"suscripcionCierre",
 			"pedidoServicios",
 			"pedidoSedes",
+			// Pago con Mercado Pago a revisar (27/11/2026): por que hay que mirarlo y el estado del intento.
+			// El motivo puede nombrar el id del pago en Mercado Pago; nunca datos de quien pago.
+			"pagoMotivo",
+			"pagoEstado",
 			"organizacionNombre",
 			"invitadoPor",
 			// 19/11/2026: marca ("si") de que la invitacion es la del duenio de un centro recien

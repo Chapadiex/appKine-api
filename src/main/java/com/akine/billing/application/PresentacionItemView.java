@@ -36,7 +36,8 @@ public record PresentacionItemView(
 		String planNombre,
 		String practicaCodigo,
 		String practicaNombre,
-		String autorizacionNumero) {
+		String autorizacionNumero,
+		Boolean documentoOficial) {
 
 	public static PresentacionItemView de(PresentacionItem item) {
 		return new PresentacionItemView(
@@ -53,7 +54,7 @@ public record PresentacionItemView(
 				item.getSnapshotConcepto(),
 				item.getIncluidoEn(),
 				item.getVersion(),
-				null, null, null, null, null, null, null);
+				null, null, null, null, null, null, null, null);
 	}
 
 	/** El mismo renglon con los datos que lo vuelven legible para la obra social. */
@@ -69,6 +70,17 @@ public record PresentacionItemView(
 		return new PresentacionItemView(id, obligacionId, estado, importePresentado,
 				importeDebitado, motivoDebito, debitadoEn, personaId, sesionId, fechaPrestacion,
 				concepto, incluidoEn, version, pacienteNombre, pacienteDocumento, numeroAfiliado,
-				planNombre, practicaCodigo, practicaNombre, autorizacionNumero);
+				planNombre, practicaCodigo, practicaNombre, autorizacionNumero, documentoOficial);
+	}
+
+	/**
+	 * El mismo renglon con el aviso de documento oficial (RQ-REC-13): si la sesion tiene el papel
+	 * de la obra social. Nulo cuando no se calculo. Nunca bloquea.
+	 */
+	public PresentacionItemView conDocumentoOficial(Boolean documentoOficial) {
+		return new PresentacionItemView(id, obligacionId, estado, importePresentado,
+				importeDebitado, motivoDebito, debitadoEn, personaId, sesionId, fechaPrestacion,
+				concepto, incluidoEn, version, pacienteNombre, pacienteDocumento, numeroAfiliado,
+				planNombre, practicaCodigo, practicaNombre, autorizacionNumero, documentoOficial);
 	}
 }

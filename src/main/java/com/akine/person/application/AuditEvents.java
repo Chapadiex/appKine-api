@@ -146,6 +146,16 @@ final class AuditEvents {
 
 	static final String ENTITY_AUTORIZACION = "Autorizacion";
 
+	// --- Documento de la prestacion (RQ-REC-09..13) ---
+
+	/** Se adjunto un documento de la obra social a un turno, sesion, orden o autorizacion. */
+	static final String DOCUMENTO_PRESTACION_ATTACHED = "DOCUMENTO_PRESTACION_ATTACHED";
+
+	/** Se quito el vinculo, con motivo. El adjunto sigue en el legajo. */
+	static final String DOCUMENTO_PRESTACION_REMOVED = "DOCUMENTO_PRESTACION_REMOVED";
+
+	static final String ENTITY_DOCUMENTO_PRESTACION = "DocumentoDePrestacion";
+
 	private static final String MDC_TRACE_ID = "traceId";
 
 	private AuditEvents() {

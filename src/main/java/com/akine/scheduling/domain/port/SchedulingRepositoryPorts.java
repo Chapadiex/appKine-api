@@ -2,6 +2,7 @@ package com.akine.scheduling.domain.port;
 
 import com.akine.platform.spi.listado.OrdenDeListado;
 import com.akine.scheduling.domain.AgendaSede;
+import com.akine.scheduling.domain.PoliticaDeAgenda;
 import com.akine.scheduling.domain.EntradaDeListaDeEspera;
 import com.akine.scheduling.domain.EstadoListaDeEspera;
 import com.akine.scheduling.domain.EstadoDeSerie;
@@ -153,6 +154,17 @@ public final class SchedulingRepositoryPorts {
 		 */
 		long contarVivosEnSlotDelProfesional(
 				long organizationId, long ofertaId, long profesionalMembershipId, Instant inicio);
+
+		/**
+		 * Cuantos sobreturnos vivos de la sede se cruzan con {@code [inicio, fin)} (politica de agenda,
+		 * V56). Con profesional, los suyos; sin profesional ({@code -1}), los de la oferta.
+		 *
+		 * @param profesionalMembershipId el profesional, o {@code -1} para contar por oferta
+		 * @param turnoExcluidoId         el turno que se esta moviendo, o {@code -1}
+		 */
+		long contarSobreturnosQueCruzan(
+				long organizationId, long consultorioId, long ofertaId, long profesionalMembershipId,
+				Instant inicio, Instant fin, long turnoExcluidoId);
 
 		/** Lo que ocupa a esos profesionales o a esos espacios en la ventana, en cualquier sede. */
 		List<Turno> findVivosDeRecursosEnVentana(
@@ -404,5 +416,13 @@ public final class SchedulingRepositoryPorts {
 
 		/** Todas las transiciones de todas las recepciones del turno, de la mas vieja a la mas nueva. */
 		List<RecepcionEvento> historial(long organizationId, long turnoId);
+	}
+
+	/** La politica de agenda de una sede (V56). Sin fila, la sede no tiene tope. */
+	public interface PoliticaDeAgendaRepositoryPort {
+
+		Optional<PoliticaDeAgenda> findDeLaSede(long organizationId, long consultorioId);
+
+		PoliticaDeAgenda guardar(PoliticaDeAgenda politica);
 	}
 }

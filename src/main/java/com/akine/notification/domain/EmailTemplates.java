@@ -159,6 +159,15 @@ public final class EmailTemplates {
 							+ "\nSedes: " + payload.getOrDefault("pedidoSedes", "sin indicar")
 							+ "\n\nLos datos de contacto estan en la consola de plataforma, en Pedidos de "
 							+ "prueba. Desde ahi lo das de alta o lo descartas." + FIRMA);
+			case PAGO_A_REVISAR -> new EmailMessage(
+					destinatario,
+					"Pago a revisar: " + payload.getOrDefault("organizacionNombre", "un centro"),
+					saludo + ",\n\nHay un pago de Mercado Pago de "
+							+ payload.getOrDefault("organizacionNombre", "un centro") + " que tenes que mirar.\n\n"
+							+ "Motivo: " + payload.getOrDefault("pagoMotivo", "sin indicar")
+							+ "\nEstado del pago: " + payload.getOrDefault("pagoEstado", "sin indicar")
+							+ "\n\nDesde la consola de plataforma, en Pagos, registras el cobro o lo resolves sin cobro."
+							+ FIRMA);
 			case PRUEBA_POR_VENCER -> new EmailMessage(
 					destinatario,
 					"Tu prueba de AKINE termina el " + payload.getOrDefault("pruebaVencimiento", "pronto"),

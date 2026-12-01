@@ -32,6 +32,10 @@ final class AuditEvents {
 	static final String PRESENTACION_FACTURADA = "PRESENTACION_FACTURADA";
 	static final String PRESENTACION_ITEM_DEBITADO = "PRESENTACION_ITEM_DEBITADO";
 	static final String PRESENTACION_PAGO_REGISTRADO = "PRESENTACION_PAGO_REGISTRADO";
+	/** V59: retencion o descuento de la obra social sobre una liquidacion. */
+	static final String PRESENTACION_AJUSTE_REGISTRADO = "PRESENTACION_AJUSTE_REGISTRADO";
+	/** V59: el resto de una deuda del financiador cobrada en parte se dio de baja con motivo. */
+	static final String OBLIGACION_SALDO_DADO_DE_BAJA = "OBLIGACION_SALDO_DADO_DE_BAJA";
 	static final String PRESENTACION_CONCILIADA = "PRESENTACION_CONCILIADA";
 	static final String PRESENTACION_ANULADA = "PRESENTACION_ANULADA";
 

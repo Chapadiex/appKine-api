@@ -2,10 +2,10 @@
 id: organizacion
 titulo: Organización
 grupo: Configuración
-rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
+rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/recepcion", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
 permisos: []
 relacionadas: [sedes, colaboradores, biblioteca, primeros-pasos]
-palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, plan, cambio de plan, subir de plan, auditoría, enmienda]
+palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
 ---
 
 ## Para qué sirve
@@ -82,6 +82,39 @@ Al apagar una función, su pantalla desaparece del menú para todo el centro. En
 modelos** podés tocar **Cargar en memoria** para que la primera pregunta no espere, y **Probar**
 para ver cuánto tarda en responder.
 
+### Pagar la suscripción con Mercado Pago
+
+1. Tocá la pestaña **Suscripción**.
+2. En la tarjeta **Pagar**, elegí cuántos **Meses** querés pagar, de 1 a 12.
+3. Mirá el **Desglose**: el precio mensual en dólares (US$) de tu plan con sus servicios y de la
+   inteligencia artificial si la tenés, el descuento por cantidad de meses y el total en dólares.
+   Los precios ya incluyen el IVA.
+4. Mirá el **Total a pagar en pesos**: es el total en dólares al tipo de cambio del día, que figura
+   debajo con su fecha.
+5. Tocá **Pagar con Mercado Pago**. Se abre Mercado Pago en otra pantalla.
+6. Pagá en pesos, en una sola cuota, con tarjeta, dinero en cuenta o efectivo, y volvé a AKINE con
+   el botón de Mercado Pago.
+
+Al volver, la pantalla muestra cómo quedó el pago:
+
+- **Aprobado**: el pago se acreditó y la suscripción ya figura pagada hasta la nueva fecha.
+- **Pendiente de acreditación**: por ejemplo, un pago en efectivo que todavía no llegó. Cuando
+  Mercado Pago lo acredite, se registra solo; no hace falta que vuelvas a pagar.
+- **Rechazado**: Mercado Pago no aceptó el pago. Tocá **Reintentar** y probá con otro medio.
+
+> [!consejo]
+> Si pagás durante la prueba gratis, no perdés los días que te quedan: la suscripción se suma a
+> continuación.
+
+> [!importante]
+> El monto en pesos queda fijo al tocar **Pagar con Mercado Pago**: si el tipo de cambio cambia
+> mientras pagás, se cobra lo que viste.
+
+> [!importante]
+> Si el centro quedó **sin acceso** por falta de pago, quien administra el centro igual puede
+> entrar, y solo ve la pantalla de **Suscripción** para pagar. El resto del sistema se habilita
+> cuando el pago se acredita.
+
 ### Pedir un cambio de plan
 
 1. Tocá la pestaña **Suscripción**.
@@ -96,10 +129,20 @@ podés tocar **Cancelar el pedido**. Si lo aprueba, el cambio se aplica solo; si
 motivo.
 
 > [!importante]
-> Si bajás a un plan con menos sedes o profesionales de los que tenés, el panel te avisa cuántos
-> sobran. Podés enviar el pedido, pero no se aprueba hasta que cierres sedes o des de baja
-> profesionales. Si dejás un servicio, por ejemplo Actividades, sus pantallas quedan en **solo
+> Si bajás a un plan con menos sedes, profesionales o pacientes activos de los que tenés, el panel
+> te avisa cuántos sobran. Podés enviar el pedido, pero no se aprueba hasta que cierres sedes, des
+> de baja profesionales o desactives perfiles de paciente. Si dejás un servicio, por ejemplo Actividades, sus pantallas quedan en **solo
 > lectura**: podés consultar todo, pero no cargar ni cambiar nada.
+
+### Decidir si se cobra antes de atender
+
+1. Tocá la pestaña **Recepción**.
+2. En **¿Cobrás antes de atender?**, elegí **No**, **Avisar** u **Obligatorio**.
+3. Tocá **Guardar**.
+
+Vale para todas las sedes y todos los servicios del centro. Con **Avisar**, la recepción muestra
+lo que falta cobrar y deja seguir. Con **Obligatorio**, sin el cobro no se pasa a la sala de
+espera; quien administra la sede puede autorizar una excepción con motivo.
 
 ### Consultar la auditoría
 
@@ -132,6 +175,7 @@ atención queda como se registró.
 - **Suspendida**: el centro queda en solo lectura hasta que se reactive. Nada se borra.
 - **Cancelada** o **Dada de baja**: el centro ya no opera. Solo se puede consultar.
 - **En prueba** (suscripción): el centro está en la prueba gratis y opera normalmente.
+- **Pagado hasta** (suscripción): hasta qué día está cubierto el centro. Cada pago lo extiende.
 - **Prueba vencida**: terminó la prueba. Se puede consultar y exportar, pero no cargar nada nuevo
   hasta elegir un plan.
 - **Apagada para el centro** (función de IA): el centro la apagó; su pantalla no se ve.
@@ -146,6 +190,12 @@ atención queda como se registró.
 - **No veo las pestañas Marca ni Inteligencia artificial**: hacen falta permisos para editar la
   organización. Pedíselo a quien administra el centro. Lo mismo pasa con **Auditoría** y
   **Política de enmienda**, que tienen su propio permiso.
+- **Dice «El pago en línea no está disponible»**: la plataforma todavía no cargó los precios o el
+  tipo de cambio, o el pago con Mercado Pago no está activado en esta instalación. Pedí el pago a la administración de
+  AKINE, que lo registra a mano.
+- **Pagué y no figura**: si el pago quedó **Pendiente de acreditación**, esperá a que Mercado Pago
+  lo acredite. Si pasó más tiempo del esperado, la administración de AKINE lo ve en su bandeja de
+  pagos y lo revisa.
 - **«La política cambió mientras la editabas»**: otra persona la guardó antes. Volvé a cargar la
   pantalla y repetí el cambio.
 - **«El motor no responde»**: el programa que corre los modelos no está levantado. Las funciones

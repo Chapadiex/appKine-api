@@ -10,6 +10,7 @@ import com.akine.person.domain.TipoMovimientoAutorizacion;
 import com.akine.person.domain.TipoOrigenMovimiento;
 import com.akine.person.domain.CoberturaPaciente;
 import com.akine.person.domain.CoberturaPersonaLock;
+import com.akine.person.domain.DocumentoDePrestacion;
 import com.akine.person.domain.OrdenMedica;
 import com.akine.person.domain.PerfilPaciente;
 import com.akine.person.domain.Persona;
@@ -17,6 +18,7 @@ import com.akine.person.domain.TipoDocumento;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -192,6 +194,9 @@ public final class PersonRepositoryPorts {
 		 * preguntar.
 		 */
 		List<PerfilPaciente> buscarVigentesDePersonas(Long organizationId, List<Long> personaIds);
+
+		/** Cuantos perfiles de paciente vigentes tiene la organizacion: el uso de {@code MAX_PACIENTES}. */
+		long contarVigentes(long organizationId);
 	}
 
 	/**
@@ -220,6 +225,13 @@ public final class PersonRepositoryPorts {
 
 		Optional<AdjuntoAdministrativo> buscarDeLaPersona(
 				Long organizationId, Long personaId, Long adjuntoId);
+
+		/**
+		 * Varios adjuntos de la persona en una consulta, vigentes o no. La lista no puede venir
+		 * vacia: el llamador la saltea.
+		 */
+		List<AdjuntoAdministrativo> buscarVariosDeLaPersona(
+				Long organizationId, Long personaId, Collection<Long> adjuntoIds);
 
 		/** El adjunto VIGENTE con ese contenido, si esa persona ya lo tiene. Idempotencia. */
 		Optional<AdjuntoAdministrativo> buscarVigentePorChecksum(
@@ -557,5 +569,17 @@ public final class PersonRepositoryPorts {
 
 		/** Lectura SIN lock: si la fila ya existe, el iniciador no la toca. Ver FilaLockPrevia. */
 		boolean existeFila(long organizationId, long personaId);
+	}
+
+	/** Documentos de la obra social adjuntos a una prestacion (RQ-REC-09..13). */
+	public interface DocumentoDePrestacionRepositoryPort {
+
+		DocumentoDePrestacion save(DocumentoDePrestacion documento);
+
+		Optional<DocumentoDePrestacion> buscarDeLaPersona(
+				Long organizationId, Long personaId, Long documentoId);
+
+		/** Los vinculos vigentes de la persona, mas nuevos primero. Son pocos: no se paginan. */
+		List<DocumentoDePrestacion> activosDeLaPersona(Long organizationId, Long personaId);
 	}
 }

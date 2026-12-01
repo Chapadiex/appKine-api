@@ -1,5 +1,6 @@
 package com.akine.organization.application;
 
+import com.akine.organization.domain.OrigenDeCobro;
 import com.akine.organization.domain.Subscription;
 import com.akine.organization.domain.SubscriptionCobro;
 import com.akine.organization.domain.SubscriptionStatus;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -80,6 +82,25 @@ public class CobroDeSuscripcionService {
 	 */
 	@Transactional
 	public CobroView registrar(long organizationId, int meses, String nota, Long actorAccountId) {
+		return escribir(organizationId, meses, nota, actorAccountId, OrigenDeCobro.MANUAL, null, null, null);
+	}
+
+	/**
+	 * Registra el cobro de un pago aprobado por Mercado Pago. Asume que el llamador ya verifico que
+	 * la suscripcion admite cobro; igual pasa por {@link Subscription#registrarCobro}.
+	 *
+	 * @param total    lo cobrado en pesos
+	 * @param totalUsd el mismo importe en dolares, como se cotizo
+	 */
+	@Transactional
+	public CobroView registrarPorPago(long organizationId, int meses, BigDecimal total, BigDecimal totalUsd,
+			long intentoId, long actorAccountId) {
+		return escribir(organizationId, meses, null, actorAccountId, OrigenDeCobro.MERCADO_PAGO, total, totalUsd,
+				intentoId);
+	}
+
+	private CobroView escribir(long organizationId, int meses, String nota, Long actorAccountId,
+			OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd, Long intentoId) {
 		organizationRepository.findByIdAndActiveTrue(organizationId)
 				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
 		Subscription subscription = subscriptionRepository.findByOrganizationIdForUpdate(organizationId)
@@ -89,20 +110,23 @@ public class CobroDeSuscripcionService {
 		SubscriptionStatus estadoAntes = subscription.getStatus();
 		Instant pagadoAntes = subscription.getPagadoHasta();
 
-		// Desde una prueba el ciclo arranca hoy: no tiene periodo pagado que conservar.
+		// En prueba el ciclo arranca cuando termina: se conservan los dias que quedan (spec 7).
+		Instant pruebaHasta = estadoAntes == SubscriptionStatus.PRUEBA ? subscription.getPruebaHasta() : null;
 		SubscriptionCobro.Periodo periodo = SubscriptionCobro.periodo(
-				pagadoAntes, ahora, meses, zonas.de(organizationId));
+				pagadoAntes, pruebaHasta, ahora, meses, zonas.de(organizationId));
 		subscription.registrarCobro(periodo.hasta());
 		Subscription guardada = subscriptionRepository.save(subscription);
 
 		if (estadoAntes != guardada.getStatus()) {
 			transitionRepository.save(new SubscriptionTransition(
 					organizationId, guardada.getId(), estadoAntes, guardada.getStatus(),
-					null, null, "Primer cobro registrado por la plataforma", actorAccountId, ahora));
+					null, null, origen == OrigenDeCobro.MANUAL
+							? "Primer cobro registrado por la plataforma" : "Primer cobro pagado por Mercado Pago", actorAccountId, ahora));
 		}
 		String notaLimpia = nota == null || nota.isBlank() ? null : nota.strip();
 		SubscriptionCobro cobro = cobroRepository.save(new SubscriptionCobro(
-				organizationId, guardada.getId(), periodo, meses, notaLimpia, actorAccountId, ahora));
+				organizationId, guardada.getId(), periodo, meses, notaLimpia, actorAccountId, ahora, origen, total, totalUsd,
+				intentoId));
 
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("cobroId", String.valueOf(cobro.getId()));
@@ -110,6 +134,7 @@ public class CobroDeSuscripcionService {
 		detalles.put("periodoDesde", periodo.desde().toString());
 		detalles.put("periodoHasta", periodo.hasta().toString());
 		detalles.put("estado", guardada.getStatus().name());
+		detalles.put("origen", origen.name());
 		auditTrail.record(new AuditEntry(
 				organizationId, null, actorAccountId, AuditEvents.SUBSCRIPTION_COBRO_REGISTRADO,
 				AuditEvents.ENTITY_SUBSCRIPTION, guardada.getId(),
@@ -130,11 +155,13 @@ public class CobroDeSuscripcionService {
 
 	/** Un cobro registrado, para responder. */
 	public record CobroView(long id, Instant periodoDesde, Instant periodoHasta, int meses, String nota,
-			Long registradoPor, Instant registradoEn) {
+			Long registradoPor, Instant registradoEn, OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd,
+			Long intentoId) {
 
 		static CobroView de(SubscriptionCobro cobro) {
 			return new CobroView(cobro.getId(), cobro.getPeriodoDesde(), cobro.getPeriodoHasta(),
-					cobro.getMeses(), cobro.getNota(), cobro.getRegistradoPor(), cobro.getRegistradoEn());
+					cobro.getMeses(), cobro.getNota(), cobro.getRegistradoPor(), cobro.getRegistradoEn(),
+					cobro.getOrigen(), cobro.getTotal(), cobro.getTotalUsd(), cobro.getIntentoId());
 		}
 	}
 }

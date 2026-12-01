@@ -29,5 +29,13 @@ public enum LimitCode {
 	 * membership activa de rol {@code PROFESIONAL}. Una cuenta que atiende en dos sedes cuenta una
 	 * vez; administrativos y administradores no cuentan. Suspender no libera el cupo; revocar si.
 	 */
-	MAX_PROFESIONALES
+	MAX_PROFESIONALES,
+
+	/**
+	 * Cuantos pacientes activos puede tener la organizacion (28/11/2026): personas con un perfil de
+	 * paciente vigente. No es el padron entero: una persona sin perfil (un alumno de clases) no
+	 * cuenta. La tabla es de {@code person}, asi que el conteo lo aporta ese modulo por
+	 * {@link ConteoDeUsoDelPlan}. Dar de baja el perfil libera el cupo.
+	 */
+	MAX_PACIENTES
 }

@@ -86,7 +86,7 @@ class PresentacionCsvTest {
 				debitado ? Instant.parse("2026-10-02T12:00:00Z") : null,
 				personaId, 77L, fecha, "Sesion \"kinesiologia\", rodilla",
 				Instant.parse("2026-10-01T12:00:00Z"), 1L,
-				null, null, null, null, null, null, null);
+				null, null, null, null, null, null, null, null);
 	}
 
 	private static PresentacionView lote(Integer numero, List<PresentacionItemView> items) {
@@ -95,6 +95,6 @@ class PresentacionCsvTest {
 				"ARS", numero == null ? EstadoPresentacion.BORRADOR : EstadoPresentacion.PRESENTADA,
 				new BigDecimal("100000.00"), new BigDecimal("15000.00"), BigDecimal.ZERO,
 				new BigDecimal("85000.00"), null, null, null, null, null, null,
-				Instant.parse("2026-10-01T12:00:00Z"), 2L, items);
+				Instant.parse("2026-10-01T12:00:00Z"), 2L, items, BigDecimal.ZERO);
 	}
 }
