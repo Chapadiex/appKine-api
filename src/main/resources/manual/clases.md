@@ -66,6 +66,10 @@ Fechas y horas van siempre en la zona de la sede.
 Inscribir **reserva un lugar**: no registra que la persona haya venido. Eso se hace al tomar
 asistencia. Si la clase está llena, aparece **Anotar en la lista de espera**.
 
+Si la persona tiene correo cargado y quedó con lugar, le llega un aviso con el enlace **Agregalo a tu
+Google Calendar**. Mientras la clase está **Programada**, arriba de todo están **Agregar a Google
+Calendar** y **Copiar enlace para los inscriptos**, para mandárselo por otro medio.
+
 ### Confirmar o dar de baja una inscripción
 
 1. En la clase, buscá a la persona en **Participantes**.

@@ -206,6 +206,9 @@ public class InscripcionService {
 		InscripcionClase guardada = inscripciones.saveAndFlush(nueva);
 		auditar(actor, guardada, sede, conLugar ? "INSCRIPCION_RESERVADA" : "INSCRIPCION_EN_ESPERA",
 				null, null, ahora);
+		if (conLugar) {
+			avisos.avisarInscripcion(clase, sede.name(), sede.timezone(), guardada);
+		}
 
 		log.info("Inscripcion creada: inscripcionId={} claseId={} personaId={} estado={}",
 				guardada.getId(), claseId, command.personaId(), guardada.getEstado());

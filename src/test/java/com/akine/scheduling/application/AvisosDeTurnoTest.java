@@ -79,7 +79,9 @@ class AvisosDeTurnoTest {
 				"nombre", "Ana",
 				"turnoInicio", "01/03/2027 a las 09:00",
 				"consultorioNombre", "Sede Centro",
-				"servicioNombre", "Kinesiologia deportiva"));
+				"servicioNombre", "Kinesiologia deportiva",
+				"calendarioInicio", "20270301T120000Z",
+				"calendarioFin", "20270301T124500Z"));
 	}
 
 	@Test
@@ -115,6 +117,7 @@ class AvisosDeTurnoTest {
 		assertThat(comando.claveIdempotente()).isEqualTo("turno-cancelado:" + TURNO_ID);
 		assertThat(comando.datosDeRender())
 				.doesNotContainKey("servicioNombre")
+				.doesNotContainKey("calendarioInicio")
 				.containsEntry("turnoInicio", "01/03/2027 a las 09:00");
 	}
 
@@ -184,7 +187,9 @@ class AvisosDeTurnoTest {
 				"consultorioNombre", "Sede Norte",
 				"consultorioNombreAnterior", "Sede Centro",
 				"servicioNombre", "Kine",
-				"cambioProfesional", "si"));
+				"cambioProfesional", "si",
+				"calendarioInicio", "20270301T130000Z",
+				"calendarioFin", "20270301T134500Z"));
 	}
 
 	@Test
