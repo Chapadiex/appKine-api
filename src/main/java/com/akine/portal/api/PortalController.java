@@ -42,10 +42,8 @@ import java.util.List;
 @RestController
 @RequestMapping(path = "/api/v1/portal",
 		produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.APPLICATION_PROBLEM_JSON_VALUE})
-@Tag(name = "Portal del paciente", description = "Turnos, tratamiento y clases del propio paciente")
-@ApiResponses({
-		@ApiResponse(responseCode = "403", description = "portal-sin-acceso: la cuenta no tiene un acceso activo",
-				content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
+@Tag(name = "Portal del paciente", description = "Turnos, tratamiento y clases del propio paciente. Toda "
+		+ "operacion responde 403 portal-sin-acceso si la cuenta no tiene un acceso activo.")
 public class PortalController {
 
 	private final TurnosDelPortalService turnos;
@@ -85,6 +83,7 @@ public class PortalController {
 			description = "Recorta las fechas a la ventana del centro: desde la anticipacion minima hasta los dias "
 					+ "hacia adelante. Hasta 60 horarios.")
 	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Horarios libres"),
 			@ApiResponse(responseCode = "409", description = "portal-oferta-no-reservable",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
 	public List<PortalHorarioResponse> disponibilidad(@Valid @RequestBody PortalDisponibilidadRequest r) {

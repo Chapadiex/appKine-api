@@ -147,8 +147,6 @@ tags:
 - description: "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del\
     \ centro y de la plataforma"
   name: Pagos
-- description: "Turnos, tratamiento y clases del propio paciente"
-  name: Portal del paciente
 - description: "Llegada, validacion administrativa, espera y llamado (M13, DP-16)"
   name: Recepcion
 - description: Cierres y aperturas puntuales de una sede o de un profesional
@@ -205,6 +203,9 @@ tags:
 - description: "Alta, edicion, baja y disponibilidad de los espacios fisicos de una\
     \ sede"
   name: Espacios
+- description: "Turnos, tratamiento y clases del propio paciente. Toda operacion responde\
+    \ 403 portal-sin-acceso si la cuenta no tiene un acceso activo."
+  name: Portal del paciente
 paths:
   /api/v1/accounts/{accountId}/block:
     post:
@@ -31513,15 +31514,15 @@ paths:
     get:
       operationId: listarClasesDelPortal
       responses:
-        "403":
+        "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
+                $ref: "#/components/schemas/PortalClasesResponse"
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "portal-sin-acceso: la cuenta no tiene un acceso activo"
+                $ref: "#/components/schemas/PortalClasesResponse"
+          description: OK
       summary: "Inscripciones, asistencias y pases"
       tags:
       - Portal del paciente
@@ -31537,15 +31538,19 @@ paths:
               $ref: "#/components/schemas/PortalDisponibilidadRequest"
         required: true
       responses:
-        "403":
+        "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalHorarioResponse"
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "portal-sin-acceso: la cuenta no tiene un acceso activo"
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalHorarioResponse"
+          description: Horarios libres
         "409":
           content:
             application/json:
@@ -31562,15 +31567,15 @@ paths:
     get:
       operationId: getInicioDelPortal
       responses:
-        "403":
+        "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
+                $ref: "#/components/schemas/PortalInicioResponse"
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "portal-sin-acceso: la cuenta no tiene un acceso activo"
+                $ref: "#/components/schemas/PortalInicioResponse"
+          description: OK
       summary: Lo que el paciente ve al entrar
       tags:
       - Portal del paciente
@@ -31578,15 +31583,19 @@ paths:
     get:
       operationId: listarOfertasDelPortal
       responses:
-        "403":
+        "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalOfertaResponse"
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "portal-sin-acceso: la cuenta no tiene un acceso activo"
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalOfertaResponse"
+          description: OK
       summary: Servicios que el paciente puede reservar
       tags:
       - Portal del paciente
@@ -31594,15 +31603,19 @@ paths:
     get:
       operationId: listarTratamientosDelPortal
       responses:
-        "403":
+        "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalTratamientoResponse"
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "portal-sin-acceso: la cuenta no tiene un acceso activo"
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalTratamientoResponse"
+          description: OK
       summary: "Tratamientos en curso, sin contenido clinico"
       tags:
       - Portal del paciente
@@ -31623,15 +31636,19 @@ paths:
           - PROXIMOS
           - PASADOS
       responses:
-        "403":
+        "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalTurnoResponse"
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "portal-sin-acceso: la cuenta no tiene un acceso activo"
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalTurnoResponse"
+          description: OK
       summary: Turnos del paciente en todas las sedes
       tags:
       - Portal del paciente
@@ -31661,15 +31678,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/PortalTurnoResponse"
           description: Turno reservado
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "portal-sin-acceso: la cuenta no tiene un acceso activo"
         "409":
           content:
             application/json:
@@ -31696,15 +31704,6 @@ paths:
       responses:
         "204":
           description: Cancelado
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "portal-sin-acceso: la cuenta no tiene un acceso activo"
         "404":
           content:
             application/json:
@@ -49484,6 +49483,38 @@ components:
       - cobroPrevio
       - organizationId
       - version
+    PortalAsistenciaResponse:
+      type: object
+      description: Una asistencia registrada a una clase
+      properties:
+        claseId:
+          type: integer
+          format: int64
+        inicio:
+          type: string
+          format: date-time
+        resultado:
+          type: string
+          description: "PRESENTE, PRESENTE_TARDE o AUSENTE"
+        titulo:
+          type: string
+    PortalClasesResponse:
+      type: object
+      description: "Clases del paciente: proximas inscripciones, asistencias de los\
+        \ ultimos 90 dias y pases"
+      properties:
+        asistencias:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAsistenciaResponse"
+        inscripciones:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalInscripcionResponse"
+        pases:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalPaseResponse"
     PortalDisponibilidadRequest:
       type: object
       description: Horarios libres de un servicio. Las fechas se recortan a la ventana
@@ -49505,6 +49536,125 @@ components:
           format: int64
       required:
       - ofertaId
+    PortalHorarioResponse:
+      type: object
+      description: Un horario libre para reservar
+      properties:
+        desde:
+          type: string
+          format: date-time
+        hasta:
+          type: string
+          format: date-time
+        profesionalId:
+          type: integer
+          format: int64
+        profesionalNombre:
+          type: string
+    PortalInicioResponse:
+      type: object
+      description: Lo que el paciente ve al entrar al portal
+      properties:
+        anticipacionMinimaHoras:
+          type: integer
+          format: int32
+          description: Horas minimas entre la reserva y el turno
+        cancelacionHastaHoras:
+          type: integer
+          format: int32
+          description: Hasta cuantas horas antes se cancela desde el portal
+        centro:
+          type: string
+        creditosVigentes:
+          type: integer
+          format: int32
+          description: Creditos de clases disponibles en pases vigentes
+        diasHaciaAdelante:
+          type: integer
+          format: int32
+          description: Dias hacia adelante que se pueden reservar
+        maxTurnosFuturos:
+          type: integer
+          format: int32
+          description: Turnos futuros que se pueden tener reservados desde el portal
+        nombre:
+          type: string
+        proximaClase:
+          $ref: "#/components/schemas/PortalInscripcionResponse"
+        proximoTurno:
+          $ref: "#/components/schemas/PortalTurnoResponse"
+        tratamientos:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalTratamientoResponse"
+    PortalInscripcionResponse:
+      type: object
+      description: Una clase a la que el paciente esta inscripto
+      properties:
+        claseId:
+          type: integer
+          format: int64
+        consultorioId:
+          type: integer
+          format: int64
+        estado:
+          type: string
+          description: "RESERVADA, CONFIRMADA o LISTA_ESPERA"
+        fin:
+          type: string
+          format: date-time
+        inicio:
+          type: string
+          format: date-time
+        posicionEspera:
+          type: integer
+          format: int32
+          description: "Lugar en la lista de espera, si esta en espera"
+        titulo:
+          type: string
+    PortalOfertaResponse:
+      type: object
+      description: Un servicio que el paciente puede reservar desde el portal
+      properties:
+        consultorioId:
+          type: integer
+          format: int64
+        consultorioNombre:
+          type: string
+        direccion:
+          type: string
+        duracionMinutos:
+          type: integer
+          format: int32
+        nombre:
+          type: string
+        ofertaId:
+          type: integer
+          format: int64
+        timezone:
+          type: string
+    PortalPaseResponse:
+      type: object
+      description: Un pase o abono del paciente
+      properties:
+        creditosDisponibles:
+          type: integer
+          format: int32
+        estado:
+          type: string
+        id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        tipo:
+          type: string
+        vigenciaHasta:
+          type: string
+          format: date
+        vigente:
+          type: boolean
+          description: Si hoy cubre una clase
     PortalReservaRequest:
       type: object
       description: Reserva de un turno por el paciente
@@ -49522,6 +49672,35 @@ components:
       required:
       - inicio
       - ofertaId
+    PortalServicioDelPlanResponse:
+      type: object
+      description: "Un servicio del plan de tratamiento: cuantas sesiones se hicieron\
+        \ de cuantas"
+      properties:
+        nombre:
+          type: string
+        planificadas:
+          type: integer
+          format: int32
+        realizadas:
+          type: integer
+          format: int32
+    PortalTratamientoResponse:
+      type: object
+      description: "Un tratamiento en curso, sin contenido clinico: numero, estado,\
+        \ avance y proximo turno"
+      properties:
+        estado:
+          type: string
+        numeroCaso:
+          type: integer
+          format: int32
+        proximoTurno:
+          $ref: "#/components/schemas/PortalTurnoResponse"
+        servicios:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalServicioDelPlanResponse"
     PortalTurnoResponse:
       type: object
       description: "Un turno del paciente, visto desde el portal"
