@@ -77,7 +77,7 @@ La deuda no se borra: queda **Anulada** con su motivo.
 
 ### Imputar un saldo a favor
 
-1. En **Saldo a favor**, tocá **Imputar a deudas** en el comprobante.
+1. En **Saldo a favor**, tocá **Imputar a pendientes** en el comprobante.
 2. Escribí cuánto aplicar a cada deuda; las que quedan vacías no se tocan.
 3. Tocá **Imputar**.
 
@@ -94,7 +94,7 @@ moneda. No mueve la caja.
 
 ## Problemas comunes
 
-- **«Esta persona no tiene ninguna deuda registrada»**: las deudas se generan al cerrar una
+- **«Esta persona no tiene ningún cargo registrado»**: los cargos se generan al cerrar una
   atención o al vender un pase. No se cargan a mano.
 - **«Revisar: la práctica facturada no está habilitada en la actividad»**: es una alerta, no un
   rechazo. La deuda existe y se cobra igual; conviene revisar la configuración de la actividad.
