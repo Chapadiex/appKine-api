@@ -177,6 +177,19 @@ final class AuditEvents {
 	/** Compra directa: el alta no termino y la compra quedo a revisar. */
 	static final String COMPRA_DIRECTA_A_REVISAR = "COMPRA_DIRECTA_A_REVISAR";
 
+	/** Debito automatico (01/12/2026, V68): se creo, lo autorizo el centro, cambio el monto, se cancelo o se rechazo un cobro. */
+	static final String DEBITO_AUTOMATICO_CREADO = "DEBITO_AUTOMATICO_CREADO";
+
+	static final String DEBITO_AUTOMATICO_AUTORIZADO = "DEBITO_AUTOMATICO_AUTORIZADO";
+
+	static final String DEBITO_AUTOMATICO_MONTO_CAMBIADO = "DEBITO_AUTOMATICO_MONTO_CAMBIADO";
+
+	static final String DEBITO_AUTOMATICO_CANCELADO = "DEBITO_AUTOMATICO_CANCELADO";
+
+	static final String DEBITO_AUTOMATICO_COBRO_RECHAZADO = "DEBITO_AUTOMATICO_COBRO_RECHAZADO";
+
+	static final String ENTITY_DEBITO_AUTOMATICO = "DebitoAutomatico";
+
 	static final String ENTITY_INTENTO_DE_PAGO = "IntentoDePago";
 
 	static final String ENTITY_ORGANIZATION = "Organization";

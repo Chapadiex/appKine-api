@@ -55,7 +55,11 @@ public record ContratacionResponse(
 		List<Servicio> serviciosEnLectura,
 		@Schema(description = "Tope de pacientes activos del plan (personas con perfil de paciente vigente); "
 				+ "ausente = sin tope", example = "60")
-		Integer maxPacientes) {
+		Integer maxPacientes,
+		@Schema(description = "Debito automatico vivo: NINGUNO, PENDIENTE, AUTORIZADO o PAUSADO. Con AUTORIZADO "
+				+ "no se ofrece el pago por periodo ni se avisa por vencer (01/12/2026)",
+				allowableValues = {"NINGUNO", "PENDIENTE", "AUTORIZADO", "PAUSADO"}, example = "NINGUNO")
+		String debitoAutomatico) {
 
 	public static ContratacionResponse from(ContratacionView view) {
 		return new ContratacionResponse(
@@ -65,6 +69,6 @@ public record ContratacionResponse(
 				view.estado(), view.pruebaHasta(), view.soloLectura(), view.definidaPorPlataforma(),
 				view.altaPorPlataforma(), view.version(), view.pagadoHasta(), view.situacionDeCobro(),
 				view.cierreEl(), view.serviciosEnLectura().stream().sorted().toList(),
-				view.maxPacientes());
+				view.maxPacientes(), view.debitoAutomatico());
 	}
 }

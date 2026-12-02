@@ -100,6 +100,12 @@ public enum ProblemType {
 	PAGO_NO_ADMITIDO("pago-no-admitido"),
 	/** Mercado Pago no respondio al crear o consultar un pago (502, 27/11/2026). */
 	PAGO_NO_DISPONIBLE("pago-no-disponible"),
+	/** El centro ya tiene un debito automatico vivo: no se activa otro (409, 01/12/2026). */
+	DEBITO_AUTOMATICO_YA_ACTIVO("debito-automatico-ya-activo"),
+	/** Con el debito automatico autorizado no se paga por periodo: primero se cancela (409, 01/12/2026). */
+	DEBITO_AUTOMATICO_ACTIVO("debito-automatico-activo"),
+	/** Hay un pago por periodo sin terminar: activar el debito podria cobrar dos veces el mismo mes (409). */
+	PAGO_EN_CURSO("pago-en-curso"),
 	/** El centro ya tiene un pedido de cambio de plan esperando respuesta (409, 25/11/2026). */
 	PEDIDO_DE_PLAN_PENDIENTE("pedido-de-plan-pendiente"),
 	/** El pedido de cambio de plan es igual a lo contratado (400). */

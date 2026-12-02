@@ -120,6 +120,12 @@ public enum NotificationType {
 	/** Vencio el periodo pagado: quedan 3 dias de gracia y dice cuando pasa a solo lectura. */
 	SUSCRIPCION_VENCIDA(false),
 
+	/** Mercado Pago no pudo cobrar el debito automatico del mes (01/12/2026). */
+	DEBITO_AUTOMATICO_RECHAZADO(false),
+
+	/** Mercado Pago cancelo el debito automatico (rechazos repetidos u otro motivo). */
+	DEBITO_AUTOMATICO_CANCELADO(false),
+
 	/** Paso la gracia: el centro quedo en solo lectura y dice cuando se cierra el acceso. */
 	SUSCRIPCION_SUSPENDIDA(false),
 

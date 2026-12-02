@@ -112,6 +112,10 @@ public class AvisosDeCobro {
 		if (!ahora.isBefore(pago.pagadoHasta())) {
 			return Optional.of(new Aviso(NotificationType.SUSCRIPCION_VENCIDA, "suscripcion-vencida" + sufijo, null));
 		}
+		// Con el debito automatico autorizado el cobro cae solo en el vencimiento: no se avisa "por vencer".
+		if (pago.debitoAutorizado()) {
+			return Optional.empty();
+		}
 		OptionalInt hito = HitosDeAviso.alcanzado(pago.pagadoHasta(), ahora);
 		if (hito.isEmpty()) {
 			return Optional.empty();

@@ -126,4 +126,18 @@ public interface IntentoDePagoRepository
 	Page<IntentoDePago> buscarARevisar(@Param("patron") String patron,
 			@Param("provisionando") EstadoDeCompra provisionando, @Param("antesDe") Instant antesDe,
 			Pageable pageable);
+
+	@Override
+	@Query("""
+			select count(i) > 0 from IntentoDePago i
+			 where i.origen = com.akine.organization.domain.OrigenDeIntento.CENTRO
+			   and i.organizationId = :orgId and i.debitoId is null
+			   and ((i.estado = com.akine.organization.domain.EstadoDeIntento.CREADO and i.expiraEn > :ahora)
+			        or i.estado = com.akine.organization.domain.EstadoDeIntento.PENDIENTE)
+			""")
+	boolean existeAbierto(@Param("orgId") long organizationId, @Param("ahora") Instant ahora);
+
+	@Override
+	@Query("select i.referencia from IntentoDePago i where i.pagoMpId = :pagoMpId")
+	Optional<UUID> referenciaPorPagoMpId(@Param("pagoMpId") String pagoMpId);
 }

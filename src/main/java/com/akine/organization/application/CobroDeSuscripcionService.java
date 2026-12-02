@@ -95,8 +95,15 @@ public class CobroDeSuscripcionService {
 	@Transactional
 	public CobroView registrarPorPago(long organizationId, int meses, BigDecimal total, BigDecimal totalUsd,
 			long intentoId, long actorAccountId) {
-		return escribir(organizationId, meses, null, actorAccountId, OrigenDeCobro.MERCADO_PAGO, total, totalUsd,
-				intentoId);
+		return registrarPorPago(organizationId, meses, total, totalUsd, intentoId, actorAccountId, false);
+	}
+
+	/** Igual, y {@code debito} marca el cobro como del debito automatico (V68) en vez de pago por periodo. */
+	@Transactional
+	public CobroView registrarPorPago(long organizationId, int meses, BigDecimal total, BigDecimal totalUsd,
+			long intentoId, long actorAccountId, boolean debito) {
+		return escribir(organizationId, meses, null, actorAccountId,
+				debito ? OrigenDeCobro.DEBITO_AUTOMATICO : OrigenDeCobro.MERCADO_PAGO, total, totalUsd, intentoId);
 	}
 
 	private CobroView escribir(long organizationId, int meses, String nota, Long actorAccountId,

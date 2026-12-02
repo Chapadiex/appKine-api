@@ -91,6 +91,11 @@ public class ProcesadorDePago {
 			return null;
 		}
 		Optional<IntentoDePago> encontrado = intentos.findByReferenciaForUpdate(pago.referenciaExterna());
+		if (encontrado.isEmpty() && pago.pagoId() != null) {
+			// Un cobro del debito automatico trae la referencia del debito: su intento se encuentra por
+			// el pago (devolucion o acreditacion tardia, V68). Sin intento todavia, lo crea su aviso propio.
+			encontrado = intentos.referenciaPorPagoMpId(pago.pagoId()).flatMap(intentos::findByReferenciaForUpdate);
+		}
 		if (encontrado.isEmpty()) {
 			log.warn("Pago de Mercado Pago sin intento: pago={} referencia={}", pago.pagoId(),
 					pago.referenciaExterna());
@@ -147,7 +152,7 @@ public class ProcesadorDePago {
 			return;
 		}
 		CobroView cobro = cobros.registrarPorPago(intento.getOrganizationId(), intento.getMeses(),
-				intento.getTotal(), intento.getTotalUsd(), intento.getId(), intento.getCreadoPor());
+				intento.getTotal(), intento.getTotalUsd(), intento.getId(), intento.getCreadoPor(), intento.esDeDebito());
 		intento.aprobado(pago.pagoId(), pago.status(), pago.statusDetail(), cobro.id(), ahora);
 		intentos.saveAndFlush(intento);
 		auditar(intento, AuditEvents.PAGO_APROBADO, pago, Map.of("cobroId", String.valueOf(cobro.id())), ahora);

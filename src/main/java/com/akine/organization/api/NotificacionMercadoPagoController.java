@@ -2,6 +2,7 @@ package com.akine.organization.api;
 
 import com.akine.organization.application.PasarelaDePago;
 import com.akine.organization.application.PasarelaDePago.PagoInformado;
+import com.akine.organization.application.ProcesadorDeDebito;
 import com.akine.organization.application.ProcesadorDePago;
 import com.akine.organization.application.VerificadorDeNotificacion;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
@@ -23,7 +24,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Notificaciones de Mercado Pago (27/11/2026, spec §6.2). Publica, sin sesion y fuera del contexto
@@ -54,9 +57,11 @@ public class NotificacionMercadoPagoController {
 	private final PasarelaDePago pasarela;
 	private final VerificadorDeNotificacion firma;
 	private final ProcesadorDePago procesador;
+	private final ProcesadorDeDebito procesadorDeDebito;
 
 	public NotificacionMercadoPagoController(PasarelaDePago pasarela, VerificadorDeNotificacion firma,
-			ProcesadorDePago procesador) {
+			ProcesadorDePago procesador, ProcesadorDeDebito procesadorDeDebito) {
+		this.procesadorDeDebito = procesadorDeDebito;
 		this.pasarela = pasarela;
 		this.firma = firma;
 		this.procesador = procesador;
@@ -109,6 +114,9 @@ public class NotificacionMercadoPagoController {
 			}
 		}
 
+		if (DEBITO.contains(tipo == null ? "" : tipo.toLowerCase(Locale.ROOT))) {
+			return debito(tipo.toLowerCase(Locale.ROOT), pagoId);
+		}
 		// Los ids de pago de Mercado Pago son numericos: cualquier otra cosa no se consulta.
 		if (!"payment".equalsIgnoreCase(tipo) || pagoId == null || !pagoId.matches("\\d{1,30}")) {
 			return ResponseEntity.ok().build();
@@ -128,6 +136,38 @@ public class NotificacionMercadoPagoController {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 		} catch (RuntimeException error) {
 			log.error("No se pudo procesar la notificacion de Mercado Pago: pago={}", pagoId, error);
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+		}
+	}
+
+	/** Tipos de notificacion del debito automatico (V68): la suscripcion y cada cobro mensual. */
+	private static final Set<String> DEBITO =
+			Set.of("subscription_preapproval", "subscription_authorized_payment");
+
+	/**
+	 * Notificaciones del debito automatico. Se procesan aunque el alta este apagada: un debito que ya
+	 * existe sigue cobrando y la plata tiene que extender el acceso (diseno §6.5). Mismo criterio de
+	 * errores que un pago: 200 si no hay nada que hacer, 500 para que Mercado Pago reintente.
+	 */
+	private ResponseEntity<Void> debito(String tipo, String id) {
+		if (id == null || !id.matches("[A-Za-z0-9-]{1,64}")) {
+			return ResponseEntity.ok().build();
+		}
+		try {
+			if ("subscription_preapproval".equals(tipo)) {
+				pasarela.consultarSuscripcion(id).ifPresentOrElse(procesadorDeDebito::procesarSuscripcion,
+						() -> log.warn("Mercado Pago no conoce la suscripcion notificada: preapproval={}", id));
+			} else {
+				pasarela.consultarCobroAutorizado(id).ifPresentOrElse(procesadorDeDebito::procesarCobro,
+						() -> log.warn("Mercado Pago no conoce el cobro notificado: cobro={}", id));
+			}
+			return ResponseEntity.ok().build();
+		} catch (PagoNoDisponibleException error) {
+			log.error("Mercado Pago no respondio al procesar la notificacion del debito: tipo={} id={} motivo={}",
+					tipo, id, error.getMessage());
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+		} catch (RuntimeException error) {
+			log.error("No se pudo procesar la notificacion del debito: tipo={} id={}", tipo, id, error);
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 		}
 	}

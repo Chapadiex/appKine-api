@@ -83,6 +83,7 @@ public class PagoService {
 	private final CobroDeSuscripcionService cobros;
 	private final OrganizationRepositoryPort organizations;
 	private final CompraDirectaRepositoryPort compras;
+	private final DebitoAutomaticoService debitos;
 	private final TransactionTemplate tx;
 
 	/** Una compra directa PROVISIONANDO sin novedades por mas de esto se cuenta a revisar (tramo B §9.4). */
@@ -92,7 +93,9 @@ public class PagoService {
 			ContratacionService contratacion, CotizadorDeSuscripcion cotizador, PasarelaDePago pasarela,
 			AccountIdentityDirectory cuentas, AuditTrail auditTrail, ProcesadorDePago procesador,
 			CobroDeSuscripcionService cobros, OrganizationRepositoryPort organizations,
-			CompraDirectaRepositoryPort compras, PlatformTransactionManager transactionManager) {
+			CompraDirectaRepositoryPort compras, PlatformTransactionManager transactionManager,
+			DebitoAutomaticoService debitos) {
+		this.debitos = debitos;
 		this.compras = compras;
 		this.cobros = cobros;
 		this.organizations = organizations;
@@ -135,6 +138,8 @@ public class PagoService {
 		if (previo.isPresent()) {
 			return repetido(previo.get(), meses, clave);
 		}
+		// Con el debito AUTORIZADO no se paga por periodo; uno PENDIENTE se cancela (debito §5.7).
+		debitos.prepararPagoPorPeriodo(organizationId, actorAccountId);
 		Nuevo nuevo;
 		try {
 			nuevo = tx.execute(estado -> guardarNuevo(organizationId, meses, actorAccountId, clave));
@@ -360,8 +365,10 @@ public class PagoService {
 	}
 
 	private Nuevo guardarNuevo(long organizationId, int meses, long actorAccountId, String clave) {
-		Subscription subscription = subscriptions.findByOrganizationId(organizationId)
+		// FOR UPDATE: serializa contra activar el debito automatico del mismo centro (V68).
+		Subscription subscription = subscriptions.findByOrganizationIdForUpdate(organizationId)
 				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+		debitos.exigirSinDebitoAutorizado(organizationId);
 		// El estado GUARDADO, no el efectivo: una suspension manual de la plataforma frena el pago;
 		// una vencida por falta de pago (que tambien opera como SUSPENDIDA) es justo quien paga.
 		if (subscription.getStatus() == SubscriptionStatus.SUSPENDIDA

@@ -58,7 +58,12 @@ public record PlatformOrganizationResponse(
 		SituacionDeCobro situacionDeCobro,
 		@Schema(description = "Instante en que se cierra el acceso si no paga: pagadoHasta + 18 dias. Ausente "
 				+ "sin control de cobro", example = "2027-01-06T03:00:00Z")
-		Instant cierreEl) {
+		Instant cierreEl,
+		@Schema(description = "Debito automatico vivo: NINGUNO, PENDIENTE, AUTORIZADO o PAUSADO (01/12/2026)",
+				allowableValues = {"NINGUNO", "PENDIENTE", "AUTORIZADO", "PAUSADO"}, example = "NINGUNO")
+		String debitoAutomatico,
+		@Schema(description = "El debito tiene un monto sin fijar hace mas de 24 h o una cancelacion trabada")
+		boolean debitoConProblema) {
 
 	public static PlatformOrganizationResponse from(OrganizationListing listing) {
 		return from(listing, Instant.now());
@@ -78,6 +83,8 @@ public record PlatformOrganizationResponse(
 				listing.servicios().stream().sorted().toList(),
 				listing.pagadoHasta(),
 				SituacionDeCobro.de(listing.pagadoHasta(), ahora),
-				SituacionDeCobro.cierreEl(listing.pagadoHasta()));
+				SituacionDeCobro.cierreEl(listing.pagadoHasta()),
+				listing.debitoAutomatico(),
+				listing.debitoConProblema());
 	}
 }

@@ -212,6 +212,21 @@ public final class EmailTemplates {
 							+ payload.getOrDefault("suscripcionSoloLectura", "fin de la gracia")
 							+ ". Despues queda en solo lectura: vas a poder ver todo, pero no cargar nada nuevo."
 							+ "\n\nPara evitarlo, renova el pago. Si ya pagaste, ignora este correo." + FIRMA);
+			case DEBITO_AUTOMATICO_RECHAZADO -> new EmailMessage(
+					destinatario,
+					"No se pudo cobrar el pago automatico de AKINE",
+					saludo + ",\n\nMercado Pago no pudo cobrar este mes el pago automatico de "
+							+ payload.getOrDefault("organizacionNombre", "tu centro")
+							+ ". Revisa el medio de pago en tu cuenta de Mercado Pago: lo va a volver a intentar."
+							+ "\n\nSi la suscripcion vence sin pago, el centro sigue los plazos de siempre: "
+							+ "3 dias de gracia y despues solo lectura." + FIRMA);
+			case DEBITO_AUTOMATICO_CANCELADO -> new EmailMessage(
+					destinatario,
+					"Se cancelo el pago automatico de AKINE",
+					saludo + ",\n\nMercado Pago cancelo el pago automatico de "
+							+ payload.getOrDefault("organizacionNombre", "tu centro")
+							+ ", asi que no se va a cobrar mas. Lo ya pagado se mantiene."
+							+ "\n\nPodes volver a activarlo, o pagar por periodo, desde Organizacion → Suscripcion." + FIRMA);
 			case SUSCRIPCION_SUSPENDIDA -> new EmailMessage(
 					destinatario,
 					"Tu centro quedo en solo lectura",

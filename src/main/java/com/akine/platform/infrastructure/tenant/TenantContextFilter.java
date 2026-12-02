@@ -168,10 +168,10 @@ public class TenantContextFilter extends OncePerRequestFilter {
 
 	/**
 	 * Las rutas que un centro {@code SIN_ACCESO} puede usar para pagar: {@code cotizacion},
-	 * {@code pagos} y {@code pagos/{uuid}}. Grupos: orgId, recurso, intento.
+	 * {@code pagos}, {@code pagos/{uuid}} y {@code debito-automatico} (01/12/2026). Grupos: orgId, recurso, intento.
 	 */
 	private static final Pattern RUTA_DE_PAGO = Pattern.compile(
-			"^/api/v1/organizations/(\\d{1,18})/subscription/(cotizacion|pagos)"
+			"^/api/v1/organizations/(\\d{1,18})/subscription/(cotizacion|pagos|debito-automatico)"
 					+ "(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?$");
 
 	/**
@@ -394,8 +394,9 @@ public class TenantContextFilter extends OncePerRequestFilter {
 		if (!pagos && conIntento) {
 			return false;
 		}
-		// GET de las tres; POST solo para crear el pago.
-		return "GET".equals(metodo) || ("POST".equals(metodo) && pagos && !conIntento);
+		// GET de todas; POST para crear el pago o activar el debito automatico (es otra forma de pagar).
+		boolean debito = "debito-automatico".equals(ruta.group(2));
+		return "GET".equals(metodo) || ("POST".equals(metodo) && (pagos || debito) && !conIntento);
 	}
 
 	/**
