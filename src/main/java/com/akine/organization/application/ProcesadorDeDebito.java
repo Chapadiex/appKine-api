@@ -167,6 +167,7 @@ public class ProcesadorDeDebito {
 				.orElse("Centro " + debito.getOrganizationId());
 	}
 
+	/** Audita un hecho del debito; lo usa tambien {@link RecalculoDeMontos}. */
 	void auditar(DebitoAutomatico debito, String evento, Map<String, String> extra, Instant ahora) {
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("debitoId", debito.getReferencia().toString());

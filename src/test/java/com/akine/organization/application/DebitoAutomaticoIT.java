@@ -58,6 +58,7 @@ class DebitoAutomaticoIT {
 	@Autowired PasarelaFalsa pasarela;
 	@Autowired DebitoAutomaticoService debitos;
 	@Autowired ProcesadorDeDebito procesador;
+	@Autowired RecalculoDeMontos recalculo;
 
 	private PagoItSoporte soporte;
 
@@ -204,6 +205,59 @@ class DebitoAutomaticoIT {
 		Instant pagadoDespues = pagadoHasta(s);
 		assertThat(pagadoDespues).isAfter(pagadoAntes == null ? Instant.now().plus(27, ChronoUnit.DAYS) : pagadoAntes);
 		assertThat(pagadoDespues).isBefore(Instant.now().plus(32, ChronoUnit.DAYS));
+	}
+
+	@Test
+	void recalculo_cambia_el_monto_con_el_tipo_de_cambio_nuevo_y_guarda_historial() {
+		Sesion s = centroConPrecios("deb-recalculo");
+		DebitoIniciado iniciado = activar(s);
+		autorizar(iniciado);
+		BigDecimal antes = montoDe(iniciado.referencia());
+		String preapproval = "pre-" + iniciado.referencia();
+
+		recalculo.recalcular(500, Instant.now());
+		assertThat(pasarela.montosCambiados).doesNotContainKey(preapproval);
+
+		jdbc.update("""
+				INSERT INTO tipo_de_cambio (ars_por_usd, vigente_desde, cargado_por)
+				VALUES (?, clock_timestamp(), 1)""", PagoItSoporte.ARS_POR_USD.multiply(new BigDecimal("2")));
+		recalculo.recalcular(500, Instant.now());
+
+		BigDecimal despues = montoDe(iniciado.referencia());
+		assertThat(despues).isGreaterThan(antes);
+		assertThat(pasarela.montosCambiados.get(preapproval)).isEqualByComparingTo(despues);
+		assertThat(jdbc.queryForObject("""
+				SELECT COUNT(*) FROM debito_automatico_monto m JOIN debito_automatico d ON d.id = m.debito_id
+				 WHERE d.referencia = ?""", Integer.class, iniciado.referencia())).isEqualTo(2);
+		// El cobro con el monto anterior, que Mercado Pago pudo haber hecho antes del cambio, sigue valido.
+		procesador.procesarCobro(cobro(iniciado, "approved", antes));
+		assertThat(cobrosDelDebito(s)).isEqualTo(1);
+	}
+
+	@Test
+	void recalculo_deja_pendiente_si_mercado_pago_falla_y_vence_pendientes_viejos() {
+		Sesion s = centroConPrecios("deb-recalculo-falla");
+		DebitoIniciado iniciado = activar(s);
+		autorizar(iniciado);
+		jdbc.update("UPDATE debito_automatico SET monto_ars = 1.00 WHERE referencia = ?", iniciado.referencia());
+		Sesion otro = centroConPrecios("deb-vencido");
+		DebitoIniciado sinAutorizar = activar(otro);
+		jdbc.update("UPDATE debito_automatico SET created_at = created_at - interval '25 hours' WHERE referencia = ?",
+				sinAutorizar.referencia());
+
+		pasarela.fallaDebito = new com.akine.organization.domain.exception.PagoNoDisponibleException("caido");
+		recalculo.recalcular(500, Instant.now());
+		assertThat(montoDe(iniciado.referencia())).isEqualByComparingTo("1.00");
+		assertThat(jdbc.queryForObject("SELECT monto_pendiente_ars FROM debito_automatico WHERE referencia = ?",
+				BigDecimal.class, iniciado.referencia())).isNotNull();
+		assertThat(estado(sinAutorizar.referencia())).isEqualTo("PENDIENTE");
+
+		pasarela.fallaDebito = null;
+		recalculo.recalcular(500, Instant.now());
+		assertThat(montoDe(iniciado.referencia())).isGreaterThan(new BigDecimal("1.00"));
+		assertThat(jdbc.queryForObject("SELECT monto_pendiente_ars FROM debito_automatico WHERE referencia = ?",
+				BigDecimal.class, iniciado.referencia())).isNull();
+		assertThat(estado(sinAutorizar.referencia())).isEqualTo("CANCELADO");
 	}
 
 	private Sesion centroConPrecios(String etiqueta) {
