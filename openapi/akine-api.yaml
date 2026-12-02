@@ -30473,6 +30473,105 @@ paths:
       summary: Editar un plan del catalogo global
       tags:
       - Catalogo global de financiadores
+  /api/v1/platform/movimientos:
+    get:
+      description: "Cobros de la suscripcion (manuales y de Mercado Pago) y cargos\
+        \ de ajuste, del mas nuevo al mas viejo, con los totales del filtro. Los intentos\
+        \ de Mercado Pago sin aprobar siguen en su propio listado. Reservado a la\
+        \ administracion de plataforma."
+      operationId: listMovimientosDePlataforma
+      parameters:
+      - description: Texto a buscar en el nombre del centro
+        in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - description: COBRO o CARGO
+        in: query
+        name: tipo
+        required: false
+        schema:
+          type: string
+          enum:
+          - COBRO
+          - CARGO
+      - description: MANUAL o MERCADO_PAGO
+        in: query
+        name: origen
+        required: false
+        schema:
+          type: string
+          enum:
+          - MANUAL
+          - MERCADO_PAGO
+      - description: "VIGENTE, ANULADO, PENDIENTE o PAGADO"
+        in: query
+        name: estado
+        required: false
+        schema:
+          type: string
+          enum:
+          - VIGENTE
+          - ANULADO
+          - PENDIENTE
+          - PAGADO
+      - description: "Desde este dia de Cordoba, inclusive"
+        example: 2026-11-01
+        in: query
+        name: desde
+        required: false
+        schema:
+          type: string
+          format: date
+      - description: "Hasta este dia de Cordoba, inclusive"
+        example: 2026-11-30
+        in: query
+        name: hasta
+        required: false
+        schema:
+          type: string
+          format: date
+      - description: "Numero de pagina, base cero"
+        example: 0
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - description: "Elementos por pagina, acotado a 100"
+        example: 20
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MovimientosDePlataformaResponse"
+          description: Pagina de movimientos
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Un filtro fuera de vocabulario o una fecha mal formada
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: "Registro de pagos: cobros y cargos de todos los centros"
+      tags:
+      - Plataforma
   /api/v1/platform/organizations:
     get:
       description: "Listado paginado de las organizaciones vigentes con el estado\
@@ -47626,6 +47725,82 @@ components:
           - MANUAL
           - REVERSION
           example: COBRO
+    MovimientoDePlataformaResponse:
+      type: object
+      description: Un cobro de la suscripcion o un cargo de ajuste
+      properties:
+        centro:
+          type: string
+          description: Nombre del centro
+          example: Centro Norte
+        descuentoPorcentaje:
+          type: number
+          description: "Descuento aplicado, en porcentaje"
+          example: 5
+        detalle:
+          type: string
+          description: "Concepto del cargo, o motivo de anulacion del cobro"
+        estado:
+          type: string
+          description: "VIGENTE o ANULADO (cobro); PENDIENTE, PAGADO o ANULADO (cargo)"
+          enum:
+          - VIGENTE
+          - ANULADO
+          - PENDIENTE
+          - PAGADO
+          example: VIGENTE
+        fecha:
+          type: string
+          format: date-time
+          description: Cuando se registro
+        id:
+          type: integer
+          format: int64
+          description: Identificador del cobro o del cargo
+          example: 12
+        importeArs:
+          type: number
+          description: Importe en pesos (Mercado Pago)
+          example: 68400.0
+        importeUsd:
+          type: number
+          description: Importe en dolares
+          example: 57.0
+        meses:
+          type: integer
+          format: int32
+          description: Meses que cubre un cobro
+          example: 3
+        nota:
+          type: string
+          description: Nota del cobro o del cargo
+        organizationId:
+          type: integer
+          format: int64
+          description: Identificador del centro
+          example: 7
+        origen:
+          type: string
+          description: MANUAL o MERCADO_PAGO
+          enum:
+          - MANUAL
+          - MERCADO_PAGO
+          example: MANUAL
+        periodoDesde:
+          type: string
+          format: date-time
+          description: Inicio del periodo de un cobro
+        periodoHasta:
+          type: string
+          format: date-time
+          description: Fin del periodo de un cobro
+        tipo:
+          type: string
+          description: COBRO o CARGO
+          enum:
+          - COBRO
+          - CARGO
+          example: COBRO
     MovimientoPase:
       type: object
       description: Movimiento inmutable del ledger de creditos (RN-M29-003). `cantidad`
@@ -47760,6 +47935,48 @@ components:
           - SESION
           - MANUAL
           example: SESION
+    MovimientosDePlataformaResponse:
+      type: object
+      description: "Registro de pagos de la plataforma: cobros y cargos de ajuste\
+        \ de todos los centros (01/12/2026)"
+      properties:
+        cobradoArs:
+          type: number
+          description: "Cobrado en pesos: cobros vigentes de Mercado Pago"
+          example: 350000.0
+        cobradoUsd:
+          type: number
+          description: "Cobrado en dolares: cobros vigentes y cargos pagados"
+          example: 1250.0
+        content:
+          type: array
+          description: "Movimientos de la pagina, del mas nuevo al mas viejo"
+          items:
+            $ref: "#/components/schemas/MovimientoDePlataformaResponse"
+        page:
+          type: integer
+          format: int32
+          description: "Pagina, base cero"
+          example: 0
+        pendienteUsd:
+          type: number
+          description: "Cargos de ajuste pendientes, en dolares"
+          example: 106.67
+        size:
+          type: integer
+          format: int32
+          description: Tamano de pagina
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Total de movimientos con el filtro
+          example: 42
+        totalPages:
+          type: integer
+          format: int32
+          description: Total de paginas
+          example: 3
     MyPlatformRoleResponse:
       type: object
       description: Si la cuenta autenticada tiene un rol de plataforma vigente

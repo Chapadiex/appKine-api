@@ -54,6 +54,7 @@ class CobroMensualIT {
 	@Autowired private AccountContextDirectory contextos;
 	@Autowired private AvisosDeCobro avisos;
 	@Autowired private JdbcTemplate jdbc;
+	@Autowired private com.akine.organization.application.MovimientosDePlataformaService movimientos;
 
 	@Test
 	@DisplayName("el primer cobro saca de la prueba, el segundo conserva el ciclo, y una suspendida no admite cobro")
@@ -107,6 +108,17 @@ class CobroMensualIT {
 		CobroView tercero = cobros.registrar(org, 1, null, PLATAFORMA);
 		assertThat(tercero.periodoDesde()).as("el periodo sigue desde el ultimo cobro vigente")
 				.isEqualTo(primero.periodoHasta());
+
+		// El registro de pagos de la plataforma ve los tres, el anulado marcado, solo de este centro.
+		String centro = jdbc.queryForObject("SELECT name FROM organization WHERE id = ?", String.class, org);
+		var pagina = movimientos.buscar(new com.akine.organization.domain.port.MovimientosDePlataformaPort.Filtro(
+				centro, "COBRO", null, null, null, null), 0, 20);
+		assertThat(pagina.contenido()).filteredOn(m -> m.organizationId() == org).extracting(m -> m.estado())
+				.containsExactlyInAnyOrder("VIGENTE", "VIGENTE", "ANULADO");
+		var anulados = movimientos.buscar(new com.akine.organization.domain.port.MovimientosDePlataformaPort.Filtro(
+				centro, null, "MANUAL", "ANULADO", null, null), 0, 20);
+		assertThat(anulados.contenido()).filteredOn(m -> m.organizationId() == org).extracting(m -> m.id())
+				.containsExactly(segundo.id());
 	}
 
 	@Test
