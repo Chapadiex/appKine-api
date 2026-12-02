@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Debitos automaticos de la suscripcion y su historial de montos (V71). */
+/** Debitos automaticos de la suscripcion y su historial de montos (V68). */
 public interface DebitoAutomaticoRepositoryPort {
 
 	DebitoAutomatico saveAndFlush(DebitoAutomatico debito);

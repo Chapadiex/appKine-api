@@ -365,7 +365,7 @@ public class PagoService {
 	}
 
 	private Nuevo guardarNuevo(long organizationId, int meses, long actorAccountId, String clave) {
-		// FOR UPDATE: serializa contra activar el debito automatico del mismo centro (V71).
+		// FOR UPDATE: serializa contra activar el debito automatico del mismo centro (V68).
 		Subscription subscription = subscriptions.findByOrganizationIdForUpdate(organizationId)
 				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
 		debitos.exigirSinDebitoAutorizado(organizationId);

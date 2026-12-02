@@ -40,7 +40,7 @@ public interface PasarelaDePago {
 	/** El pago mas reciente con ese {@code external_reference}; vacio si todavia no hay. */
 	Optional<PagoInformado> buscarPorReferencia(UUID referencia);
 
-	// ---- Debito automatico (V71, docs/diseno/AKINE-debito-automatico.md) -----------------------
+	// ---- Debito automatico (V68, docs/diseno/AKINE-debito-automatico.md) -----------------------
 	// Por defecto fallan como la pasarela apagada: solo el adaptador real los implementa.
 
 	/** Crea la suscripcion de Mercado Pago ({@code POST /preapproval}) en estado pendiente. */

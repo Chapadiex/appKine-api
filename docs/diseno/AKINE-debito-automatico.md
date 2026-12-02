@@ -1,12 +1,10 @@
 # AKINE — Débito automático de la suscripción con Mercado Pago
 
-- **Estado (01/12/2026):** backend implementado (V71, contrato 0.212.0); la web en su rama espejo.
+- **Estado (01/12/2026):** backend implementado (V68, contrato 0.211.0); la web en su rama espejo.
 - **Rama:** `akine-debito-automatico` (worktree `wt-API-DEBITO`); la web va en su rama espejo con el mismo nombre.
 - **Base:** `main` `4e9fe8be`, contrato **0.210.0**, última migración **V67**.
-- **Números reservados:** migración **`V71`**, contrato **`0.212.0`**. La tanda de plataforma del 01/12
-  (`wt-API-TANDA-0112`, rama `akine-api-tanda-01-12`, sin PR) ya tomó `V68`–`V70` y `0.211.0`. Si esa tanda entra
-  antes, esta rama se rebasea sobre ella sin renumerar. Si entra esta primero, se renumera a `V68` y `0.211.0`
-  y le avisamos a la tanda.
+- **Números:** migración **`V68`**, contrato **`0.211.0`**. Nacieron `V71`/`0.212.0` y se renumeraron el 02/12 al entrar
+  antes que la tanda de plataforma (api #247), que pasa a `V69`–`V71` y `0.212.0` al rebasear (decisión del usuario).
 
 ## 1. Qué se quiere y por qué
 
@@ -229,7 +227,7 @@ carga.
    seguir viendo y cancelando, porque Mercado Pago cobra igual. Si se ignoraran, entraría la plata sin extender el
    acceso (primer anti-objetivo).
 
-## 7. Contrato (0.212.0, aditivo)
+## 7. Contrato (0.211.0, aditivo)
 
 - `GET /organizations/{orgId}/subscription/debito-automatico` → débito vivo o 404: estado, monto ARS y USD, monto
   pendiente, email del pagador, próximo cobro si Mercado Pago lo informa (`next_payment_date`), últimos cobros.

@@ -98,7 +98,7 @@ public class CobroDeSuscripcionService {
 		return registrarPorPago(organizationId, meses, total, totalUsd, intentoId, actorAccountId, false);
 	}
 
-	/** Igual, y {@code debito} marca el cobro como del debito automatico (V71) en vez de pago por periodo. */
+	/** Igual, y {@code debito} marca el cobro como del debito automatico (V68) en vez de pago por periodo. */
 	@Transactional
 	public CobroView registrarPorPago(long organizationId, int meses, BigDecimal total, BigDecimal totalUsd,
 			long intentoId, long actorAccountId, boolean debito) {

@@ -18,7 +18,7 @@ nuevo del spi.
 
 ## Restricciones globales
 
-- Migración **`V71`**, contrato **`0.212.0`** (`pom.xml` `akine.contract.version` y `info.version` del YAML).
+- Migración **`V68`**, contrato **`0.211.0`** (`pom.xml` `akine.contract.version` y `info.version` del YAML).
   Si la tanda `akine-api-tanda-01-12` todavía no entró al abrir el PR, se mantienen. Si entró, se rebasea encima
   sin renumerar.
 - Interruptor `akine.pago.debito.enabled`, default `false`, que exige además `akine.pago.mercadopago.enabled`.
@@ -55,7 +55,7 @@ nuevo del spi.
 ### Tarea 1: esquema y dominio
 
 **Archivos**
-- Crear: `src/main/resources/db/migration/V71__debito_automatico.sql`
+- Crear: `src/main/resources/db/migration/V68__debito_automatico.sql`
 - Crear en `organization/domain/`: `DebitoAutomatico.java` (entidad JPA, `@Version`, `@DynamicUpdate`),
   `EstadoDeDebito.java`, `DebitoAutomaticoMonto.java`.
 - Crear: `organization/domain/port/DebitoAutomaticoRepositoryPort.java` y
@@ -75,14 +75,14 @@ nuevo del spi.
   `List<DebitoAutomatico> pendientesVencidos(Instant antesDe)`, `save`,
   `void guardarMonto(DebitoAutomaticoMonto)`, `boolean montoFijado(long debitoId, BigDecimal ars)`.
 
-- [ ] **Paso 1:** escribir `V71` con las tablas del diseño §4.1 y §4.2, más `cancelacion_pendiente boolean NOT NULL
+- [ ] **Paso 1:** escribir `V68` con las tablas del diseño §4.1 y §4.2, más `cancelacion_pendiente boolean NOT NULL
   DEFAULT false`. Incluye `intento_de_pago.debito_id` (FK) y el unique parcial
   `ux_debito_automatico_vivo (organization_id) WHERE estado IN ('PENDIENTE','AUTORIZADO','PAUSADO')`.
 - [ ] **Paso 2:** escribir la entidad, el enum, el puerto y el repositorio. Las transiciones inválidas (por
   ejemplo, autorizar un cancelado) se ignoran y devuelven `false`: las notificaciones llegan desordenadas.
 - [ ] **Paso 3:** compilar con `./mvnw -o -q compile -Djacoco.skip=true` y esperar BUILD SUCCESS. Correr
   `ArquitecturaTest` (ArchUnit) en verde.
-- [ ] **Paso 4:** commit "Débito automático: tabla, historial de montos y origen de cobro (V71)".
+- [ ] **Paso 4:** commit "Débito automático: tabla, historial de montos y origen de cobro (V68)".
 
 ### Tarea 2: la pasarela habla `/preapproval` y `/authorized_payments`
 
@@ -232,7 +232,7 @@ nuevo del spi.
   `DebitoIniciadoResponse(UUID referencia, String initPoint)`.
 - Modificar: `ContratacionResponse` (suma `debitoAutomatico`: `NINGUNO|PENDIENTE|AUTORIZADO|PAUSADO`) y
   `PlatformOrganizationResponse` (suma `debitoAutomatico` y `debitoConProblema`).
-- Modificar: `openapi/akine-api.yaml` (regenerado), `pom.xml` (0.212.0) y `src/main/resources/manual/organizacion.md`
+- Modificar: `openapi/akine-api.yaml` (regenerado), `pom.xml` (0.211.0) y `src/main/resources/manual/organizacion.md`
   (sección de Suscripción: activar, qué se cobra, por qué no aparece el pago por período, cancelar).
 - Test: `DebitoAutomaticoControllerTest` (`@WebMvcTest`).
 
@@ -243,16 +243,16 @@ nuevo del spi.
   `activar_sin_email_da_400` y `cancelar_responde_204`.
 - [ ] **Paso 3:** regenerar el contrato con
   `./mvnw verify -Dakine.contract.update=true -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=OpenApiContractIT`.
-  Verificar 0.212.0 y que `grep -c operationId` sumó 4.
+  Verificar 0.211.0 y que `grep -c operationId` sumó 4.
 - [ ] **Paso 4:** escribir la ficha del manual y correr `CargadorDelManualTest` en verde.
-- [ ] **Paso 5:** commit "Débito automático: API, contrato 0.212.0 y ficha del manual". Push y PR a `main`.
+- [ ] **Paso 5:** commit "Débito automático: API, contrato 0.211.0 y ficha del manual". Push y PR a `main`.
 
 ## Web (`wt-WEB-DEBITO`, rama espejo `akine-debito-automatico`)
 
 ### Tarea 8: cliente y pantallas
 
 **Archivos**
-- Regenerar: `src/app/api/generated/` contra 0.212.0. Se usa el script del repo y la rama espejo, para el CI
+- Regenerar: `src/app/api/generated/` contra 0.211.0. Se usa el script del repo y la rama espejo, para el CI
   cruzado.
 - Modificar: `features/organization/components/pago-de-suscripcion/pago-de-suscripcion.{ts,html,css}`. Suma la
   tarjeta "Pago automático" del diseño §8 y esconde el pago por período con débito `AUTORIZADO`. Reusa

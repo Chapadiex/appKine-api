@@ -16,7 +16,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Debitos automaticos de la suscripcion (V71). */
+/** Debitos automaticos de la suscripcion (V68). */
 public interface DebitoAutomaticoRepository
 		extends JpaRepository<DebitoAutomatico, Long>, DebitoAutomaticoRepositoryPort {
 

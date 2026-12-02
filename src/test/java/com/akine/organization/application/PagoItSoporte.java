@@ -96,7 +96,7 @@ final class PagoItSoporte {
 			return Optional.ofNullable(porReferencia.get(referencia));
 		}
 
-		// ---- Debito automatico (V71) ----
+		// ---- Debito automatico (V68) ----
 
 		final List<SolicitudDeSuscripcion> suscripcionesPedidas = new CopyOnWriteArrayList<>();
 		final Map<String, java.math.BigDecimal> montosCambiados = new ConcurrentHashMap<>();

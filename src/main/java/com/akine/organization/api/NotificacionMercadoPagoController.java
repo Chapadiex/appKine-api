@@ -140,7 +140,7 @@ public class NotificacionMercadoPagoController {
 		}
 	}
 
-	/** Tipos de notificacion del debito automatico (V71): la suscripcion y cada cobro mensual. */
+	/** Tipos de notificacion del debito automatico (V68): la suscripcion y cada cobro mensual. */
 	private static final Set<String> DEBITO =
 			Set.of("subscription_preapproval", "subscription_authorized_payment");
 

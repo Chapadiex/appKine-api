@@ -1,7 +1,7 @@
 package com.akine.organization.domain;
 
 /**
- * Estado del debito automatico de la suscripcion (01/12/2026, V71, docs/diseno/AKINE-debito-automatico.md §4.1).
+ * Estado del debito automatico de la suscripcion (01/12/2026, V68, docs/diseno/AKINE-debito-automatico.md §4.1).
  *
  * <ul>
  *   <li>{@link #PENDIENTE}: creado en Mercado Pago, el centro todavia no lo autorizo;</li>

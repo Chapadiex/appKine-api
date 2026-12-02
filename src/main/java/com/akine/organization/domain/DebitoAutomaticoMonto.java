@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * Un monto mensual que Mercado Pago confirmo para un debito (V71, diseno §4.2). Append-only: valida
+ * Un monto mensual que Mercado Pago confirmo para un debito (V68, diseno §4.2). Append-only: valida
  * los cobros (uno con el monto anterior a un cambio es valido) y muestra la historia.
  */
 @Entity

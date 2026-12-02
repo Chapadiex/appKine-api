@@ -90,7 +90,7 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 		return contratacionRepository.conAdicional(organizationIds, Adicional.IA);
 	}
 
-	/** Estado del debito vivo y si tiene un problema, por centro, para el listado de la plataforma (V71). */
+	/** Estado del debito vivo y si tiene un problema, por centro, para el listado de la plataforma (V68). */
 	@Transactional(readOnly = true)
 	public java.util.Map<Long, DebitoDelCentro> debitosDe(java.util.Collection<Long> organizationIds) {
 		Instant ahora = Instant.now();

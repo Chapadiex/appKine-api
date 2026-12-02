@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.hibernate.annotations.DynamicUpdate;
 
 /**
- * Debito automatico de la suscripcion con Mercado Pago (01/12/2026, V71,
+ * Debito automatico de la suscripcion con Mercado Pago (01/12/2026, V68,
  * docs/diseno/AKINE-debito-automatico.md). Una suscripcion de Mercado Pago (preapproval) por
  * centro. {@link #referencia} va en el {@code external_reference}. Nunca se borra: uno cancelado
  * queda como historia.

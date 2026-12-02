@@ -33,7 +33,7 @@ public interface IntentoDePagoRepositoryPort {
 
 	/**
 	 * La referencia del intento que ya tiene ese pago de Mercado Pago. Los pagos de un debito
-	 * automatico traen el external_reference del debito, no el del intento (V71): asi se encuentra
+	 * automatico traen el external_reference del debito, no el del intento (V68): asi se encuentra
 	 * su intento para una devolucion o una acreditacion tardia.
 	 */
 	Optional<UUID> referenciaPorPagoMpId(String pagoMpId);
@@ -59,7 +59,7 @@ public interface IntentoDePagoRepositoryPort {
 
 	/**
 	 * El centro tiene un pago por periodo sin terminar: CREADO sin vencer o PENDIENTE (efectivo por
-	 * acreditarse). Activar el debito con uno asi podria cobrar dos veces el mismo mes (V71).
+	 * acreditarse). Activar el debito con uno asi podria cobrar dos veces el mismo mes (V68).
 	 */
 	boolean existeAbierto(long organizationId, Instant ahora);
 

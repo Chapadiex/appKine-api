@@ -133,7 +133,7 @@ public class IntentoDePago extends TimestampedEntity {
 	@Column(name = "resuelto_en")
 	private Instant resueltoEn;
 
-	/** El debito automatico al que pertenece este cobro mensual; nulo en un pago por periodo (V71). */
+	/** El debito automatico al que pertenece este cobro mensual; nulo en un pago por periodo (V68). */
 	@Column(name = "debito_id", updatable = false)
 	private Long debitoId;
 
@@ -196,7 +196,7 @@ public class IntentoDePago extends TimestampedEntity {
 	}
 
 	/**
-	 * Un cobro mensual del debito automatico (V71): intento del centro de un mes, sin descuento,
+	 * Un cobro mensual del debito automatico (V68): intento del centro de un mes, sin descuento,
 	 * con el monto que cobro Mercado Pago. La clave de idempotencia es el id del cobro autorizado, asi
 	 * dos notificaciones del mismo cobro chocan contra el unique (organization_id, idempotency_key).
 	 */
