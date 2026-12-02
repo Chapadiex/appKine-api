@@ -147,7 +147,7 @@ public class ProcesadorDePago {
 			return;
 		}
 		CobroView cobro = cobros.registrarPorPago(intento.getOrganizationId(), intento.getMeses(),
-				intento.getTotal(), intento.getTotalUsd(), intento.getId(), intento.getCreadoPor());
+				intento.getTotal(), intento.getTotalUsd(), intento.getId(), intento.getCreadoPor(), intento.esDeDebito());
 		intento.aprobado(pago.pagoId(), pago.status(), pago.statusDetail(), cobro.id(), ahora);
 		intentos.saveAndFlush(intento);
 		auditar(intento, AuditEvents.PAGO_APROBADO, pago, Map.of("cobroId", String.valueOf(cobro.id())), ahora);

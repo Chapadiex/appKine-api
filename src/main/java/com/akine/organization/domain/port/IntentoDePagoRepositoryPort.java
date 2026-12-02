@@ -50,6 +50,12 @@ public interface IntentoDePagoRepositoryPort {
 
 	long countByEstado(EstadoDeIntento estado);
 
+	/**
+	 * El centro tiene un pago por periodo sin terminar: CREADO sin vencer o PENDIENTE (efectivo por
+	 * acreditarse). Activar el debito con uno asi podria cobrar dos veces el mismo mes (V71).
+	 */
+	boolean existeAbierto(long organizationId, Instant ahora);
+
 	/** Los ultimos intentos del centro, el mas nuevo primero. */
 	List<IntentoDePago> findTop50ByOrganizationIdOrderByCreatedAtDescIdDesc(long organizationId);
 }

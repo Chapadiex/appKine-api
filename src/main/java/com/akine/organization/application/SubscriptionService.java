@@ -12,6 +12,7 @@ import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -50,6 +51,7 @@ public class SubscriptionService {
 	private final PlanCatalogService planCatalogService;
 	private final TenantUsageCounter usageCounter;
 	private final AuditTrail auditTrail;
+	private final ApplicationEventPublisher eventos;
 
 	public SubscriptionService(
 			SubscriptionRepositoryPort subscriptionRepository,
@@ -57,13 +59,15 @@ public class SubscriptionService {
 			OrganizationService organizationService,
 			PlanCatalogService planCatalogService,
 			TenantUsageCounter usageCounter,
-			AuditTrail auditTrail) {
+			AuditTrail auditTrail,
+			ApplicationEventPublisher eventos) {
 		this.subscriptionRepository = subscriptionRepository;
 		this.transitionRepository = transitionRepository;
 		this.organizationService = organizationService;
 		this.planCatalogService = planCatalogService;
 		this.usageCounter = usageCounter;
 		this.auditTrail = auditTrail;
+		this.eventos = eventos;
 	}
 
 	/** Suscripcion del tenant con su plan, su consumo y las transiciones posibles. */
@@ -164,6 +168,10 @@ public class SubscriptionService {
 				reason,
 				AuditEvents.correlationId(),
 				Instant.now()));
+
+		if (toStatus == SubscriptionStatus.SUSPENDIDA || toStatus == SubscriptionStatus.CANCELADA) {
+			eventos.publishEvent(new CentroFrenadoPorLaPlataforma(organizationId));
+		}
 
 		log.info("Suscripcion transicionada: organizationId={} {} -> {}",
 				organizationId, from, toStatus);

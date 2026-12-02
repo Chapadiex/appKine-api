@@ -52,6 +52,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class SubscriptionPlanChangeTest {
 
 	@Mock
+	private org.springframework.context.ApplicationEventPublisher eventos;
+
+	@Mock
 	private SubscriptionRepositoryPort subscriptionRepository;
 
 	@Mock
