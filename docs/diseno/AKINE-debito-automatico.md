@@ -165,7 +165,7 @@ ignora: el registro sale del camino de `authorized_payments`.
 
 ### 5.5 Monto que se actualiza solo
 
-Un proceso programado (cada hora, con `ShedLock` como los demás jobs) recorre los débitos `AUTORIZADO` y
+Un proceso programado (cada hora, `@Scheduled` como `VencimientoDePasesWorker`) recorre los débitos `AUTORIZADO` y
 `PAUSADO`:
 
 1. Cotiza 1 mes de la contratación vigente en ese instante. Así toma tipos de cambio y precios con
