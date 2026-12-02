@@ -71,7 +71,7 @@ public class PlatformOrganizationController {
 					+ "administracion de plataforma, igual que la lectura y el cambio del plan. El "
 					+ "tamano de pagina se acota a " + ApiPaging.TAMANO_MAXIMO + ": pedir mas "
 					+ "devuelve ese maximo, no un error. DP-45: sort ordena por nombre, slug, "
-					+ "creadaEn, plan o estado; sin el, por nombre. Filtros opcionales por plan, "
+					+ "creadaEn, plan, estado, vence, periodo (fin) o meses (pagados vigentes); sin el, por nombre. Filtros opcionales por plan, "
 					+ "servicio contratado y adicional de IA (01/12/2026).")
 	@ApiResponses({
 			@ApiResponse(
@@ -120,7 +120,8 @@ public class PlatformOrganizationController {
 			@Parameter(description = OrdenDeListado.DESCRIPCION + "nombre ascendente.",
 					schema = @Schema(allowableValues = {"nombre,asc", "nombre,desc", "slug,asc",
 							"slug,desc", "creadaEn,asc", "creadaEn,desc", "plan,asc", "plan,desc",
-							"estado,asc", "estado,desc"}))
+							"estado,asc", "estado,desc", "vence,asc", "vence,desc", "periodo,asc",
+							"periodo,desc", "meses,asc", "meses,desc"}))
 			@RequestParam(name = OrdenDeListado.PARAMETRO, required = false) String sort) {
 
 		ApiActor actor = ApiActor.current(tenantContextHolder);
@@ -128,7 +129,14 @@ public class PlatformOrganizationController {
 
 		// DP-45: el orden viaja en el Pageable. Sin sort, el de siempre: nombre y id.
 		Sort orden = OrdenDeListado.leer(sort, ORDEN_DE_CENTROS.keySet())
-				.map(pedido -> pedido.aSort(ORDEN_DE_CENTROS.get(pedido.campo()), "id"))
+				.map(pedido -> {
+					String propiedad = ORDEN_DE_CENTROS.get(pedido.campo());
+					// Las expresiones (vence, meses) no son propiedades: van sin chequeo, son constantes nuestras.
+					return propiedad.contains("(")
+							? org.springframework.data.jpa.domain.JpaSort.unsafe(pedido.direccion(), propiedad)
+									.and(Sort.by(pedido.direccion(), "id"))
+							: pedido.aSort(propiedad, "id");
+				})
 				.orElse(Sort.by(Sort.Direction.ASC, "name").and(Sort.by(Sort.Direction.ASC, "id")));
 		return ResponseEntity.ok(PlatformOrganizationPageResponse.from(
 				organizationService.listForPlatform(q, status,
@@ -142,5 +150,10 @@ public class PlatformOrganizationController {
 			"slug", "slug",
 			"creadaEn", "createdAt",
 			"plan", "p.name",
-			"estado", "s.status");
+			"estado", "s.status",
+			// 01/12/2026: fin del periodo (pagado o de la prueba) y meses pagados vigentes.
+			"vence", "coalesce(s.pagadoHasta, s.pruebaHasta)",
+			"periodo", "coalesce(s.pagadoHasta, s.pruebaHasta)",
+			"meses", "(select coalesce(sum(c.meses), 0) from SubscriptionCobro c"
+					+ " where c.organizationId = o.id and c.anuladoEn is null)");
 }

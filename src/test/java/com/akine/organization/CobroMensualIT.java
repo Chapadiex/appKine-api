@@ -1,5 +1,9 @@
 package com.akine.organization;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
+
 import com.akine.TestcontainersConfiguration;
 import com.akine.identity.application.AltaDeCentroPlataformaService;
 import com.akine.identity.application.AvisosDeCobro;
@@ -55,6 +59,7 @@ class CobroMensualIT {
 	@Autowired private AvisosDeCobro avisos;
 	@Autowired private JdbcTemplate jdbc;
 	@Autowired private com.akine.organization.application.MovimientosDePlataformaService movimientos;
+	@Autowired private com.akine.organization.application.OrganizationService organizationService;
 
 	@Test
 	@DisplayName("el primer cobro saca de la prueba, el segundo conserva el ciclo, y una suspendida no admite cobro")
@@ -115,6 +120,18 @@ class CobroMensualIT {
 				centro, "COBRO", null, null, null, null), 0, 20);
 		assertThat(pagina.contenido()).filteredOn(m -> m.organizationId() == org).extracting(m -> m.estado())
 				.containsExactlyInAnyOrder("VIGENTE", "VIGENTE", "ANULADO");
+		// El listado de centros se ordena por meses pagados y por vencimiento sin romper la consulta.
+		for (String expresion : java.util.List.of("coalesce(s.pagadoHasta, s.pruebaHasta)",
+				"(select coalesce(sum(c.meses), 0) from SubscriptionCobro c"
+						+ " where c.organizationId = o.id and c.anuladoEn is null)")) {
+			assertThat(organizationService.listForPlatform(null, null,
+					com.akine.organization.application.FiltroDeCentros.NINGUNO,
+					PageRequest.of(0, 5,
+							JpaSort.unsafe(
+									Sort.Direction.DESC, expresion)
+									.and(Sort.by("id")))).getContent())
+					.isNotEmpty();
+		}
 		var anulados = movimientos.buscar(new com.akine.organization.domain.port.MovimientosDePlataformaPort.Filtro(
 				centro, null, "MANUAL", "ANULADO", null, null), 0, 20);
 		assertThat(anulados.contenido()).filteredOn(m -> m.organizationId() == org).extracting(m -> m.id())

@@ -30580,9 +30580,9 @@ paths:
         \ miembros, sedes, consumo de limites ni datos de pacientes. Reservado a la\
         \ administracion de plataforma, igual que la lectura y el cambio del plan.\
         \ El tamano de pagina se acota a 100: pedir mas devuelve ese maximo, no un\
-        \ error. DP-45: sort ordena por nombre, slug, creadaEn, plan o estado; sin\
-        \ el, por nombre. Filtros opcionales por plan, servicio contratado y adicional\
-        \ de IA (01/12/2026)."
+        \ error. DP-45: sort ordena por nombre, slug, creadaEn, plan, estado, vence,\
+        \ periodo (fin) o meses (pagados vigentes); sin el, por nombre. Filtros opcionales\
+        \ por plan, servicio contratado y adicional de IA (01/12/2026)."
       operationId: listPlatformOrganizations
       parameters:
       - description: Texto a buscar en el nombre o el slug del centro
@@ -30665,6 +30665,12 @@ paths:
           - "plan,desc"
           - "estado,asc"
           - "estado,desc"
+          - "vence,asc"
+          - "vence,desc"
+          - "periodo,asc"
+          - "periodo,desc"
+          - "meses,asc"
+          - "meses,desc"
       responses:
         "200":
           content:
