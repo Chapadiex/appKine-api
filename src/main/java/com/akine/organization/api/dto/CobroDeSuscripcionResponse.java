@@ -25,7 +25,7 @@ public record CobroDeSuscripcionResponse(
 		Long registradoPor,
 		@Schema(description = "Instante del registro", example = "2026-11-19T15:00:00Z")
 		Instant registradoEn,
-		@Schema(description = "Como llego el cobro: MANUAL o MERCADO_PAGO", example = "MANUAL")
+		@Schema(description = "Como llego el cobro: MANUAL, MERCADO_PAGO o DEBITO_AUTOMATICO", example = "MANUAL")
 		OrigenDeCobro origen,
 		@Schema(description = "Importe cobrado en pesos; nulo en los cobros manuales", example = "45000.00",
 				nullable = true)

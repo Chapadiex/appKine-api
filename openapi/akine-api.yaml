@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.212.0
+  version: 0.213.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -38386,7 +38386,7 @@ components:
           example: Transferencia del 19/11
         origen:
           type: string
-          description: "Como llego el cobro: MANUAL o MERCADO_PAGO"
+          description: "Como llego el cobro: MANUAL, MERCADO_PAGO o DEBITO_AUTOMATICO"
           enum:
           - MANUAL
           - MERCADO_PAGO
@@ -48179,10 +48179,11 @@ components:
           example: 7
         origen:
           type: string
-          description: MANUAL o MERCADO_PAGO
+          description: "MANUAL, MERCADO_PAGO o DEBITO_AUTOMATICO"
           enum:
           - MANUAL
           - MERCADO_PAGO
+          - DEBITO_AUTOMATICO
           example: MANUAL
         periodoDesde:
           type: string
