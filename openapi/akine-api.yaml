@@ -31706,6 +31706,72 @@ paths:
       summary: Historial de tandas de precios
       tags:
       - Pagos
+  /api/v1/platform/reporte:
+    get:
+      description: "Indicadores del momento, serie por mes (cobrado, vencido sin renovar,\
+        \ altas, bajas, cambios de plan), centros por tipo, embudo de pruebas gratis,\
+        \ vencimientos próximos y cargos pendientes. Plan, servicio e IA recortan\
+        \ los centros; desde y hasta (AAAA-MM) recortan las series y el embudo. Sin\
+        \ rango, los últimos 12 meses. Reservado a la administración de plataforma."
+      operationId: getReporteDePlataforma
+      parameters:
+      - description: "Primer mes, AAAA-MM"
+        example: 2026-01
+        in: query
+        name: desde
+        required: false
+        schema:
+          type: string
+      - description: "Último mes, AAAA-MM"
+        example: 2026-12
+        in: query
+        name: hasta
+        required: false
+        schema:
+          type: string
+      - description: Código del plan
+        in: query
+        name: plan
+        required: false
+        schema:
+          type: string
+      - description: Servicio contratado
+        in: query
+        name: servicio
+        required: false
+        schema:
+          type: string
+          enum:
+          - KINESIOLOGIA
+          - ACTIVIDADES
+      - description: "true con IA, false sin IA"
+        in: query
+        name: ia
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportePlataformaResponse"
+          description: Reporte
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Un mes mal formado o un servicio fuera de vocabulario
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administración de plataforma
+      summary: Reporte de la plataforma en un solo tablero
+      tags:
+      - Plataforma
   /api/v1/platform/resumen:
     get:
       description: "Centros por estado de su suscripcion (activos, en prueba, por\
@@ -53796,6 +53862,38 @@ components:
           type: integer
           format: int64
           example: 9001
+    ReporteCantidadResponse:
+      type: object
+      description: Una cantidad por clave del reporte de plataforma
+      properties:
+        cantidad:
+          type: integer
+          format: int64
+          description: Cantidad de centros
+          example: 12
+        clave:
+          type: string
+          description: "Clave: código de plan, estado, combinación de servicios o\
+            \ CON_IA/SIN_IA"
+          example: BASE
+    ReporteCargosResponse:
+      type: object
+      description: Cargos de ajuste pendientes del reporte de plataforma
+      properties:
+        cantidad:
+          type: integer
+          format: int64
+          description: Cantidad
+          example: 2
+        masDe30Dias:
+          type: integer
+          format: int64
+          description: Con más de 30 días
+          example: 1
+        usd:
+          type: number
+          description: Total en dólares
+          example: 106.67
     ReporteDisponible:
       type: object
       description: Un reporte y sus secciones
@@ -53806,6 +53904,147 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SeccionDisponibleResponse"
+    ReporteEmbudoResponse:
+      type: object
+      description: Embudo de las pruebas gratis del reporte de plataforma
+      properties:
+        aprobados:
+          type: integer
+          format: int64
+          description: "De esos, aprobados"
+          example: 12
+        convertidos:
+          type: integer
+          format: int64
+          description: Centros que pasaron de prueba a pago en el rango
+          example: 6
+        enPrueba:
+          type: integer
+          format: int64
+          description: Centros en prueba hoy
+          example: 5
+        pedidos:
+          type: integer
+          format: int64
+          description: Pedidos de prueba recibidos en el rango
+          example: 20
+    ReporteIndicadoresResponse:
+      type: object
+      description: Indicadores del momento del reporte de plataforma
+      properties:
+        centrosActivos:
+          type: integer
+          format: int64
+          description: Centros activos con el período pagado al día
+          example: 42
+        centrosEnPrueba:
+          type: integer
+          format: int64
+          description: Centros en prueba gratis
+          example: 5
+        centrosPorVencer30:
+          type: integer
+          format: int64
+          description: Centros activos que vencen en 30 días
+          example: 3
+        ingresoMensualUsd:
+          type: number
+          description: "Ingreso mensual recurrente a precio vigente, en dólares"
+          example: 1250.0
+        porVencer30Usd:
+          type: number
+          description: "Ingreso mensual de esos centros, en dólares"
+          example: 180.0
+    ReporteMesResponse:
+      type: object
+      description: Un mes de la serie del reporte de plataforma
+      properties:
+        altas:
+          type: integer
+          format: int64
+          description: Centros dados de alta
+          example: 4
+        bajadas:
+          type: integer
+          format: int64
+          description: Cambios de plan aprobados que bajan
+          example: 0
+        bajas:
+          type: integer
+          format: int64
+          description: Centros suspendidos o cancelados
+          example: 1
+        cobradoArs:
+          type: number
+          description: Cobrado en pesos por Mercado Pago
+          example: 350000.0
+        cobradoUsd:
+          type: number
+          description: Cobrado en dólares (cobros con importe en dólares)
+          example: 500.0
+        mes:
+          type: string
+          description: "Mes, AAAA-MM"
+          example: 2026-11
+        subidas:
+          type: integer
+          format: int64
+          description: Cambios de plan aprobados que suben
+          example: 1
+        vencidoUsd:
+          type: number
+          description: "Períodos que vencieron sin renovar, a precio mensual vigente,\
+            \ en dólares"
+          example: 120.0
+        vencidos:
+          type: integer
+          format: int64
+          description: Cantidad de períodos vencidos sin renovar
+          example: 2
+    ReportePlataformaResponse:
+      type: object
+      description: Reporte de la plataforma en un solo tablero (01/12/2026)
+      properties:
+        cargosPendientes:
+          $ref: "#/components/schemas/ReporteCargosResponse"
+          description: Cargos de ajuste pendientes
+        embudo:
+          $ref: "#/components/schemas/ReporteEmbudoResponse"
+          description: Embudo de las pruebas gratis en el rango
+        indicadores:
+          $ref: "#/components/schemas/ReporteIndicadoresResponse"
+          description: Indicadores del momento
+        meses:
+          type: array
+          description: "Serie por mes del rango pedido, del más viejo al más nuevo"
+          items:
+            $ref: "#/components/schemas/ReporteMesResponse"
+        porEstado:
+          type: array
+          description: Centros por estado de la suscripción (foto de hoy)
+          items:
+            $ref: "#/components/schemas/ReporteCantidadResponse"
+        porIa:
+          type: array
+          description: "Centros con y sin IA: CON_IA, SIN_IA"
+          items:
+            $ref: "#/components/schemas/ReporteCantidadResponse"
+        porPlan:
+          type: array
+          description: Centros por plan (foto de hoy)
+          items:
+            $ref: "#/components/schemas/ReporteCantidadResponse"
+        porServicio:
+          type: array
+          description: "Centros por servicios contratados: KINESIOLOGIA, ACTIVIDADES\
+            \ o AMBOS"
+          items:
+            $ref: "#/components/schemas/ReporteCantidadResponse"
+        vencimientos:
+          type: array
+          description: "Centros activos que vencen en 30, 60 y 90 días"
+          items:
+            $ref: "#/components/schemas/ReporteTramoResponse"
     ReporteResponse:
       type: object
       description: "Un reporte del MVP, con lo que muestra y lo que no puede mostrar"
@@ -53850,6 +54089,24 @@ components:
           type: string
           description: Zona IANA con la que se recorto el periodo
           example: America/Argentina/Cordoba
+    ReporteTramoResponse:
+      type: object
+      description: Un tramo de vencimientos del reporte de plataforma
+      properties:
+        centros:
+          type: integer
+          format: int64
+          description: Centros que vencen en el tramo
+          example: 3
+        dias:
+          type: integer
+          format: int32
+          description: Días desde hoy
+          example: 30
+        usd:
+          type: number
+          description: "Ingreso mensual de esos centros, en dólares"
+          example: 180.0
     ReprogramacionDeTurno:
       type: object
       description: "Indicador \"reprogramado\" de un turno, derivado al leer de su\

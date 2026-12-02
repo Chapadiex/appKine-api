@@ -60,6 +60,7 @@ class CobroMensualIT {
 	@Autowired private JdbcTemplate jdbc;
 	@Autowired private com.akine.organization.application.MovimientosDePlataformaService movimientos;
 	@Autowired private com.akine.organization.application.OrganizationService organizationService;
+	@Autowired private com.akine.organization.application.ReportePlataformaService reportePlataforma;
 
 	@Test
 	@DisplayName("el primer cobro saca de la prueba, el segundo conserva el ciclo, y una suspendida no admite cobro")
@@ -132,6 +133,12 @@ class CobroMensualIT {
 									.and(Sort.by("id")))).getContent())
 					.isNotEmpty();
 		}
+		// El reporte de plataforma corre contra la base real y arma los 12 meses por defecto.
+		var reporte = reportePlataforma.generar(
+				new com.akine.organization.application.ReportePlataformaService.Filtro(null, null, null, null, null));
+		assertThat(reporte.meses()).hasSize(12);
+		assertThat(reporte.porPlan()).isNotEmpty();
+		assertThat(reporte.indicadores().centrosActivos()).isPositive();
 		var anulados = movimientos.buscar(new com.akine.organization.domain.port.MovimientosDePlataformaPort.Filtro(
 				centro, null, "MANUAL", "ANULADO", null, null), 0, 20);
 		assertThat(anulados.contenido()).filteredOn(m -> m.organizationId() == org).extracting(m -> m.id())
