@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Size;
 public record ActivarDebitoRequest(
 		@Schema(description = "Correo de la cuenta de Mercado Pago que paga; tiene que coincidir con el de esa cuenta",
 				example = "admin@centro.test")
-		@NotBlank @Email @Size(max = 254)
+		@NotBlank(message = "El correo de la cuenta de Mercado Pago es obligatorio")
+		@Email(message = "El correo de la cuenta de Mercado Pago no tiene un formato valido")
+		@Size(max = 254, message = "El correo no puede superar los 254 caracteres")
 		String emailPagador) {
 }
