@@ -328,21 +328,46 @@ public class OrganizationService {
 		java.util.List<Long> ids = pagina.getContent().stream().map(OrganizationListing::id).toList();
 		java.util.Set<Long> conIa = contratacionService.conIa(ids);
 		var servicios = contratacionService.serviciosDe(ids);
-		// El periodo vigente sale del ultimo cobro de cada centro (01/12/2026).
-		java.util.Map<Long, com.akine.organization.domain.SubscriptionCobro> ultimoCobro =
+		// El periodo vigente es el tramo continuo de cobros que termina en el ultimo (01/12/2026): un
+		// cobro que arranca donde termino el anterior lo extiende. Desde el primero del tramo y la suma
+		// de sus meses.
+		java.util.Map<Long, java.util.List<com.akine.organization.domain.SubscriptionCobro>> porCentro =
 				new java.util.HashMap<>();
 		if (!ids.isEmpty() && cobroRepository != null) {
-			cobroRepository.findAllByOrganizationIdInOrderByRegistradoEnDescIdDesc(ids)
-					.stream().filter(cobro -> !cobro.isAnulado())
-					.forEach(cobro -> ultimoCobro.putIfAbsent(cobro.getOrganizationId(), cobro));
+			cobroRepository.findAllByOrganizationIdInOrderByRegistradoEnDescIdDesc(ids).stream()
+					.filter(cobro -> !cobro.isAnulado())
+					.forEach(cobro -> porCentro.computeIfAbsent(cobro.getOrganizationId(),
+							id -> new java.util.ArrayList<>()).add(cobro));
 		}
 		return pagina.map(centro -> {
-			var cobro = ultimoCobro.get(centro.id());
+			Tramo tramo = tramoVigente(porCentro.getOrDefault(centro.id(), java.util.List.of()));
 			return centro.conContratacion(conIa.contains(centro.id()),
 							servicios.getOrDefault(centro.id(), java.util.Set.of()))
-					.conPeriodo(cobro == null ? null : cobro.getPeriodoDesde(),
-							cobro == null ? null : cobro.getMeses());
+					.conPeriodo(tramo == null ? null : tramo.desde(), tramo == null ? null : tramo.meses());
 		});
+	}
+
+	/** Inicio y meses del tramo continuo de cobros que termina en el mas nuevo. */
+	record Tramo(java.time.Instant desde, int meses) {
+	}
+
+	/** @param cobros vigentes, del mas nuevo al mas viejo */
+	static Tramo tramoVigente(java.util.List<com.akine.organization.domain.SubscriptionCobro> cobros) {
+		if (cobros.isEmpty()) {
+			return null;
+		}
+		var actual = cobros.get(0);
+		java.time.Instant desde = actual.getPeriodoDesde();
+		int meses = actual.getMeses();
+		for (int i = 1; i < cobros.size(); i++) {
+			var anterior = cobros.get(i);
+			if (!anterior.getPeriodoHasta().equals(desde)) {
+				break;
+			}
+			desde = anterior.getPeriodoDesde();
+			meses += anterior.getMeses();
+		}
+		return new Tramo(desde, meses);
 	}
 
 	/**

@@ -50342,7 +50342,8 @@ components:
         mesesDelPeriodo:
           type: integer
           format: int32
-          description: Meses que cubre el ultimo cobro (1 a 12). Ausente sin cobros
+          description: "Meses del periodo pagado vigente: la suma del tramo continuo\
+            \ de cobros. Ausente sin cobros"
           example: 3
         name:
           type: string
@@ -50357,8 +50358,8 @@ components:
         periodoDesde:
           type: string
           format: date-time
-          description: Inicio del periodo pagado vigente (el del ultimo cobro). Ausente
-            sin cobros
+          description: "Inicio del periodo pagado vigente: el del primer cobro del\
+            \ tramo continuo que termina en el ultimo. Ausente sin cobros"
           example: 2026-11-19T03:00:00Z
         planCode:
           type: string
