@@ -60,8 +60,8 @@ public class PlatformMovimientosController {
 			@Parameter(description = "Texto a buscar en el nombre del centro") @RequestParam(required = false) String q,
 			@Parameter(description = "COBRO o CARGO", schema = @Schema(allowableValues = {"COBRO", "CARGO"}))
 			@RequestParam(required = false) String tipo,
-			@Parameter(description = "MANUAL o MERCADO_PAGO",
-					schema = @Schema(allowableValues = {"MANUAL", "MERCADO_PAGO"}))
+			@Parameter(description = "MANUAL, MERCADO_PAGO o DEBITO_AUTOMATICO",
+					schema = @Schema(allowableValues = {"MANUAL", "MERCADO_PAGO", "DEBITO_AUTOMATICO"}))
 			@RequestParam(required = false) String origen,
 			@Parameter(description = "VIGENTE, ANULADO, PENDIENTE o PAGADO",
 					schema = @Schema(allowableValues = {"VIGENTE", "ANULADO", "PENDIENTE", "PAGADO"}))
@@ -76,7 +76,7 @@ public class PlatformMovimientosController {
 			@RequestParam(defaultValue = ApiPaging.TAMANO_POR_DEFECTO) int size) {
 		ApiActor actor = ApiActor.current(tenantContextHolder);
 		authorizationGuard.requirePlatformAdmin(actor.platformAdmin());
-		Filtro filtro = new Filtro(q, valor(tipo, "COBRO", "CARGO"), valor(origen, "MANUAL", "MERCADO_PAGO"),
+		Filtro filtro = new Filtro(q, valor(tipo, "COBRO", "CARGO"), valor(origen, "MANUAL", "MERCADO_PAGO", "DEBITO_AUTOMATICO"),
 				valor(estado, "VIGENTE", "ANULADO", "PENDIENTE", "PAGADO"), desde, hasta);
 		int pagina = ApiPaging.pagina(page);
 		int tamano = ApiPaging.tamano(size);

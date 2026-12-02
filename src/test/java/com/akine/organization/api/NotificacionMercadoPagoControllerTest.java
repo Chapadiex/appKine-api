@@ -50,6 +50,9 @@ class NotificacionMercadoPagoControllerTest {
 	private ProcesadorDePago procesador;
 
 	@MockitoBean
+	private com.akine.organization.application.ProcesadorDeDebito procesadorDeDebito;
+
+	@MockitoBean
 	private TenantContextHolder tenantContextHolder;
 
 	@BeforeEach

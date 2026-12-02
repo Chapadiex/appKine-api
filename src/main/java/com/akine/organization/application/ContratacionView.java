@@ -45,7 +45,11 @@ public record ContratacionView(
 		SituacionDeCobro situacionDeCobro,
 		Instant cierreEl,
 		Set<Servicio> serviciosEnLectura,
-		Integer maxPacientes) {
+		Integer maxPacientes,
+		String debitoAutomatico) {
+
+	/** Sin debito automatico vivo (01/12/2026). */
+	public static final String SIN_DEBITO = "NINGUNO";
 
 	public ContratacionView {
 		serviciosEnLectura = Set.copyOf(serviciosEnLectura);
@@ -60,6 +64,6 @@ public record ContratacionView(
 			long version) {
 		this(organizationId, planCode, planNombre, maxSedes, maxProfesionales, servicios, adicionales, estado,
 				pruebaHasta, soloLectura, definidaPorPlataforma, altaPorPlataforma, version, null,
-				SituacionDeCobro.SIN_CONTROL, null, Set.of(), null);
+				SituacionDeCobro.SIN_CONTROL, null, Set.of(), null, SIN_DEBITO);
 	}
 }

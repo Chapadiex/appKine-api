@@ -91,6 +91,6 @@ class AjustesDeContratacionServiceTest {
 
 	private static ContratacionView vista(String plan, String nombre, long version) {
 		return new ContratacionView(7L, plan, nombre, 1, 2, KINE, NINGUNO, SubscriptionStatus.ACTIVA, null, false,
-				true, false, version, null, null, null, Set.of(), 20);
+				true, false, version, null, null, null, Set.of(), 20, ContratacionView.SIN_DEBITO);
 	}
 }

@@ -35,10 +35,14 @@ import com.akine.organization.domain.exception.PedidoDeCambioDePlanNotFoundExcep
 import com.akine.organization.domain.exception.PedidoDePlanPendienteException;
 import com.akine.organization.domain.exception.PedidoExcedeLimitesException;
 import com.akine.organization.domain.exception.PedidoSinCambiosException;
+import com.akine.organization.domain.exception.DebitoAutomaticoNotFoundException;
 import com.akine.organization.domain.exception.IntentoDePagoNotFoundException;
 import com.akine.organization.domain.exception.IntentoNoARevisarException;
 import com.akine.organization.spi.CompraNoReintentableException;
 import com.akine.organization.domain.exception.PagoDevueltoEnMercadoPagoException;
+import com.akine.organization.domain.exception.DebitoAutomaticoActivoException;
+import com.akine.organization.domain.exception.DebitoAutomaticoYaActivoException;
+import com.akine.organization.domain.exception.PagoEnCursoException;
 import com.akine.organization.domain.exception.PagoNoAdmitidoException;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import com.akine.organization.domain.exception.PrecioNoDefinidoException;
@@ -200,6 +204,11 @@ public class OrganizationProblemHandler {
 		return noEncontrado();
 	}
 
+	@ExceptionHandler(DebitoAutomaticoNotFoundException.class)
+	public ProblemDetail handleDebitoNotFound(DebitoAutomaticoNotFoundException exception) {
+		return noEncontrado();
+	}
+
 	/** La plataforma quiso resolver un pago que ya no esta a revisar (otro admin o una notificacion llego antes). */
 	@ExceptionHandler(IntentoNoARevisarException.class)
 	public ProblemDetail handleIntentoNoARevisar(IntentoNoARevisarException exception) {
@@ -237,6 +246,28 @@ public class OrganizationProblemHandler {
 		problem.setTitle("Pago no admitido");
 		problem.setType(ProblemType.PAGO_NO_ADMITIDO.uri());
 		problem.setProperty("estado", exception.getStatus().name());
+		return problem;
+	}
+
+	@ExceptionHandler(DebitoAutomaticoYaActivoException.class)
+	public ProblemDetail handleDebitoYaActivo(DebitoAutomaticoYaActivoException exception) {
+		return conflicto(exception, "Pago automático ya activo", ProblemType.DEBITO_AUTOMATICO_YA_ACTIVO);
+	}
+
+	@ExceptionHandler(DebitoAutomaticoActivoException.class)
+	public ProblemDetail handleDebitoActivo(DebitoAutomaticoActivoException exception) {
+		return conflicto(exception, "Pago automático activo", ProblemType.DEBITO_AUTOMATICO_ACTIVO);
+	}
+
+	@ExceptionHandler(PagoEnCursoException.class)
+	public ProblemDetail handlePagoEnCurso(PagoEnCursoException exception) {
+		return conflicto(exception, "Pago en curso", ProblemType.PAGO_EN_CURSO);
+	}
+
+	private static ProblemDetail conflicto(RuntimeException exception, String titulo, ProblemType tipo) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle(titulo);
+		problem.setType(tipo.uri());
 		return problem;
 	}
 

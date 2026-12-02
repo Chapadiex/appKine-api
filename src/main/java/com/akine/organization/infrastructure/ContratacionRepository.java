@@ -124,7 +124,9 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 	@Override
 	public List<PruebasGratis.PagoQueVence> pagosQueVencenEntre(Instant desde, Instant hasta) {
 		return jdbc.query("""
-				SELECT o.id, o.name, s.pagado_hasta
+				SELECT o.id, o.name, s.pagado_hasta,
+				       EXISTS (SELECT 1 FROM debito_automatico d
+				                WHERE d.organization_id = o.id AND d.estado = 'AUTORIZADO') AS debito_autorizado
 				  FROM subscription s
 				  JOIN organization o ON o.id = s.organization_id AND o.active
 				 WHERE s.status = 'ACTIVA' AND s.active
@@ -133,7 +135,8 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 				(rs, n) -> {
 					Instant pagadoHasta = rs.getTimestamp(3).toInstant();
 					return new PruebasGratis.PagoQueVence(rs.getLong(1), rs.getString(2), pagadoHasta,
-							SituacionDeCobro.soloLecturaDesde(pagadoHasta), SituacionDeCobro.cierreEl(pagadoHasta));
+							SituacionDeCobro.soloLecturaDesde(pagadoHasta), SituacionDeCobro.cierreEl(pagadoHasta),
+							rs.getBoolean(4));
 				},
 				Timestamp.from(desde), Timestamp.from(hasta));
 	}

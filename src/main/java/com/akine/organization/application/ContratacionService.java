@@ -7,6 +7,7 @@ import com.akine.organization.domain.SubscriptionStatus;
 import com.akine.organization.domain.SubscriptionTransition;
 import com.akine.organization.domain.exception.OrganizationNotFoundException;
 import com.akine.organization.domain.port.ContratacionRepositoryPort;
+import com.akine.organization.domain.port.DebitoAutomaticoRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionTransitionRepositoryPort;
 import com.akine.organization.spi.Adicional;
@@ -42,13 +43,16 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 	private final SubscriptionTransitionRepositoryPort transitionRepository;
 	private final PlanCatalogService planCatalogService;
 	private final AuditTrail auditTrail;
+	private final DebitoAutomaticoRepositoryPort debitos;
 
 	public ContratacionService(
 			ContratacionRepositoryPort contratacionRepository,
 			SubscriptionRepositoryPort subscriptionRepository,
 			SubscriptionTransitionRepositoryPort transitionRepository,
 			PlanCatalogService planCatalogService,
-			AuditTrail auditTrail) {
+			AuditTrail auditTrail,
+			DebitoAutomaticoRepositoryPort debitos) {
+		this.debitos = debitos;
 		this.contratacionRepository = contratacionRepository;
 		this.subscriptionRepository = subscriptionRepository;
 		this.transitionRepository = transitionRepository;
@@ -90,6 +94,22 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 	@Transactional(readOnly = true)
 	public Set<Long> centrosCon(Servicio servicio, Boolean ia) {
 		return contratacionRepository.centrosCon(servicio, Adicional.IA, ia);
+	}
+
+	/** Estado del debito vivo y si tiene un problema, por centro, para el listado de la plataforma (V68). */
+	@Transactional(readOnly = true)
+	public java.util.Map<Long, DebitoDelCentro> debitosDe(java.util.Collection<Long> organizationIds) {
+		Instant ahora = Instant.now();
+		java.util.Map<Long, DebitoDelCentro> resultado = new java.util.HashMap<>();
+		for (var debito : debitos.findVivosDe(organizationIds)) {
+			resultado.put(debito.getOrganizationId(),
+					new DebitoDelCentro(debito.getEstado().name(), debito.conProblema(ahora)));
+		}
+		return resultado;
+	}
+
+	/** El debito vivo de un centro en el listado de la plataforma. */
+	public record DebitoDelCentro(String estado, boolean conProblema) {
 	}
 
 	/** Los servicios de cada centro dado (una consulta para la pagina del listado). */
@@ -183,7 +203,8 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 				contratacionRepository.definida(organizationId),
 				contratacionRepository.nacioEnPrueba(organizationId), subscription.getVersion(),
 				pagadoHasta, SituacionDeCobro.de(pagadoHasta, ahora), SituacionDeCobro.cierreEl(pagadoHasta),
-				contratacionRepository.serviciosEnLecturaDe(organizationId), maxPacientes);
+				contratacionRepository.serviciosEnLecturaDe(organizationId), maxPacientes,
+				debitos.findVivo(organizationId).map(d -> d.getEstado().name()).orElse(ContratacionView.SIN_DEBITO));
 	}
 
 	@Override

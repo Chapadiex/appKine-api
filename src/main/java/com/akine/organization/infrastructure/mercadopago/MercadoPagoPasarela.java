@@ -12,8 +12,12 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +49,8 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 			DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSxxx").withZone(ZoneOffset.UTC);
 
 	private static final String RUTA_DE_RETORNO = "/organizacion/suscripcion?pago=";
+
+	private static final String RUTA_DE_RETORNO_DEBITO = "/organizacion/suscripcion?debito=";
 
 	private final RestClient restClient;
 	private final MercadoPagoProperties properties;
@@ -103,6 +109,113 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 		}
 		log.info("Preferencia de Mercado Pago creada: intento={} preferencia={}", solicitud.referencia(), id);
 		return new PreferenciaCreada(id, initPoint);
+	}
+
+	@Override
+	public SuscripcionCreada crearSuscripcion(SolicitudDeSuscripcion solicitud) {
+		Map<String, Object> recurrencia = new LinkedHashMap<>();
+		recurrencia.put("frequency", 1);
+		recurrencia.put("frequency_type", "months");
+		recurrencia.put("transaction_amount", solicitud.montoArs());
+		recurrencia.put("currency_id", "ARS");
+		// Solo una fecha futura: Mercado Pago rechaza un start_date pasado, y sin el cobra ya.
+		if (solicitud.inicio() != null && solicitud.inicio().isAfter(Instant.now())) {
+			recurrencia.put("start_date", FECHA.format(solicitud.inicio()));
+		}
+		Map<String, Object> cuerpo = new LinkedHashMap<>();
+		cuerpo.put("reason", solicitud.titulo());
+		cuerpo.put("external_reference", solicitud.referencia().toString());
+		cuerpo.put("payer_email", solicitud.emailPagador());
+		cuerpo.put("back_url", urlPublica(RUTA_DE_RETORNO_DEBITO + solicitud.referencia()));
+		cuerpo.put("status", "pending");
+		cuerpo.put("auto_recurring", recurrencia);
+
+		JsonNode respuesta = llamar("crear la suscripcion", false, () -> restClient.post()
+				.uri("/preapproval")
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(cuerpo)
+				.retrieve()
+				.body(JsonNode.class));
+		String id = texto(respuesta, "id");
+		String initPoint = texto(respuesta, "init_point");
+		if (id == null || initPoint == null) {
+			throw new PagoNoDisponibleException("Mercado Pago devolvio una suscripcion sin id o sin init_point");
+		}
+		log.info("Suscripcion de Mercado Pago creada: debito={} preapproval={}", solicitud.referencia(), id);
+		return new SuscripcionCreada(id, initPoint);
+	}
+
+	@Override
+	public Optional<SuscripcionInformada> consultarSuscripcion(String preapprovalId) {
+		JsonNode s = llamar("consultar la suscripcion", true, () -> restClient.get()
+				.uri("/preapproval/{id}", preapprovalId)
+				.retrieve()
+				.body(JsonNode.class));
+		if (s == null) {
+			return Optional.empty();
+		}
+		JsonNode monto = s.path("auto_recurring").path("transaction_amount");
+		return Optional.of(new SuscripcionInformada(
+				texto(s, "id") != null ? texto(s, "id") : preapprovalId,
+				texto(s, "status"),
+				uuid(texto(s, "external_reference")),
+				monto.isNumber() ? monto.decimalValue() : null,
+				instante(texto(s, "next_payment_date"))));
+	}
+
+	@Override
+	public void cambiarMonto(String preapprovalId, BigDecimal montoArs) {
+		Map<String, Object> cuerpo = Map.of("auto_recurring",
+				Map.of("transaction_amount", montoArs, "currency_id", "ARS"));
+		llamar("cambiar el monto de la suscripcion", false, () -> restClient.put()
+				.uri("/preapproval/{id}", preapprovalId)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(cuerpo)
+				.retrieve()
+				.body(JsonNode.class));
+		log.info("Monto de la suscripcion de Mercado Pago cambiado: preapproval={}", preapprovalId);
+	}
+
+	@Override
+	public void cancelarSuscripcion(String preapprovalId) {
+		llamar("cancelar la suscripcion", false, () -> restClient.put()
+				.uri("/preapproval/{id}", preapprovalId)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(Map.of("status", "cancelled"))
+				.retrieve()
+				.body(JsonNode.class));
+		log.info("Suscripcion de Mercado Pago cancelada: preapproval={}", preapprovalId);
+	}
+
+	@Override
+	public Optional<CobroAutorizado> consultarCobroAutorizado(String id) {
+		JsonNode c = llamar("consultar el cobro de la suscripcion", true, () -> restClient.get()
+				.uri("/authorized_payments/{id}", id)
+				.retrieve()
+				.body(JsonNode.class));
+		if (c == null) {
+			return Optional.empty();
+		}
+		JsonNode monto = c.path("transaction_amount");
+		JsonNode pago = c.path("payment");
+		return Optional.of(new CobroAutorizado(
+				texto(c, "id") != null ? texto(c, "id") : id,
+				texto(c, "preapproval_id"),
+				monto.isNumber() ? monto.decimalValue() : null,
+				texto(c, "currency_id"),
+				pago.isObject() ? texto(pago, "id") : null,
+				pago.isObject() ? texto(pago, "status") : null));
+	}
+
+	private static Instant instante(String texto) {
+		if (texto == null) {
+			return null;
+		}
+		try {
+			return OffsetDateTime.parse(texto).toInstant();
+		} catch (DateTimeParseException noSeEntiende) {
+			return null;
+		}
 	}
 
 	@Override

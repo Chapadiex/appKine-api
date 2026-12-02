@@ -339,11 +339,14 @@ public class OrganizationService {
 					.forEach(cobro -> porCentro.computeIfAbsent(cobro.getOrganizationId(),
 							id -> new java.util.ArrayList<>()).add(cobro));
 		}
+		var debitos = contratacionService.debitosDe(ids);
 		return pagina.map(centro -> {
 			Tramo tramo = tramoVigente(porCentro.getOrDefault(centro.id(), java.util.List.of()));
-			return centro.conContratacion(conIa.contains(centro.id()),
+			OrganizationListing conPeriodo = centro.conContratacion(conIa.contains(centro.id()),
 							servicios.getOrDefault(centro.id(), java.util.Set.of()))
 					.conPeriodo(tramo == null ? null : tramo.desde(), tramo == null ? null : tramo.meses());
+			var debito = debitos.get(centro.id());
+			return debito == null ? conPeriodo : conPeriodo.conDebito(debito.estado(), debito.conProblema());
 		});
 	}
 

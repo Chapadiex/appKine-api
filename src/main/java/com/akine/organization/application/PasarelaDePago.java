@@ -1,5 +1,6 @@
 package com.akine.organization.application;
 
+import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
@@ -38,6 +39,63 @@ public interface PasarelaDePago {
 
 	/** El pago mas reciente con ese {@code external_reference}; vacio si todavia no hay. */
 	Optional<PagoInformado> buscarPorReferencia(UUID referencia);
+
+	// ---- Debito automatico (V68, docs/diseno/AKINE-debito-automatico.md) -----------------------
+	// Por defecto fallan como la pasarela apagada: solo el adaptador real los implementa.
+
+	/** Crea la suscripcion de Mercado Pago ({@code POST /preapproval}) en estado pendiente. */
+	default SuscripcionCreada crearSuscripcion(SolicitudDeSuscripcion solicitud) {
+		throw new PagoNoDisponibleException(
+				"El pago en linea esta apagado en este despliegue");
+	}
+
+	/** Consulta la suscripcion por su id de Mercado Pago; vacio si no existe. */
+	default Optional<SuscripcionInformada> consultarSuscripcion(String preapprovalId) {
+		return Optional.empty();
+	}
+
+	/** Cambia el monto mensual que cobra la suscripcion desde el proximo cobro. */
+	default void cambiarMonto(String preapprovalId, BigDecimal montoArs) {
+		throw new PagoNoDisponibleException(
+				"El pago en linea esta apagado en este despliegue");
+	}
+
+	/** Cancela la suscripcion; Mercado Pago deja de cobrar. */
+	default void cancelarSuscripcion(String preapprovalId) {
+		throw new PagoNoDisponibleException(
+				"El pago en linea esta apagado en este despliegue");
+	}
+
+	/** Consulta un cobro autorizado de una suscripcion ({@code GET /authorized_payments/{id}}). */
+	default Optional<CobroAutorizado> consultarCobroAutorizado(String id) {
+		return Optional.empty();
+	}
+
+	/**
+	 * Lo que se le pide a la pasarela para crear la suscripcion de un centro.
+	 *
+	 * @param referencia   id publico del debito: va en {@code external_reference} y en el retorno
+	 * @param titulo       "AKINE — plan — mensual"
+	 * @param montoArs     monto mensual en pesos
+	 * @param emailPagador el de la cuenta de Mercado Pago del que paga
+	 * @param inicio       primer cobro; nulo o pasado = ahora
+	 */
+	record SolicitudDeSuscripcion(UUID referencia, String titulo, BigDecimal montoArs, String emailPagador,
+			Instant inicio) {
+	}
+
+	record SuscripcionCreada(String preapprovalId, String initPoint) {
+	}
+
+	/** Lo que Mercado Pago informa de una suscripcion, leido de su API. */
+	record SuscripcionInformada(String preapprovalId, String status, UUID referenciaExterna, BigDecimal montoArs,
+			Instant proximoCobro) {
+	}
+
+	/** Un cobro autorizado de una suscripcion: el monto y el pago que lo cobro, si ya hay. */
+	record CobroAutorizado(String id, String preapprovalId, BigDecimal monto, String moneda, String pagoId,
+			String estadoPago) {
+	}
 
 	/**
 	 * Lo que se le pide a la pasarela para cobrar un intento.

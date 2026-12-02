@@ -95,6 +95,64 @@ final class PagoItSoporte {
 			}
 			return Optional.ofNullable(porReferencia.get(referencia));
 		}
+
+		// ---- Debito automatico (V68) ----
+
+		final List<SolicitudDeSuscripcion> suscripcionesPedidas = new CopyOnWriteArrayList<>();
+		final Map<String, java.math.BigDecimal> montosCambiados = new ConcurrentHashMap<>();
+		final List<String> canceladas = new CopyOnWriteArrayList<>();
+		final Map<String, SuscripcionInformada> suscripciones = new ConcurrentHashMap<>();
+		/** Si esta puesta, toda operacion del debito la lanza (Mercado Pago caido). */
+		volatile RuntimeException fallaDebito;
+		/** Si esta puesta, cancelar la lanza aunque consultar responda (suscripcion ya cancelada alla). */
+		volatile RuntimeException fallaCancelar;
+
+		void limpiarDebito() {
+			suscripcionesPedidas.clear();
+			montosCambiados.clear();
+			canceladas.clear();
+			suscripciones.clear();
+			fallaDebito = null;
+			fallaCancelar = null;
+		}
+
+		@Override
+		public SuscripcionCreada crearSuscripcion(SolicitudDeSuscripcion solicitud) {
+			suscripcionesPedidas.add(solicitud);
+			if (fallaDebito != null) {
+				throw fallaDebito;
+			}
+			String id = "pre-" + solicitud.referencia();
+			suscripciones.put(id, new SuscripcionInformada(id, "pending", solicitud.referencia(), solicitud.montoArs(), null));
+			return new SuscripcionCreada(id, INIT_POINT + id);
+		}
+
+		@Override
+		public Optional<SuscripcionInformada> consultarSuscripcion(String preapprovalId) {
+			if (fallaDebito != null) {
+				throw fallaDebito;
+			}
+			return Optional.ofNullable(suscripciones.get(preapprovalId));
+		}
+
+		@Override
+		public void cambiarMonto(String preapprovalId, java.math.BigDecimal montoArs) {
+			if (fallaDebito != null) {
+				throw fallaDebito;
+			}
+			montosCambiados.put(preapprovalId, montoArs);
+		}
+
+		@Override
+		public void cancelarSuscripcion(String preapprovalId) {
+			if (fallaDebito != null) {
+				throw fallaDebito;
+			}
+			if (fallaCancelar != null) {
+				throw fallaCancelar;
+			}
+			canceladas.add(preapprovalId);
+		}
 	}
 
 	/** Un id de pago de Mercado Pago sintetico y unico: {@code pago_mp_id} es unique global. */

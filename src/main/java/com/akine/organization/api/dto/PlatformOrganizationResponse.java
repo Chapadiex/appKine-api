@@ -63,7 +63,12 @@ public record PlatformOrganizationResponse(
 				example = "2026-11-19T03:00:00Z")
 		Instant periodoDesde,
 		@Schema(description = "Meses del periodo pagado vigente: la suma del tramo continuo de cobros. Ausente sin cobros", example = "3")
-		Integer mesesDelPeriodo) {
+		Integer mesesDelPeriodo,
+		@Schema(description = "Debito automatico vivo: NINGUNO, PENDIENTE, AUTORIZADO o PAUSADO (01/12/2026)",
+				allowableValues = {"NINGUNO", "PENDIENTE", "AUTORIZADO", "PAUSADO"}, example = "NINGUNO")
+		String debitoAutomatico,
+		@Schema(description = "El debito tiene un monto sin fijar hace mas de 24 h o una cancelacion trabada")
+		boolean debitoConProblema) {
 
 	public static PlatformOrganizationResponse from(OrganizationListing listing) {
 		return from(listing, Instant.now());
@@ -85,6 +90,8 @@ public record PlatformOrganizationResponse(
 				SituacionDeCobro.de(listing.pagadoHasta(), ahora),
 				SituacionDeCobro.cierreEl(listing.pagadoHasta()),
 				listing.periodoDesde(),
-				listing.mesesDelPeriodo());
+				listing.mesesDelPeriodo(),
+				listing.debitoAutomatico(),
+				listing.debitoConProblema());
 	}
 }

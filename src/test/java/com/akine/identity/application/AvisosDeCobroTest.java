@@ -16,7 +16,9 @@ class AvisosDeCobroTest {
 
 	private static final Instant V = Instant.parse("2026-12-19T03:00:00Z");
 	private static final PagoQueVence PAGO = new PagoQueVence(7L, "Centro Sintetico", V,
-			V.plus(Duration.ofDays(3)), V.plus(Duration.ofDays(18)));
+			V.plus(Duration.ofDays(3)), V.plus(Duration.ofDays(18)), false);
+	private static final PagoQueVence CON_DEBITO = new PagoQueVence(7L, "Centro Sintetico", V,
+			V.plus(Duration.ofDays(3)), V.plus(Duration.ofDays(18)), true);
 
 	@Test
 	@DisplayName("los hitos son 15, 10, 5, 2 y 1 dias, y solo cuenta el ultimo alcanzado")
@@ -54,5 +56,16 @@ class AvisosDeCobroTest {
 		assertThat(cerrada.diasRestantes()).isNull();
 		assertThat(AvisosDeCobro.avisoDe(PAGO, V.plus(Duration.ofDays(26))))
 				.as("un cierre viejo ya no se avisa").isEmpty();
+	}
+
+	@Test
+	@DisplayName("con debito automatico autorizado no avisa por vencer, pero si vencida y lo que sigue")
+	void con_debito_autorizado_no_avisa_por_vencer() {
+		assertThat(AvisosDeCobro.avisoDe(CON_DEBITO, V.minus(Duration.ofDays(9)))).isEmpty();
+		assertThat(AvisosDeCobro.avisoDe(CON_DEBITO, V.minus(Duration.ofHours(1)))).isEmpty();
+		assertThat(AvisosDeCobro.avisoDe(CON_DEBITO, V.plus(Duration.ofDays(1))).orElseThrow().tipo())
+				.isEqualTo(NotificationType.SUSCRIPCION_VENCIDA);
+		assertThat(AvisosDeCobro.avisoDe(CON_DEBITO, V.plus(Duration.ofDays(3))).orElseThrow().tipo())
+				.isEqualTo(NotificationType.SUSCRIPCION_SUSPENDIDA);
 	}
 }

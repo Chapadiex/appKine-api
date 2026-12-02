@@ -5,7 +5,7 @@ grupo: Configuración
 rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/recepcion", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
 permisos: []
 relacionadas: [sedes, colaboradores, biblioteca, primeros-pasos, portal-del-paciente]
-palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
+palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, pago automático, débito automático, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
 ---
 
 ## Para qué sirve
@@ -115,6 +115,37 @@ Al volver, la pantalla muestra cómo quedó el pago:
 > entrar, y solo ve la pantalla de **Suscripción** para pagar. El resto del sistema se habilita
 > cuando el pago se acredita.
 
+### Activar el pago automático
+
+Con el pago automático, Mercado Pago cobra la suscripción todos los meses y no hace falta entrar a
+pagar.
+
+1. Tocá la pestaña **Suscripción**.
+2. En la tarjeta **Pago automático**, mirá el monto estimado por mes.
+3. Escribí el **correo de tu cuenta de Mercado Pago**. Tiene que ser el de la cuenta con la que vas
+   a pagar.
+4. Tocá **Activar pago automático**. Se abre Mercado Pago en otra pantalla.
+5. Autorizá el pago automático en Mercado Pago y volvé a AKINE con el botón de Mercado Pago.
+
+El primer cobro llega cuando vence lo que ya tenés pagado, o la prueba gratis. Si ya venció, se
+cobra en el momento. Cada cobro extiende la suscripción un mes.
+
+> [!importante]
+> El monto en pesos se ajusta solo con el tipo de cambio y los precios vigentes. Mercado Pago te
+> avisa cuando cambia, y la tarjeta muestra el monto nuevo.
+
+> [!consejo]
+> Con el pago automático activo no hace falta pagar por período, y AKINE no manda los avisos de
+> «tu suscripción vence». Si querés pagar varios meses juntos con descuento, primero cancelá el
+> pago automático.
+
+### Cancelar el pago automático
+
+1. Tocá la pestaña **Suscripción**.
+2. En la tarjeta **Pago automático**, tocá **Cancelar pago automático** y confirmá.
+
+Mercado Pago deja de cobrar. Lo ya pagado se mantiene hasta su fecha.
+
 ### Pedir un cambio de plan
 
 1. Tocá la pestaña **Suscripción**.
@@ -193,6 +224,11 @@ atención queda como se registró.
 - **Dice «El pago en línea no está disponible»**: la plataforma todavía no cargó los precios o el
   tipo de cambio, o el pago con Mercado Pago no está activado en esta instalación. Pedí el pago a la administración de
   AKINE, que lo registra a mano.
+- **«No se pudo cobrar el pago automático»**: Mercado Pago no pudo cobrar este mes. Revisá el
+  medio de pago en tu cuenta de Mercado Pago: lo vuelve a intentar. Si la suscripción vence sin
+  pago, siguen los plazos de siempre: 3 días de gracia y después solo lectura.
+- **No aparece el botón para pagar por período**: tenés el pago automático activo. Para pagar
+  varios meses juntos, cancelá primero el pago automático.
 - **Pagué y no figura**: si el pago quedó **Pendiente de acreditación**, esperá a que Mercado Pago
   lo acredite. Si pasó más tiempo del esperado, la administración de AKINE lo ve en su bandeja de
   pagos y lo revisa.
