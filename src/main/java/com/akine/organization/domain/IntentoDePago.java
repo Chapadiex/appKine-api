@@ -133,6 +133,10 @@ public class IntentoDePago extends TimestampedEntity {
 	@Column(name = "resuelto_en")
 	private Instant resueltoEn;
 
+	/** El debito automatico al que pertenece este cobro mensual; nulo en un pago por periodo (V71). */
+	@Column(name = "debito_id", updatable = false)
+	private Long debitoId;
+
 	@Version
 	@Column(name = "version", nullable = false)
 	private long version;
@@ -189,6 +193,29 @@ public class IntentoDePago extends TimestampedEntity {
 		intento.subscriptionId = null;
 		intento.requestHash = requestHash;
 		return intento;
+	}
+
+	/**
+	 * Un cobro mensual del debito automatico (V71): intento del centro de un mes, sin descuento,
+	 * con el monto que cobro Mercado Pago. La clave de idempotencia es el id del cobro autorizado, asi
+	 * dos notificaciones del mismo cobro chocan contra el unique (organization_id, idempotency_key).
+	 */
+	public static IntentoDePago deDebito(DebitoAutomatico debito, String planCode, Set<Servicio> servicios,
+			Set<Adicional> adicionales, BigDecimal montoCobrado, String cobroAutorizadoId, Instant ahora) {
+		IntentoDePago intento = new IntentoDePago(debito.getOrganizationId(), debito.getSubscriptionId(), planCode,
+				servicios, adicionales, 1, debito.getMontoUsd(), BigDecimal.ZERO.setScale(2), debito.getMontoUsd(),
+				debito.getArsPorUsd(), montoCobrado, claveDeDebito(cobroAutorizadoId), debito.getCreadoPor(), ahora);
+		intento.debitoId = debito.getId();
+		return intento;
+	}
+
+	/** La clave de idempotencia del intento de un cobro autorizado del debito. */
+	public static String claveDeDebito(String cobroAutorizadoId) {
+		return "debito:" + cobroAutorizadoId;
+	}
+
+	public boolean esDeDebito() {
+		return debitoId != null;
 	}
 
 	public boolean esCompra() {
@@ -366,5 +393,6 @@ public class IntentoDePago extends TimestampedEntity {
 	public long getCreadoPor() { return creadoPor; }
 	public Instant getExpiraEn() { return expiraEn; }
 	public Instant getResueltoEn() { return resueltoEn; }
+	public Long getDebitoId() { return debitoId; }
 	public long getVersion() { return version; }
 }
