@@ -52,7 +52,7 @@ class CobroDeSuscripcionControllerTest {
 	@Test
 	@DisplayName("La plataforma registra un cobro: 201 con el periodo, y el historial viene del mas nuevo")
 	void registra_y_lista() throws Exception {
-		given(cobros.registrar(7L, 3, "Transferencia", 1L)).willReturn(cobro());
+		given(cobros.registrar(7L, 3, "Transferencia", null, null, 1L)).willReturn(cobro());
 		given(cobros.historial(7L)).willReturn(List.of(cobro()));
 
 		mockMvc.perform(post(RUTA).with(ApiActors.platformAdmin(1L))
@@ -83,7 +83,7 @@ class CobroDeSuscripcionControllerTest {
 	@Test
 	@DisplayName("Una suscripcion suspendida no admite cobro: 409 subscription-suspended con el estado")
 	void suspendida_es_409() throws Exception {
-		given(cobros.registrar(anyLong(), anyInt(), any(), any()))
+		given(cobros.registrar(anyLong(), anyInt(), any(), any(), any(), any()))
 				.willThrow(new CobroNoAdmitidoException(7L, SubscriptionStatus.SUSPENDIDA));
 
 		mockMvc.perform(post(RUTA).with(ApiActors.platformAdmin(1L))
@@ -111,6 +111,6 @@ class CobroDeSuscripcionControllerTest {
 	private static CobroView cobro() {
 		return new CobroView(12L, Instant.parse("2026-11-19T15:00:00Z"), Instant.parse("2027-02-19T15:00:00Z"), 3,
 				"Transferencia", 1L, Instant.parse("2026-11-19T15:00:00Z"),
-				com.akine.organization.domain.OrigenDeCobro.MANUAL, null, null, null);
+				com.akine.organization.domain.OrigenDeCobro.MANUAL, null, null, null, null, null, null);
 	}
 }

@@ -283,17 +283,13 @@ class AccountAdminServiceTest {
 	}
 
 	@Test
-	@DisplayName("el administrador de plataforma opera sin membership")
+	@DisplayName("el administrador de plataforma no administra cuentas de los centros (01/12/2026)")
 	void el_administrador_de_plataforma_opera_sin_membership() {
 		Cuenta cuenta = cuentaActiva();
-		given(cuentaRepository.findById(CUENTA_ID)).willReturn(Optional.of(cuenta));
-		given(refreshTokenRepository.findByCuentaIdAndRevocadoEnIsNull(CUENTA_ID))
-				.willReturn(List.of());
 
-		service.bloquear(ADMIN_PLATAFORMA, CUENTA_ID, MOTIVO);
-
-		assertThat(cuenta.getEstado()).isEqualTo(EstadoCuenta.BLOQUEADA);
-		verifyNoInteractions(permissionGuard);
+		assertThatThrownBy(() -> service.bloquear(ADMIN_PLATAFORMA, CUENTA_ID, MOTIVO))
+				.isInstanceOf(AccessDeniedException.class);
+		assertThat(cuenta.getEstado()).isEqualTo(EstadoCuenta.ACTIVA);
 	}
 
 

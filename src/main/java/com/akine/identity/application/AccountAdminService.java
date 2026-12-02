@@ -201,12 +201,8 @@ public class AccountAdminService {
 	 * @throws AccountNotFoundException si la cuenta objetivo no es de esa organizacion (404)
 	 */
 	private void autorizar(Actor actor, long cuentaId) {
-		if (actor.platformAdmin()) {
-			// Administra la plataforma entera: esta por encima de cualquier tenant, asi que
-			// buscarle una membership en una organizacion seria contradictorio.
-			return;
-		}
-
+		// Desde el 01/12/2026 la plataforma no administra cuentas de los centros: pasa por el
+		// evaluador como cualquiera, que dentro de una organizacion no le concede nada.
 		Long organizationId = actor.organizationId();
 		if (organizationId == null) {
 			throw new AccessDeniedException(

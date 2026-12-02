@@ -54,7 +54,6 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
 	 * <p>DP-45: el orden lo trae el {@code Pageable} —antes era {@code order by o.name, o.id} fijo, y
 	 * un orden pedido se agregaba detras—. El controller pide ese mismo orden cuando no hay sort.
 	 */
-	@Override
 	@Query(value = """
 			select new com.akine.organization.domain.OrganizationListing(
 			         o.id, o.name, o.slug, s.status, p.code, p.name, o.createdAt, s.pruebaHasta, s.pagadoHasta)
@@ -63,18 +62,35 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
 			  join Plan p on p.id = s.planId
 			 where o.active = true
 			   and (:status is null or s.status = :status)
+			   and (:plan is null or p.code = :plan)
+			   and (:recortar = false or o.id in :ids)
 			   and (o.name like :patron or o.slug like :patron)
 			""",
 			countQuery = """
 			select count(o)
 			  from Organization o
 			  join Subscription s on s.organizationId = o.id
+			  join Plan p on p.id = s.planId
 			 where o.active = true
 			   and (:status is null or s.status = :status)
+			   and (:plan is null or p.code = :plan)
+			   and (:recortar = false or o.id in :ids)
 			   and (o.name like :patron or o.slug like :patron)
 			""")
 	Page<OrganizationListing> listForPlatform(
 			@Param("patron") String patron,
 			@Param("status") SubscriptionStatus status,
+			@Param("plan") String plan,
+			@Param("recortar") boolean recortar,
+			@Param("ids") java.util.Collection<Long> ids,
 			Pageable pageable);
+
+	/** El recorte viaja como bandera y lista: una lista vacia en {@code in} no es SQL valido en todos los motores. */
+	@Override
+	default Page<OrganizationListing> listForPlatform(String patron, SubscriptionStatus status, String plan,
+			java.util.Collection<Long> ids, Pageable pageable) {
+		boolean recortar = ids != null;
+		java.util.Collection<Long> lista = ids == null || ids.isEmpty() ? java.util.List.of(-1L) : ids;
+		return listForPlatform(patron, status, plan, recortar, lista, pageable);
+	}
 }

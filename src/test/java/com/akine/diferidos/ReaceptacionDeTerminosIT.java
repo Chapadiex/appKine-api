@@ -100,6 +100,21 @@ class ReaceptacionDeTerminosIT extends BaseEscenarioDiferido {
 		assertThat(me.status()).as(me.body()).isEqualTo(200);
 	}
 
+	@Test
+	@DisplayName("El administrador de plataforma no acepta terminos: opera y no los ve pendientes")
+	void la_plataforma_no_acepta_terminos() {
+		String email = cuentaConVersionVieja();
+		sembrarRolDePlataforma(jdbc.queryForObject(
+				"SELECT id FROM cuenta WHERE email_normalizado = ?", Long.class, normalizar(email)));
+		String token = login(email);
+
+		Respuesta rol = get("/api/v1/me/platform-role", token);
+		assertThat(rol.status()).as(rol.body()).isEqualTo(200);
+		Respuesta estado = get("/api/v1/me/terminos", token);
+		assertThat(estado.status()).as(estado.body()).isEqualTo(200);
+		assertThat(estado.json().get("pendiente").asBoolean()).isFalse();
+	}
+
 	/** Cuenta activa cuya unica aceptacion es de una version anterior a la vigente. */
 	private String cuentaConVersionVieja() {
 		String email = cuentaNueva();

@@ -229,8 +229,8 @@ class ReporteReadIT {
 	// =================================================================================
 
 	@Test
-	@DisplayName("PLATFORM_ADMIN sin soporte: 403. Con soporte: lee y deja SUPPORT_ACCESS_USED")
-	void el_admin_de_plataforma_lee_solo_con_soporte() {
+	@DisplayName("01/12/2026 · PLATFORM_ADMIN: 404 con o sin soporte, y ninguna fila de soporte")
+	void el_admin_de_plataforma_no_lee_reportes() {
 		long cuenta = crearCuenta("plataforma");
 		jdbc.update("""
 				INSERT INTO platform_role (account_id, role_code, granted_by_account_id, reason,
@@ -242,8 +242,9 @@ class ReporteReadIT {
 		OperatingActor plataforma =
 				new OperatingActor(cuenta, true, centro.organizationId(), centro.consultorioId());
 
+		// 01/12/2026: la plataforma no entra a un centro, ni con soporte vigente.
 		assertThatThrownBy(() -> generar(plataforma, ReporteCode.TURNOS))
-				.isInstanceOf(PermissionDeniedException.class);
+				.isInstanceOf(com.akine.organization.domain.exception.OrganizationNotFoundException.class);
 
 		jdbc.update("""
 				INSERT INTO support_access (organization_id, account_id, reason,
@@ -255,21 +256,13 @@ class ReporteReadIT {
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", centro.organizationId(), cuenta, cuenta);
 
-		ReporteView vista = generar(plataforma, ReporteCode.OPERATIVO);
-		assertThat(valor(vista, "turnos", "turnos-totales")).isEqualByComparingTo("5");
-		// Soporte mira la agenda; lo clinico y lo economico no son suyos.
-		assertThat(vista.omitidas()).extracting(ReporteView.SeccionOmitida::seccion)
-				.contains("sesiones", "economia");
-
+		assertThatThrownBy(() -> generar(plataforma, ReporteCode.OPERATIVO))
+				.isInstanceOf(com.akine.organization.domain.exception.OrganizationNotFoundException.class);
 		assertThat(jdbc.queryForList("""
 				SELECT details FROM audit_event
 				 WHERE event_type = 'SUPPORT_ACCESS_USED'
 				   AND organization_id = ? AND actor_account_id = ?
-				""", centro.organizationId(), cuenta))
-				.as("cada lectura amparada por soporte deja su fila (matriz §7)")
-				.singleElement()
-				.satisfies(fila -> assertThat(String.valueOf(fila.get("details")))
-						.contains("reporte:read"));
+				""", centro.organizationId(), cuenta)).isEmpty();
 	}
 
 	// =================================================================================

@@ -1,5 +1,9 @@
 package com.akine.organization;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.JpaSort;
+
 import com.akine.TestcontainersConfiguration;
 import com.akine.identity.application.AltaDeCentroPlataformaService;
 import com.akine.identity.application.AvisosDeCobro;
@@ -54,6 +58,9 @@ class CobroMensualIT {
 	@Autowired private AccountContextDirectory contextos;
 	@Autowired private AvisosDeCobro avisos;
 	@Autowired private JdbcTemplate jdbc;
+	@Autowired private com.akine.organization.application.MovimientosDePlataformaService movimientos;
+	@Autowired private com.akine.organization.application.OrganizationService organizationService;
+	@Autowired private com.akine.organization.application.ReportePlataformaService reportePlataforma;
 
 	@Test
 	@DisplayName("el primer cobro saca de la prueba, el segundo conserva el ciclo, y una suspendida no admite cobro")
@@ -86,6 +93,56 @@ class CobroMensualIT {
 		assertThatThrownBy(() -> cobros.registrar(org, 1, null, PLATAFORMA))
 				.isInstanceOf(CobroNoAdmitidoException.class);
 		assertThat(cobros.historial(org)).hasSize(2);
+	}
+
+	@Test
+	@DisplayName("anular el ultimo cobro manual lo deja en el historial y vuelve atras el periodo; otro que no es el ultimo no")
+	void anular_el_ultimo_cobro() {
+		long org = altaEnPrueba().organizationId();
+		CobroView primero = cobros.registrar(org, 1, null, PLATAFORMA);
+		CobroView segundo = cobros.registrar(org, 2, null, PLATAFORMA);
+
+		assertThatThrownBy(() -> cobros.anularUltimo(org, primero.id(), "No es el ultimo", PLATAFORMA))
+				.isInstanceOf(com.akine.organization.domain.exception.AjusteDeContratacionNotFoundException.class);
+
+		CobroView anulado = cobros.anularUltimo(org, segundo.id(), "  Cargado por error ", PLATAFORMA);
+		assertThat(anulado.anuladoEn()).isNotNull();
+		assertThat(anulado.motivoAnulacion()).isEqualTo("Cargado por error");
+		assertThat(contratacion.ver(org).pagadoHasta()).isEqualTo(primero.periodoHasta());
+		assertThat(cobros.historial(org)).hasSize(2);
+
+		CobroView tercero = cobros.registrar(org, 1, null, PLATAFORMA);
+		assertThat(tercero.periodoDesde()).as("el periodo sigue desde el ultimo cobro vigente")
+				.isEqualTo(primero.periodoHasta());
+
+		// El registro de pagos de la plataforma ve los tres, el anulado marcado, solo de este centro.
+		String centro = jdbc.queryForObject("SELECT name FROM organization WHERE id = ?", String.class, org);
+		var pagina = movimientos.buscar(new com.akine.organization.domain.port.MovimientosDePlataformaPort.Filtro(
+				centro, "COBRO", null, null, null, null), 0, 20);
+		assertThat(pagina.contenido()).filteredOn(m -> m.organizationId() == org).extracting(m -> m.estado())
+				.containsExactlyInAnyOrder("VIGENTE", "VIGENTE", "ANULADO");
+		// El listado de centros se ordena por meses pagados y por vencimiento sin romper la consulta.
+		for (String expresion : java.util.List.of("coalesce(s.pagadoHasta, s.pruebaHasta)",
+				"(select coalesce(sum(c.meses), 0) from SubscriptionCobro c"
+						+ " where c.organizationId = o.id and c.anuladoEn is null)")) {
+			assertThat(organizationService.listForPlatform(null, null,
+					com.akine.organization.application.FiltroDeCentros.NINGUNO,
+					PageRequest.of(0, 5,
+							JpaSort.unsafe(
+									Sort.Direction.DESC, expresion)
+									.and(Sort.by("id")))).getContent())
+					.isNotEmpty();
+		}
+		// El reporte de plataforma corre contra la base real y arma los 12 meses por defecto.
+		var reporte = reportePlataforma.generar(
+				new com.akine.organization.application.ReportePlataformaService.Filtro(null, null, null, null, null));
+		assertThat(reporte.meses()).hasSize(12);
+		assertThat(reporte.porPlan()).isNotEmpty();
+		assertThat(reporte.indicadores().centrosActivos()).isPositive();
+		var anulados = movimientos.buscar(new com.akine.organization.domain.port.MovimientosDePlataformaPort.Filtro(
+				centro, null, "MANUAL", "ANULADO", null, null), 0, 20);
+		assertThat(anulados.contenido()).filteredOn(m -> m.organizationId() == org).extracting(m -> m.id())
+				.containsExactly(segundo.id());
 	}
 
 	@Test

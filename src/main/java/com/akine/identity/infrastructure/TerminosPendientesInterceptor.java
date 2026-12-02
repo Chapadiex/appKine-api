@@ -18,10 +18,11 @@ import java.util.List;
  * Corta con 403 {@code terminos-pendientes} a toda cuenta que no acepto la version vigente de
  * los terminos (19/11/2026, docs/diseno/AKINE-terminos-obligatorios.md).
  *
- * <p>No importa como nacio la cuenta (registro, invitacion, alta manual, administrador de
- * plataforma): si no hay aceptacion de la vigente, no opera. Pasan sin mirar los pedidos sin
- * cuenta y las rutas que una cuenta pendiente necesita para salir del paso: la sesion
- * (ingresar, renovar, cerrar), leer los terminos y aceptarlos.
+ * <p>No importa como nacio la cuenta (registro, invitacion, alta manual): si no hay aceptacion
+ * de la vigente, no opera. Pasan sin mirar los pedidos sin cuenta, el administrador de
+ * plataforma (01/12/2026: los terminos son entre AKINE y los centros, y quien opera la
+ * plataforma es AKINE) y las rutas que una cuenta pendiente necesita para salir del paso: la
+ * sesion (ingresar, renovar, cerrar), leer los terminos y aceptarlos.
  */
 @Component
 public class TerminosPendientesInterceptor implements HandlerInterceptor {
@@ -53,7 +54,7 @@ public class TerminosPendientesInterceptor implements HandlerInterceptor {
 		}
 		AuthenticatedPrincipal principal = principal();
 		TerminosService servicio = terminosService.getIfAvailable();
-		if (principal == null || servicio == null) {
+		if (principal == null || servicio == null || principal.platformAdmin()) {
 			return true;
 		}
 		if (servicio.pendiente(principal.accountId())) {

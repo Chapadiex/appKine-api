@@ -82,7 +82,15 @@ public class CobroDeSuscripcionService {
 	 */
 	@Transactional
 	public CobroView registrar(long organizationId, int meses, String nota, Long actorAccountId) {
-		return escribir(organizationId, meses, nota, actorAccountId, OrigenDeCobro.MANUAL, null, null, null);
+		return registrar(organizationId, meses, nota, null, null, actorAccountId);
+	}
+
+	/** Con el importe en dolares y el descuento que aplico la plataforma (01/12/2026). */
+	@Transactional
+	public CobroView registrar(long organizationId, int meses, String nota, BigDecimal totalUsd,
+			BigDecimal descuentoPorcentaje, Long actorAccountId) {
+		return escribir(organizationId, meses, nota, actorAccountId, OrigenDeCobro.MANUAL, null, totalUsd, null,
+				descuentoPorcentaje);
 	}
 
 	/**
@@ -103,11 +111,11 @@ public class CobroDeSuscripcionService {
 	public CobroView registrarPorPago(long organizationId, int meses, BigDecimal total, BigDecimal totalUsd,
 			long intentoId, long actorAccountId, boolean debito) {
 		return escribir(organizationId, meses, null, actorAccountId,
-				debito ? OrigenDeCobro.DEBITO_AUTOMATICO : OrigenDeCobro.MERCADO_PAGO, total, totalUsd, intentoId);
+				debito ? OrigenDeCobro.DEBITO_AUTOMATICO : OrigenDeCobro.MERCADO_PAGO, total, totalUsd, intentoId, null);
 	}
 
 	private CobroView escribir(long organizationId, int meses, String nota, Long actorAccountId,
-			OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd, Long intentoId) {
+			OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd, Long intentoId, BigDecimal descuento) {
 		organizationRepository.findByIdAndActiveTrue(organizationId)
 				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
 		Subscription subscription = subscriptionRepository.findByOrganizationIdForUpdate(organizationId)
@@ -131,9 +139,11 @@ public class CobroDeSuscripcionService {
 							? "Primer cobro registrado por la plataforma" : "Primer cobro pagado por Mercado Pago", actorAccountId, ahora));
 		}
 		String notaLimpia = nota == null || nota.isBlank() ? null : nota.strip();
-		SubscriptionCobro cobro = cobroRepository.save(new SubscriptionCobro(
+		SubscriptionCobro nuevo = new SubscriptionCobro(
 				organizationId, guardada.getId(), periodo, meses, notaLimpia, actorAccountId, ahora, origen, total, totalUsd,
-				intentoId));
+				intentoId);
+		nuevo.fijarDescuento(descuento);
+		SubscriptionCobro cobro = cobroRepository.save(nuevo);
 
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("cobroId", String.valueOf(cobro.getId()));
@@ -146,6 +156,49 @@ public class CobroDeSuscripcionService {
 				organizationId, null, actorAccountId, AuditEvents.SUBSCRIPTION_COBRO_REGISTRADO,
 				AuditEvents.ENTITY_SUBSCRIPTION, guardada.getId(),
 				pagadoAntes == null ? null : pagadoAntes.toString(), periodo.hasta().toString(),
+				detalles, null, AuditEvents.correlationId(), ahora));
+		return CobroView.de(cobro);
+	}
+
+	/**
+	 * Anula el ultimo cobro vigente, solo si se cargo a mano (01/12/2026): uno de Mercado Pago se
+	 * devuelve en Mercado Pago. El periodo pagado vuelve al fin del cobro vigente anterior o, si no
+	 * hay, al inicio del anulado. No vuelve a PRUEBA: un centro que paso a contrato sigue activo.
+	 */
+	@Transactional
+	public CobroView anularUltimo(long organizationId, long cobroId, String motivo, Long actorAccountId) {
+		organizationRepository.findByIdAndActiveTrue(organizationId)
+				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+		Subscription subscription = subscriptionRepository.findByOrganizationIdForUpdate(organizationId)
+				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+		List<SubscriptionCobro> vigentes = cobroRepository
+				.findAllByOrganizationIdOrderByRegistradoEnDescIdDesc(organizationId).stream()
+				.filter(c -> !c.isAnulado())
+				.toList();
+		if (vigentes.isEmpty() || !vigentes.get(0).getId().equals(cobroId)) {
+			throw new com.akine.organization.domain.exception.AjusteDeContratacionNotFoundException(
+					"Solo se anula el último cobro vigente");
+		}
+		SubscriptionCobro cobro = vigentes.get(0);
+		if (cobro.getOrigen() != OrigenDeCobro.MANUAL) {
+			throw new com.akine.organization.domain.exception.CobroNoAnulableException(
+					"Un cobro de Mercado Pago se devuelve en Mercado Pago");
+		}
+		Instant ahora = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+		Instant pagadoAntes = subscription.getPagadoHasta();
+		Instant vuelveA = vigentes.size() > 1 ? vigentes.get(1).getPeriodoHasta() : cobro.getPeriodoDesde();
+		cobro.anular(motivo.strip(), actorAccountId, ahora);
+		cobroRepository.save(cobro);
+		subscription.revertirPagadoHasta(vuelveA);
+		Subscription guardada = subscriptionRepository.save(subscription);
+
+		Map<String, String> detalles = new LinkedHashMap<>();
+		detalles.put("cobroId", String.valueOf(cobro.getId()));
+		detalles.put("motivo", motivo.strip());
+		auditTrail.record(new AuditEntry(
+				organizationId, null, actorAccountId, AuditEvents.SUBSCRIPTION_COBRO_ANULADO,
+				AuditEvents.ENTITY_SUBSCRIPTION, guardada.getId(),
+				pagadoAntes == null ? null : pagadoAntes.toString(), vuelveA.toString(),
 				detalles, null, AuditEvents.correlationId(), ahora));
 		return CobroView.de(cobro);
 	}
@@ -163,12 +216,13 @@ public class CobroDeSuscripcionService {
 	/** Un cobro registrado, para responder. */
 	public record CobroView(long id, Instant periodoDesde, Instant periodoHasta, int meses, String nota,
 			Long registradoPor, Instant registradoEn, OrigenDeCobro origen, BigDecimal total, BigDecimal totalUsd,
-			Long intentoId) {
+			Long intentoId, Instant anuladoEn, String motivoAnulacion, BigDecimal descuentoPorcentaje) {
 
 		static CobroView de(SubscriptionCobro cobro) {
 			return new CobroView(cobro.getId(), cobro.getPeriodoDesde(), cobro.getPeriodoHasta(),
 					cobro.getMeses(), cobro.getNota(), cobro.getRegistradoPor(), cobro.getRegistradoEn(),
-					cobro.getOrigen(), cobro.getTotal(), cobro.getTotalUsd(), cobro.getIntentoId());
+					cobro.getOrigen(), cobro.getTotal(), cobro.getTotalUsd(), cobro.getIntentoId(),
+					cobro.getAnuladoEn(), cobro.getMotivoAnulacion(), cobro.getDescuentoPorcentaje());
 		}
 	}
 }

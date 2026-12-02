@@ -3,7 +3,9 @@ package com.akine.organization.api;
 import com.akine.organization.api.dto.PlatformOrganizationPageResponse;
 import com.akine.organization.application.AuthorizationGuard;
 import com.akine.organization.application.OrganizationService;
+import com.akine.organization.application.FiltroDeCentros;
 import com.akine.organization.domain.SubscriptionStatus;
+import com.akine.organization.spi.Servicio;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import com.akine.platform.spi.listado.OrdenDeListado;
 import io.swagger.v3.oas.annotations.Operation;
@@ -68,8 +70,9 @@ public class PlatformOrganizationController {
 					+ "sedes, consumo de limites ni datos de pacientes. Reservado a la "
 					+ "administracion de plataforma, igual que la lectura y el cambio del plan. El "
 					+ "tamano de pagina se acota a " + ApiPaging.TAMANO_MAXIMO + ": pedir mas "
-					+ "devuelve ese maximo, no un error. DP-45: sort ordena por nombre, slug o "
-					+ "creadaEn; sin el, por nombre.")
+					+ "devuelve ese maximo, no un error. DP-45: sort ordena por nombre, slug, "
+					+ "creadaEn, plan, estado, vence, periodo (fin) o meses (pagados vigentes); sin el, por nombre. Filtros opcionales por plan, "
+					+ "servicio contratado y adicional de IA (01/12/2026).")
 	@ApiResponses({
 			@ApiResponse(
 					responseCode = "200",
@@ -99,6 +102,15 @@ public class PlatformOrganizationController {
 					example = "ACTIVA")
 			@RequestParam(required = false) SubscriptionStatus status,
 
+			@Parameter(description = "Codigo del plan. Sin el, todos los planes", example = "BASE")
+			@RequestParam(required = false) String plan,
+
+			@Parameter(description = "Servicio contratado. Sin el, cualquiera", example = "KINESIOLOGIA")
+			@RequestParam(required = false) Servicio servicio,
+
+			@Parameter(description = "true: con el adicional de IA; false: sin el. Sin el, todos")
+			@RequestParam(required = false) Boolean ia,
+
 			@Parameter(description = "Numero de pagina, base cero", example = "0")
 			@RequestParam(defaultValue = ApiPaging.PAGINA_POR_DEFECTO) int page,
 
@@ -107,7 +119,9 @@ public class PlatformOrganizationController {
 
 			@Parameter(description = OrdenDeListado.DESCRIPCION + "nombre ascendente.",
 					schema = @Schema(allowableValues = {"nombre,asc", "nombre,desc", "slug,asc",
-							"slug,desc", "creadaEn,asc", "creadaEn,desc"}))
+							"slug,desc", "creadaEn,asc", "creadaEn,desc", "plan,asc", "plan,desc",
+							"estado,asc", "estado,desc", "vence,asc", "vence,desc", "periodo,asc",
+							"periodo,desc", "meses,asc", "meses,desc"}))
 			@RequestParam(name = OrdenDeListado.PARAMETRO, required = false) String sort) {
 
 		ApiActor actor = ApiActor.current(tenantContextHolder);
@@ -115,10 +129,18 @@ public class PlatformOrganizationController {
 
 		// DP-45: el orden viaja en el Pageable. Sin sort, el de siempre: nombre y id.
 		Sort orden = OrdenDeListado.leer(sort, ORDEN_DE_CENTROS.keySet())
-				.map(pedido -> pedido.aSort(ORDEN_DE_CENTROS.get(pedido.campo()), "id"))
+				.map(pedido -> {
+					String propiedad = ORDEN_DE_CENTROS.get(pedido.campo());
+					// Las expresiones (vence, meses) no son propiedades: van sin chequeo, son constantes nuestras.
+					return propiedad.contains("(")
+							? org.springframework.data.jpa.domain.JpaSort.unsafe(pedido.direccion(), propiedad)
+									.and(Sort.by(pedido.direccion(), "id"))
+							: pedido.aSort(propiedad, "id");
+				})
 				.orElse(Sort.by(Sort.Direction.ASC, "name").and(Sort.by(Sort.Direction.ASC, "id")));
 		return ResponseEntity.ok(PlatformOrganizationPageResponse.from(
 				organizationService.listForPlatform(q, status,
+						new FiltroDeCentros(plan, servicio, ia),
 						PageRequest.of(ApiPaging.pagina(page), ApiPaging.tamano(size), orden))));
 	}
 
@@ -126,5 +148,12 @@ public class PlatformOrganizationController {
 	private static final java.util.Map<String, String> ORDEN_DE_CENTROS = java.util.Map.of(
 			"nombre", "name",
 			"slug", "slug",
-			"creadaEn", "createdAt");
+			"creadaEn", "createdAt",
+			"plan", "p.name",
+			"estado", "s.status",
+			// 01/12/2026: fin del periodo (pagado o de la prueba) y meses pagados vigentes.
+			"vence", "coalesce(s.pagadoHasta, s.pruebaHasta)",
+			"periodo", "coalesce(s.pagadoHasta, s.pruebaHasta)",
+			"meses", "(select coalesce(sum(c.meses), 0) from SubscriptionCobro c"
+					+ " where c.organizationId = o.id and c.anuladoEn is null)");
 }

@@ -84,6 +84,7 @@ class OrganizationServiceTest {
 				org.springframework.data.domain.PageRequest.of(0, 20);
 		org.mockito.BDDMockito.given(organizationRepository.listForPlatform(
 						org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+						org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
 						org.mockito.ArgumentMatchers.any()))
 				.willReturn(org.springframework.data.domain.Page.empty());
 
@@ -91,8 +92,8 @@ class OrganizationServiceTest {
 		organizationService.listForPlatform("   ", null, pagina);
 
 		verify(organizationRepository)
-				.listForPlatform("%50\\%\\_a\\\\b%", SubscriptionStatus.ACTIVA, pagina);
-		verify(organizationRepository).listForPlatform("%", null, pagina);
+				.listForPlatform("%50\\%\\_a\\\\b%", SubscriptionStatus.ACTIVA, null, null, pagina);
+		verify(organizationRepository).listForPlatform("%", null, null, null, pagina);
 	}
 
 	/** Devuelve las entidades ya con id, como haria la base al insertarlas. */
@@ -380,5 +381,26 @@ class OrganizationServiceTest {
 		return new ConsultorioView(
 				id, orgId, name, "America/Argentina/Cordoba", 30,
 				null, null, null, null, null, true, null, null, 0L);
+	}
+
+	@Test
+	@DisplayName("El periodo vigente suma el tramo continuo de cobros y corta en el primer hueco")
+	void periodo_vigente_es_el_tramo_continuo() {
+		java.time.Instant d1 = java.time.Instant.parse("2026-11-01T03:00:00Z");
+		java.time.Instant d2 = java.time.Instant.parse("2026-12-01T03:00:00Z");
+		java.time.Instant d3 = java.time.Instant.parse("2027-01-01T03:00:00Z");
+		java.time.Instant d4 = java.time.Instant.parse("2027-03-01T03:00:00Z");
+		java.time.Instant viejo = java.time.Instant.parse("2026-09-01T03:00:00Z");
+		var tramo = OrganizationService.tramoVigente(java.util.List.of(
+				cobro(d3, d4, 2), cobro(d2, d3, 1), cobro(viejo, d1, 2)));
+		org.assertj.core.api.Assertions.assertThat(tramo.desde()).isEqualTo(d2);
+		org.assertj.core.api.Assertions.assertThat(tramo.meses()).isEqualTo(3);
+		org.assertj.core.api.Assertions.assertThat(OrganizationService.tramoVigente(java.util.List.of())).isNull();
+	}
+
+	private static com.akine.organization.domain.SubscriptionCobro cobro(
+			java.time.Instant desde, java.time.Instant hasta, int meses) {
+		return new com.akine.organization.domain.SubscriptionCobro(1L, 1L,
+				new com.akine.organization.domain.SubscriptionCobro.Periodo(desde, hasta), meses, null, 1L, hasta);
 	}
 }

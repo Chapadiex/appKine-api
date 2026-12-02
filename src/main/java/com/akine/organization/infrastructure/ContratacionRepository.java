@@ -176,6 +176,27 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 	}
 
 	@Override
+	public Set<Long> centrosCon(Servicio servicio, Adicional adicional, Boolean conAdicional) {
+		StringBuilder sql = new StringBuilder(
+				"SELECT s.organization_id FROM subscription s WHERE s.deleted_at IS NULL");
+		List<Object> parametros = new java.util.ArrayList<>();
+		if (servicio != null) {
+			sql.append(" AND (s.contratacion_definida = false OR EXISTS (SELECT 1 FROM subscription_servicio ss")
+					.append(" WHERE ss.organization_id = s.organization_id AND ss.servicio = ?))");
+			parametros.add(servicio.name());
+		}
+		if (adicional != null && conAdicional != null) {
+			String existe = "EXISTS (SELECT 1 FROM subscription_adicional a"
+					+ " WHERE a.organization_id = s.organization_id AND a.adicional = ?)";
+			sql.append(conAdicional
+					? " AND (s.contratacion_definida = false OR " + existe + ")"
+					: " AND s.contratacion_definida = true AND NOT " + existe);
+			parametros.add(adicional.name());
+		}
+		return new HashSet<>(jdbc.queryForList(sql.toString(), Long.class, parametros.toArray()));
+	}
+
+	@Override
 	public java.util.Map<Long, Set<Servicio>> serviciosDeVarios(java.util.Collection<Long> organizationIds) {
 		java.util.Map<Long, Set<Servicio>> porCentro = new java.util.HashMap<>();
 		if (organizationIds.isEmpty()) {

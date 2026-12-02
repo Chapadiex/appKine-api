@@ -90,6 +90,12 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 		return contratacionRepository.conAdicional(organizationIds, Adicional.IA);
 	}
 
+	/** Los centros con el servicio y con o sin la IA (filtros del listado de plataforma). */
+	@Transactional(readOnly = true)
+	public Set<Long> centrosCon(Servicio servicio, Boolean ia) {
+		return contratacionRepository.centrosCon(servicio, Adicional.IA, ia);
+	}
+
 	/** Estado del debito vivo y si tiene un problema, por centro, para el listado de la plataforma (V68). */
 	@Transactional(readOnly = true)
 	public java.util.Map<Long, DebitoDelCentro> debitosDe(java.util.Collection<Long> organizationIds) {

@@ -49,8 +49,8 @@ class PreQaOrganizacionIT extends BaseEscenarioDiferido {
 
 		assertThat(get("/api/v1/organizations/" + centro.organizationId() + "/subscription",
 				plataforma.token()).status())
-				.as("los datos del centro siguen detras de tenant:read con soporte")
-				.isEqualTo(403);
+				.as("la plataforma no entra a los datos del centro: para ella no existen (01/12/2026)")
+				.isEqualTo(404);
 		assertThat(get(ruta, centro.token()).status())
 				.as("la ruta de plataforma no es del ORG_ADMIN").isEqualTo(403);
 	}

@@ -59,6 +59,11 @@ public record PlatformOrganizationResponse(
 		@Schema(description = "Instante en que se cierra el acceso si no paga: pagadoHasta + 18 dias. Ausente "
 				+ "sin control de cobro", example = "2027-01-06T03:00:00Z")
 		Instant cierreEl,
+		@Schema(description = "Inicio del periodo pagado vigente: el del primer cobro del tramo continuo que termina en el ultimo. Ausente sin cobros",
+				example = "2026-11-19T03:00:00Z")
+		Instant periodoDesde,
+		@Schema(description = "Meses del periodo pagado vigente: la suma del tramo continuo de cobros. Ausente sin cobros", example = "3")
+		Integer mesesDelPeriodo,
 		@Schema(description = "Debito automatico vivo: NINGUNO, PENDIENTE, AUTORIZADO o PAUSADO (01/12/2026)",
 				allowableValues = {"NINGUNO", "PENDIENTE", "AUTORIZADO", "PAUSADO"}, example = "NINGUNO")
 		String debitoAutomatico,
@@ -84,6 +89,8 @@ public record PlatformOrganizationResponse(
 				listing.pagadoHasta(),
 				SituacionDeCobro.de(listing.pagadoHasta(), ahora),
 				SituacionDeCobro.cierreEl(listing.pagadoHasta()),
+				listing.periodoDesde(),
+				listing.mesesDelPeriodo(),
 				listing.debitoAutomatico(),
 				listing.debitoConProblema());
 	}

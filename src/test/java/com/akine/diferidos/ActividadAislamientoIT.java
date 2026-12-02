@@ -21,6 +21,7 @@ import com.akine.organization.spi.DirectMembershipCommand;
 import com.akine.person.support.CoberturaFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * AKINE-09.02: el aislamiento de tenant y de sede de toda la superficie de F9 ({@code activity}),
@@ -261,8 +262,8 @@ class ActividadAislamientoIT extends BaseEscenarioDiferido {
 	}
 
 	@Test
-	@DisplayName("09.02 · el PLATFORM_ADMIN con soporte lee los participantes de una clase y deja SUPPORT_ACCESS_USED")
-	void la_lectura_de_participantes_por_soporte_queda_auditada() {
+	@DisplayName("01/12/2026 · el PLATFORM_ADMIN no lee los participantes de una clase, ni con soporte")
+	void la_plataforma_no_lee_participantes_ni_con_soporte() {
 		Sesion a = altaCompleta("f9-soporte");
 		long oferta = ofertaGrupal(a.organizationId(), a.consultorioId());
 		CoberturaFixtures datos = new CoberturaFixtures(jdbc);
@@ -288,23 +289,15 @@ class ActividadAislamientoIT extends BaseEscenarioDiferido {
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", a.organizationId(), soporte, soporte);
 
-		assertThat(inscripcionService.participantes(
+		// 01/12/2026: la plataforma no entra a un centro, ni con soporte vigente; no hay uso que auditar.
+		assertThatThrownBy(() -> inscripcionService.participantes(
 				new OperatingActor(soporte, true, a.organizationId(), null), a.consultorioId(), claseId))
-				.as("con soporte vigente la lectura se concede")
-				.hasSize(1);
-
-		// La fila TIENE que estar en la base: la lectura es readOnly y la auditoria va aparte.
-		List<Map<String, Object>> usos = jdbc.queryForList("""
-				SELECT consultorio_id, details FROM audit_event
+				.isInstanceOf(com.akine.organization.domain.exception.OrganizationNotFoundException.class);
+		assertThat(jdbc.queryForList("""
+				SELECT id FROM audit_event
 				 WHERE event_type = 'SUPPORT_ACCESS_USED' AND actor_account_id = ?
 				   AND organization_id = ?
-				""", soporte, a.organizationId());
-		assertThat(usos).as("la lectura de participantes bajo soporte deja SUPPORT_ACCESS_USED")
-				.isNotEmpty()
-				.allSatisfy(fila -> assertThat(String.valueOf(fila.get("details")))
-						.containsAnyOf("inscripcion:read", "clase:read"));
-		assertThat(usos).extracting(fila -> String.valueOf(fila.get("details")))
-				.anySatisfy(detalle -> assertThat(detalle).contains("inscripcion:read"));
+				""", soporte, a.organizationId())).isEmpty();
 	}
 
 	// =================================================================================

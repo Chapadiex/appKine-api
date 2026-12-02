@@ -7,6 +7,7 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.akine.organization.domain.exception.OrganizationNotFoundException;
 import com.akine.organization.domain.exception.PermissionDeniedException;
 
 import com.akine.scheduling.application.AgendaUnificadaService;
@@ -39,37 +40,24 @@ class SchedulingSoporteIT extends BaseEscenarioDiferido {
 	private AgendaUnificadaService agendaUnificadaService;
 
 	@Test
-	@DisplayName("R13 · el PLATFORM_ADMIN con soporte lee la agenda y deja SUPPORT_ACCESS_USED, tambien si termina en 404")
-	void la_lectura_de_turnos_por_soporte_queda_auditada() {
+	@DisplayName("01/12/2026 · el PLATFORM_ADMIN no lee la agenda de un centro, ni con soporte, y no deja SUPPORT_ACCESS_USED")
+	void la_plataforma_no_lee_la_agenda_ni_con_soporte() {
 		Sesion a = altaCompleta("r13-soporte");
 		long soporte = altaCompleta("r13-soporte-admin").cuentaId();
 		sembrarRolDePlataforma(soporte);
 		OperatingActor actor = new OperatingActor(soporte, true, a.organizationId(), null);
 
-		// Sin acceso de soporte vigente: 403 y ninguna fila.
+		// Para la plataforma el centro no existe: 404, con o sin un acceso de soporte vigente.
 		assertThatThrownBy(() -> recepcionService.delDia(actor, a.consultorioId(), LocalDate.now()))
-				.isInstanceOf(PermissionDeniedException.class);
-		assertThat(usos(soporte, a.organizationId())).as("sin soporte no hay uso que auditar").isEmpty();
-
+				.isInstanceOf(OrganizationNotFoundException.class);
 		concederSoporte(a.organizationId(), soporte);
+		assertThatThrownBy(() -> recepcionService.delDia(actor, a.consultorioId(), LocalDate.now()))
+				.isInstanceOf(OrganizationNotFoundException.class);
+		assertThatThrownBy(() -> agendaUnificadaService.delDia(actor, a.consultorioId(), LocalDate.now()))
+				.isInstanceOf(OrganizationNotFoundException.class);
+		assertThat(usos(soporte, a.organizationId())).as("sin lectura no hay uso que auditar").isEmpty();
 
-		assertThat(recepcionService.delDia(actor, a.consultorioId(), LocalDate.now()))
-				.as("con soporte vigente la recepcion del dia se concede").isNotNull();
-		assertThat(agendaUnificadaService.delDia(actor, a.consultorioId(), LocalDate.now()))
-				.as("con soporte vigente la agenda unificada se concede").isNotNull();
-		// Un turno que no existe: 404, y la fila tiene que quedar igual —el acceso se ejercio—.
-		assertThatThrownBy(() -> recepcionService.ver(actor, a.consultorioId(), Long.MAX_VALUE))
-				.isInstanceOf(TurnoNotAccessibleException.class);
-
-		List<Map<String, Object>> usos = usos(soporte, a.organizationId());
-		assertThat(usos).as("tres lecturas bajo soporte, tres filas").hasSize(3)
-				.allSatisfy(fila -> {
-					assertThat(String.valueOf(fila.get("details"))).contains("turno:read");
-					assertThat(((Number) fila.get("consultorio_id")).longValue()).isEqualTo(a.consultorioId());
-					assertThat(fila.get("entity_type")).isEqualTo("AGENDA");
-				});
-
-		// El ORG_ADMIN del centro lee lo mismo por su membership: no es soporte y no deja fila.
+		// El ORG_ADMIN del centro lee por su membership: no es soporte y no deja fila.
 		OperatingActor propio = new OperatingActor(a.cuentaId(), false, a.organizationId(), a.consultorioId());
 		recepcionService.delDia(propio, a.consultorioId(), LocalDate.now());
 		assertThat(usos(a.cuentaId(), a.organizationId())).as("una lectura propia no es soporte").isEmpty();
