@@ -255,6 +255,56 @@ class MercadoPagoPasarelaTest {
 				.hasMessageContaining("sin id");
 	}
 
+	@Test
+	@DisplayName("La suscripcion lleva auto_recurring mensual en pesos, la referencia y el retorno con ?debito=")
+	void crea_suscripcion_con_auto_recurring() {
+		Instant inicio = Instant.now().plus(Duration.ofDays(10)).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+		servidor.expect(once(), requestTo(BASE + "/preapproval"))
+				.andExpect(method(HttpMethod.POST))
+				.andExpect(jsonPath("$.external_reference").value(REFERENCIA.toString()))
+				.andExpect(jsonPath("$.payer_email").value("pagador@centro.test"))
+				.andExpect(jsonPath("$.status").value("pending"))
+				.andExpect(jsonPath("$.back_url").value("https://akine.test/organizacion/suscripcion?debito=" + REFERENCIA))
+				.andExpect(jsonPath("$.auto_recurring.frequency").value(1))
+				.andExpect(jsonPath("$.auto_recurring.frequency_type").value("months"))
+				.andExpect(jsonPath("$.auto_recurring.transaction_amount").value(45000.00))
+				.andExpect(jsonPath("$.auto_recurring.currency_id").value("ARS"))
+				.andExpect(jsonPath("$.auto_recurring.start_date").exists())
+				.andRespond(withSuccess("{\"id\":\"pre-1\",\"init_point\":\"https://mp.test/sub\"}",
+						MediaType.APPLICATION_JSON));
+
+		PasarelaDePago.SuscripcionCreada creada = pasarela.crearSuscripcion(new PasarelaDePago.SolicitudDeSuscripcion(
+				REFERENCIA, "AKINE — Inicial — mensual", new BigDecimal("45000.00"), "pagador@centro.test", inicio));
+
+		assertThat(creada.preapprovalId()).isEqualTo("pre-1");
+		assertThat(creada.initPoint()).isEqualTo("https://mp.test/sub");
+		servidor.verify();
+	}
+
+	@Test
+	@DisplayName("Cambiar el monto hace PUT con transaction_amount; un cobro autorizado trae su pago")
+	void cambiar_monto_hace_put_con_transaction_amount() {
+		servidor.expect(once(), requestTo(BASE + "/preapproval/pre-1"))
+				.andExpect(method(HttpMethod.PUT))
+				.andExpect(jsonPath("$.auto_recurring.transaction_amount").value(50000.00))
+				.andRespond(withSuccess("{\"id\":\"pre-1\"}", MediaType.APPLICATION_JSON));
+		servidor.expect(once(), requestTo(BASE + "/authorized_payments/77"))
+				.andRespond(withSuccess("""
+						{"id":77,"preapproval_id":"pre-1","transaction_amount":50000.00,"currency_id":"ARS",
+						 "payment":{"id":9001,"status":"approved"}}""", MediaType.APPLICATION_JSON));
+
+		pasarela.cambiarMonto("pre-1", new BigDecimal("50000.00"));
+		Optional<PasarelaDePago.CobroAutorizado> cobro = pasarela.consultarCobroAutorizado("77");
+
+		assertThat(cobro).get().satisfies(c -> {
+			assertThat(c.preapprovalId()).isEqualTo("pre-1");
+			assertThat(c.monto()).isEqualByComparingTo("50000.00");
+			assertThat(c.pagoId()).isEqualTo("9001");
+			assertThat(c.estadoPago()).isEqualTo("approved");
+		});
+		servidor.verify();
+	}
+
 	private static MercadoPagoProperties propiedades() {
 		return new MercadoPagoProperties(true, BASE, "TEST-token", "secreto",
 				"https://api.akine.test/notificaciones", "https://akine.test", Duration.ofSeconds(1),
