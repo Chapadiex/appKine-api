@@ -62,32 +62,47 @@ public class RecalculoDeMontos {
 
 	/** Una vuelta; devuelve cuantos debitos cambiaron de monto o de estado. Nunca propaga. */
 	public int recalcular(int lote, Instant ahora) {
-		if (!servicio.altaHabilitada()) {
+		// Sin pago en linea no hay nada que mantener. Con el alta apagada se siguen venciendo pendientes y
+		// reintentando cancelaciones; lo que se frena es el recalculo de montos (diseno §6.5).
+		if (!pasarela.habilitada()) {
 			return 0;
 		}
+		boolean recalcularMontos = servicio.altaHabilitada();
 		int cambiados = 0;
 		for (DebitoAutomatico pendiente : debitos.pendientesCreadosAntesDe(
 				ahora.minus(DebitoAutomatico.VIGENCIA_PENDIENTE), lote)) {
 			cambiados += seguro(pendiente, () -> vencer(pendiente));
 		}
 		for (DebitoAutomatico debito : debitos.paraRecalcular(lote)) {
-			cambiados += seguro(debito, () -> mantener(debito, ahora));
+			cambiados += seguro(debito, () -> mantener(debito, ahora, recalcularMontos));
 		}
 		return cambiados;
 	}
 
+	/**
+	 * Un PENDIENTE de mas de 24 h. Antes de cancelarlo se pregunta a Mercado Pago: si el centro lo
+	 * autorizo y el aviso se perdio, se aplica la autorizacion en vez de cancelar un debito que cobra.
+	 */
 	private int vencer(DebitoAutomatico debito) {
 		if (debito.getPreapprovalId() != null) {
-			pasarela.cancelarSuscripcion(debito.getPreapprovalId());
+			var informada = pasarela.consultarSuscripcion(debito.getPreapprovalId());
+			if (informada.isPresent() && !"pending".equalsIgnoreCase(informada.get().status())) {
+				procesador.procesarSuscripcion(informada.get());
+				return 1;
+			}
+			servicio.cancelarEnMercadoPago(debito.getPreapprovalId());
 		}
 		return enTransaccion(debito.getId(), d -> d.getEstado() == EstadoDeDebito.PENDIENTE
 				&& d.cancelar("no autorizado en 24 h", null, ahora()));
 	}
 
-	private int mantener(DebitoAutomatico debito, Instant ahora) {
+	private int mantener(DebitoAutomatico debito, Instant ahora, boolean recalcularMontos) {
 		if (debito.isCancelacionPendiente() || centroFrenado(debito.getOrganizationId())) {
 			servicio.cancelarPorEstadoDelCentro(debito.getOrganizationId());
 			return 1;
+		}
+		if (!recalcularMontos) {
+			return 0;
 		}
 		ContratacionView vista = contratacion.ver(debito.getOrganizationId());
 		Cotizacion cotizacion;
@@ -100,15 +115,17 @@ public class RecalculoDeMontos {
 		if (cotizacion.totalArs().compareTo(debito.getMontoArs()) == 0 && debito.getMontoPendienteArs() == null) {
 			return 0;
 		}
+		// El monto queda pendiente ANTES de pedirlo: si Mercado Pago lo aplica y la confirmacion local se
+		// pierde, un cobro con ese monto igual es valido.
+		enTransaccion(debito.getId(), d -> {
+			d.marcarMontoPendiente(cotizacion.totalArs(), ahora);
+			return true;
+		});
 		try {
 			pasarela.cambiarMonto(debito.getPreapprovalId(), cotizacion.totalArs());
 		} catch (RuntimeException falla) {
 			log.warn("Mercado Pago no fijo el monto nuevo; queda pendiente: debito={} monto={} motivo={}",
 					debito.getReferencia(), cotizacion.totalArs(), falla.getMessage());
-			enTransaccion(debito.getId(), d -> {
-				d.marcarMontoPendiente(cotizacion.totalArs(), ahora);
-				return true;
-			});
 			return 0;
 		}
 		return enTransaccion(debito.getId(), d -> {

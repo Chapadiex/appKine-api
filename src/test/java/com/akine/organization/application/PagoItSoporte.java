@@ -104,6 +104,8 @@ final class PagoItSoporte {
 		final Map<String, SuscripcionInformada> suscripciones = new ConcurrentHashMap<>();
 		/** Si esta puesta, toda operacion del debito la lanza (Mercado Pago caido). */
 		volatile RuntimeException fallaDebito;
+		/** Si esta puesta, cancelar la lanza aunque consultar responda (suscripcion ya cancelada alla). */
+		volatile RuntimeException fallaCancelar;
 
 		void limpiarDebito() {
 			suscripcionesPedidas.clear();
@@ -111,6 +113,7 @@ final class PagoItSoporte {
 			canceladas.clear();
 			suscripciones.clear();
 			fallaDebito = null;
+			fallaCancelar = null;
 		}
 
 		@Override
@@ -144,6 +147,9 @@ final class PagoItSoporte {
 		public void cancelarSuscripcion(String preapprovalId) {
 			if (fallaDebito != null) {
 				throw fallaDebito;
+			}
+			if (fallaCancelar != null) {
+				throw fallaCancelar;
 			}
 			canceladas.add(preapprovalId);
 		}

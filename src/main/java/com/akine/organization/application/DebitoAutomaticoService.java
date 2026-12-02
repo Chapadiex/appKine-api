@@ -166,7 +166,18 @@ public class DebitoAutomaticoService {
 		return new DebitoIniciado(debito.getReferencia(), creada.initPoint());
 	}
 
+	/**
+	 * La misma clave otra vez. Si aquel intento fallo en Mercado Pago (CANCELADO) se responde 502 para
+	 * que el cliente pruebe con otra clave; si todavia no tiene URL (otro pedido con la misma clave en
+	 * vuelo), 409. Nunca un 201 sin initPoint, que deja la pantalla trabada.
+	 */
 	private DebitoIniciado repetido(DebitoAutomatico debito) {
+		if (debito.getEstado() == EstadoDeDebito.CANCELADO) {
+			throw new PagoNoDisponibleException("La activacion anterior no se completo en Mercado Pago");
+		}
+		if (debito.getInitPoint() == null) {
+			throw new DebitoAutomaticoYaActivoException();
+		}
 		return new DebitoIniciado(debito.getReferencia(), debito.getInitPoint());
 	}
 
@@ -174,7 +185,8 @@ public class DebitoAutomaticoService {
 	}
 
 	private Nuevo guardarNuevo(long organizationId, String email, long actorAccountId, String clave) {
-		Subscription subscription = subscriptions.findByOrganizationId(organizationId)
+		// FOR UPDATE: serializa contra un pago por periodo del mismo centro (PagoService.guardarNuevo).
+		Subscription subscription = subscriptions.findByOrganizationIdForUpdate(organizationId)
 				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
 		if (subscription.getStatus() == SubscriptionStatus.SUSPENDIDA
 				|| subscription.getStatus() == SubscriptionStatus.CANCELADA) {
@@ -213,6 +225,9 @@ public class DebitoAutomaticoService {
 			if (informada.isPresent() && debito.getEstado() == EstadoDeDebito.PENDIENTE) {
 				procesador.procesarSuscripcion(informada.get());
 				debito = debitos.findById(debito.getId()).orElse(debito);
+				if (debito.getEstado() == EstadoDeDebito.CANCELADO) {
+					throw new DebitoAutomaticoNotFoundException("El debito automatico se cancelo en Mercado Pago");
+				}
 			}
 			proximoCobro = informada.map(SuscripcionInformada::proximoCobro).orElse(null);
 		}
@@ -252,7 +267,7 @@ public class DebitoAutomaticoService {
 		DebitoAutomatico debito = debitos.findVivo(organizationId)
 				.orElseThrow(() -> new DebitoAutomaticoNotFoundException("El centro no tiene debito automatico"));
 		if (debito.getPreapprovalId() != null) {
-			pasarela.cancelarSuscripcion(debito.getPreapprovalId());
+			cancelarEnMercadoPago(debito.getPreapprovalId());
 		}
 		cancelarLocal(debito.getId(), motivo, actorAccountId);
 	}
@@ -273,7 +288,7 @@ public class DebitoAutomaticoService {
 		}
 		if (debito.getEstado() == EstadoDeDebito.PENDIENTE) {
 			if (debito.getPreapprovalId() != null) {
-				pasarela.cancelarSuscripcion(debito.getPreapprovalId());
+				cancelarEnMercadoPago(debito.getPreapprovalId());
 			}
 			cancelarLocal(debito.getId(), "reemplazado por pago manual", actorAccountId);
 		}
@@ -305,7 +320,7 @@ public class DebitoAutomaticoService {
 		String motivo = "centro suspendido o cancelado por la plataforma";
 		if (debito.getPreapprovalId() != null) {
 			try {
-				pasarela.cancelarSuscripcion(debito.getPreapprovalId());
+				cancelarEnMercadoPago(debito.getPreapprovalId());
 			} catch (RuntimeException falla) {
 				log.warn("Mercado Pago no cancelo el debito del centro frenado; queda pendiente: debito={}",
 						debito.getReferencia());
@@ -314,6 +329,30 @@ public class DebitoAutomaticoService {
 			}
 		}
 		cancelarLocal(debito.getId(), motivo, null);
+	}
+
+	/**
+	 * Cancela la suscripcion en Mercado Pago. Si falla pero Mercado Pago ya la tiene cancelada (por
+	 * ejemplo, se perdio su aviso), sigue: si no, un debito vivo trabaria el alta y el pago manual.
+	 */
+	void cancelarEnMercadoPago(String preapprovalId) {
+		try {
+			pasarela.cancelarSuscripcion(preapprovalId);
+		} catch (RuntimeException falla) {
+			boolean yaCancelada = consultar(preapprovalId)
+					.map(s -> "cancelled".equalsIgnoreCase(s.status()))
+					.orElse(false);
+			if (!yaCancelada) {
+				throw falla;
+			}
+		}
+	}
+
+	/** Exige que el centro no tenga el debito AUTORIZADO; se llama con la suscripcion tomada FOR UPDATE. */
+	public void exigirSinDebitoAutorizado(long organizationId) {
+		if (debitos.existsAutorizado(organizationId)) {
+			throw new DebitoAutomaticoActivoException();
+		}
 	}
 
 	/** Hay un debito AUTORIZADO en el centro: silencia los avisos de "por vencer" y esconde el pago por periodo. */

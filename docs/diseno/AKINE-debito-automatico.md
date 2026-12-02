@@ -278,3 +278,24 @@ carga.
   verificaron contra el sandbox.
 - Tests: concurrencia de dos notificaciones del mismo cobro (IT), monto válido e inválido, cobro de un débito
   cancelado, job con fallo de Mercado Pago. No más que eso (preferencia del usuario: pocos tests).
+
+## 11. Antes de prender el débito en un despliegue
+
+1. **Webhooks de suscripciones en el panel de Mercado Pago.** La suscripción (`/preapproval`) no
+   acepta `notification_url` como la preferencia: Mercado Pago avisa los cambios de la suscripción y
+   cada cobro sólo si en el panel de la aplicación (Tus integraciones → Webhooks) están activados
+   los temas **Planes y suscripciones** (`subscription_preapproval` y
+   `subscription_authorized_payment`), con la misma URL
+   `/api/v1/public/mercadopago/notificaciones` y la misma clave secreta que los pagos. Sin eso, la
+   autorización se ve igual (Suscripción consulta en el momento), pero **ningún cobro mensual se
+   registra** y el centro cae en solo lectura aunque pague.
+2. **Probar en el sandbox** con una cuenta compradora de prueba: activar, autorizar, un cobro, una
+   devolución desde el panel y una cancelación, y confirmar los nombres de campos de `/preapproval`
+   y `/authorized_payments` contra lo que asume `MercadoPagoPasarela`.
+3. Recién entonces `AKINE_MP_DEBITO_ENABLED=true`.
+
+**Deuda declarada (revisión del 01/12):** no hay conciliación periódica contra
+`/authorized_payments/search`. Si un aviso de cobro se pierde, el cobro no se registra hasta que
+Mercado Pago reintente el aviso; la plataforma lo ve como un centro vencido que dice haber pagado.
+Los pagos de un cobro ya registrado (devolución, acreditación tardía) sí se aplican aunque lleguen
+sólo como `payment`: se buscan por `pago_mp_id`.

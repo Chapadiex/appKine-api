@@ -59,6 +59,7 @@ class DebitoAutomaticoIT {
 	@Autowired DebitoAutomaticoService debitos;
 	@Autowired ProcesadorDeDebito procesador;
 	@Autowired RecalculoDeMontos recalculo;
+	@Autowired ProcesadorDePago procesadorDePago;
 
 	private PagoItSoporte soporte;
 
@@ -218,9 +219,12 @@ class DebitoAutomaticoIT {
 		recalculo.recalcular(500, Instant.now());
 		assertThat(pasarela.montosCambiados).doesNotContainKey(preapproval);
 
+		// El doble del vigente, no un valor fijo: el tipo de cambio es global y otros tests de la clase lo
+		// cargan. Un segundo atras: el recalculo usa el reloj de la JVM, que puede ir detras del de la base.
 		jdbc.update("""
 				INSERT INTO tipo_de_cambio (ars_por_usd, vigente_desde, cargado_por)
-				VALUES (?, clock_timestamp(), 1)""", PagoItSoporte.ARS_POR_USD.multiply(new BigDecimal("2")));
+				SELECT ars_por_usd * 2, clock_timestamp() - interval '1 second', 1 FROM tipo_de_cambio
+				 WHERE vigente_desde <= clock_timestamp() ORDER BY vigente_desde DESC LIMIT 1""");
 		recalculo.recalcular(500, Instant.now());
 
 		BigDecimal despues = montoDe(iniciado.referencia());
@@ -258,6 +262,74 @@ class DebitoAutomaticoIT {
 		assertThat(jdbc.queryForObject("SELECT monto_pendiente_ars FROM debito_automatico WHERE referencia = ?",
 				BigDecimal.class, iniciado.referencia())).isNull();
 		assertThat(estado(sinAutorizar.referencia())).isEqualTo("CANCELADO");
+	}
+
+	@Test
+	void la_devolucion_avisada_por_payment_con_la_referencia_del_debito_llega_al_intento() {
+		Sesion s = centroConPrecios("deb-devuelto");
+		DebitoIniciado iniciado = activar(s);
+		autorizar(iniciado);
+		BigDecimal monto = montoDe(iniciado.referencia());
+		CobroAutorizado cobro = cobro(iniciado, "approved", monto);
+		procesador.procesarCobro(cobro);
+
+		procesadorDePago.procesar(new PasarelaDePago.PagoInformado(cobro.pagoId(), "refunded", "refunded", monto, "ARS",
+				iniciado.referencia()));
+
+		assertThat(jdbc.queryForObject("SELECT estado FROM intento_de_pago WHERE pago_mp_id = ?", String.class,
+				cobro.pagoId())).isEqualTo("DEVUELTO");
+	}
+
+	@Test
+	void vencer_un_pendiente_que_mercado_pago_ya_autorizo_lo_autoriza_y_no_lo_cancela() {
+		Sesion s = centroConPrecios("deb-vence-autorizado");
+		DebitoIniciado iniciado = activar(s);
+		String id = "pre-" + iniciado.referencia();
+		pasarela.suscripciones.put(id, new SuscripcionInformada(id, "authorized", iniciado.referencia(),
+				montoDe(iniciado.referencia()), null));
+		jdbc.update("UPDATE debito_automatico SET created_at = created_at - interval '25 hours' WHERE referencia = ?",
+				iniciado.referencia());
+
+		recalculo.recalcular(500, Instant.now());
+
+		assertThat(estado(iniciado.referencia())).isEqualTo("AUTORIZADO");
+		assertThat(pasarela.canceladas).doesNotContain(id);
+	}
+
+	@Test
+	void reintentar_activar_con_la_misma_clave_despues_de_un_502_no_devuelve_un_201_sin_url() {
+		Sesion s = centroConPrecios("deb-reintento");
+		String clave = UUID.randomUUID().toString();
+		pasarela.fallaDebito = new com.akine.organization.domain.exception.PagoNoDisponibleException("caido");
+		assertThatThrownBy(() -> debitos.activar(s.organizationId(), s.email(), cuenta(s), clave))
+				.isInstanceOf(com.akine.organization.domain.exception.PagoNoDisponibleException.class);
+		pasarela.fallaDebito = null;
+
+		assertThatThrownBy(() -> debitos.activar(s.organizationId(), s.email(), cuenta(s), clave))
+				.isInstanceOf(com.akine.organization.domain.exception.PagoNoDisponibleException.class);
+		assertThat(debitos.activar(s.organizationId(), s.email(), cuenta(s), UUID.randomUUID().toString())
+				.initPoint()).startsWith(PagoItSoporte.INIT_POINT);
+	}
+
+	@Test
+	void ver_un_pendiente_que_mercado_pago_cancelo_da_404_y_cancelar_tolera_una_ya_cancelada() {
+		Sesion s = centroConPrecios("deb-cancelado-mp");
+		DebitoIniciado iniciado = activar(s);
+		String id = "pre-" + iniciado.referencia();
+		pasarela.suscripciones.put(id, new SuscripcionInformada(id, "cancelled", iniciado.referencia(),
+				montoDe(iniciado.referencia()), null));
+		assertThatThrownBy(() -> debitos.ver(s.organizationId()))
+				.isInstanceOf(com.akine.organization.domain.exception.DebitoAutomaticoNotFoundException.class);
+
+		Sesion otro = centroConPrecios("deb-cancelar-tolera");
+		DebitoIniciado vivo = activar(otro);
+		autorizar(vivo);
+		String idVivo = "pre-" + vivo.referencia();
+		pasarela.suscripciones.put(idVivo, new SuscripcionInformada(idVivo, "cancelled", vivo.referencia(),
+				montoDe(vivo.referencia()), null));
+		pasarela.fallaCancelar = new com.akine.organization.domain.exception.PagoNoDisponibleException("400");
+		debitos.cancelarPorCentro(otro.organizationId(), cuenta(otro));
+		assertThat(estado(vivo.referencia())).isEqualTo("CANCELADO");
 	}
 
 	private Sesion centroConPrecios(String etiqueta) {

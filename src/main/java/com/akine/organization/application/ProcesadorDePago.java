@@ -91,6 +91,11 @@ public class ProcesadorDePago {
 			return null;
 		}
 		Optional<IntentoDePago> encontrado = intentos.findByReferenciaForUpdate(pago.referenciaExterna());
+		if (encontrado.isEmpty() && pago.pagoId() != null) {
+			// Un cobro del debito automatico trae la referencia del debito: su intento se encuentra por
+			// el pago (devolucion o acreditacion tardia, V71). Sin intento todavia, lo crea su aviso propio.
+			encontrado = intentos.referenciaPorPagoMpId(pago.pagoId()).flatMap(intentos::findByReferenciaForUpdate);
+		}
 		if (encontrado.isEmpty()) {
 			log.warn("Pago de Mercado Pago sin intento: pago={} referencia={}", pago.pagoId(),
 					pago.referenciaExterna());

@@ -31,6 +31,13 @@ public interface IntentoDePagoRepositoryPort {
 
 	boolean existsByReferencia(UUID referencia);
 
+	/**
+	 * La referencia del intento que ya tiene ese pago de Mercado Pago. Los pagos de un debito
+	 * automatico traen el external_reference del debito, no el del intento (V71): asi se encuentra
+	 * su intento para una devolucion o una acreditacion tardia.
+	 */
+	Optional<UUID> referenciaPorPagoMpId(String pagoMpId);
+
 	/** Un intento de compra directa por su referencia publica, sin lock. */
 	Optional<IntentoDePago> findCompraByReferencia(UUID referencia);
 

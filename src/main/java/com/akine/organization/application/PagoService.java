@@ -365,8 +365,10 @@ public class PagoService {
 	}
 
 	private Nuevo guardarNuevo(long organizationId, int meses, long actorAccountId, String clave) {
-		Subscription subscription = subscriptions.findByOrganizationId(organizationId)
+		// FOR UPDATE: serializa contra activar el debito automatico del mismo centro (V71).
+		Subscription subscription = subscriptions.findByOrganizationIdForUpdate(organizationId)
 				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+		debitos.exigirSinDebitoAutorizado(organizationId);
 		// El estado GUARDADO, no el efectivo: una suspension manual de la plataforma frena el pago;
 		// una vencida por falta de pago (que tambien opera como SUSPENDIDA) es justo quien paga.
 		if (subscription.getStatus() == SubscriptionStatus.SUSPENDIDA

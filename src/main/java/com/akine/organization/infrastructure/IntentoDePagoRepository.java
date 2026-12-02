@@ -136,4 +136,8 @@ public interface IntentoDePagoRepository
 			        or i.estado = com.akine.organization.domain.EstadoDeIntento.PENDIENTE)
 			""")
 	boolean existeAbierto(@Param("orgId") long organizationId, @Param("ahora") Instant ahora);
+
+	@Override
+	@Query("select i.referencia from IntentoDePago i where i.pagoMpId = :pagoMpId")
+	Optional<UUID> referenciaPorPagoMpId(@Param("pagoMpId") String pagoMpId);
 }

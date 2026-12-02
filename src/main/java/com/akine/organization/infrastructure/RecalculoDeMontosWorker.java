@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  * <p><b>Nunca propaga</b>: una excepcion que escapa de un {@code @Scheduled} apaga la tarea en silencio.
  */
 @Component
-@ConditionalOnProperty(name = "akine.pago.debito.enabled", havingValue = "true")
+@ConditionalOnProperty(name = "akine.pago.mercadopago.enabled", havingValue = "true")
 public class RecalculoDeMontosWorker {
 
 	private static final Logger log = LoggerFactory.getLogger(RecalculoDeMontosWorker.class);
