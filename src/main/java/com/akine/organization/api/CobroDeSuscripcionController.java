@@ -88,7 +88,8 @@ public class CobroDeSuscripcionController {
 		ApiActor actor = ApiActor.current(tenantContextHolder);
 		authorizationGuard.requirePlatformAdmin(actor.platformAdmin());
 		return ResponseEntity.status(HttpStatus.CREATED).body(CobroDeSuscripcionResponse.from(
-				cobros.registrar(orgId, request.meses(), request.nota(), actor.accountId())));
+				cobros.registrar(orgId, request.meses(), request.nota(), request.totalUsd(),
+						request.descuentoPorcentaje(), actor.accountId())));
 	}
 
 	@PostMapping(path = "/{cobroId}/anulacion", consumes = MediaType.APPLICATION_JSON_VALUE)

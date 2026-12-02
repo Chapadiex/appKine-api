@@ -75,6 +75,10 @@ public class SubscriptionCobro {
 	@Column(name = "intento_id", updatable = false)
 	private Long intentoId;
 
+	/** Descuento que aplico la plataforma en un cobro manual, en porcentaje (01/12/2026, V70). */
+	@Column(name = "descuento_porcentaje", precision = 5, scale = 2, updatable = false)
+	private BigDecimal descuentoPorcentaje;
+
 	/** Anulacion (01/12/2026, V69): el cobro queda en el historial y deja de contar. */
 	@Column(name = "anulado_en")
 	private Instant anuladoEn;
@@ -183,6 +187,15 @@ public class SubscriptionCobro {
 
 	public BigDecimal getTotalUsd() {
 		return totalUsd;
+	}
+
+	public BigDecimal getDescuentoPorcentaje() {
+		return descuentoPorcentaje;
+	}
+
+	/** Antes de guardar: el descuento del cobro manual. */
+	public void fijarDescuento(BigDecimal porcentaje) {
+		this.descuentoPorcentaje = porcentaje;
 	}
 
 	public Instant getAnuladoEn() {

@@ -37949,6 +37949,10 @@ components:
           type: string
           format: date-time
           description: Cuando se anulo. Ausente = vigente (01/12/2026)
+        descuentoPorcentaje:
+          type: number
+          description: "Descuento aplicado en un cobro manual, en porcentaje"
+          example: 5
         id:
           type: integer
           format: int64
@@ -52741,6 +52745,12 @@ components:
       type: object
       description: Cobro de la suscripcion que registra la plataforma
       properties:
+        descuentoPorcentaje:
+          type: number
+          description: "Descuento aplicado, en porcentaje de 0 a 100"
+          example: 5
+          maximum: 100
+          minimum: 0
         meses:
           type: integer
           format: int32
@@ -52754,6 +52764,12 @@ components:
           example: Transferencia del 19/11
           maxLength: 200
           minLength: 0
+        totalUsd:
+          type: number
+          description: "Importe cobrado en dolares, IVA incluido. La consola lo sugiere\
+            \ con el precio vigente y el descuento; editable (01/12/2026)"
+          example: 57.0
+          minimum: 0
       required:
       - meses
     RegistrarDebito:
