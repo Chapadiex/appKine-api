@@ -175,8 +175,11 @@ class PedidoDeCambioDePlanIT {
 		PedidoDeCambioDePlanView subida = pedidos.pedir(org, "CRECIMIENTO", EnumSet.of(Servicio.KINESIOLOGIA),
 				EnumSet.noneOf(Adicional.class), null, ADMIN_DEL_CENTRO);
 		pedidos.aprobar(subida.id(), subida.version(), PLATAFORMA);
-		consultorios.create(new OperatingActor(PLATAFORMA, true, null), org, new ConsultorioAltaCommand(
-				"Sede Segunda", null, null, null, null, null, null, null, UUID.randomUUID().toString(), "h"));
+		// La plataforma no opera dentro de un centro (01/12/2026): la segunda sede se inserta directo.
+		jdbc.update("""
+				INSERT INTO consultorio (organization_id, name, timezone, active, version, created_at, updated_at)
+				VALUES (?, 'Sede Segunda', 'America/Argentina/Cordoba', true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org);
 
 		PedidoDeCambioDePlanView bajada = pedidos.pedir(org, "BASE", EnumSet.of(Servicio.KINESIOLOGIA),
 				EnumSet.noneOf(Adicional.class), null, ADMIN_DEL_CENTRO);

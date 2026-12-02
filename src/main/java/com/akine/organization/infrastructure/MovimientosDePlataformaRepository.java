@@ -4,7 +4,6 @@ import com.akine.organization.domain.port.MovimientosDePlataformaPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -100,11 +99,11 @@ class MovimientosDePlataformaRepository implements MovimientosDePlataformaPort {
 		}
 		if (filtro.desde() != null) {
 			sql.append(" AND (m.fecha AT TIME ZONE 'America/Argentina/Cordoba')::date >= ?");
-			parametros.add(Date.valueOf(filtro.desde()));
+			parametros.add(filtro.desde());
 		}
 		if (filtro.hasta() != null) {
 			sql.append(" AND (m.fecha AT TIME ZONE 'America/Argentina/Cordoba')::date <= ?");
-			parametros.add(Date.valueOf(filtro.hasta()));
+			parametros.add(filtro.hasta());
 		}
 		return sql.toString();
 	}

@@ -19,8 +19,8 @@ public record RegistrarCobroRequest(
 		String nota,
 		@Schema(description = "Importe cobrado en dolares, IVA incluido. La consola lo sugiere con el precio "
 				+ "vigente y el descuento; editable (01/12/2026)", example = "57.00")
-		@jakarta.validation.constraints.DecimalMin(value = "0", message = "El importe no puede ser negativo")
-		@jakarta.validation.constraints.Digits(integer = 10, fraction = 2, message = "El importe tiene hasta dos decimales")
+		@jakarta.validation.constraints.DecimalMin(value = "0", message = "El total no puede ser negativo")
+		@jakarta.validation.constraints.Digits(integer = 10, fraction = 2, message = "El total tiene hasta dos decimales")
 		java.math.BigDecimal totalUsd,
 		@Schema(description = "Descuento aplicado, en porcentaje de 0 a 100", example = "5")
 		@jakarta.validation.constraints.DecimalMin(value = "0", message = "El descuento va de 0 a 100")
