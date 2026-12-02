@@ -19,15 +19,15 @@
 	<properties>
 		<java.version>21</java.version>
 		<archunit.version>1.5.1</archunit.version>
-		<springdoc.version>3.2.0</springdoc.version>
+		<springdoc.version>3.2.1</springdoc.version>
 		<jacoco.version>0.8.16</jacoco.version>
 		<maven-enforcer.version>3.7.0</maven-enforcer.version>
 		<bouncycastle.version>1.87</bouncycastle.version>
 		<greenmail.version>2.1.15</greenmail.version>
 		<dependency-check.version>12.2.2</dependency-check.version>
 		<pdfbox.version>3.0.8</pdfbox.version>
-		<langchain4j-embeddings.version>1.24.0-beta34</langchain4j-embeddings.version>
-		<anthropic-java.version>3.13.0</anthropic-java.version>
+		<langchain4j-embeddings.version>1.24.1-beta34</langchain4j-embeddings.version>
+		<anthropic-java.version>3.14.0</anthropic-java.version>
 		<akine.it.procesos>2</akine.it.procesos>
 		<!-- Reintentos de un test que falla (01/12/2026). En local 0: un flake se quiere ver. El CI
 		     pasa -Dakine.test.reintentos=2; el reporte lo marca como "Flakes", no lo esconde. -->
@@ -54,12 +54,19 @@
 			<dependency>
 				<groupId>com.squareup.okio</groupId>
 				<artifactId>okio-jvm</artifactId>
-				<version>3.18.1</version>
+				<version>3.18.2</version>
 			</dependency>
 			<dependency>
 				<groupId>com.google.errorprone</groupId>
 				<artifactId>error_prone_annotations</artifactId>
-				<version>2.50.0</version>
+				<version>2.53.0</version>
+			</dependency>
+			<!-- swagger-annotations llega en 3.0.0 por springdoc y en 2.2.x por anthropic-java:
+			     son solo anotaciones, en el mismo paquete. Se fija la de springdoc. -->
+			<dependency>
+				<groupId>io.swagger.core.v3</groupId>
+				<artifactId>swagger-annotations</artifactId>
+				<version>3.0.0</version>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
