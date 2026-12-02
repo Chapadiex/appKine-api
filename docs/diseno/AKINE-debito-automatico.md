@@ -1,6 +1,6 @@
 # AKINE — Débito automático de la suscripción con Mercado Pago
 
-- **Estado (01/12/2026):** diseño, sin código.
+- **Estado (01/12/2026):** backend implementado (V71, contrato 0.212.0); la web en su rama espejo.
 - **Rama:** `akine-debito-automatico` (worktree `wt-API-DEBITO`); la web va en su rama espejo con el mismo nombre.
 - **Base:** `main` `4e9fe8be`, contrato **0.210.0**, última migración **V67**.
 - **Números reservados:** migración **`V71`**, contrato **`0.212.0`**. La tanda de plataforma del 01/12
@@ -107,7 +107,7 @@ como un origen más.
 
 ### 5.1 Activar
 
-`POST /api/v1/organizations/{orgId}/suscripcion/debito-automatico` (`ORG_ADMIN`, como el pago de hoy), cuerpo
+`POST /api/v1/organizations/{orgId}/subscription/debito-automatico` (`ORG_ADMIN`, como el pago de hoy), cuerpo
 `{ "emailPagador": string }`, con `Idempotency-Key`.
 
 1. Se rechaza con 409 si ya hay un débito vivo (`debito-automatico-ya-activo`), si la suscripción está SUSPENDIDA o
@@ -185,7 +185,7 @@ Suscripción ("El débito pasa a $ X desde el próximo cobro").
 
 ### 5.6 Cancelar
 
-- El centro: `DELETE /api/v1/organizations/{orgId}/suscripcion/debito-automatico` → `PUT /preapproval/{id}`
+- El centro: `DELETE /api/v1/organizations/{orgId}/subscription/debito-automatico` → `PUT /preapproval/{id}`
   `status cancelled`. Queda `CANCELADO`, motivo "centro". Lo ya pagado se mantiene.
 - La plataforma: la misma acción desde la ficha del centro en la consola (`PLATFORM_ADMIN`), motivo "plataforma".
 - Si Mercado Pago no responde, 503 y nada cambia del lado de AKINE.
@@ -231,7 +231,7 @@ carga.
 
 ## 7. Contrato (0.212.0, aditivo)
 
-- `GET /organizations/{orgId}/suscripcion/debito-automatico` → débito vivo o 404: estado, monto ARS y USD, monto
+- `GET /organizations/{orgId}/subscription/debito-automatico` → débito vivo o 404: estado, monto ARS y USD, monto
   pendiente, email del pagador, próximo cobro si Mercado Pago lo informa (`next_payment_date`), últimos cobros.
 - `POST .../debito-automatico` → `{ referencia, initPoint }`.
 - `DELETE .../debito-automatico` → 204.

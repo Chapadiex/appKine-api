@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.210.0
+    version: 0.212.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -449,6 +449,14 @@ akine:
       public-web-url: ${AKINE_PUBLIC_WEB_URL:}
       connect-timeout: 5s
       read-timeout: 10s
+    debito:
+      # Debito automatico mensual de la suscripcion (01/12/2026,
+      # docs/diseno/AKINE-debito-automatico.md). Apagado por defecto, y exige ademas
+      # mercadopago.enabled. Apagado frena el alta y el recalculo de montos, pero los debitos que
+      # ya existen siguen registrando sus cobros y se pueden ver y cancelar.
+      enabled: ${AKINE_MP_DEBITO_ENABLED:false}
+      recalculo:
+        fixed-delay-ms: 3600000
 
   observability:
     metrics:

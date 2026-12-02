@@ -45,4 +45,7 @@ public interface DebitoAutomaticoRepositoryPort {
 
 	/** Mercado Pago confirmo alguna vez este monto para el debito. */
 	boolean montoFijado(long debitoId, BigDecimal montoArs);
+
+	/** Los debitos vivos de esos centros (listado de la plataforma). */
+	List<DebitoAutomatico> findVivosDe(java.util.Collection<Long> organizationIds);
 }

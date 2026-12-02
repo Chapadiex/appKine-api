@@ -24,12 +24,30 @@ public record OrganizationListing(
 		Instant pruebaHasta,
 		Instant pagadoHasta,
 		boolean ia,
-		Set<Servicio> servicios) {
+		Set<Servicio> servicios,
+		String debitoAutomatico,
+		boolean debitoConProblema) {
 
-	/** La que arma la consulta; la IA y los servicios se completan despues, para toda la pagina junta. */
+	/** Sin debito automatico vivo (01/12/2026). */
+	public static final String SIN_DEBITO = "NINGUNO";
+
+	/** Con la contratacion y sin debito. */
+	public OrganizationListing(long id, String name, String slug, SubscriptionStatus status, String planCode,
+			String planName, Instant createdAt, Instant pruebaHasta, Instant pagadoHasta, boolean ia,
+			Set<Servicio> servicios) {
+		this(id, name, slug, status, planCode, planName, createdAt, pruebaHasta, pagadoHasta, ia, servicios,
+				SIN_DEBITO, false);
+	}
+
+	/** La que arma la consulta; la IA, los servicios y el debito se completan despues, para toda la pagina junta. */
 	public OrganizationListing(long id, String name, String slug, SubscriptionStatus status, String planCode,
 			String planName, Instant createdAt, Instant pruebaHasta, Instant pagadoHasta) {
 		this(id, name, slug, status, planCode, planName, createdAt, pruebaHasta, pagadoHasta, false, Set.of());
+	}
+
+	public OrganizationListing conDebito(String estado, boolean conProblema) {
+		return new OrganizationListing(id, name, slug, status, planCode, planName, createdAt, pruebaHasta,
+				pagadoHasta, ia, servicios, estado, conProblema);
 	}
 
 	/** Sin control de cobro. */

@@ -311,8 +311,13 @@ public class OrganizationService {
 		java.util.List<Long> ids = pagina.getContent().stream().map(OrganizationListing::id).toList();
 		java.util.Set<Long> conIa = contratacionService.conIa(ids);
 		var servicios = contratacionService.serviciosDe(ids);
-		return pagina.map(centro -> centro.conContratacion(conIa.contains(centro.id()),
-				servicios.getOrDefault(centro.id(), java.util.Set.of())));
+		var debitos = contratacionService.debitosDe(ids);
+		return pagina.map(centro -> {
+			OrganizationListing conContratacion = centro.conContratacion(conIa.contains(centro.id()),
+					servicios.getOrDefault(centro.id(), java.util.Set.of()));
+			var debito = debitos.get(centro.id());
+			return debito == null ? conContratacion : conContratacion.conDebito(debito.estado(), debito.conProblema());
+		});
 	}
 
 	/**

@@ -105,4 +105,8 @@ public interface DebitoAutomaticoRepository
 			 where m.debitoId = :debitoId and m.montoArs = :monto
 			""")
 	boolean montoFijado(@Param("debitoId") long debitoId, @Param("monto") BigDecimal montoArs);
+
+	@Override
+	@Query("select d from DebitoAutomatico d where d.organizationId in :orgIds and " + VIVO)
+	List<DebitoAutomatico> findVivosDe(@Param("orgIds") java.util.Collection<Long> organizationIds);
 }
