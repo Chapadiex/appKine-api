@@ -34,8 +34,10 @@ public interface PruebasGratis {
 	 * @param pagadoHasta      vencimiento del periodo pagado
 	 * @param soloLecturaDesde fin de la gracia: desde ahi el centro queda en solo lectura
 	 * @param cierreEl         desde ahi el centro queda sin acceso
+	 * @param debitoAutorizado el centro tiene el debito automatico autorizado: no se le avisa "por
+	 *                         vencer" (01/12/2026, decision del usuario)
 	 */
 	record PagoQueVence(long organizationId, String nombreCentro, Instant pagadoHasta,
-			Instant soloLecturaDesde, Instant cierreEl) {
+			Instant soloLecturaDesde, Instant cierreEl, boolean debitoAutorizado) {
 	}
 }
