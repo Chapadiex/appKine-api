@@ -75,6 +75,26 @@ class ConciliacionDeDebitoTest {
 		verify(procesador, never()).procesarCobro(any());
 	}
 
+	@Test
+	void un_cobro_esta_resuelto_solo_con_intento_en_estado_final() {
+		var intentos = mock(com.akine.organization.domain.port.IntentoDePagoRepositoryPort.class);
+		var real = new ProcesadorDeDebito(debitos, intentos, mock(ContratacionService.class),
+				mock(ProcesadorDePago.class), mock(com.akine.organization.domain.port.OrganizationRepositoryPort.class),
+				mock(com.akine.platform.spi.audit.AuditTrail.class),
+				mock(org.springframework.context.ApplicationEventPublisher.class));
+		var aprobado = mock(com.akine.organization.domain.IntentoDePago.class);
+		given(aprobado.getEstado()).willReturn(com.akine.organization.domain.EstadoDeIntento.APROBADO);
+		var pendiente = mock(com.akine.organization.domain.IntentoDePago.class);
+		given(pendiente.getEstado()).willReturn(com.akine.organization.domain.EstadoDeIntento.PENDIENTE);
+		given(intentos.findByOrganizationIdAndIdempotencyKey(7L, "debito:a")).willReturn(Optional.of(aprobado));
+		given(intentos.findByOrganizationIdAndIdempotencyKey(7L, "debito:p")).willReturn(Optional.of(pendiente));
+		given(intentos.findByOrganizationIdAndIdempotencyKey(7L, "debito:n")).willReturn(Optional.empty());
+
+		assertThat(real.cobroResuelto(7L, "a")).isTrue();
+		assertThat(real.cobroResuelto(7L, "p")).isFalse();
+		assertThat(real.cobroResuelto(7L, "n")).isFalse();
+	}
+
 	private static CobroAutorizado cobro(String id, String pagoId) {
 		return new CobroAutorizado(id, "pre-1", new BigDecimal("42000.00"), "ARS", pagoId, "approved");
 	}
