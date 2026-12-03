@@ -112,6 +112,31 @@ class CoberturasIT {
 	}
 
 	@Test
+	@DisplayName("V72: arancel y regla sin servicio; la regla anterior con servicio le gana en su servicio")
+	void sin_servicio() {
+		long rpg = fixtures.otraPractica(centro);
+		coberturas.definirArancel(actor, rpg, null, new BigDecimal("10000"), null);
+		crear(new ReglaCommand(null, null, null, null,
+				TipoDeCobertura.PORCENTAJE, new BigDecimal("50"), ENERO, null));
+		crear(general(TipoDeCobertura.PORCENTAJE, "80"));
+
+		List<PracticaView> filas = coberturas.practicas(
+				actor, centro.financiadorId(), centro.planId(), centro.consultorioId(), HOY);
+		assertThat(fila(filas, rpg).servicioId()).isNull();
+		assertThat(fila(filas, rpg).pagaFinanciador()).isEqualByComparingTo("5000");
+		assertThat(fila(filas, rpg).reglaAplicada()).isEqualTo("Regla general");
+		assertThat(fila(filas, sesion).pagaFinanciador()).isEqualByComparingTo("16000");
+
+		CoberturaDePractica porElSpi = directorio.resolver(centro.organizationId(),
+				centro.financiadorId(), centro.planId(), rpg, centro.consultorioId(), HOY)
+				.orElseThrow();
+		assertThat(porElSpi.cobertura().coseguro()).isEqualByComparingTo("5000");
+		assertThat(jdbc.queryForObject(
+				"SELECT COUNT(*) FROM regla_cobertura WHERE financiador_id = ? AND servicio_id IS NULL",
+				Long.class, centro.financiadorId())).isEqualTo(1);
+	}
+
+	@Test
 	@DisplayName("criterio 1: cambiar el arancel recalcula el coseguro")
 	void cambiar_el_arancel() {
 		crear(general(TipoDeCobertura.PORCENTAJE, "80"));

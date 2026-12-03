@@ -36,7 +36,8 @@ public class PracticaArancel extends MarcaTemporal {
 	@Column(name = "practica_id", nullable = false, updatable = false)
 	private Long practicaId;
 
-	@Column(name = "servicio_id", nullable = false)
+	/** {@code null} desde V72: el arancel es de la practica y el servicio ya no se pide. */
+	@Column(name = "servicio_id")
 	private Long servicioId;
 
 	@Column(name = "importe", nullable = false, precision = 12, scale = 2)
@@ -53,13 +54,13 @@ public class PracticaArancel extends MarcaTemporal {
 		// Requerido por JPA.
 	}
 
-	public PracticaArancel(long organizationId, long practicaId, long servicioId, BigDecimal importe) {
+	public PracticaArancel(long organizationId, long practicaId, Long servicioId, BigDecimal importe) {
 		this.organizationId = organizationId;
 		this.practicaId = practicaId;
 		definir(servicioId, importe);
 	}
 
-	public void definir(long servicioId, BigDecimal importe) {
+	public void definir(Long servicioId, BigDecimal importe) {
 		if (importe == null) {
 			throw new IllegalArgumentException("El arancel de la práctica es obligatorio");
 		}

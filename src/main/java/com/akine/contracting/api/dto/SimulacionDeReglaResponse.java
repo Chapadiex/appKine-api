@@ -12,8 +12,8 @@ public record SimulacionDeReglaResponse(
 				example = "OSDE plan 210 paga $ 15.000 fijos en Hidrokinesia.")
 		String frase,
 
-		@Schema(description = "Practica del ejemplo: la de la regla o la primera del servicio con "
-				+ "arancel. Nula si el servicio no tiene ninguna", example = "412", nullable = true)
+		@Schema(description = "Practica del ejemplo: la de la regla o la primera con arancel. Nula "
+				+ "si no hay ninguna", example = "412", nullable = true)
 		Long practicaId,
 
 		@Schema(description = "Nombre de la practica del ejemplo", example = "Hidrokinesia",

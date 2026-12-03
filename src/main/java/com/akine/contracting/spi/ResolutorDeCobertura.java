@@ -49,7 +49,7 @@ public final class ResolutorDeCobertura {
 	public static CoberturaResuelta resolver(
 			Collection<ReglaDeCobertura> reglas,
 			Long planId,
-			long servicioId,
+			Long servicioId,
 			long practicaId,
 			Long consultorioId,
 			LocalDate fecha,
@@ -89,7 +89,7 @@ public final class ResolutorDeCobertura {
 		BigDecimal paga = pagaFinanciador(regla.tipo(), regla.valor(), total);
 		return new CoberturaResuelta(
 				total, paga, Coseguro.de(total, paga), porcentaje(paga, total),
-				regla.puntaje() == 0 ? Origen.REGLA_GENERAL : Origen.EXCEPCION, regla);
+				regla.esGeneral() ? Origen.REGLA_GENERAL : Origen.EXCEPCION, regla);
 	}
 
 	/** Lo que paga la obra social segun el tipo. El monto fijo tiene tope en el arancel. */

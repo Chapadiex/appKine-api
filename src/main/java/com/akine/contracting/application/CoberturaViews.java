@@ -23,7 +23,7 @@ public final class CoberturaViews {
 	/** Datos para cargar una regla. {@code null} en plan, practica o sede = todos. */
 	public record ReglaCommand(
 			Long planId,
-			long servicioId,
+			Long servicioId,
 			Long practicaId,
 			Long consultorioId,
 			TipoDeCobertura tipo,
@@ -38,7 +38,7 @@ public final class CoberturaViews {
 			long financiadorId,
 			Long planId,
 			String planNombre,
-			long servicioId,
+			Long servicioId,
 			String servicioNombre,
 			Long practicaId,
 			String practicaNombre,
@@ -65,7 +65,7 @@ public final class CoberturaViews {
 			String codigo,
 			String nombre,
 			boolean propia,
-			long servicioId,
+			Long servicioId,
 			String servicioNombre,
 			BigDecimal arancel,
 			String moneda,
@@ -81,7 +81,7 @@ public final class CoberturaViews {
 	/**
 	 * La vista previa "Así queda" de una regla sin guardar.
 	 *
-	 * @param practicaNombre la practica del ejemplo, o {@code null} si el servicio no tiene ninguna
+	 * @param practicaNombre la practica del ejemplo, o {@code null} si no hay ninguna con arancel
 	 *                       con arancel (entonces los importes tambien son {@code null})
 	 * @param superaElArancel el monto fijo supera el arancel del ejemplo: la obra social paga hasta el arancel
 	 */

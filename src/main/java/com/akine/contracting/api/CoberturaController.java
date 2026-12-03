@@ -145,9 +145,9 @@ public class CoberturaController {
 					El arancel es uno por practica para toda la organizacion. Cambiarlo recalcula \
 					los coseguros de aca en adelante; lo ya atendido conserva sus valores.
 
-					La primera vez hay que indicar el servicio al que pertenece la practica, y \
-					desde entonces aparece en la pantalla. Una practica con reglas de cobertura \
-					propias no se puede cambiar de servicio.
+					Desde que tiene arancel la practica aparece en la pantalla. El servicio es \
+					opcional (V72): el arancel es de la practica. Una practica que ya tenia \
+					servicio y reglas de cobertura propias no se puede cambiar de servicio.
 
 					Responde la practica como particular (sin obra social).""")
 	@ApiResponses({
@@ -155,7 +155,7 @@ public class CoberturaController {
 					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
 							schema = @Schema(implementation = CoberturaPracticaResponse.class))),
 			@ApiResponse(responseCode = "400",
-					description = "Arancel negativo, servicio inexistente o faltante la primera vez",
+					description = "Arancel negativo o servicio inexistente",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(responseCode = "403", description = SIN_GESTION,
@@ -222,6 +222,9 @@ public class CoberturaController {
 					importe mayor o igual a cero (si supera el arancel, la obra social paga hasta \
 					el arancel).
 
+					El servicio es opcional (V72): sin servicio, la regla vale para cualquier \
+					practica; con servicio, solo para las de ese servicio.
+
 					NO PUEDE HABER DOS REGLAS DE LA MISMA COMBINACION (plan, servicio, practica, \
 					sede) CON VIGENCIAS SUPERPUESTAS: 409 regla-cobertura-solapada. Para cambiar \
 					una cobertura se cierra la regla vieja con vigenciaHasta y se carga otra.""")
@@ -230,8 +233,8 @@ public class CoberturaController {
 					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
 							schema = @Schema(implementation = ReglaCoberturaResponse.class))),
 			@ApiResponse(responseCode = "400",
-					description = "Plan de otra obra social, practica de otro servicio, valor fuera "
-							+ "de rango o vigencia invertida",
+					description = "Plan de otra obra social, practica sin arancel o de otro servicio, "
+							+ "valor fuera de rango o vigencia invertida",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(responseCode = "403", description = SIN_GESTION,
@@ -313,7 +316,7 @@ public class CoberturaController {
 			description = """
 					La frase "Así queda" y un ejemplo con arancel, lo que paga la obra social y el \
 					coseguro. Si la regla es para todas las practicas, el ejemplo usa la primera \
-					del servicio con arancel. No guarda nada ni valida superposicion de vigencias.""")
+					con arancel (del servicio, si la regla tiene uno). No guarda nada ni valida superposicion de vigencias.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Vista previa",
 					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,

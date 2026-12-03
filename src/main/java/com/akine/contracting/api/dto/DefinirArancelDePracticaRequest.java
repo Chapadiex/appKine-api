@@ -19,8 +19,7 @@ public record DefinirArancelDePracticaRequest(
 		@Digits(integer = 10, fraction = 2, message = "El arancel admite 2 decimales")
 		BigDecimal arancel,
 
-		@Schema(description = "Servicio al que pertenece la practica. Obligatorio la primera vez; "
-				+ "omitido despues, no cambia", example = "7",
+		@Schema(description = "Servicio al que pertenece la practica. Opcional; omitido, no cambia", example = "7",
 				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		@Positive(message = "El identificador del servicio tiene que ser positivo")
 		Long servicioId,

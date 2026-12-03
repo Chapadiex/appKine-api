@@ -198,8 +198,7 @@ public class CoberturasService {
 
 		return coberturas.resolverTodas(organizationId, financiadorId, planId, consultorioId, dia).stream()
 				.map(practica -> practicaView(practica, nombres, dia))
-				.sorted(Comparator.comparing(PracticaView::servicioNombre, String.CASE_INSENSITIVE_ORDER)
-						.thenComparing(PracticaView::nombre, String.CASE_INSENSITIVE_ORDER))
+				.sorted(Comparator.comparing(PracticaView::nombre, String.CASE_INSENSITIVE_ORDER))
 				.toList();
 	}
 
@@ -242,7 +241,8 @@ public class CoberturasService {
 		Optional<PracticaArancel> ejemplo = command.practicaId() != null
 				? aranceles.findByPractica(organizationId, command.practicaId())
 				: aranceles.findAllByOrganizacion(organizationId).stream()
-						.filter(arancel -> arancel.getServicioId() == command.servicioId())
+						.filter(arancel -> command.servicioId() == null
+								|| command.servicioId().equals(arancel.getServicioId()))
 						.findFirst();
 
 		String frase = frase(financiador.getNombre(), alcance, command.tipo(), valor);
@@ -355,18 +355,14 @@ public class CoberturasService {
 				throw new OptimisticLockingFailureException(
 						"El arancel fue modificado por otra operacion");
 			}
-			long servicio = servicioId == null ? arancel.getServicioId() : servicioId;
-			if (servicio != arancel.getServicioId()) {
+			Long servicio = servicioId == null ? arancel.getServicioId() : servicioId;
+			if (arancel.getServicioId() != null && !arancel.getServicioId().equals(servicio)) {
 				exigirSinReglasDeLaPractica(organizationId, practicaId);
 			}
 			detalles.put("importe", arancel.getImporte() + " -> " + importe);
 			arancel.definir(servicio, importe);
 		}
 		else {
-			if (servicioId == null) {
-				throw new IllegalArgumentException(
-						"La práctica todavía no tiene arancel: hay que indicar a qué servicio pertenece");
-			}
 			arancel = new PracticaArancel(organizationId, practicaId, servicioId, importe);
 			detalles.put("importe", String.valueOf(importe));
 		}
@@ -391,13 +387,16 @@ public class CoberturasService {
 		}
 		String plan = command.planId() == null ? null
 				: exigirPlanDelFinanciador(organizationId, financiadorId, command.planId()).getNombre();
-		String servicio = exigirServicio(organizationId, command.servicioId()).nombre();
+		String servicio = command.servicioId() == null ? null
+				: exigirServicio(organizationId, command.servicioId()).nombre();
 		String practica = null;
 		if (command.practicaId() != null) {
 			PracticaArancel arancel = aranceles.findByPractica(organizationId, command.practicaId())
-					.filter(a -> a.getServicioId() == command.servicioId())
 					.orElseThrow(() -> new IllegalArgumentException(
-							"La práctica no pertenece al servicio elegido"));
+							"La práctica todavía no tiene arancel: cargalo antes de darle reglas"));
+			if (command.servicioId() != null && !command.servicioId().equals(arancel.getServicioId())) {
+				throw new IllegalArgumentException("La práctica no pertenece al servicio elegido");
+			}
 			practica = nombreDePractica(organizationId, arancel.getPracticaId());
 		}
 		String sede = command.consultorioId() == null ? null
@@ -504,7 +503,10 @@ public class CoberturasService {
 					catalogo.findPractica(organizationId, id, Instant.now()).orElse(null)));
 		}
 
-		String servicio(long servicioId) {
+		String servicio(Long servicioId) {
+			if (servicioId == null) {
+				return null;
+			}
 			return serviciosVistos.computeIfAbsent(servicioId, id -> servicios.find(organizationId, id)
 					.map(ServicioSnapshot::nombre).orElse("Servicio " + id));
 		}
@@ -588,7 +590,9 @@ public class CoberturasService {
 		String quien = financiador
 				+ (alcance.plan() == null ? " (todos los planes)" : " plan " + alcance.plan());
 		String donde = (alcance.practica() == null
-				? "en todas las prácticas de " + alcance.servicio()
+				? (alcance.servicio() == null
+						? "en todas las prácticas"
+						: "en todas las prácticas de " + alcance.servicio())
 				: "en " + alcance.practica())
 				+ (alcance.sede() == null ? "" : ", solo en sede " + alcance.sede());
 		return switch (tipo) {
