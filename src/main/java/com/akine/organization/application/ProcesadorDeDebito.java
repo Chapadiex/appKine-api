@@ -149,6 +149,17 @@ public class ProcesadorDeDebito {
 		}
 	}
 
+	/**
+	 * Si un cobro ya quedo registrado en un estado final (aprobado, rechazado, a revisar o devuelto).
+	 * La conciliacion solo reprocesa los que no: nunca vistos, o vistos pendientes.
+	 */
+	@Transactional(readOnly = true)
+	public boolean cobroResuelto(long organizationId, String cobroId) {
+		return intentos.findByOrganizationIdAndIdempotencyKey(organizationId, IntentoDePago.claveDeDebito(cobroId))
+				.map(i -> i.getEstado() != EstadoDeIntento.CREADO && i.getEstado() != EstadoDeIntento.PENDIENTE)
+				.orElse(false);
+	}
+
 	private IntentoDePago crearIntento(DebitoAutomatico debito, BigDecimal monto, String cobroId, Instant ahora) {
 		ContratacionView vista = contratacion.ver(debito.getOrganizationId());
 		return intentos.saveAndFlush(IntentoDePago.deDebito(debito, vista.planCode(), vista.servicios(),

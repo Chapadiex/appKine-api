@@ -18,6 +18,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -193,18 +194,42 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 				.uri("/authorized_payments/{id}", id)
 				.retrieve()
 				.body(JsonNode.class));
-		if (c == null) {
-			return Optional.empty();
+		return c == null ? Optional.empty() : Optional.of(cobroAutorizado(c, id));
+	}
+
+	@Override
+	public List<CobroAutorizado> buscarCobrosAutorizados(String preapprovalId) {
+		// Un 404 (endpoint ausente, p. ej. en el falso local) se lee como "sin cobros", no como falla.
+		JsonNode busqueda = llamar("buscar los cobros de la suscripcion", true, () -> restClient.get()
+				.uri(uri -> uri.path("/authorized_payments/search")
+						.queryParam("preapproval_id", preapprovalId)
+						.build())
+				.retrieve()
+				.body(JsonNode.class));
+		JsonNode resultados = busqueda == null ? null : busqueda.path("results");
+		if (resultados == null || !resultados.isArray()) {
+			return List.of();
 		}
+		List<CobroAutorizado> cobros = new ArrayList<>();
+		for (JsonNode c : resultados) {
+			String id = texto(c, "id");
+			if (id != null) {
+				cobros.add(cobroAutorizado(c, id));
+			}
+		}
+		return cobros;
+	}
+
+	private static CobroAutorizado cobroAutorizado(JsonNode c, String id) {
 		JsonNode monto = c.path("transaction_amount");
 		JsonNode pago = c.path("payment");
-		return Optional.of(new CobroAutorizado(
+		return new CobroAutorizado(
 				texto(c, "id") != null ? texto(c, "id") : id,
 				texto(c, "preapproval_id"),
 				monto.isNumber() ? monto.decimalValue() : null,
 				texto(c, "currency_id"),
 				pago.isObject() ? texto(pago, "id") : null,
-				pago.isObject() ? texto(pago, "status") : null));
+				pago.isObject() ? texto(pago, "status") : null);
 	}
 
 	private static Instant instante(String texto) {

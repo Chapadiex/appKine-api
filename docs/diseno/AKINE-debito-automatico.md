@@ -292,8 +292,13 @@ carga.
    y `/authorized_payments` contra lo que asume `MercadoPagoPasarela`.
 3. Recién entonces `AKINE_MP_DEBITO_ENABLED=true`.
 
-**Deuda declarada (revisión del 01/12):** no hay conciliación periódica contra
-`/authorized_payments/search`. Si un aviso de cobro se pierde, el cobro no se registra hasta que
-Mercado Pago reintente el aviso; la plataforma lo ve como un centro vencido que dice haber pagado.
+**Conciliación (02/12, saldó la deuda de la revisión del 01/12):** en la misma vuelta horaria de
+`RecalculoDeMontos`, cada débito `AUTORIZADO` o `PAUSADO` consulta
+`GET /authorized_payments/search?preapproval_id=` y pasa por `ProcesadorDeDebito.procesarCobro` los
+cobros con pago que no tienen intento o lo tienen `CREADO`/`PENDIENTE` (idempotente por
+`debito:<cobro>`). Un aviso perdido queda registrado como mucho una hora después. Una falla de
+Mercado Pago no frena el recálculo del monto; un 404 se lee como "sin cobros". **A confirmar en el
+sandbox:** el orden y el tamaño de página por defecto de la búsqueda (no se pagina: alcanza mientras
+la página traiga los cobros recientes).
 Los pagos de un cobro ya registrado (devolución, acreditación tardía) sí se aplican aunque lleguen
 sólo como `payment`: se buscan por `pago_mp_id`.
