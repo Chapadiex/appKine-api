@@ -305,6 +305,30 @@ class MercadoPagoPasarelaTest {
 		servidor.verify();
 	}
 
+	@Test
+	@DisplayName("La conciliacion busca los cobros por preapproval_id; un 404 es lista vacia")
+	void buscar_cobros_autorizados() {
+		servidor.expect(once(), requestTo(org.hamcrest.Matchers.startsWith(BASE + "/authorized_payments/search")))
+				.andExpect(queryParam("preapproval_id", "pre-1"))
+				.andRespond(withSuccess("""
+						{"results":[
+						  {"id":77,"preapproval_id":"pre-1","transaction_amount":42000.00,"currency_id":"ARS",
+						   "payment":{"id":9001,"status":"approved"}},
+						  {"id":78,"preapproval_id":"pre-1","transaction_amount":42000.00,"currency_id":"ARS"},
+						  {"preapproval_id":"pre-1"}
+						]}""", MediaType.APPLICATION_JSON));
+		servidor.expect(once(), requestTo(org.hamcrest.Matchers.startsWith(BASE + "/authorized_payments/search")))
+				.andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+		var cobros = pasarela.buscarCobrosAutorizados("pre-1");
+
+		assertThat(cobros).hasSize(2);
+		assertThat(cobros.get(0).pagoId()).isEqualTo("9001");
+		assertThat(cobros.get(1).pagoId()).isNull();
+		assertThat(pasarela.buscarCobrosAutorizados("pre-2")).isEmpty();
+		servidor.verify();
+	}
+
 	private static MercadoPagoProperties propiedades() {
 		return new MercadoPagoProperties(true, BASE, "TEST-token", "secreto",
 				"https://api.akine.test/notificaciones", "https://akine.test", Duration.ofSeconds(1),
