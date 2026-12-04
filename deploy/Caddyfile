@@ -1,0 +1,28 @@
+# Puerta publica de AKINE: HTTPS automatico y todo el trafico al nginx del frontend, que sirve la
+# SPA y reenvia /api al backend. Los topes de tamaño y los timeouts largos (biblioteca, streaming)
+# los maneja ese nginx: Caddy no limita el cuerpo y no bufferiza.
+{
+	email {$AKINE_ACME_EMAIL}
+}
+
+{$AKINE_DOMINIO} {
+	encode zstd gzip
+
+	# El navegador no vuelve a intentar HTTP en un año. El nginx de atrás no la pone: no sabe que
+	# delante hay TLS.
+	header Strict-Transport-Security "max-age=31536000"
+
+	reverse_proxy akine-web:8080 {
+		# Streaming de la consulta a la biblioteca (text/event-stream): sin buffer.
+		flush_interval -1
+		transport http {
+			read_timeout 610s
+			write_timeout 610s
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
