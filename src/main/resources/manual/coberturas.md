@@ -6,7 +6,7 @@ rutas: ["/contratacion/coberturas", "/contratacion/coberturas/aranceles", "/cont
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
 relacionadas: [financiadores, convenios, catalogo-clinico]
-palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, reglas en lote, carga masiva, aranceles y coseguro, copago, cuánto paga el paciente]
+palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, reglas en lote, carga masiva, aranceles y coseguro, copago, cuánto paga el paciente, tope de sesiones, sesiones por mes]
 ---
 
 ## Para qué sirve
@@ -74,10 +74,15 @@ clínico.
      dejá **Todos** o elegí uno.
 3. Escribí el arancel en cada fila, o marcá varias y escribí el importe en la cabecera de
    **Arancel nuevo**: va a todas las marcadas.
+   Con una obra social, tocá **$** para pasar a **%** si paga un porcentaje del precio
+   particular, y en **Tope por mes** escribí cuántas sesiones por mes cubre a cada paciente. Con
+   filas marcadas, el **$** y el tope de la cabecera van a todas.
    Con **Todas**, **Sin arancel** y **Con arancel** filtrás la lista.
 4. Tocá **Guardar N aranceles**.
 
-Con una obra social, lo cargado queda como una regla de **Monto fijo** para ese plan, o para todos.
+Con una obra social, lo cargado queda como una regla de **Monto fijo** o de **Porcentaje** para
+ese plan, o para todos. Pasado el tope del mes, la sesión se cobra como particular; sin tope, cubre
+todas. Para cambiar sólo el tope, escribilo y guardá: lo que paga queda igual.
 Una práctica sin precio particular dice **Falta el precio particular** y no se puede cargar:
 cargale primero su arancel como Particular. Lo que paga la obra social no puede superar el precio
 particular.
@@ -102,6 +107,8 @@ y te avisa al final: para cambiarla, cerrala con **Vigente hasta** y cargá la n
 - Si no, gana la más puntual: un plan pesa más que una práctica, y una práctica más que una sede.
 - Sin ninguna regla, la atención se cobra como particular.
 - Un **monto fijo** mayor que el arancel se paga sólo hasta el arancel.
+- Si la regla tiene **tope por mes** y el paciente ya lo usó con ese plan, la sesión va como
+  particular. El tope de una práctica cuenta sólo esa práctica.
 
 ## Problemas frecuentes
 

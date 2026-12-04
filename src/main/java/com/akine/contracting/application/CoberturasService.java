@@ -277,6 +277,7 @@ public class CoberturasService {
 					organizationId, financiadorId, command.planId(), command.servicioId(),
 					command.practicaId(), command.consultorioId(), command.tipo(), command.valor(),
 					command.vigenciaDesde(), command.vigenciaHasta());
+			regla.definirTope(command.limiteSesionesMensual());
 
 			// EL ORDEN ES LA GARANTIA: primero el lock, despues la lectura de las reglas.
 			bloquear(organizationId, financiadorId);
@@ -314,6 +315,7 @@ public class CoberturasService {
 			regla.definir(command.planId(), command.servicioId(), command.practicaId(),
 					command.consultorioId(), command.tipo(), command.valor(), command.vigenciaDesde(),
 					command.vigenciaHasta());
+			regla.definirTope(command.limiteSesionesMensual());
 			exigirSinSolapamiento(organizationId, financiadorId, regla, reglaId);
 
 			ReglaCobertura guardada = reglas.saveAndFlush(regla);
@@ -556,16 +558,19 @@ public class CoberturasService {
 	}
 
 	private ReglaView reglaView(ReglaCobertura regla, Nombres nombres, LocalDate hoy) {
-		return reglaView(regla.comoRegla(), regla.getFinanciadorId(), regla.getVersion(), nombres, hoy);
+		return reglaView(regla.comoRegla(), regla.getFinanciadorId(), regla.getVersion(), nombres, hoy,
+				regla.getLimiteSesionesMensual());
 	}
 
 	/** La regla que aplico una resolucion: no trae su version ni hace falta para mostrarla. */
 	private ReglaView reglaView(ReglaDeCobertura regla, Nombres nombres, LocalDate hoy) {
-		return reglaView(regla, nombres.financiadorId == null ? 0L : nombres.financiadorId, 0L, nombres, hoy);
+		return reglaView(regla, nombres.financiadorId == null ? 0L : nombres.financiadorId, 0L, nombres, hoy,
+				null);
 	}
 
 	private ReglaView reglaView(
-			ReglaDeCobertura regla, long financiadorId, long version, Nombres nombres, LocalDate hoy) {
+			ReglaDeCobertura regla, long financiadorId, long version, Nombres nombres, LocalDate hoy,
+			Integer limiteSesionesMensual) {
 
 		return new ReglaView(
 				regla.id(), financiadorId,
@@ -575,7 +580,7 @@ public class CoberturasService {
 				nombres.practica(regla.practicaId()).map(CatalogoSnapshot::name).orElse(null),
 				regla.consultorioId(), nombres.sede(regla.consultorioId()),
 				regla.tipo(), regla.valor(), regla.vigenciaDesde(), regla.vigenciaHasta(),
-				regla.vigenteEl(hoy), version);
+				regla.vigenteEl(hoy), version, limiteSesionesMensual);
 	}
 
 	/** "Regla general", "Excepción plan 210", "Excepción de la práctica", "No se atiende en Norte"… */
@@ -630,6 +635,7 @@ public class CoberturasService {
 		detalles.put("tipo", regla.getTipo().name());
 		detalles.put("valor", String.valueOf(regla.getValor()));
 		detalles.put("vigencia", regla.vigencia().toString());
+		detalles.put("limiteSesionesMensual", String.valueOf(regla.getLimiteSesionesMensual()));
 		return detalles;
 	}
 

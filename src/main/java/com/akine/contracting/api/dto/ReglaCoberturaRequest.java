@@ -57,6 +57,13 @@ public record ReglaCoberturaRequest(
 				example = "2026-12-31", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		LocalDate vigenciaHasta,
 
+		@Schema(description = "Sesiones por mes que cubre a cada paciente con ese plan: si la regla es "
+				+ "de una practica cuenta solo esa practica, si no todas. Pasado el tope la sesion se "
+				+ "cobra como particular. Omitido = sin tope. No se envia en NO_CUBRE", example = "10",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+		@Positive(message = "El tope de sesiones por mes tiene que ser mayor que cero")
+		Integer limiteSesionesMensual,
+
 		@Schema(description = "Version leida de la regla. Obligatoria al editar; se ignora en el alta "
 				+ "y en la simulacion", example = "0", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		@PositiveOrZero(message = "La version no puede ser negativa")
@@ -64,6 +71,6 @@ public record ReglaCoberturaRequest(
 
 	public ReglaCommand comoComando() {
 		return new ReglaCommand(planId, servicioId, practicaId, consultorioId, tipo, valor,
-				vigenciaDesde, vigenciaHasta);
+				vigenciaDesde, vigenciaHasta, limiteSesionesMensual);
 	}
 }

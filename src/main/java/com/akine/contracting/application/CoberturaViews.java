@@ -29,7 +29,18 @@ public final class CoberturaViews {
 			TipoDeCobertura tipo,
 			BigDecimal valor,
 			LocalDate vigenciaDesde,
-			LocalDate vigenciaHasta) {
+			LocalDate vigenciaHasta,
+			Integer limiteSesionesMensual) {
+
+		/** Sin tope de sesiones por mes. */
+		@SuppressWarnings("java:S107")
+		public ReglaCommand(
+				Long planId, Long servicioId, Long practicaId, Long consultorioId,
+				TipoDeCobertura tipo, BigDecimal valor, LocalDate vigenciaDesde,
+				LocalDate vigenciaHasta) {
+			this(planId, servicioId, practicaId, consultorioId, tipo, valor, vigenciaDesde,
+					vigenciaHasta, null);
+		}
 	}
 
 	/** @param vigente si la regla se aplica hoy; las no vigentes no participan del calculo */
@@ -49,7 +60,20 @@ public final class CoberturaViews {
 			LocalDate vigenciaDesde,
 			LocalDate vigenciaHasta,
 			boolean vigente,
-			long version) {
+			long version,
+			Integer limiteSesionesMensual) {
+
+		/** Sin tope de sesiones por mes. */
+		@SuppressWarnings("java:S107")
+		public ReglaView(
+				long id, long financiadorId, Long planId, String planNombre, Long servicioId,
+				String servicioNombre, Long practicaId, String practicaNombre, Long consultorioId,
+				String consultorioNombre, TipoDeCobertura tipo, BigDecimal valor,
+				LocalDate vigenciaDesde, LocalDate vigenciaHasta, boolean vigente, long version) {
+			this(id, financiadorId, planId, planNombre, servicioId, servicioNombre, practicaId,
+					practicaNombre, consultorioId, consultorioNombre, tipo, valor, vigenciaDesde,
+					vigenciaHasta, vigente, version, null);
+		}
 	}
 
 	/**

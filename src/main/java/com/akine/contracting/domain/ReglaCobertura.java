@@ -67,6 +67,10 @@ public class ReglaCobertura extends MarcaTemporal {
 	@Column(name = "valor", precision = 12, scale = 2)
 	private BigDecimal valor;
 
+	/** Sesiones por mes que cubre a cada paciente con ese plan; {@code null} = sin tope (V74). */
+	@Column(name = "limite_sesiones_mensual")
+	private Integer limiteSesionesMensual;
+
 	@Column(name = "vigencia_desde", nullable = false)
 	private LocalDate vigenciaDesde;
 
@@ -154,6 +158,20 @@ public class ReglaCobertura extends MarcaTemporal {
 		return valor;
 	}
 
+	/**
+	 * El tope de sesiones por mes (V74). Una regla que no cubre no lleva tope: no hay sesiones
+	 * cubiertas que contar.
+	 */
+	public void definirTope(Integer limite) {
+		if (limite != null && limite <= 0) {
+			throw new IllegalArgumentException("El tope de sesiones por mes tiene que ser mayor que cero");
+		}
+		if (limite != null && tipo == TipoDeCobertura.NO_CUBRE) {
+			throw new IllegalArgumentException("Una regla que no cubre no lleva tope de sesiones");
+		}
+		this.limiteSesionesMensual = limite;
+	}
+
 	public Vigencia vigencia() {
 		return new Vigencia(vigenciaDesde, vigenciaHasta);
 	}
@@ -199,6 +217,10 @@ public class ReglaCobertura extends MarcaTemporal {
 
 	public BigDecimal getValor() {
 		return valor;
+	}
+
+	public Integer getLimiteSesionesMensual() {
+		return limiteSesionesMensual;
 	}
 
 	public LocalDate getVigenciaDesde() {

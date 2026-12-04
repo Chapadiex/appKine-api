@@ -159,6 +159,15 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 
 	@Override
 	@Transactional(readOnly = true)
+	public Optional<TopeDeLaRegla> topeDeLaRegla(long organizationId, long reglaId) {
+		return reglas.findById(reglaId)
+				.filter(regla -> regla.getOrganizationId() == organizationId)
+				.filter(regla -> regla.getLimiteSesionesMensual() != null)
+				.map(regla -> new TopeDeLaRegla(regla.getLimiteSesionesMensual(), regla.getPracticaId()));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	@SuppressWarnings("java:S107")
 	public Optional<ArancelCongelado> congelar(
 			long organizationId,
