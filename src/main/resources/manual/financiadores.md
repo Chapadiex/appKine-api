@@ -6,7 +6,7 @@ rutas: ["/contratacion", "/contratacion/financiadores", "/contratacion/financiad
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
 relacionadas: [convenios, ficha-de-la-persona, presentaciones]
-palabras: [financiador, obra social, prepaga, ART, mutual, plan, plan de cobertura, CUIT, catálogo de financiadores, copago, precios del plan, cuánto paga la obra social]
+palabras: [financiador, obra social, prepaga, ART, mutual, plan, plan de cobertura, CUIT, catálogo de financiadores, copago, cuánto paga la obra social]
 ---
 
 ## Para qué sirve
@@ -62,7 +62,7 @@ En **Más datos del financiador** podés cargar CUIT, email, teléfono y observa
 Un plan es **lo que se elige**: la cobertura de un paciente apunta a un plan. Después, en
 :icono[contratacion]: **Contratación → Coberturas**, cargá lo que paga la obra social por cada
 práctica: una regla, **Reglas en lote** o **Cargar aranceles** con la obra social y el plan
-elegidos. **Precios**, en la fila del plan, abre los aranceles del convenio: valen sólo para las prácticas que todavía no tienen arancel propio.
+elegidos.
 
 ### Dejar de ofrecer un plan
 
@@ -77,12 +77,12 @@ cosa: exige motivo y no tiene vuelta atrás.
 1. En la fila, tocá **Dar de baja**.
 2. Escribí el **Motivo de la baja** y confirmá.
 
-La baja **no cascadea**: sus planes, coberturas y precios siguen funcionando. Sólo
+La baja **no cascadea**: sus planes, coberturas y reglas siguen funcionando. Sólo
 impide crear planes nuevos y elegirlo de nuevo. No hay reactivación.
 
 ## Qué significa cada estado
 
-- **Activo**: se puede usar en coberturas y precios nuevos.
+- **Activo**: se puede usar en coberturas y reglas nuevas.
 - **Dado de baja**: queda a la vista con su motivo, pero no admite planes ni selecciones nuevas.
 - **En el centro** (en el catálogo): el centro ya tiene su copia. Tocá la fila y después **Ver sus
   planes en el centro** para abrirla.
