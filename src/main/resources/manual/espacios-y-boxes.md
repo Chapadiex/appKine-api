@@ -4,7 +4,7 @@ titulo: Espacios y boxes
 grupo: Espacios y horarios
 rutas: ["/espacios"]
 permisos: []
-relacionadas: [espacios-habilitados, actividades-de-la-sede, sedes, agenda]
+relacionadas: [actividades-de-la-sede, sedes, agenda]
 palabras: [box, espacio, gimnasio, gabinete, sala grupal, pileta, capacidad, consultorio, recurso físico, vigencia]
 ---
 
