@@ -23,7 +23,8 @@ sesión clínica.
 
 ![La pantalla Buscar disponibilidad, con la prestación, las fechas y un horario libre marcados](captura:buscar-disponibilidad/buscar-y-reservar)
 
-1. Entrá a :icono[operacion]: **Atención → Buscar disponibilidad** y elegí la **Prestación**.
+1. Entrá a :icono[operacion]: **Agenda**, tocá la pestaña **Disponibilidad** y elegí la
+   **Prestación**.
 2. Ajustá **Desde** y **Hasta (sin incluir)**. Si querés, elegí un **Profesional** o la
    **Franja** (**Mañana**, **Tarde** o **Todo el día**).
 3. Tocá un horario libre. Se abre el panel **Nuevo turno** con la fecha, la hora y la prestación

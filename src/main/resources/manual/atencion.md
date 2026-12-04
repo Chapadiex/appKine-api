@@ -25,7 +25,7 @@ aplicó, sus notas y el cierre. Se llega desde el turno o desde las sesiones de 
 
 ![El panel del turno con el botón Iniciar atención marcado](captura:atencion/iniciar-atencion)
 
-1. En :icono[operacion]: **Atención → Agenda** o **Recepción del día**, abrí el turno del paciente.
+1. En :icono[operacion]: **Agenda** o en su pestaña **Recepción**, abrí el turno del paciente.
 2. Tocá **Iniciar atención** (o **Abrir la atención** si ya estaba empezada).
 3. Si el paciente tiene casos clínicos activos, la pantalla pregunta **¿Seguimos con este caso?**
    (o **¿Con qué caso seguimos?** si hay varios). Cada tarjeta muestra el número del caso, la fecha

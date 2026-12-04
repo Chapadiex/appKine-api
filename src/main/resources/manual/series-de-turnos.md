@@ -36,7 +36,7 @@ También se programa desde el plan de tratamiento, con **Programar sesiones rest
 
 ![La tabla de series, con el botón Ver serie de la primera fila marcado](captura:series-de-turnos/bandeja)
 
-1. Entrá a :icono[operacion]: **Atención → Series de turnos**. Por defecto se ven las vigentes.
+1. Entrá a :icono[operacion]: **Agenda** y tocá la pestaña **Series**. Por defecto se ven las vigentes.
 2. Buscá por paciente, documento, actividad o profesional. En :icono[filtro]: **Filtros** podés
    ver **Finalizadas**, **Canceladas** o **Todas**.
 3. Tocá **Ver serie** en la fila.
