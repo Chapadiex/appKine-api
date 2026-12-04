@@ -6,7 +6,7 @@ rutas: ["/contratacion/coberturas", "/contratacion/coberturas/aranceles", "/cont
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
 relacionadas: [financiadores, convenios, catalogo-clinico]
-palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, reglas en lote, carga masiva, aranceles y coseguro]
+palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, reglas en lote, carga masiva, aranceles y coseguro, copago, cuánto paga el paciente]
 ---
 
 ## Para qué sirve

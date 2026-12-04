@@ -6,7 +6,7 @@ rutas: ["/contratacion", "/contratacion/financiadores", "/contratacion/financiad
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
 relacionadas: [convenios, ficha-de-la-persona, presentaciones]
-palabras: [financiador, obra social, prepaga, ART, mutual, plan, plan de cobertura, CUIT, catálogo de financiadores, copago, cuánto paga la obra social]
+palabras: [financiador, obra social, prepaga, ART, mutual, plan, plan de cobertura, CUIT, catálogo de financiadores, cuánto paga la obra social]
 ---
 
 ## Para qué sirve
@@ -50,14 +50,14 @@ trabaje se dan de baja después desde sus planes.
 
 En **Más datos del financiador** podés cargar CUIT, email, teléfono y observaciones.
 
-### Cargar un plan
+### Cargar planes
 
-1. En la fila del financiador, tocá **Planes**.
-2. Tocá :icono[agregar]: **Dar de alta un plan**.
-3. Completá **Código**, **Nombre** y **Vigente desde**. **Vigente hasta (opcional)** es el último
-   día en que el plan se ofrece, inclusive.
-4. Si corresponde, cargá el **Copago (opcional)** y los requisitos.
-5. Tocá **Dar de alta**.
+1. Abrí la obra social con la flecha de su fila y tocá :icono[agregar]: **Agregar planes**.
+2. Completá **Vigentes desde**: vale para todos los planes que cargues.
+3. Escribí el **Nombre del plan**. El código se arma solo con el nombre.
+4. Si corresponde, marcá **Autorización** o **Credencial**.
+5. Tocá **Agregar** o Enter. Repetí para cargar varios.
+6. Tocá **Dar de alta**.
 
 Un plan es **lo que se elige**: la cobertura de un paciente apunta a un plan. Después, en
 :icono[contratacion]: **Contratación → Coberturas**, cargá lo que paga la obra social por cada
