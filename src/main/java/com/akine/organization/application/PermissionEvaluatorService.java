@@ -3,6 +3,7 @@ package com.akine.organization.application;
 import com.akine.organization.domain.Membership;
 import com.akine.organization.domain.MembershipGrant;
 import com.akine.organization.domain.MembershipSelection;
+import com.akine.organization.domain.PlantillaDePermisos;
 import com.akine.organization.domain.PermissionCode;
 import com.akine.organization.domain.PermissionScope;
 import com.akine.organization.domain.RoleCode;
@@ -12,6 +13,7 @@ import com.akine.organization.domain.exception.PermissionDeniedException;
 import com.akine.organization.domain.port.MembershipGrantRepositoryPort;
 import com.akine.organization.domain.port.MembershipRepositoryPort;
 import com.akine.organization.domain.port.PlatformRoleRepositoryPort;
+import com.akine.organization.domain.port.RolPlantillaRepositoryPort;
 import com.akine.organization.domain.port.SupportAccessRepositoryPort;
 import com.akine.organization.spi.DenialKind;
 import com.akine.organization.spi.PermissionDecision;
@@ -28,6 +30,7 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -102,18 +105,21 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 	private final PlatformRoleRepositoryPort platformRoleRepository;
 	private final SupportAccessRepositoryPort supportAccessRepository;
 	private final PermissionDenialAuditor denialAuditor;
+	private final RolPlantillaRepositoryPort plantillaRepository;
 
 	public PermissionEvaluatorService(
 			MembershipRepositoryPort membershipRepository,
 			MembershipGrantRepositoryPort grantRepository,
 			PlatformRoleRepositoryPort platformRoleRepository,
 			SupportAccessRepositoryPort supportAccessRepository,
-			PermissionDenialAuditor denialAuditor) {
+			PermissionDenialAuditor denialAuditor,
+			RolPlantillaRepositoryPort plantillaRepository) {
 		this.membershipRepository = membershipRepository;
 		this.grantRepository = grantRepository;
 		this.platformRoleRepository = platformRoleRepository;
 		this.supportAccessRepository = supportAccessRepository;
 		this.denialAuditor = denialAuditor;
+		this.plantillaRepository = plantillaRepository;
 	}
 
 	// =================================================================================
@@ -160,7 +166,7 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 		}
 
 		Membership membership = gobernante.get();
-		RolePermissions.baseOf(membership.getRoleCode()).forEach((codigo, alcance) -> {
+		baseDe(membership).forEach((codigo, alcance) -> {
 			if (alcance != PermissionScope.RESTRINGIDO) {
 				efectivos.add(codigo.code());
 			}
@@ -185,7 +191,7 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 		grantsVigentes(membership, ahora).forEach(g -> ampliadosPorGrant.add(g.getPermissionCode()));
 
 		Set<String> propios = new LinkedHashSet<>();
-		RolePermissions.baseOf(membership.getRoleCode()).forEach((codigo, alcance) -> {
+		baseDe(membership).forEach((codigo, alcance) -> {
 			if (alcance == PermissionScope.ACTIVIDAD_PROPIA && !ampliadosPorGrant.contains(codigo)) {
 				propios.add(codigo.code());
 			}
@@ -303,7 +309,7 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 		}
 
 		Membership membership = gobernante.get();
-		Optional<PermissionScope> base = RolePermissions.baseScope(membership.getRoleCode(), permiso);
+		Optional<PermissionScope> base = Optional.ofNullable(baseDe(membership).get(permiso));
 
 		if (base.isPresent()) {
 			PermissionScope alcance = base.get();
@@ -464,6 +470,19 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 		return LecturasDeAcceso.memberships(membershipRepository, query.organizationId(), objetivo)
 				.stream()
 				.anyMatch(m -> m.isValidAt(at));
+	}
+
+	/**
+	 * Los permisos del rol de la membership en su centro: la base, con la plantilla que el centro
+	 * haya guardado para ese rol (04/12/2026). Los roles sin plantilla no leen nada.
+	 */
+	private Map<PermissionCode, PermissionScope> baseDe(Membership membership) {
+		RoleCode rol = membership.getRoleCode();
+		if (!PlantillaDePermisos.configurable(rol)) {
+			return RolePermissions.baseOf(rol);
+		}
+		return PlantillaDePermisos.aplicar(rol,
+				LecturasDeAcceso.plantilla(plantillaRepository, membership.getOrganizationId(), rol));
 	}
 
 	private List<MembershipGrant> grantsVigentes(Membership membership, Instant at) {

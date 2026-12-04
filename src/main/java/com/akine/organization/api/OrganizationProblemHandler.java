@@ -24,6 +24,7 @@ import com.akine.organization.domain.exception.PlatformRoleNotFoundException;
 import com.akine.organization.domain.exception.SelfRevokeNotAllowedException;
 import com.akine.organization.domain.exception.SupportAccessNotFoundException;
 import com.akine.organization.domain.exception.UnknownPermissionCodeException;
+import com.akine.organization.domain.exception.PlantillaDeRolInvalidaException;
 import com.akine.organization.domain.exception.FeatureNotAvailableException;
 import com.akine.organization.domain.exception.CobroNoAdmitidoException;
 import com.akine.organization.domain.exception.InvalidSubscriptionTransitionException;
@@ -688,6 +689,16 @@ public class OrganizationProblemHandler {
 				HttpStatus.BAD_REQUEST, exception.getMessage());
 		problem.setTitle("Valor no valido");
 		problem.setType(VALIDATION_ERROR);
+		return problem;
+	}
+
+	/** Seleccion de la plantilla de un rol que no se puede guardar (04/12/2026). */
+	@ExceptionHandler(PlantillaDeRolInvalidaException.class)
+	public ProblemDetail handlePlantillaDeRolInvalida(PlantillaDeRolInvalidaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+		problem.setTitle("La plantilla no se puede guardar");
+		problem.setType(VALIDATION_ERROR);
+		problem.setProperty("problemas", exception.getProblemas());
 		return problem;
 	}
 
