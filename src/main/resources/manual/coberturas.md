@@ -59,8 +59,8 @@ Lo ya atendido conserva los valores de ese día.
 1. En **Prácticas y coseguro**, tocá **Editar** en la fila de la práctica.
 2. Cargá el **Arancel** y tocá **Guardar arancel**.
 
-Para una práctica que todavía no tiene arancel, tocá **Poner arancel** en **Cuánto paga cada
-práctica**. Los coseguros se recalculan solos. El nombre de la práctica se cambia en el catálogo
+Para una práctica que todavía no tiene arancel, usá **Cargar aranceles**: muestra todo el
+catálogo. Los coseguros se recalculan solos. El nombre de la práctica se cambia en el catálogo
 clínico.
 
 ### Cargar los aranceles de varias prácticas a la vez
@@ -107,7 +107,7 @@ y te avisa al final: para cambiarla, cerrala con **Vigente hasta** y cargá la n
 fechas. Cerrá la anterior con **Vigente hasta** y cargá la nueva desde el día siguiente.
 
 **Una práctica no aparece.** En **Prácticas y coseguro** aparece cuando tiene arancel: cargáselo
-con **Poner arancel** o **Cargar aranceles**. El catálogo trae diez prácticas de kinesiología y
+con **Cargar aranceles**. El catálogo trae diez prácticas de kinesiología y
 fisioterapia; las que se dieron de baja no aparecen aunque hayan tenido arancel. Una práctica
 propia del centro se agrega en el catálogo clínico.
 
