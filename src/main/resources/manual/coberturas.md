@@ -6,7 +6,7 @@ rutas: ["/contratacion/coberturas", "/contratacion/coberturas/aranceles", "/cont
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
 relacionadas: [financiadores, convenios, catalogo-clinico]
-palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, reglas en lote, carga masiva, aranceles y coseguro, copago, cuánto paga el paciente, tope de sesiones, sesiones por mes]
+palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, aranceles y coseguro, copago, cuánto paga el paciente, tope de sesiones, sesiones por mes]
 ---
 
 ## Para qué sirve
@@ -46,11 +46,10 @@ en qué actividad se haga. Las **reglas** dicen cuánto paga cada obra social.
 5. Revisá **Así queda**, que muestra la regla de corrido y un ejemplo con su coseguro.
 6. Tocá **Guardar regla**.
 
-### Cambiar lo que paga una obra social desde una fecha
+### Cambiar lo que paga una obra social por una práctica
 
-1. En la pestaña **Reglas**, tocá **Editar** en la regla actual y poné la **Vigente hasta**.
-2. Tocá **Guardar regla**.
-3. Cargá una **Nueva regla** con el valor nuevo desde el día siguiente.
+1. Tocá :icono[economia]: **Cargar aranceles** con la obra social y el plan elegidos.
+2. Escribí el valor nuevo en la fila de la práctica y tocá **Guardar N aranceles**.
 
 Lo ya atendido conserva los valores de ese día.
 
@@ -87,18 +86,6 @@ Una práctica sin precio particular dice **Falta el precio particular** y no se 
 cargale primero su arancel como Particular. Lo que paga la obra social no puede superar el precio
 particular.
 
-### Cargar la misma regla en varias prácticas y planes
-
-1. Elegí la obra social y, si querés, un plan.
-2. En **Prácticas y coseguro**, tocá :icono[agregar]: **Reglas en lote**, al lado del buscador.
-3. En **Obra social y planes** dejá todos los planes o elegí uno.
-4. En **Prácticas** marcá las que correspondan.
-5. En **Cuánto paga la obra social** elegí el tipo y el valor.
-6. Tocá **Cargar N reglas**.
-
-Se crea una regla por cada práctica y plan. Si una práctica ya tiene regla para ese plan, se saltea
-y te avisa al final: para cambiarla, cerrala con **Vigente hasta** y cargá la nueva.
-
 ## Cómo se elige la regla
 
 - Sólo cuentan las reglas **vigentes** ese día. Una vencida o que todavía no empezó tiene el
@@ -113,7 +100,7 @@ y te avisa al final: para cambiarla, cerrala con **Vigente hasta** y cargá la n
 ## Problemas frecuentes
 
 **"Se superpone con otra regla".** Ya hay una regla del mismo plan, práctica y sede en esas
-fechas. Cerrá la anterior con **Vigente hasta** y cargá la nueva desde el día siguiente.
+fechas. Cambiá su valor desde **Cargar aranceles** en lugar de cargar otra.
 
 **Una práctica no aparece.** En **Prácticas y coseguro** aparece cuando tiene arancel: cargáselo
 con **Cargar aranceles**. El catálogo trae diez prácticas de kinesiología y
