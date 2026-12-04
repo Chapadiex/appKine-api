@@ -53,7 +53,7 @@ En **Más datos del financiador** podés cargar CUIT, email, teléfono y observa
 ### Cargar planes
 
 1. Abrí la obra social con la flecha de su fila y tocá :icono[agregar]: **Agregar planes**.
-2. Completá **Vigentes desde**: vale para todos los planes que cargues.
+2. Completá **Desde**: vale para todos los planes que cargues.
 3. Escribí el **Nombre del plan**. El código se arma solo con el nombre.
 4. Si corresponde, marcá **Autorización** o **Credencial**.
 5. Tocá **Agregar** o Enter. Repetí para cargar varios.
@@ -66,10 +66,11 @@ elegidos.
 
 ### Dejar de ofrecer un plan
 
-1. En **Planes**, tocá **Editar** en la fila del plan.
-2. Poné la fecha de fin en **Vigente hasta** y guardá.
+1. En el menú **⋯** de la fila del plan, tocá **Editar**.
+2. En **Fechas**, completá **Hasta** y guardá.
 
-Así el plan queda activo y consultable, y se deshace volviendo a editar. **Dar de baja** es otra
+El plan se ofrece hasta ese día inclusive y después su fila queda en rojo. Sigue activo y
+consultable, y se deshace volviendo a editar. **Dar de baja** es otra
 cosa: exige motivo y no tiene vuelta atrás.
 
 ### Dar de baja un financiador
@@ -87,8 +88,9 @@ impide crear planes nuevos y elegirlo de nuevo. No hay reactivación.
 - **En el centro** (en el catálogo): el centro ya tiene su copia. Tocá la fila y después **Ver sus
   planes en el centro** para abrirla.
 
-Los planes muestran además su situación de vigencia: **Activo y vigente**, **Activo, todavía sin
-vigencia**, **Activo, vigencia terminada** o **Dado de baja**.
+En la tabla de planes, **Autorización** y **Credencial** van tildadas cuando el plan las pide. La
+**Situación** dice **Activo** o **Dado de baja**; si un plan activo todavía no empieza o ya venció,
+dice **Empieza el** o **Venció el** con la fecha, y la fila va en rojo.
 
 ## Problemas comunes
 
