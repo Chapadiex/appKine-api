@@ -26,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -34,7 +33,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -146,14 +144,7 @@ public class CotizadorDeAtencion {
 
 	/** Un tope de sesiones por mes que se miro, alcanzado o no. */
 	public record TopeEvaluado(
-			CoberturaAplicable cobertura, Long convenioId, Long reglaId, int tope, long usadas,
-			boolean alcanzado) {
-
-		/** Si es el tope que se miro para ese arancel: el de su regla o el de su convenio. */
-		boolean de(ArancelCongelado arancel) {
-			return Objects.equals(convenioId, arancel.convenioId())
-					&& Objects.equals(reglaId, arancel.reglaId());
-		}
+			CoberturaAplicable cobertura, long convenioId, int tope, long usadas, boolean alcanzado) {
 	}
 
 	/** El resultado de {@link #resolver}, con el rastro que la cotizacion explica. */
@@ -218,9 +209,8 @@ public class CotizadorDeAtencion {
 	}
 
 	/**
-	 * El tope de sesiones por mes y cuantas ya uso la persona con ese plan en el mes del dia (en la
-	 * zona de la sede, en todas las sedes), o {@code null} si no hay tope. Manda el de la regla de
-	 * cobertura (V74), que si es de una practica cuenta solo esa practica; sin el, el del convenio.
+	 * El tope de sesiones por mes del convenio y cuantas ya uso la persona con ese plan en el mes
+	 * del dia (en la zona de la sede, en todas las sedes), o {@code null} si el convenio no tiene.
 	 *
 	 * <p>Lo que no hace: serializar dos cierres simultaneos de la misma persona en la ultima
 	 * sesion del tope. Es un caso raro y el peor resultado es una sesion de mas presentada, que la
@@ -230,28 +220,22 @@ public class CotizadorDeAtencion {
 			long organizationId, long consultorioId, long personaId, CoberturaAplicable cobertura,
 			ArancelCongelado arancel, LocalDate dia) {
 
-		Optional<ArancelDirectory.TopeDeLaRegla> deLaRegla = arancel.reglaId() == null
-				? Optional.empty()
-				: aranceles.topeDeLaRegla(organizationId, arancel.reglaId());
-		Integer tope = deLaRegla.map(ArancelDirectory.TopeDeLaRegla::tope)
-				.orElseGet(() -> arancel.convenioId() == null ? null
-						: aranceles.topeDeSesionesMensual(organizationId, arancel.convenioId()));
+		if (arancel.convenioId() == null) {
+			// V66: una regla sin convenio del plan no tiene tope de sesiones.
+			return null;
+		}
+		Integer tope = aranceles.topeDeSesionesMensual(organizationId, arancel.convenioId());
 		if (tope == null || tope <= 0) {
 			return null;
 		}
 		ZoneId zona = zonaDeLaSede(organizationId, consultorioId);
 		LocalDate primero = dia.withDayOfMonth(1);
-		Instant desde = primero.atStartOfDay(zona).toInstant();
-		Instant hasta = primero.plusMonths(1).atStartOfDay(zona).toInstant();
-		Long practicaDelTope = deLaRegla.map(ArancelDirectory.TopeDeLaRegla::practicaId).orElse(null);
-		long usadas = practicaDelTope == null
-				? obligaciones.contarSesionesCubiertas(
-						organizationId, personaId, arancel.planId(), desde, hasta)
-				: obligaciones.contarSesionesCubiertasDePractica(
-						organizationId, personaId, arancel.planId(), practicaDelTope, desde, hasta);
+		long usadas = obligaciones.contarSesionesCubiertas(
+				organizationId, personaId, arancel.planId(),
+				primero.atStartOfDay(zona).toInstant(),
+				primero.plusMonths(1).atStartOfDay(zona).toInstant());
 		// El log del tope alcanzado lo escribe el devengo, que conoce la sesion.
-		return new TopeEvaluado(cobertura, arancel.convenioId(), arancel.reglaId(), tope, usadas,
-				usadas >= tope);
+		return new TopeEvaluado(cobertura, arancel.convenioId(), tope, usadas, usadas >= tope);
 	}
 
 	/**
@@ -443,7 +427,7 @@ public class CotizadorDeAtencion {
 		}
 
 		Optional<TopeEvaluado> tope = resolucion.topes().stream()
-				.filter(t -> !t.alcanzado() && t.de(arancel)
+				.filter(t -> !t.alcanzado() && Long.valueOf(t.convenioId()).equals(arancel.convenioId())
 						&& t.cobertura().coberturaId() == cobertura.coberturaId())
 				.findFirst();
 		tope.ifPresent(t -> e.paso("Tope de " + t.tope() + " sesiones por mes: lleva " + t.usadas()

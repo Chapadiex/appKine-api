@@ -127,18 +127,6 @@ public interface ArancelDirectory {
 	Integer topeDeSesionesMensual(long organizationId, long convenioId);
 
 	/**
-	 * El tope de sesiones por mes de la regla de cobertura (V74), o vacio si no tiene. Si la regla
-	 * es de una practica, el tope cuenta solo las sesiones de esa practica.
-	 */
-	default Optional<TopeDeLaRegla> topeDeLaRegla(long organizationId, long reglaId) {
-		return Optional.empty();
-	}
-
-	/** @param practicaId la practica de la regla; {@code null} = el tope cuenta todo el plan */
-	record TopeDeLaRegla(int tope, Long practicaId) {
-	}
-
-	/**
 	 * Los convenios activos que alcanzan a la sede —los propios y los del plan (V43)—, sin mirar
 	 * vigencia por fechas: el importe del dia lo resuelve {@link #resolver}. Para listar y explicar,
 	 * no para decidir. Los de la sede primero, despues por nombre.

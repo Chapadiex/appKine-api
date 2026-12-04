@@ -2,6 +2,7 @@ package com.akine.contracting.infrastructure;
 
 import com.akine.contracting.domain.Convenio;
 import com.akine.contracting.domain.PracticaArancel;
+import com.akine.contracting.domain.PlanCobertura;
 import com.akine.contracting.domain.ReglaCobertura;
 import com.akine.contracting.domain.ResolutorDeArancel;
 import com.akine.contracting.spi.ArancelCongelado;
@@ -49,17 +50,20 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 	private final ConvenioArancelRepository aranceles;
 	private final PracticaArancelRepository arancelesDePractica;
 	private final ReglaCoberturaRepository reglas;
+	private final PlanCoberturaRepository planes;
 
 	public ContractingArancelDirectory(
 			ConvenioRepository convenios,
 			ConvenioArancelRepository aranceles,
 			PracticaArancelRepository arancelesDePractica,
-			ReglaCoberturaRepository reglas) {
+			ReglaCoberturaRepository reglas,
+			PlanCoberturaRepository planes) {
 
 		this.convenios = convenios;
 		this.aranceles = aranceles;
 		this.arancelesDePractica = arancelesDePractica;
 		this.reglas = reglas;
+		this.planes = planes;
 	}
 
 	@Override
@@ -122,6 +126,17 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 		}
 		ReglaDeCobertura regla = cobertura.regla();
 		Convenio delPlan = convenio.orElse(null);
+		// Autorizacion y credencial (04/12/2026): las pide el convenio o el plan. Una obra social
+		// cargada solo con reglas no tiene convenio, y sin esto no exigia nada: la sesion 11 de una
+		// autorizacion por 10 pasaba sin aviso. La recepcion la marca OBSERVADA, igual que con el
+		// convenio (ElegibilidadAdministrativaService).
+		PlanCobertura plan = planes.findById(planId)
+				.filter(p -> p.getOrganizationId() == organizationId)
+				.orElse(null);
+		boolean pideAutorizacion = (delPlan != null && delPlan.isRequiereAutorizacion())
+				|| (plan != null && plan.isRequiereAutorizacion());
+		boolean pideCredencial = (delPlan != null && delPlan.isRequiereCredencial())
+				|| (plan != null && plan.isRequiereCredencial());
 		return ResolucionDeArancel.resuelta(new ArancelVigente(
 				delPlan == null ? null : delPlan.getId(),
 				delPlan == null ? null : delPlan.getCodigo(),
@@ -136,8 +151,8 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 				cobertura.coseguro(),
 				arancel.getMoneda(),
 				delPlan != null && delPlan.isRequiereOrden(),
-				delPlan != null && delPlan.isRequiereAutorizacion(),
-				delPlan != null && delPlan.isRequiereCredencial(),
+				pideAutorizacion,
+				pideCredencial,
 				delPlan == null ? null : delPlan.getLimiteSesionesMensual(),
 				delPlan == null ? null : delPlan.getVigenciaDesde(),
 				delPlan == null ? null : delPlan.getVigenciaHasta(),
@@ -155,15 +170,6 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 				.filter(convenio -> convenio.getOrganizationId() == organizationId)
 				.map(Convenio::getLimiteSesionesMensual)
 				.orElse(null);
-	}
-
-	@Override
-	@Transactional(readOnly = true)
-	public Optional<TopeDeLaRegla> topeDeLaRegla(long organizationId, long reglaId) {
-		return reglas.findById(reglaId)
-				.filter(regla -> regla.getOrganizationId() == organizationId)
-				.filter(regla -> regla.getLimiteSesionesMensual() != null)
-				.map(regla -> new TopeDeLaRegla(regla.getLimiteSesionesMensual(), regla.getPracticaId()));
 	}
 
 	@Override

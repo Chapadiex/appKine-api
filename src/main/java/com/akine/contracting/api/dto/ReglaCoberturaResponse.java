@@ -61,17 +61,13 @@ public record ReglaCoberturaResponse(
 		boolean vigente,
 
 		@Schema(description = "Version a reenviar para editar", example = "0")
-		long version,
-
-		@Schema(description = "Sesiones por mes que cubre a cada paciente con ese plan. Nulo = sin tope",
-				example = "10", nullable = true)
-		Integer limiteSesionesMensual) {
+		long version) {
 
 	public static ReglaCoberturaResponse de(ReglaView view) {
 		return new ReglaCoberturaResponse(
 				view.id(), view.financiadorId(), view.planId(), view.planNombre(), view.servicioId(),
 				view.servicioNombre(), view.practicaId(), view.practicaNombre(), view.consultorioId(),
 				view.consultorioNombre(), view.tipo(), view.valor(), view.vigenciaDesde(),
-				view.vigenciaHasta(), view.vigente(), view.version(), view.limiteSesionesMensual());
+				view.vigenciaHasta(), view.vigente(), view.version());
 	}
 }

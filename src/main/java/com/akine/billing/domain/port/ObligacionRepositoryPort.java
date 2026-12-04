@@ -40,14 +40,6 @@ public interface ObligacionRepositoryPort {
 			long organizationId, long personaId, long planId, Instant desde, Instant hasta);
 
 	/**
-	 * Lo mismo que {@link #contarSesionesCubiertas}, solo de esa practica: el contador del tope de
-	 * una regla de cobertura de una practica (V74).
-	 */
-	long contarSesionesCubiertasDePractica(
-			long organizationId, long personaId, long planId, long practicaId, Instant desde,
-			Instant hasta);
-
-	/**
 	 * La obligacion viva devengada por la venta de ese pase (AKINE-08.06). Es la idempotencia de
 	 * RF-M18-009 del lado de {@code billing}: un reintento de la venta no devenga dos veces.
 	 */

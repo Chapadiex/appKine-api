@@ -211,32 +211,6 @@ class ObligacionDevengadorTest {
 	}
 
 	@Test
-	@DisplayName("tope de la regla de una practica alcanzado (V74): cuenta esa practica y va particular")
-	void tope_de_la_regla_alcanzado() {
-		reglaConTope(2);
-		given(obligaciones.contarSesionesCubiertasDePractica(
-				eq(ORG), eq(PERSONA), eq(PLAN), eq(KINE), any(), any())).willReturn(2L);
-
-		devengador.alCerrar(cierre(Set.of(KINE), true));
-
-		assertThat(guardadas(1).get(0).getConcepto()).isEqualTo(ConceptoObligacion.PARTICULAR);
-		verify(obligaciones, never()).contarSesionesCubiertas(
-				anyLong(), anyLong(), anyLong(), any(), any());
-	}
-
-	@Test
-	@DisplayName("tope de la regla sin alcanzar: la cubre la obra social")
-	void tope_de_la_regla_sin_alcanzar() {
-		reglaConTope(2);
-		given(obligaciones.contarSesionesCubiertasDePractica(
-				eq(ORG), eq(PERSONA), eq(PLAN), eq(KINE), any(), any())).willReturn(1L);
-
-		devengador.alCerrar(cierre(Set.of(KINE), true));
-
-		assertThat(guardadas(2).get(0).getConcepto()).isEqualTo(ConceptoObligacion.FINANCIADOR);
-	}
-
-	@Test
 	@DisplayName("la oferta no admite obra social: particular, y ni se pregunta por cobertura")
 	void oferta_sin_obra_social() {
 		devengador.alCerrar(cierre(Set.of(KINE), false));
@@ -524,19 +498,6 @@ class ObligacionDevengadorTest {
 						true, null, LocalDate.of(2026, 1, 1), null, LocalDate.of(2026, 1, 1), null,
 						DIA_LOCAL)),
 				true, LocalDate.of(2026, 1, 1));
-	}
-
-	/** Cubierta por una regla de Kinesiologia, sin convenio, con tope de sesiones por mes. */
-	private void reglaConTope(int tope) {
-		given(coberturas.aplicables(ORG, SEDE, PERSONA, KINE, OFERTA, DIA_LOCAL))
-				.willReturn(List.of(aplicable()));
-		given(aranceles.congelar(ORG, SEDE, FINANCIADOR, PLAN, KINE, OFERTA, DIA_LOCAL))
-				.willReturn(Optional.of(new ArancelCongelado(null, null, null, null, FINANCIADOR, PLAN,
-						KINE, null, new BigDecimal("12000.00"), new BigDecimal("7200.00"),
-						new BigDecimal("4800.00"), "ARS", false, false, false, DIA_LOCAL, CERRADA,
-						900L)));
-		given(aranceles.topeDeLaRegla(ORG, 900L))
-				.willReturn(Optional.of(new ArancelDirectory.TopeDeLaRegla(tope, KINE)));
 	}
 
 	private void cubre(long practica, String total, String financiador, String coseguro) {

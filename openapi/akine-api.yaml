@@ -53952,15 +53952,6 @@ components:
             en el alta y en la simulacion
           example: 0
           minimum: 0
-        limiteSesionesMensual:
-          type: integer
-          format: int32
-          description: "Sesiones por mes que cubre a cada paciente con ese plan: si\
-            \ la regla es de una practica cuenta solo esa practica, si no todas. Pasado\
-            \ el tope la sesion se cobra como particular. Omitido = sin tope. No se\
-            \ envia en NO_CUBRE"
-          example: 10
-          exclusiveMinimum: 0
         planId:
           type: integer
           format: int64
@@ -54035,14 +54026,6 @@ components:
           format: int64
           description: Identificador de la regla
           example: 501
-        limiteSesionesMensual:
-          type:
-          - integer
-          - "null"
-          format: int32
-          description: Sesiones por mes que cubre a cada paciente con ese plan. Nulo
-            = sin tope
-          example: 10
         planId:
           type:
           - integer
