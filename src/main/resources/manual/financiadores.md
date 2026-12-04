@@ -12,12 +12,12 @@ palabras: [financiador, obra social, prepaga, ART, mutual, plan, plan de cobertu
 ## Para qué sirve
 
 Es la lista de **con quién trabaja tu organización**: obras sociales, prepagas, ART, mutuales y
-organismos. Cada financiador tiene **planes**, y cada plan tiene sus **precios**: lo que paga la
-obra social por cada práctica, en todas las sedes.
+organismos. Cada financiador tiene **planes**. Lo que paga cada obra social por cada práctica se
+carga en **Coberturas**, con reglas por plan.
 
 > [!importante]
-> El orden es siempre el mismo: **financiador → plan → precios**. Sin precios cargados, lo que se
-> atiende con ese plan se cobra como particular.
+> El orden es siempre el mismo: **financiador → plan → reglas en Coberturas**. Sin ninguna regla,
+> lo que se atiende con ese plan se cobra como particular.
 
 ## Tareas
 
@@ -59,8 +59,10 @@ En **Más datos del financiador** podés cargar CUIT, email, teléfono y observa
 4. Si corresponde, cargá el **Copago (opcional)** y los requisitos.
 5. Tocá **Dar de alta**.
 
-Un plan es **lo que se elige**: la cobertura de un paciente apunta a un plan. Después, en la fila
-del plan, tocá **Precios** para cargar lo que paga la obra social por cada práctica.
+Un plan es **lo que se elige**: la cobertura de un paciente apunta a un plan. Después, en
+:icono[contratacion]: **Contratación → Coberturas**, cargá lo que paga la obra social por cada
+práctica: una regla, **Reglas en lote** o **Cargar aranceles** con la obra social y el plan
+elegidos. **Precios**, en la fila del plan, abre los aranceles del convenio: valen sólo para las prácticas que todavía no tienen arancel propio.
 
 ### Dejar de ofrecer un plan
 

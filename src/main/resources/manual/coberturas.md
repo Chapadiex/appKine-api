@@ -2,11 +2,11 @@
 id: coberturas
 titulo: Coberturas
 grupo: Contratación
-rutas: ["/contratacion/coberturas"]
+rutas: ["/contratacion/coberturas", "/contratacion/coberturas/aranceles", "/contratacion/coberturas/carga-masiva"]
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
 relacionadas: [financiadores, convenios, catalogo-clinico]
-palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia]
+palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, reglas en lote, carga masiva, aranceles y coseguro]
 ---
 
 ## Para qué sirve
@@ -15,8 +15,8 @@ Muestra **cuánto paga cada obra social y cuánto el paciente** por cada prácti
 cargan esas reglas. La cuenta es siempre la misma: **arancel − lo que paga la obra social =
 coseguro**, que paga el paciente.
 
-El **arancel** es lo que vale la práctica para el centro, igual en todas las sedes. Las **reglas**
-dicen cuánto paga cada obra social.
+El **arancel** es lo que vale la práctica para el centro, igual en todas las sedes y sin importar
+en qué actividad se haga. Las **reglas** dicen cuánto paga cada obra social.
 
 > [!importante]
 > Una regla vale para **todos** los planes, prácticas y sedes salvo que elijas algo puntual. Cargá
@@ -26,7 +26,8 @@ dicen cuánto paga cada obra social.
 
 ### Ver cuánto paga una obra social
 
-1. Entrá a :icono[contratacion]: **Contratación → Coberturas**.
+1. Entrá a :icono[contratacion]: **Contratación → Coberturas**. La pantalla se llama **Aranceles y
+   coseguro**.
 2. En la columna izquierda elegí la obra social. Podés buscar por su nombre o por el de un plan.
 3. Elegí el **Plan** y, si hay más de una, la **Sede**.
 4. En **Prácticas y coseguro** cada fila muestra el arancel, lo que paga la obra social en
@@ -58,7 +59,38 @@ Lo ya atendido conserva los valores de ese día.
 1. En **Prácticas y coseguro**, tocá **Editar** en la fila de la práctica.
 2. Cargá el **Arancel** y tocá **Guardar arancel**.
 
-Los coseguros se recalculan solos. El nombre de la práctica se cambia en el catálogo clínico.
+Para una práctica que todavía no tiene arancel, tocá **Poner arancel** en **Cuánto paga cada
+práctica**. Los coseguros se recalculan solos. El nombre de la práctica se cambia en el catálogo
+clínico.
+
+### Cargar los aranceles de varias prácticas a la vez
+
+1. En **Cuánto paga cada práctica**, tocá :icono[economia]: **Cargar aranceles**.
+2. En **Obra social o prepaga** elegí la cobertura. Sin elegirla no aparecen las prácticas.
+   - **Particular (sin cobertura)**: el arancel es lo que vale la práctica para quien no tiene
+     obra social.
+   - **Una obra social**: el arancel es lo que esa obra social paga por la práctica. En **Plan**
+     dejá **Todos** o elegí uno.
+3. Escribí el arancel en cada fila, o marcá varias, cargá un importe arriba y tocá **Aplicar**.
+   Con **Todas**, **Sin arancel** y **Con arancel** filtrás la lista.
+4. Tocá **Guardar N aranceles**.
+
+Con una obra social, lo cargado queda como una regla de **Monto fijo** para ese plan, o para todos.
+Una práctica sin precio particular dice **Falta el precio particular** y no se puede cargar:
+cargale primero su arancel como Particular. Lo que paga la obra social no puede superar el precio
+particular.
+
+### Cargar la misma regla en varias prácticas y planes
+
+1. Elegí la obra social y, si querés, un plan.
+2. En **Cuánto paga cada práctica**, tocá :icono[agregar]: **Reglas en lote de** la obra social.
+3. En **Obra social y planes** dejá todos los planes o elegí uno.
+4. En **Prácticas** marcá las que correspondan.
+5. En **Cuánto paga la obra social** elegí el tipo y el valor.
+6. Tocá **Cargar N reglas**.
+
+Se crea una regla por cada práctica y plan. Si una práctica ya tiene regla para ese plan, se saltea
+y te avisa al final: para cambiarla, cerrala con **Vigente hasta** y cargá la nueva.
 
 ## Cómo se elige la regla
 
@@ -74,5 +106,11 @@ Los coseguros se recalculan solos. El nombre de la práctica se cambia en el cat
 **"Se superpone con otra regla".** Ya hay una regla del mismo plan, práctica y sede en esas
 fechas. Cerrá la anterior con **Vigente hasta** y cargá la nueva desde el día siguiente.
 
-**Una práctica no aparece.** Aparece cuando tiene arancel. Se toma de la práctica principal de
-cada actividad con precio.
+**Una práctica no aparece.** En **Prácticas y coseguro** aparece cuando tiene arancel: cargáselo
+con **Poner arancel** o **Cargar aranceles**. El catálogo trae diez prácticas de kinesiología y
+fisioterapia; las que se dieron de baja no aparecen aunque hayan tenido arancel. Una práctica
+propia del centro se agrega en el catálogo clínico.
+
+**"Falta el precio particular".** Con una obra social elegida, una práctica sin arancel particular
+no admite lo que paga la obra social, porque el coseguro sale de la diferencia. Elegí **Particular
+(sin cobertura)** y cargale el arancel.
