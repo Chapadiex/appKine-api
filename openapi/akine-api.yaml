@@ -25498,7 +25498,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PlantillaDeRolResponse"
+                $ref: "#/components/schemas/PlantillaDeRol"
           description: Plantilla por defecto del rol
         "400":
           content:
@@ -25549,7 +25549,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PlantillaDeRolResponse"
+                $ref: "#/components/schemas/PlantillaDeRol"
           description: Plantilla del rol
         "400":
           content:
@@ -25598,14 +25598,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/GuardarPlantillaDeRolRequest"
+              $ref: "#/components/schemas/GuardarPlantillaDeRol"
         required: true
       responses:
         "200":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PlantillaDeRolResponse"
+                $ref: "#/components/schemas/PlantillaDeRol"
           description: "Plantilla guardada, con la version nueva"
         "400":
           content:
@@ -45548,7 +45548,7 @@ components:
           minimum: 0
       required:
       - version
-    GuardarPlantillaDeRolRequest:
+    GuardarPlantillaDeRol:
       type: object
       description: "Seleccion completa de la plantilla de un rol, con la version leida"
       properties:
@@ -50239,7 +50239,7 @@ components:
           type: string
           maxLength: 32
           minLength: 0
-    PermisoDePlantillaResponse:
+    PermisoDePlantilla:
       type: object
       description: Un permiso que el centro puede marcar o desmarcar para el rol
       properties:
@@ -50275,6 +50275,14 @@ components:
           description: Permisos que tienen que estar marcados para marcar este
           items:
             type: string
+      required:
+      - codigo
+      - grupo
+      - grupoNombre
+      - marcado
+      - nombre
+      - porDefecto
+      - requiere
     PermisosOtorgablesResponse:
       type: object
       description: Permisos que la matriz admite otorgar como permiso adicional a
@@ -50907,7 +50915,7 @@ components:
           description: Cuenta que escribio ESTA version. Quien modifica no suele ser
             quien escribio la original
           example: 8
-    PlantillaDeRolResponse:
+    PlantillaDeRol:
       type: object
       description: "Plantilla de permisos de un rol en el centro, agrupada por pantalla"
       properties:
@@ -50915,7 +50923,7 @@ components:
           type: array
           description: "Permisos configurables del rol, en el orden en que se muestran"
           items:
-            $ref: "#/components/schemas/PermisoDePlantillaResponse"
+            $ref: "#/components/schemas/PermisoDePlantilla"
         personalizada:
           type: boolean
           description: Si el centro la cambio alguna vez. Si es false rige la plantilla
@@ -50932,6 +50940,11 @@ components:
           format: int64
           description: Version para el guardado; 0 si nunca se guardo
           example: 0
+      required:
+      - permisos
+      - personalizada
+      - rol
+      - version
     PlatformOrganizationPageResponse:
       type: object
       description: "Pagina del listado de centros de la administracion de plataforma,\

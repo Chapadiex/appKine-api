@@ -123,7 +123,7 @@ public class PlantillaDeRolService {
 		Set<PermissionCode> porDefecto = PlantillaDePermisos.porDefecto(rol);
 		List<PlantillaDeRolView.Permiso> permisos = PlantillaDePermisos.itemsDe(rol).stream()
 				.map(i -> new PlantillaDeRolView.Permiso(
-						i.codigo().code(), i.grupo(), i.nombre(), i.descripcion(),
+						i.codigo().code(), i.grupo(), i.nombre(), PlantillaDePermisos.descripcion(rol, i),
 						i.requiere().stream().map(PermissionCode::code).sorted().toList(),
 						marcados.contains(i.codigo()), porDefecto.contains(i.codigo())))
 				.toList();

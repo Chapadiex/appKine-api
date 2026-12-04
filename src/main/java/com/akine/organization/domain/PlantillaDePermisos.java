@@ -80,13 +80,13 @@ public final class PlantillaDePermisos {
 			item(PermissionCode.TURNO_READ, Grupo.AGENDA, "Ver la agenda y los turnos",
 					"La agenda de la sede, la recepción del día y el calendario.", AMBOS),
 			item(PermissionCode.TURNO_MANAGE, Grupo.AGENDA, "Dar, mover y cancelar turnos",
-					"Para el profesional, solo los de su propia agenda.", AMBOS,
+					"En la agenda de cualquier profesional de la sede.", AMBOS,
 					PermissionCode.TURNO_READ),
 			item(PermissionCode.TURNO_SOBRETURNO, Grupo.AGENDA, "Dar sobreturnos",
 					"Turnos por encima del cupo, dentro del tope de la sede.", SECRETARIA,
 					PermissionCode.TURNO_MANAGE),
 			item(PermissionCode.AGENDA_EXCEPCIONES, Grupo.AGENDA, "Cargar bloqueos y licencias",
-					"Para el profesional, solo en su propia agenda.", AMBOS, PermissionCode.TURNO_READ),
+					"En la agenda de cualquier profesional de la sede.", AMBOS, PermissionCode.TURNO_READ),
 			item(PermissionCode.AGENDA_HORARIO, Grupo.AGENDA, "Cambiar el horario habitual de los profesionales",
 					"Los días y horas en que atiende cada profesional.", SECRETARIA, PermissionCode.TURNO_READ),
 
@@ -135,8 +135,7 @@ public final class PlantillaDePermisos {
 					PermissionCode.PASE_READ, PermissionCode.PRODUCTO_READ),
 
 			item(PermissionCode.REPORTE_READ, Grupo.REPORTES, "Ver reportes",
-					"El profesional ve solo su propia actividad; la secretaria, lo operativo y la caja, sin "
-							+ "contenido clínico.", AMBOS),
+					"Lo operativo y la caja, sin contenido clínico.", AMBOS),
 
 			item(PermissionCode.COLABORADOR_READ, Grupo.EQUIPO, "Ver el equipo del centro", null, AMBOS),
 			item(PermissionCode.ESPACIO_READ, Grupo.EQUIPO, "Ver boxes y salas", null, AMBOS),
@@ -150,6 +149,12 @@ public final class PlantillaDePermisos {
 
 	private static final Map<PermissionCode, Item> POR_CODIGO = porCodigo();
 
+	/** Donde el profesional recibe el permiso con alcance propio, la ayuda lo dice así. */
+	private static final Map<PermissionCode, String> DESCRIPCION_DEL_PROFESIONAL = Map.of(
+			PermissionCode.TURNO_MANAGE, "Solo los de su propia agenda.",
+			PermissionCode.AGENDA_EXCEPCIONES, "Solo en su propia agenda.",
+			PermissionCode.REPORTE_READ, "Solo su propia actividad.");
+
 	private PlantillaDePermisos() {
 		// Catalogo estatico.
 	}
@@ -162,6 +167,13 @@ public final class PlantillaDePermisos {
 	/** Los permisos que se pueden marcar para el rol, en el orden en que se muestran. */
 	public static List<Item> itemsDe(RoleCode rol) {
 		return CATALOGO.stream().filter(i -> i.roles().contains(rol)).toList();
+	}
+
+	/** La ayuda del permiso tal como la lee quien configura ese rol. */
+	public static String descripcion(RoleCode rol, Item item) {
+		return rol == RoleCode.PROFESIONAL
+				? DESCRIPCION_DEL_PROFESIONAL.getOrDefault(item.codigo(), item.descripcion())
+				: item.descripcion();
 	}
 
 	public static Optional<Item> item(RoleCode rol, PermissionCode codigo) {

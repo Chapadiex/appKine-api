@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-@Schema(description = "Seleccion completa de la plantilla de un rol, con la version leida")
+@Schema(name = "GuardarPlantillaDeRol", description = "Seleccion completa de la plantilla de un rol, con la version leida")
 public record GuardarPlantillaDeRolRequest(
 
 		@Schema(description = "Codigos de los permisos marcados. Los que no estan quedan desmarcados",
