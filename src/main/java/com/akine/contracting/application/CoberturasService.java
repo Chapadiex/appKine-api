@@ -59,6 +59,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -197,6 +198,8 @@ public class CoberturasService {
 		Nombres nombres = new Nombres(organizationId, financiadorId);
 
 		return coberturas.resolverTodas(organizationId, financiadorId, planId, consultorioId, dia).stream()
+				// Una practica dada de baja deja de ofrecerse aunque conserve su arancel (V73).
+				.filter(practica -> nombres.vigente(practica.practicaId()))
 				.map(practica -> practicaView(practica, nombres, dia))
 				.sorted(Comparator.comparing(PracticaView::nombre, String.CASE_INSENSITIVE_ORDER))
 				.toList();
@@ -475,6 +478,7 @@ public class CoberturasService {
 		private final Long financiadorId;
 		private final Map<Long, String> planes;
 		private final Map<Long, CatalogoSnapshot> practicas;
+		private final Set<Long> vigentes;
 		private final Map<Long, String> serviciosVistos = new HashMap<>();
 		private final Map<Long, String> sedesVistas = new HashMap<>();
 
@@ -488,6 +492,11 @@ public class CoberturasService {
 			this.practicas = new HashMap<>(catalogo.practicasVigentes(organizationId, Instant.now())
 					.stream().collect(Collectors.toMap(CatalogoSnapshot::id, Function.identity(),
 							(a, b) -> a)));
+			this.vigentes = Set.copyOf(practicas.keySet());
+		}
+
+		boolean vigente(long practicaId) {
+			return vigentes.contains(practicaId);
 		}
 
 		String plan(Long planId) {
