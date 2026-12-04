@@ -53,7 +53,7 @@ En **Más datos del financiador** podés cargar CUIT, email, teléfono y observa
 ### Cargar planes
 
 1. Abrí la obra social con la flecha de su fila y tocá :icono[agregar]: **Agregar planes**.
-2. Completá **Desde**: vale para todos los planes que cargues.
+2. Completá **Desde** y, si el plan tiene fin, **Hasta**: valen para todos los planes que cargues.
 3. Escribí el **Nombre del plan**. El código se arma solo con el nombre.
 4. Si corresponde, marcá **Autorización** o **Credencial**.
 5. Tocá **Agregar** o Enter. Repetí para cargar varios.
