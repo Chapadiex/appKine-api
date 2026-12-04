@@ -74,7 +74,7 @@ clínico.
 3. Escribí el arancel en cada fila, o marcá varias y escribí el importe en la cabecera de
    **Arancel nuevo**: va a todas las marcadas.
    Con una obra social, tocá **$** para pasar a **%** si paga un porcentaje del precio
-   particular, y en **Tope por mes** escribí cuántas sesiones por mes cubre a cada paciente. Con
+   particular, y en **Sesiones por mes** escribí cuántas sesiones por mes cubre a cada paciente. Con
    filas marcadas, el **$** y el tope de la cabecera van a todas.
    Con **Todas**, **Sin arancel** y **Con arancel** filtrás la lista.
 4. Tocá **Guardar N aranceles**.
