@@ -65,13 +65,15 @@ clínico.
 
 ### Cargar los aranceles de varias prácticas a la vez
 
-1. En **Cuánto paga cada práctica**, tocá :icono[economia]: **Cargar aranceles**.
-2. En **Obra social o prepaga** elegí la cobertura. Sin elegirla no aparecen las prácticas.
+1. En **Cuánto paga cada práctica**, tocá :icono[economia]: **Cargar aranceles**. Abre con la
+   cobertura que dice **Cargar en lote para**.
+2. En **Obra social o prepaga** elegí o cambiá la cobertura. Sin elegirla no aparecen las prácticas.
    - **Particular (sin cobertura)**: el arancel es lo que vale la práctica para quien no tiene
      obra social.
    - **Una obra social**: el arancel es lo que esa obra social paga por la práctica. En **Plan**
      dejá **Todos** o elegí uno.
-3. Escribí el arancel en cada fila, o marcá varias, cargá un importe arriba y tocá **Aplicar**.
+3. Escribí el arancel en cada fila, o marcá varias y escribí el importe en la cabecera de
+   **Arancel nuevo**: va a todas las marcadas.
    Con **Todas**, **Sin arancel** y **Con arancel** filtrás la lista.
 4. Tocá **Guardar N aranceles**.
 
@@ -83,7 +85,8 @@ particular.
 ### Cargar la misma regla en varias prácticas y planes
 
 1. Elegí la obra social y, si querés, un plan.
-2. En **Cuánto paga cada práctica**, tocá :icono[agregar]: **Reglas en lote de** la obra social.
+2. En **Cuánto paga cada práctica**, fijate que **Cargar en lote para** diga esa obra social y
+   tocá :icono[agregar]: **Reglas en lote**.
 3. En **Obra social y planes** dejá todos los planes o elegí uno.
 4. En **Prácticas** marcá las que correspondan.
 5. En **Cuánto paga la obra social** elegí el tipo y el valor.
