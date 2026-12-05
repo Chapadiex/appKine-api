@@ -25,15 +25,15 @@ ve cuántas sesiones se hicieron de cuántas y el próximo turno.
 
 ### Prender el portal
 
-1. Entrá a **Configuración → Organización** y tocá la pestaña **Portal del paciente**.
-2. Prendé **Portal habilitado**.
-3. Elegí si **invitar al dar de alta un paciente**. Si está prendido, cada paciente nuevo con correo
+1. Entrá a **Configuración → Portal del paciente**.
+2. En la tarjeta **Acceso**, a la derecha, prendé **Portal habilitado**.
+3. Elegí si **invitar al dar de alta**. Si está prendido, cada paciente nuevo con correo
    y documento recibe la invitación solo.
 4. Ajustá las reglas: **anticipación mínima** para reservar, **hasta cuántas horas antes** se puede
    cancelar, **cuántos turnos** puede tener reservados a la vez y **cuántos días hacia adelante**.
 5. Marcá los **servicios reservables**. Si no marcás ninguno, el paciente ve sus turnos pero no
    puede reservar.
-6. Tocá **Guardar**.
+6. Tocá **Guardar cambios**, arriba a la derecha.
 
 ### Invitar a los pacientes que ya tenés
 
