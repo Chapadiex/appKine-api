@@ -21,10 +21,14 @@ import java.util.Set;
  * asume que quien recibe {@code tenant:update} puede cambiar esta plantilla. Quedan afuera:
  * <ul>
  *   <li>{@code tenant:manage}: cambiar el plan o suspender el centro es de la plataforma.</li>
- *   <li>Lo clinico para la secretaria: {@code hc:read}, {@code hc:write}, {@code sesion:*},
- *       {@code evolucion:sugerir} y {@code auditoria:read-clinica}. La matriz §2 le dice "No"
- *       (Ley 26.529: la historia clinica la leen quienes atienden), y la plantilla no la reabre.</li>
  * </ul>
+ *
+ * <p>Desde el 05/12/2026 (decision del usuario: "deja que yo como admin pueda dar permisos, me hago
+ * cargo") los dos roles ven el catalogo entero, lo clinico incluido: {@code hc:read}, {@code hc:write},
+ * {@code sesion:*}, {@code evolucion:sugerir} y {@code auditoria:read-clinica} se le pueden marcar
+ * tambien a la secretaria. La plantilla por defecto no cambia: la secretaria arranca sin nada
+ * clinico, como dice la matriz §2. Los permisos adicionales por persona siguen la tabla de
+ * {@link RolePermissions#otorgableComoGrant}.
  *
  * <p>Lo que un permiso agregado concede hereda el alcance de la membership: la sede, o el centro
  * entero para las puertas de IA. Para el profesional, turnos, agenda y reportes que ya tenia por
@@ -112,8 +116,6 @@ public final class PlantillaDePermisos {
 	}
 
 	private static final Set<RoleCode> AMBOS = Set.of(RoleCode.ADMINISTRATIVO, RoleCode.PROFESIONAL);
-	private static final Set<RoleCode> SECRETARIA = Set.of(RoleCode.ADMINISTRATIVO);
-	private static final Set<RoleCode> PROFESIONAL = Set.of(RoleCode.PROFESIONAL);
 
 	/**
 	 * Permisos que valen para todo el centro y no para una sede: se conceden con alcance de
@@ -138,18 +140,18 @@ public final class PlantillaDePermisos {
 					"En la agenda de cualquier profesional de la sede.", AMBOS, PermissionCode.TURNO_READ),
 
 			item(PermissionCode.HC_READ, Grupo.ATENCION, "Ver la historia clínica",
-					"Casos, evoluciones y atenciones anteriores.", PROFESIONAL),
+					"Casos, evoluciones y atenciones anteriores.", AMBOS),
 			item(PermissionCode.HC_WRITE, Grupo.ATENCION, "Escribir en la historia clínica y abrir casos", null,
-					PROFESIONAL, PermissionCode.HC_READ),
+					AMBOS, PermissionCode.HC_READ),
 			item(PermissionCode.SESION_REGISTER, Grupo.ATENCION, "Registrar atenciones",
-					"También «Atender sin turno».", PROFESIONAL, PermissionCode.HC_READ),
+					"También «Atender sin turno».", AMBOS, PermissionCode.HC_READ),
 			item(PermissionCode.SESION_AMEND, Grupo.ATENCION, "Corregir atenciones cerradas",
-					"Enmiendas con motivo, dentro de la ventana que fija el centro.", PROFESIONAL,
+					"Enmiendas con motivo, dentro de la ventana que fija el centro.", AMBOS,
 					PermissionCode.SESION_REGISTER),
 			item(PermissionCode.SESION_REASSIGN, Grupo.ATENCION, "Pasar una atención a otro profesional",
-					"Cuando quien la abrió no puede terminarla.", PROFESIONAL, PermissionCode.SESION_REGISTER),
+					"Cuando quien la abrió no puede terminarla.", AMBOS, PermissionCode.SESION_REGISTER),
 			item(PermissionCode.EVOLUCION_SUGERIR, Grupo.ATENCION, "Ver sugerencias de evolución",
-					"Sugerencias de la inteligencia artificial con respaldo de la biblioteca.", PROFESIONAL,
+					"Sugerencias de la inteligencia artificial con respaldo de la biblioteca.", AMBOS,
 					PermissionCode.HC_READ),
 
 			item(PermissionCode.ASISTENTE_USE, Grupo.ASISTENTE, "Usar el asistente",
@@ -224,7 +226,7 @@ public final class PlantillaDePermisos {
 			item(PermissionCode.AUDITORIA_READ, Grupo.AUDITORIA, "Ver la auditoría del centro",
 					"Quién hizo qué y cuándo, sin contenido clínico.", AMBOS),
 			item(PermissionCode.AUDITORIA_READ_CLINICA, Grupo.AUDITORIA, "Ver los accesos a historias clínicas",
-					"Quién abrió cada historia y con qué motivo.", PROFESIONAL, PermissionCode.AUDITORIA_READ));
+					"Quién abrió cada historia y con qué motivo.", AMBOS, PermissionCode.AUDITORIA_READ));
 
 
 	private static final Map<PermissionCode, Item> POR_CODIGO = porCodigo();

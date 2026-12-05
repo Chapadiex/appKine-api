@@ -18,9 +18,12 @@ AKINE trae una **plantilla por defecto** pensada para un centro típico: la secr
 cobra y opera la caja; el profesional atiende y escribe la historia clínica. Partís de ella y la
 ajustás a cómo trabaja tu equipo.
 
-Hay cosas que no se configuran acá: administrar el centro, el equipo, las sedes, los convenios y
-la auditoría quedan para quien administra. La secretaría **nunca** ve la historia clínica: la leen
-quienes atienden.
+Los dos roles ven todos los permisos, también los de **Historia clínica y atención**: vos decidís
+a quién se los das y te hacés cargo. La plantilla por defecto no le da a la secretaría nada clínico.
+Lo único que no se configura acá es el plan del centro, que lo maneja AKINE.
+
+El administrador ya tiene todo lo administrativo. La historia clínica y las atenciones las tiene
+sólo si además es profesional en una sede.
 
 ## Tareas
 

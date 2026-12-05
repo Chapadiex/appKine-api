@@ -21,13 +21,13 @@ class PlantillaDePermisosTest {
 	}
 
 	@Test
-	@DisplayName("Lo que no es configurable no se suma ni se quita: la secretaria nunca lee la historia clinica")
+	@DisplayName("Lo que no es configurable no se suma ni se quita: el plan sigue siendo de la plataforma")
 	void lo_no_configurable_queda_como_en_la_base() {
 		var rige = PlantillaDePermisos.aplicar(RoleCode.ADMINISTRATIVO,
-				Optional.of(Set.of(PermissionCode.HC_READ, PermissionCode.TENANT_MANAGE)));
+				Optional.of(Set.of(PermissionCode.TENANT_MANAGE)));
 
-		assertThat(rige).doesNotContainKeys(PermissionCode.HC_READ, PermissionCode.TENANT_MANAGE);
-		assertThat(PlantillaDePermisos.problemas(RoleCode.ADMINISTRATIVO, Set.of(PermissionCode.HC_READ)))
+		assertThat(rige).doesNotContainKey(PermissionCode.TENANT_MANAGE);
+		assertThat(PlantillaDePermisos.problemas(RoleCode.ADMINISTRATIVO, Set.of(PermissionCode.TENANT_MANAGE)))
 				.hasSize(1);
 	}
 
@@ -41,15 +41,19 @@ class PlantillaDePermisosTest {
 	}
 
 	@Test
-	@DisplayName("La secretaria puede recibir la administracion del centro, pero nunca lo clinico ni el plan")
-	void el_catalogo_cubre_la_administracion_sin_lo_clinico() {
+	@DisplayName("Los dos roles ven el catalogo entero, lo clinico incluido, pero la secretaria arranca sin lo clinico")
+	void el_catalogo_es_el_mismo_para_los_dos_roles() {
 		var rige = PlantillaDePermisos.aplicar(RoleCode.ADMINISTRATIVO, Optional.of(Set.of(
-				PermissionCode.TENANT_READ, PermissionCode.TENANT_UPDATE, PermissionCode.SESION_REGISTER)));
+				PermissionCode.TENANT_READ, PermissionCode.TENANT_UPDATE, PermissionCode.HC_READ,
+				PermissionCode.SESION_REGISTER)));
 
 		assertThat(rige).containsEntry(PermissionCode.TENANT_UPDATE, PermissionScope.ORGANIZACION)
-				.doesNotContainKey(PermissionCode.SESION_REGISTER);
+				.containsEntry(PermissionCode.SESION_REGISTER, PermissionScope.CONSULTORIO);
 		assertThat(PlantillaDePermisos.item(RoleCode.PROFESIONAL, PermissionCode.TENANT_MANAGE)).isEmpty();
 		assertThat(PlantillaDePermisos.itemsDe(RoleCode.PROFESIONAL)).hasSize(45);
+		assertThat(PlantillaDePermisos.itemsDe(RoleCode.ADMINISTRATIVO)).hasSize(45);
+		assertThat(PlantillaDePermisos.porDefecto(RoleCode.ADMINISTRATIVO))
+				.doesNotContain(PermissionCode.HC_READ, PermissionCode.SESION_REGISTER);
 	}
 
 	@Test
