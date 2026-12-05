@@ -198,7 +198,7 @@ public class CoberturasService {
 		Nombres nombres = new Nombres(organizationId, financiadorId);
 
 		return coberturas.resolverTodas(organizationId, financiadorId, planId, consultorioId, dia).stream()
-				// Una practica dada de baja deja de ofrecerse aunque conserve su arancel (V73).
+				// Una practica dada de baja deja de ofrecerse aunque conserve su arancel (V77).
 				.filter(practica -> nombres.vigente(practica.practicaId()))
 				.map(practica -> practicaView(practica, nombres, dia))
 				.sorted(Comparator.comparing(PracticaView::nombre, String.CASE_INSENSITIVE_ORDER))

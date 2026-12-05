@@ -8,7 +8,7 @@ import java.util.Objects;
  * Una regla de cobertura tal como la lee quien resuelve: cuanto paga una obra social, y sobre que.
  *
  * <p>{@code planId}, {@code servicioId}, {@code practicaId} y {@code consultorioId} en {@code null}
- * son comodines: todos los planes, todas las practicas, todas las sedes. Desde V72 el arancel es de
+ * son comodines: todos los planes, todas las practicas, todas las sedes. Desde V76 el arancel es de
  * la practica y las reglas nuevas no llevan servicio; las anteriores que lo tienen siguen valiendo
  * solo para las practicas de ese servicio.
  *
@@ -33,7 +33,7 @@ public record ReglaDeCobertura(
 
 	/**
 	 * Que tan especifica es: plan 8 + practica 4 + sede 2 + servicio 1. El orden entre plan,
-	 * practica y sede es el de siempre; el servicio solo desempata una regla anterior a V72 contra
+	 * practica y sede es el de siempre; el servicio solo desempata una regla anterior a V76 contra
 	 * una general sin servicio. Cada combinacion de campos da un puntaje distinto, asi que dos
 	 * reglas vigentes que coinciden nunca empatan salvo que sean de la misma combinacion, y eso se
 	 * impide al guardar.

@@ -11,7 +11,7 @@ palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, in
 ## Para qué sirve
 
 Reúne los datos y la configuración de **todo el centro**, no de una sede. Arriba tenés pestañas:
-**Datos del centro**, **Suscripción**, **Marca**, **Inteligencia artificial**, **Auditoría** y
+**Datos del centro**, **Suscripción**, **Marca**, **Inteligencia artificial**, **Permisos por rol**, **Auditoría** y
 **Política de enmienda**. Cada persona ve las pestañas que su permiso le deja usar.
 
 > [!consejo]

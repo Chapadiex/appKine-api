@@ -36,7 +36,7 @@ public class PracticaArancel extends MarcaTemporal {
 	@Column(name = "practica_id", nullable = false, updatable = false)
 	private Long practicaId;
 
-	/** {@code null} desde V72: el arancel es de la practica y el servicio ya no se pide. */
+	/** {@code null} desde V76: el arancel es de la practica y el servicio ya no se pide. */
 	@Column(name = "servicio_id")
 	private Long servicioId;
 

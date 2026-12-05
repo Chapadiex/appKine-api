@@ -1,14 +1,20 @@
 package com.akine.organization.application;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import com.akine.organization.domain.LecturaDeContexto;
 import com.akine.organization.domain.Membership;
 import com.akine.organization.domain.MembershipGrant;
+import com.akine.organization.domain.PermissionCode;
 import com.akine.organization.domain.PlatformRole;
+import com.akine.organization.domain.RoleCode;
+import com.akine.organization.domain.RolPlantilla;
 import com.akine.organization.domain.port.MembershipGrantRepositoryPort;
 import com.akine.organization.domain.port.MembershipRepositoryPort;
 import com.akine.organization.domain.port.PlatformRoleRepositoryPort;
+import com.akine.organization.domain.port.RolPlantillaRepositoryPort;
 import com.akine.platform.spi.pedido.MemoriaDelPedido;
 
 /**
@@ -42,6 +48,9 @@ public final class LecturasDeAcceso {
 	}
 
 	private record Grants(long membershipId) {
+	}
+
+	private record Plantilla(long organizationId, RoleCode rol) {
 	}
 
 	private LecturasDeAcceso() {
@@ -84,5 +93,17 @@ public final class LecturasDeAcceso {
 			MembershipGrantRepositoryPort repositorio, long membershipId) {
 		return MemoriaDelPedido.memorizar(new Grants(membershipId),
 				() -> List.copyOf(repositorio.findAllByMembershipIdAndActiveTrue(membershipId)));
+	}
+
+	/**
+	 * Los permisos que el centro marco en la plantilla del rol, o vacio si nunca la edito
+	 * (04/12/2026). Se memoriza el {@code Optional}, que nunca es {@code null}.
+	 */
+	public static Optional<Set<PermissionCode>> plantilla(
+			RolPlantillaRepositoryPort repositorio, long organizationId, RoleCode rol) {
+		return MemoriaDelPedido.memorizar(new Plantilla(organizationId, rol),
+				() -> repositorio.findByOrganizationIdAndRoleCode(organizationId, rol)
+						.map(RolPlantilla::marcados)
+						.map(Set::copyOf));
 	}
 }

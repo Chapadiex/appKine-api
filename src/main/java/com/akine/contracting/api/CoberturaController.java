@@ -146,7 +146,7 @@ public class CoberturaController {
 					los coseguros de aca en adelante; lo ya atendido conserva sus valores.
 
 					Desde que tiene arancel la practica aparece en la pantalla. El servicio es \
-					opcional (V72): el arancel es de la practica. Una practica que ya tenia \
+					opcional (V76): el arancel es de la practica. Una practica que ya tenia \
 					servicio y reglas de cobertura propias no se puede cambiar de servicio.
 
 					Responde la practica como particular (sin obra social).""")
@@ -222,7 +222,7 @@ public class CoberturaController {
 					importe mayor o igual a cero (si supera el arancel, la obra social paga hasta \
 					el arancel).
 
-					El servicio es opcional (V72): sin servicio, la regla vale para cualquier \
+					El servicio es opcional (V76): sin servicio, la regla vale para cualquier \
 					practica; con servicio, solo para las de ese servicio.
 
 					NO PUEDE HABER DOS REGLAS DE LA MISMA COMBINACION (plan, servicio, practica, \

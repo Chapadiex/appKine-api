@@ -101,8 +101,9 @@ public class RecalculoDeMontos {
 			servicio.cancelarPorEstadoDelCentro(debito.getOrganizationId());
 			return 1;
 		}
+		int conciliados = conciliar(debito);
 		if (!recalcularMontos) {
-			return 0;
+			return conciliados;
 		}
 		ContratacionView vista = contratacion.ver(debito.getOrganizationId());
 		Cotizacion cotizacion;
@@ -136,6 +137,32 @@ public class RecalculoDeMontos {
 					Map.of("arsPorUsd", d.getArsPorUsd().toPlainString()), ahora);
 			return true;
 		});
+	}
+
+	/**
+	 * Conciliacion con Mercado Pago: registra los cobros de la suscripcion cuyo aviso nunca llego (o
+	 * llego pendiente). Cada cobro pasa por {@link ProcesadorDeDebito#procesarCobro}, idempotente por
+	 * la clave {@code debito:<cobro>}. Una falla no frena el recalculo del monto.
+	 */
+	private int conciliar(DebitoAutomatico debito) {
+		if (debito.getPreapprovalId() == null) {
+			return 0;
+		}
+		int registrados = 0;
+		try {
+			for (var cobro : pasarela.buscarCobrosAutorizados(debito.getPreapprovalId())) {
+				if (cobro.pagoId() == null || procesador.cobroResuelto(debito.getOrganizationId(), cobro.id())) {
+					continue;
+				}
+				procesador.procesarCobro(cobro);
+				registrados++;
+				log.info("Cobro del debito conciliado sin aviso: debito={} cobro={}", debito.getReferencia(), cobro.id());
+			}
+		} catch (RuntimeException falla) {
+			log.warn("No se pudo conciliar el debito; se reintenta en la proxima vuelta: debito={} motivo={}",
+					debito.getReferencia(), falla.getMessage());
+		}
+		return registrados;
 	}
 
 	private boolean centroFrenado(long organizationId) {

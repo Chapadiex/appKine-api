@@ -11,7 +11,7 @@
 UPDATE practica
 SET active = false,
     deleted_at = CURRENT_TIMESTAMP,
-    deactivation_reason = 'Catalogo reducido a las 10 practicas mas usadas (V73)',
+    deactivation_reason = 'Catalogo reducido a las 10 practicas mas usadas (V77)',
     version = version + 1,
     updated_at = CURRENT_TIMESTAMP
 WHERE organization_id IS NULL

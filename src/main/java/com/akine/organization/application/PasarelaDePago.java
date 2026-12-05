@@ -3,6 +3,7 @@ package com.akine.organization.application;
 import com.akine.organization.domain.exception.PagoNoDisponibleException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -69,6 +70,15 @@ public interface PasarelaDePago {
 	/** Consulta un cobro autorizado de una suscripcion ({@code GET /authorized_payments/{id}}). */
 	default Optional<CobroAutorizado> consultarCobroAutorizado(String id) {
 		return Optional.empty();
+	}
+
+	/**
+	 * Los cobros autorizados mas recientes de una suscripcion
+	 * ({@code GET /authorized_payments/search?preapproval_id=}), del mas nuevo al mas viejo. Es la
+	 * conciliacion: un aviso de cobro que se perdio se recupera desde aca.
+	 */
+	default List<CobroAutorizado> buscarCobrosAutorizados(String preapprovalId) {
+		return List.of();
 	}
 
 	/**

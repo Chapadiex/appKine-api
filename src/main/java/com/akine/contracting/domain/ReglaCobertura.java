@@ -47,7 +47,7 @@ public class ReglaCobertura extends MarcaTemporal {
 	@Column(name = "plan_id")
 	private Long planId;
 
-	/** {@code null} = cualquier practica (todas las reglas nuevas desde V72). */
+	/** {@code null} = cualquier practica (todas las reglas nuevas desde V76). */
 	@Column(name = "servicio_id")
 	private Long servicioId;
 

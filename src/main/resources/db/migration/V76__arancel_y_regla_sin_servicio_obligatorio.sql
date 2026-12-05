@@ -13,7 +13,7 @@ ALTER TABLE practica_arancel ALTER COLUMN servicio_id DROP NOT NULL;
 ALTER TABLE regla_cobertura ALTER COLUMN servicio_id DROP NOT NULL;
 
 COMMENT ON COLUMN practica_arancel.servicio_id IS
-    'Servicio de la practica. Opcional desde V72: el arancel es de la practica';
+    'Servicio de la practica. Opcional desde V76: el arancel es de la practica';
 
 COMMENT ON COLUMN regla_cobertura.servicio_id IS
-    'NULL = cualquier practica (reglas desde V72). Con valor, solo las practicas de ese servicio';
+    'NULL = cualquier practica (reglas desde V76). Con valor, solo las practicas de ese servicio';

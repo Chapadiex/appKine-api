@@ -112,7 +112,7 @@ class CoberturasIT {
 	}
 
 	@Test
-	@DisplayName("V72: arancel y regla sin servicio; la regla anterior con servicio le gana en su servicio")
+	@DisplayName("V76: arancel y regla sin servicio; la regla anterior con servicio le gana en su servicio")
 	void sin_servicio() {
 		long rpg = fixtures.otraPractica(centro);
 		coberturas.definirArancel(actor, rpg, null, new BigDecimal("10000"), null);

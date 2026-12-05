@@ -1,0 +1,160 @@
+# AKINE en un servidor: todo el sistema en un solo host con Docker Compose.
+#
+#   cd appKine-api/deploy
+#   cp .env.example .env            # dominio, contrasenas de la base (lo lee Compose)
+#   cp .env.api.example .env.api    # secretos de la aplicacion (lo lee el backend)
+#   # completar los dos y NUNCA versionarlos
+#   docker compose up -d --build
+#
+# Ver deploy/README.md para el paso a paso (DNS, primer administrador, respaldos, actualizar y
+# volver atras). Este archivo es distinto del compose.yaml de la raiz del repo, que es de
+# desarrollo (credenciales fijas, Mailpit, puertos abiertos en la maquina).
+#
+# Topologia:
+#
+#   internet ──443/80──> caddy ──> akine-web (nginx: SPA + proxy /api) ──> akine-api ──> postgres
+#                                                                          └──> ollama / whisper (perfil ia)
+#
+# Solo Caddy publica puertos. Ni el backend, ni la base, ni el actuator quedan expuestos.
+#
+# Los dos repos se clonan uno al lado del otro (AKINE_WEB_DIR apunta al frontend):
+#
+#   /srv/akine/appKine-api
+#   /srv/akine/appKine-web
+
+name: akine
+
+services:
+  postgres:
+    # Misma imagen que desarrollo y que los tests de integracion (PostgreSQL 18 + pgvector).
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${AKINE_PG_SUPERUSER_PASSWORD:?falta AKINE_PG_SUPERUSER_PASSWORD en .env}
+      # Los lee ops/postgres/init/01-akine.sh la primera vez (volumen vacio): crea el rol de la
+      # aplicacion sin superusuario, su base, la extension vector y la zona UTC.
+      AKINE_DB_NAME: ${AKINE_DB_NAME:-akine}
+      AKINE_DB_USER: ${AKINE_DB_USER:-akine}
+      AKINE_DB_PASSWORD: ${AKINE_DB_PASSWORD:?falta AKINE_DB_PASSWORD en .env}
+      TZ: UTC
+      PGTZ: UTC
+    command: ["postgres", "-c", "timezone=UTC", "-c", "max_connections=200"]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ../ops/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${AKINE_DB_NAME:-akine}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [akine]
+
+  akine-api:
+    build:
+      context: ..
+    image: akine-api:${AKINE_TAG:-local}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Secretos y ajustes de la aplicacion: SMTP, JWT, Mercado Pago, IA... (ver .env.api.example).
+    # Archivo aparte de .env a proposito: la contrasena del superusuario de PostgreSQL no tiene que
+    # llegar al contenedor del backend.
+    env_file: .env.api
+    environment:
+      # Sin perfil: la configuracion de produccion de application.yml. NUNCA `local`.
+      SPRING_PROFILES_ACTIVE: ""
+      AKINE_DB_URL: jdbc:postgresql://postgres:5432/${AKINE_DB_NAME:-akine}
+      AKINE_DB_USER: ${AKINE_DB_USER:-akine}
+      AKINE_DB_PASSWORD: ${AKINE_DB_PASSWORD}
+      AKINE_PUBLIC_BASE_URL: https://${AKINE_DOMINIO}
+      AKINE_PUBLIC_WEB_URL: https://${AKINE_DOMINIO}
+      AKINE_CORS_ORIGINS: https://${AKINE_DOMINIO}
+      AKINE_EMAIL_MODE: smtp
+      # Caddy y el nginx del frontend viven en esta subred: solo desde ahi se cree X-Forwarded-For.
+      # Sin esto el rate limit de login es global para todo el sistema (AGENT.md, Imagen Docker).
+      AKINE_TRUSTED_PROXIES: ${AKINE_SUBRED:-172.30.0.0/24}
+      # IA local (si se levanta el perfil ia). Las funciones siguen apagadas hasta prender sus
+      # AKINE_*_ENABLED en .env.
+      AKINE_ASISTENTE_OLLAMA_URL: http://ollama:11434
+      AKINE_ASISTENTE_AGENTE_COMPATIBLE_URL: ${AKINE_ASISTENTE_AGENTE_COMPATIBLE_URL:-http://ollama:11434/v1}
+      AKINE_EVOLUCION_SUGERENCIAS_OLLAMA_URL: http://ollama:11434
+      AKINE_DICTADO_WHISPER_URL: http://whisper:8000
+      JAVA_OPTS: ${AKINE_JAVA_OPTS:--XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError}
+    volumes:
+      # Adjuntos administrativos y clinicos. Sin volumen se pierden con el contenedor.
+      - var:/app/var
+    networks: [akine]
+
+  akine-web:
+    build:
+      context: ${AKINE_WEB_DIR:-../../appKine-web}
+    image: akine-web:${AKINE_TAG:-local}
+    restart: unless-stopped
+    environment:
+      AKINE_API_URL: http://akine-api:8080
+    networks: [akine]
+
+  caddy:
+    # HTTPS automatico con Let's Encrypt para AKINE_DOMINIO. Necesita que el DNS ya apunte al
+    # servidor y los puertos 80 y 443 abiertos.
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on: [akine-web]
+    environment:
+      AKINE_DOMINIO: ${AKINE_DOMINIO:?falta AKINE_DOMINIO en .env}
+      # Casilla para los avisos de Let's Encrypt (vencimientos, problemas del certificado).
+      AKINE_ACME_EMAIL: ${AKINE_ACME_EMAIL:?falta AKINE_ACME_EMAIL en .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [akine]
+
+  # ---- Opcionales: docker compose --profile ia up -d ----------------------------------------
+  ollama:
+    profiles: [ia]
+    image: ollama/ollama@sha256:910d0d8107b538fb0894e63163eb195de0cc7aefcbc666dc62d3b18f71124592
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+    networks: [akine]
+
+  whisper:
+    profiles: [ia]
+    image: ghcr.io/speaches-ai/speaches@sha256:1d4f852ff5b148d675bcd751f414835c0bcef2541c1df8ffdeb43714968aafe6
+    restart: unless-stopped
+    environment:
+      WHISPER__TTL: "-1"
+      WHISPER__COMPUTE_TYPE: int8
+    volumes:
+      - whisper-data:/home/ubuntu/.cache/huggingface/hub
+    networks: [akine]
+
+networks:
+  akine:
+    # Nombre fijo: deploy/backup.sh conecta el cliente de pg_dump a esta red.
+    name: akine-prod
+    ipam:
+      config:
+        - subnet: ${AKINE_SUBRED:-172.30.0.0/24}
+
+volumes:
+  postgres-data:
+    name: akine-prod-postgres
+  var:
+    name: akine-prod-var
+  caddy-data:
+    name: akine-prod-caddy-data
+  caddy-config:
+    name: akine-prod-caddy-config
+  ollama-data:
+    name: akine-prod-ollama
+  whisper-data:
+    name: akine-prod-whisper

@@ -21,7 +21,7 @@ public record ReglaCoberturaRequest(
 		@Positive(message = "El identificador del plan tiene que ser positivo")
 		Long planId,
 
-		@Schema(description = "Solo para reglas anteriores a V72: limita la regla a las practicas de ese "
+		@Schema(description = "Solo para reglas anteriores a V76: limita la regla a las practicas de ese "
 				+ "servicio. Omitido = cualquier practica", example = "7",
 				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		@Positive(message = "El identificador del servicio tiene que ser positivo")
