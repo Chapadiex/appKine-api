@@ -41,6 +41,18 @@ class PlantillaDePermisosTest {
 	}
 
 	@Test
+	@DisplayName("La secretaria puede recibir la administracion del centro, pero nunca lo clinico ni el plan")
+	void el_catalogo_cubre_la_administracion_sin_lo_clinico() {
+		var rige = PlantillaDePermisos.aplicar(RoleCode.ADMINISTRATIVO, Optional.of(Set.of(
+				PermissionCode.TENANT_READ, PermissionCode.TENANT_UPDATE, PermissionCode.SESION_REGISTER)));
+
+		assertThat(rige).containsEntry(PermissionCode.TENANT_UPDATE, PermissionScope.ORGANIZACION)
+				.doesNotContainKey(PermissionCode.SESION_REGISTER);
+		assertThat(PlantillaDePermisos.item(RoleCode.PROFESIONAL, PermissionCode.TENANT_MANAGE)).isEmpty();
+		assertThat(PlantillaDePermisos.itemsDe(RoleCode.PROFESIONAL)).hasSize(45);
+	}
+
+	@Test
 	@DisplayName("Los roles de administracion no tienen plantilla")
 	void solo_secretaria_y_profesional() {
 		assertThat(PlantillaDePermisos.aplicar(RoleCode.ORG_ADMIN, Optional.of(Set.of())))

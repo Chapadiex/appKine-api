@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.216.0
+  version: 0.217.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -50281,6 +50281,14 @@ components:
           description: Permisos que tienen que estar marcados para marcar este
           items:
             type: string
+        seccion:
+          type: string
+          description: Grupo del menu en el que esta la pantalla
+          example: AGENDA
+        seccionNombre:
+          type: string
+          description: Nombre del grupo del menu
+          example: Agenda
       required:
       - codigo
       - grupo
@@ -50289,6 +50297,8 @@ components:
       - nombre
       - porDefecto
       - requiere
+      - seccion
+      - seccionNombre
     PermisosOtorgablesResponse:
       type: object
       description: Permisos que la matriz admite otorgar como permiso adicional a
@@ -50923,7 +50933,8 @@ components:
           example: 8
     PlantillaDeRol:
       type: object
-      description: "Plantilla de permisos de un rol en el centro, agrupada por pantalla"
+      description: "Plantilla de permisos de un rol en el centro, agrupada por grupo\
+        \ del menu y pantalla"
       properties:
         permisos:
           type: array

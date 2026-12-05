@@ -67,7 +67,8 @@ class PlantillaDeRolControllerTest {
 				.andExpect(jsonPath("$.rol").value("ADMINISTRATIVO"))
 				.andExpect(jsonPath("$.personalizada").value(false))
 				.andExpect(jsonPath("$.permisos[0].codigo").value("turno:read"))
-				.andExpect(jsonPath("$.permisos[0].grupoNombre").value("Agenda y turnos"));
+				.andExpect(jsonPath("$.permisos[0].grupoNombre").value("Agenda y turnos"))
+				.andExpect(jsonPath("$.permisos[0].seccionNombre").value("Agenda"));
 	}
 
 	@Test
