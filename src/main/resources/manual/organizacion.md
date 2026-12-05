@@ -84,8 +84,7 @@ para ver cuánto tarda en responder.
 
 ### Pagar la suscripción con Mercado Pago
 
-1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos y
-   cambio de plan**.
+1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos**.
 2. En la tarjeta **Pagar por adelantado**, elegí cuántos **Meses** querés pagar, de 1 a 12.
 3. Mirá el **Desglose**: el precio mensual en dólares (US$) de tu plan con sus servicios y de la
    inteligencia artificial si la tenés, el descuento por cantidad de meses y el total en dólares.
@@ -121,8 +120,7 @@ Al volver, la pantalla muestra cómo quedó el pago:
 Con el pago automático, Mercado Pago cobra la suscripción todos los meses y no hace falta entrar a
 pagar.
 
-1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos y
-   cambio de plan**.
+1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos**.
 2. En la tarjeta **Pago automático mensual**, mirá el monto estimado por mes.
 3. Escribí el **correo de tu cuenta de Mercado Pago**. Tiene que ser el de la cuenta con la que vas
    a pagar.
@@ -143,16 +141,14 @@ cobra en el momento. Cada cobro extiende la suscripción un mes.
 
 ### Cancelar el pago automático
 
-1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos y
-   cambio de plan**.
+1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos**.
 2. En la tarjeta **Pago automático mensual**, tocá **Cancelar pago automático** y confirmá.
 
 Mercado Pago deja de cobrar. Lo ya pagado se mantiene hasta su fecha.
 
 ### Pedir un cambio de plan
 
-1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos y
-   cambio de plan**.
+1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Cambio de plan**.
 2. En la tarjeta **Cambio de plan**, tocá **Pedir un cambio de plan**.
 3. Elegí el **Plan**, marcá los servicios que querés tener (**Kinesiología y rehabilitación**,
    **Actividades y clases**) y si sumás la **Inteligencia artificial**.
@@ -181,8 +177,8 @@ espera; quien administra la sede puede autorizar una excepción con motivo.
 
 ### Consultar la auditoría
 
-1. Tocá la pestaña **Auditoría**.
-2. En **Buscar por**, elegí un solo criterio: **Historial de una entidad**, **Actividad de una
+1. Entrá a :icono[configuracion]: **Configuración → Auditoría**.
+2. Arriba, al lado del título, elegí un solo criterio: **Historial de una entidad**, **Actividad de una
    persona** o **Ventana temporal**.
 3. Completá los datos que pide ese criterio.
 4. Tocá **Buscar**.
