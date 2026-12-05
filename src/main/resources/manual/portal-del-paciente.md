@@ -45,8 +45,8 @@ Quien ya tiene acceso o una invitación pendiente no recibe otra.
 
 ### Invitar, reenviar o quitar el acceso de una persona
 
-1. Abrí la **ficha de la persona**. El bloque **Portal** dice si está sin invitar, invitada o con
-   acceso.
+1. Abrí la **ficha de la persona**. En la pestaña **Resumen**, la tarjeta **Portal del paciente**
+   dice si está sin invitar, invitada o con acceso.
 2. Tocá **Invitar**, **Reenviar** (el enlace anterior deja de servir) o **Quitar acceso** (pide un
    motivo).
 
@@ -54,8 +54,8 @@ Al dar de baja el perfil de paciente, el acceso se quita solo.
 
 ## Problemas
 
-- **"Sin correo" o "Sin documento" en la ficha**: cargá el dato que falta en la ficha de la persona
-  y tocá **Invitar**.
+- **"Sin correo" o "Sin documento" en la ficha**: cargá el dato que falta con **Editar datos**, en
+  la pestaña **Datos** de su ficha, y tocá **Invitar**.
 - **"Ese correo ya tiene acceso a este centro"**: el correo es de alguien del equipo o de otro
   paciente. Usá otro correo.
 - **El paciente dice que el documento no coincide**: revisá el documento cargado en su ficha. Al

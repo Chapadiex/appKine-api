@@ -30,16 +30,21 @@ y la vigencia de cada uno.
 
 ![El panel Nuevo producto, con el tipo, la actividad, el precio y el botón Crear producto marcados](captura:productos-de-pack/nuevo-producto)
 
-1. Entrá a :icono[actividades]: **Actividades → Productos de pack** y tocá :icono[agregar]:
-   **Nuevo producto**.
-2. Elegí el **Tipo**: **Pack de creditos** o **Abono por periodo**.
-3. Elegí la **Actividad**. Sólo aparecen las actividades activas que cobran con ese esquema.
-4. Escribí el **Nombre** y, si querés, una **Descripción (opcional)**. Completá los **Creditos**
+1. Entrá a :icono[servicios]: **Actividades y prácticas → Actividades**. En la fila de una
+   actividad que cobra **POR_PACK**, tocá :icono[mas]: y elegí **Productos de pack**.
+2. Tocá :icono[agregar]: **Nuevo producto**.
+3. Elegí el **Tipo**: **Pack de creditos** o **Abono por periodo**.
+4. Elegí la **Actividad**. Sólo aparecen las actividades activas que cobran con ese esquema.
+5. Escribí el **Nombre** y, si querés, una **Descripción (opcional)**. Completá los **Creditos**
    (en un abono, **Asistencias por periodo**).
-5. Poné el **Precio** y la **Moneda** (tres letras, como ARS).
-6. Completá los **Dias de vigencia** (en un abono, **Dias maximos del periodo**), **Se vende
+6. Poné el **Precio** y la **Moneda** (tres letras, como ARS).
+7. Completá los **Dias de vigencia** (en un abono, **Dias maximos del periodo**), **Se vende
    desde** y, si tiene fin, **Se vende hasta (opcional)**.
-7. Tocá **Crear producto**.
+8. Tocá **Crear producto**.
+
+> [!consejo]
+> **Productos de pack** ya no está en el menú lateral ni en las pestañas de Actividades: se abre
+> desde la fila de una actividad que cobra por pack. La pantalla es la misma para packs y abonos.
 
 ### Editar un producto
 
@@ -64,8 +69,8 @@ baja**.
 
 ![La tarjeta Vender un pase, con el producto y el botón Vender pase marcados](captura:productos-de-pack/vender-pase)
 
-1. Entrá a :icono[pacientes]: **Pacientes → Padrón**, tocá :icono[mas]: en la fila de la persona y
-   elegí **Pases**.
+1. Entrá a :icono[pacientes]: **Pacientes**, tocá :icono[mas]: en la fila de la persona y elegí
+   **Pases**. Desde su ficha, está en la pestaña **Pagos**.
 2. En **Vender un pase**, elegí el **Producto**.
 3. Si es un abono, completá **Periodo desde** y, si querés, **Periodo hasta (opcional)**. Podés
    marcar **Renovar automaticamente**.

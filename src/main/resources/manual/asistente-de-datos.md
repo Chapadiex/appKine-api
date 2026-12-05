@@ -79,7 +79,7 @@ Para dejar de cargar desde ese Telegram, tocá **Desvincular**.
 - **El bot dice que no conoce tu cuenta**: todavía no te vinculaste, o el código venció. Pedí otro
   con **Otro código**.
 - **No veo la franja Telegram**: el centro no conectó un bot. Lo conecta quien administra el centro
-  en Organización → Inteligencia artificial → **Carga por Telegram**.
+  en Organización → Inteligencia artificial, pestaña **Telegram**.
 - **«El asistente no está habilitado en este entorno.»**: la función no está disponible. Avisá a
   quien administra el centro.
 - **«El asistente no está disponible en este momento.»**: probá de nuevo en unos segundos.
