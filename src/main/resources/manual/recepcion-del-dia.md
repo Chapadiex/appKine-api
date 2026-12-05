@@ -73,9 +73,10 @@ puede abrir igual.
 
 ### Cobrar antes de atender
 
-Si el centro cobra antes de atender, la fila muestra lo que falta cobrar: **Particular** con el
-precio del centro, o **Coseguro** cuando la llegada se validó con cobertura. El coseguro es el
-precio del centro menos lo que paga la obra social.
+La fila muestra lo que le toca pagar al paciente: **Particular** con el precio del centro, o
+**Coseguro** cuando la llegada se validó con cobertura. El coseguro es el precio del centro menos
+lo que paga la obra social. Si el centro no cobra antes de atender, el importe aparece igual
+cuando el paciente llega, con la aclaración de que no se exige.
 
 1. Tocá **Cobrar** en la fila; antes de validar la llegada está en el menú **⋯**. Se abre el cobro con el importe ya cargado.
 2. Registrá el cobro. La fila pasa a **Cobrado**.
@@ -85,6 +86,7 @@ la diferencia queda como saldo a favor o como deuda del paciente.
 
 Qué pasa si no se cobra lo decide el centro en **Organización → Recepción**:
 
+- **No**: la fila muestra el importe y se puede cobrar, pero nada lo pide.
 - **Avisar**: la fila lo muestra y deja seguir.
 - **Obligatorio**: al tocar **Pasar a espera** aparece **Falta cobrar antes de pasar a la sala de
   espera**. Tocá **Cobrar ahora**, o **Pasar sin cobrar** si administrás la sede: pide un motivo

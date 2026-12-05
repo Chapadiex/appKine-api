@@ -57,15 +57,31 @@ class PrepagoDeRecepcionTest {
 	}
 
 	@Test
-	@DisplayName("APAGADO: no se exige nada y no se consulta precio ni cotizacion")
-	void apagado() {
+	@DisplayName("APAGADO y con cobertura: no se exige, pero informa el coseguro (05/12/2026)")
+	void apagado_informa_el_coseguro() {
+		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.APAGADO);
+		Turno turno = turno(301L);
+		given(importes.conCobertura(ORG, SEDE, 128L, 42L, 412L, turno.getInicio()))
+				.willReturn(Optional.of(new ImporteDeRecepcion(new BigDecimal("6000.00"), "ARS", false)));
+
+		PrepagoView vista = prepago.de(ORG, SEDE, turno, conCobertura(turno));
+
+		assertThat(vista.estado()).isEqualTo(PrepagoView.NO_EXIGIDO);
+		assertThat(vista.importeSugerido()).isEqualByComparingTo("6000.00");
+		assertThat(vista.concepto()).isEqualTo(PrepagoView.COSEGURO);
+		assertThat(vista.obligatorio()).isFalse();
+	}
+
+	@Test
+	@DisplayName("APAGADO y antes de la llegada: no informa nada ni consulta precios")
+	void apagado_antes_de_la_llegada() {
 		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.APAGADO);
 		Turno turno = turno(301L);
 
-		PrepagoView vista = prepago.de(ORG, SEDE, turno, particular(turno));
+		Map<Long, PrepagoView> vistas = prepago.de(ORG, SEDE, List.of(turno), Map.of());
 
-		assertThat(vista.estado()).isEqualTo(PrepagoView.NO_EXIGIDO);
-		verify(ofertas, never()).precioDe(anyLong(), anyLong(), anyLong());
+		assertThat(vistas.get(301L).estado()).isEqualTo(PrepagoView.NO_EXIGIDO);
+		assertThat(vistas.get(301L).importeSugerido()).isNull();
 		verifyNoInteractions(importes);
 	}
 

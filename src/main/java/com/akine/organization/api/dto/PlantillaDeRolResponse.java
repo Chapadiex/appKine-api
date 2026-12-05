@@ -5,7 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-@Schema(name = "PlantillaDeRol", description = "Plantilla de permisos de un rol en el centro, agrupada por pantalla")
+@Schema(name = "PlantillaDeRol", description = "Plantilla de permisos de un rol en el centro, agrupada por grupo del menu y pantalla")
 public record PlantillaDeRolResponse(
 
 		@Schema(description = "Rol", example = "ADMINISTRATIVO", allowableValues = {"ADMINISTRATIVO", "PROFESIONAL"}, requiredMode = Schema.RequiredMode.REQUIRED)
@@ -28,6 +28,8 @@ public record PlantillaDeRolResponse(
 	@Schema(name = "PermisoDePlantilla", description = "Un permiso que el centro puede marcar o desmarcar para el rol")
 	public record PermisoDePlantillaResponse(
 			@Schema(description = "Codigo del permiso", example = "turno:manage", requiredMode = Schema.RequiredMode.REQUIRED) String codigo,
+			@Schema(description = "Grupo del menu en el que esta la pantalla", example = "AGENDA", requiredMode = Schema.RequiredMode.REQUIRED) String seccion,
+			@Schema(description = "Nombre del grupo del menu", example = "Agenda", requiredMode = Schema.RequiredMode.REQUIRED) String seccionNombre,
 			@Schema(description = "Pantalla en la que se agrupa", example = "AGENDA", requiredMode = Schema.RequiredMode.REQUIRED) String grupo,
 			@Schema(description = "Nombre de la pantalla, para el titulo del grupo", example = "Agenda y turnos", requiredMode = Schema.RequiredMode.REQUIRED)
 			String grupoNombre,
@@ -40,7 +42,8 @@ public record PlantillaDeRolResponse(
 			@Schema(description = "Si lo tiene en la plantilla por defecto", requiredMode = Schema.RequiredMode.REQUIRED) boolean porDefecto) {
 
 		static PermisoDePlantillaResponse from(PlantillaDeRolView.Permiso p) {
-			return new PermisoDePlantillaResponse(p.codigo(), p.grupo().name(), p.grupo().nombre(), p.nombre(),
+			return new PermisoDePlantillaResponse(p.codigo(), p.grupo().seccion().name(),
+					p.grupo().seccion().nombre(), p.grupo().name(), p.grupo().nombre(), p.nombre(),
 					p.descripcion(), p.requiere(), p.marcado(), p.porDefecto());
 		}
 	}

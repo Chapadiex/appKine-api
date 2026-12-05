@@ -10,14 +10,15 @@ import java.math.BigDecimal;
  * anticipo.
  *
  * @param estado          {@link #NO_EXIGIDO}, {@link #PENDIENTE} o {@link #REGISTRADO}
- * @param importeSugerido lo que le toca pagar al paciente, solo cuando esta pendiente: el precio
+ * @param importeSugerido lo que le toca pagar al paciente, cuando esta pendiente o, con el cobro
+ *                        previo apagado, como dato informativo de una recepcion abierta: el precio
  *                        particular, o el coseguro si la recepcion se valido con cobertura. Es una
  *                        sugerencia: el importe lo decide quien cobra
  * @param moneda          la del importe sugerido o la del anticipo registrado
  * @param cobroId         el anticipo, cuando hay uno vigente
  * @param importe         lo que se cobro como anticipo
  * @param saldoAFavor     lo que el anticipo todavia no imputo ni reintegro
- * @param concepto        {@link #PARTICULAR} o {@link #COSEGURO}, solo cuando esta pendiente
+ * @param concepto        {@link #PARTICULAR} o {@link #COSEGURO}, junto con el importe sugerido
  * @param obligatorio     el centro exige el cobro y todavia falta: pasar a la sala de espera pide
  *                        una excepcion con motivo
  */

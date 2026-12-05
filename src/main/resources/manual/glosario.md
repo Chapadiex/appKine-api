@@ -34,7 +34,8 @@ un estado del turno, no de la atención.
 ### Persona y paciente
 
 Una **persona** es cualquiera registrado en el padrón del centro. Un **paciente** es una persona
-que además tiene perfil de paciente. Toda persona puede ser paciente, pero no todas lo son.
+que además tiene perfil de paciente. Toda alta que se hace desde el padrón queda como paciente;
+quien sólo viene a clases puede estar registrado sin ese perfil.
 
 ### Historia clínica
 
@@ -108,8 +109,8 @@ deberla el paciente o el financiador.
 
 ### Cobro
 
-El registro de un pago que salda, total o parcialmente, una deuda. Se hace desde la cuenta
-corriente del paciente.
+El registro de un pago que salda, total o parcialmente, una deuda. Se hace desde **Pagos y
+saldos** del paciente.
 
 ### Caja, jornada y arqueo
 

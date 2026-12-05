@@ -50,7 +50,10 @@ Estos datos se ven en el pie de cada pantalla, para todas las personas del centr
 3. Tocá una de las **Paletas**, o una zona de la **Vista previa** (barra lateral, cabecera, tarjetas,
    botones). Ajustá el color con el selector, el código o los botones :icono[menos]: y
    :icono[agregar]: para hacerlo más claro o más oscuro.
-4. Tocá **Guardar los cambios**. Si te arrepentiste, tocá **Descartar**.
+4. Tocá **Guardar los cambios**, arriba, en la misma fila que **Tema claro** y **Tema oscuro**. Si
+   te arrepentiste, tocá **Descartar**, al lado.
+
+Mientras no guardes, al lado de los botones dice que estás viendo los cambios sólo vos.
 
 Para el logo, tocá **Subir logo** (o **Reemplazar**) en cada tema. El logo se guarda apenas lo
 subís: PNG, JPG o WebP de hasta 500 kB.
@@ -61,7 +64,8 @@ subís: PNG, JPG o WebP de hasta 500 kB.
 
 ### Aceptar el consentimiento para usar inteligencia artificial
 
-1. Entrá a :icono[configuracion]: **Configuración → Inteligencia artificial**.
+1. Entrá a :icono[configuracion]: **Configuración → Inteligencia artificial**. Se abre la pestaña
+   **Funciones**.
 2. Leé el texto de **Consentimiento para usar inteligencia artificial**.
 3. Tocá **Acepto en nombre del centro**.
 
@@ -73,14 +77,28 @@ que volver a aceptarlo.
 
 ![La pestaña Inteligencia artificial, con el interruptor del Asistente de datos y su estado marcados](captura:organizacion/inteligencia-artificial)
 
-1. Entrá a :icono[configuracion]: **Configuración → Inteligencia artificial**.
-2. En **Funciones del centro**, tocá el interruptor de la función: **Asistente de datos**,
+1. Entrá a :icono[configuracion]: **Configuración → Inteligencia artificial**. La pantalla tiene
+   tres pestañas: **Funciones**, **Motor de modelos** y **Telegram**.
+2. En la pestaña **Funciones**, tocá el interruptor de la función: **Asistente de datos**,
    **Evolución del caso**, **Sugerencias de evolución** o **Biblioteca del centro**.
 3. Mirá el estado a la derecha: **Activa** o **Apagada para el centro**.
 
-Al apagar una función, su pantalla desaparece del menú para todo el centro. En **Motor de
-modelos** podés tocar **Cargar en memoria** para que la primera pregunta no espere, y **Probar**
-para ver cuánto tarda en responder.
+Al apagar una función, su pantalla desaparece del menú para todo el centro.
+
+### Revisar el motor de modelos
+
+1. En **Configuración → Inteligencia artificial**, tocá la pestaña **Motor de modelos**.
+2. Mirá si el motor responde y qué modelos tiene. **Actualizar** vuelve a leer el estado.
+3. Tocá **Cargar en memoria** para que la primera pregunta no espere, o **Probar** para ver cuánto
+   tarda en responder.
+
+### Conectar un bot de Telegram
+
+1. En **Configuración → Inteligencia artificial**, tocá la pestaña **Telegram**.
+2. Seguí la guía de **Carga por Telegram**: **Crear el bot en Telegram** y después **Conectar el
+   bot a AKINE**.
+
+Con el bot conectado, cada profesional vincula su Telegram desde el **Asistente de datos**.
 
 ### Pagar la suscripción con Mercado Pago
 
@@ -171,7 +189,8 @@ motivo.
 2. En **¿Cobrás antes de atender?**, elegí **No**, **Avisar** u **Obligatorio**.
 3. Tocá **Guardar**.
 
-Vale para todas las sedes y todos los servicios del centro. Con **Avisar**, la recepción muestra
+Vale para todas las sedes y todos los servicios del centro. Con **No**, la recepción igual muestra
+cuánto le toca pagar al paciente cuando llega, sin pedirlo. Con **Avisar**, la recepción muestra
 lo que falta cobrar y deja seguir. Con **Obligatorio**, sin el cobro no se pasa a la sala de
 espera; quien administra la sede puede autorizar una excepción con motivo.
 

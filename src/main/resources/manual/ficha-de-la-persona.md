@@ -2,16 +2,17 @@
 id: ficha-de-la-persona
 titulo: Ficha de la persona
 grupo: Pacientes
-rutas: ["/pacientes/:personaId", "/pacientes/:personaId/documentos", "/pacientes/:personaId/coberturas", "/pacientes/:personaId/autorizaciones", "/pacientes/:personaId/datos-declarados"]
+rutas: ["/pacientes/:personaId", "/pacientes/:personaId/datos", "/pacientes/:personaId/documentos", "/pacientes/:personaId/coberturas", "/pacientes/:personaId/autorizaciones", "/pacientes/:personaId/datos-declarados"]
 permisos: [paciente:read]
-relacionadas: [padron, historias-clinicas, agenda, convenios, glosario]
-palabras: [ficha del paciente, 360, datos del paciente, coberturas, obra social, documentos, próximos turnos, dar de baja paciente, órdenes, autorizaciones]
+relacionadas: [padron, historias-clinicas, agenda, convenios, portal-del-paciente, cuenta-corriente, glosario]
+palabras: [ficha del paciente, 360, resumen, datos del paciente, coberturas, obra social, afiliado, documentos, próximo turno, dar de baja paciente, órdenes, autorizaciones, editar datos]
 ---
 
 ## Para qué sirve
 
-Es la ficha **administrativa** de una persona: sus datos, sus coberturas, sus documentos y sus
-próximos turnos, de un vistazo. Desde acá se pasa a sus otras pantallas por las pestañas de arriba.
+Es la ficha **administrativa** de una persona. La pestaña **Resumen** dice de un vistazo lo que hay
+que mirar (próximo turno, saldo, cobertura, documentos y portal), y cada tema tiene su pestaña con
+el detalle. Cada dato aparece una sola vez, en su pestaña.
 
 > [!importante]
 > Esta ficha **no muestra nada clínico**, a propósito. La historia clínica se abre aparte porque
@@ -24,45 +25,72 @@ próximos turnos, de un vistazo. Desde acá se pasa a sus otras pantallas por la
 
 ![La cabecera de la ficha con sus pestañas marcadas](captura:ficha-de-la-persona/pestanas)
 
-1. Desde :icono[pacientes]: **Pacientes → Padrón**, buscá a la persona y tocá **Ver ficha**.
-2. Arriba, debajo del nombre, elegí la pestaña que necesitás.
+1. Desde :icono[pacientes]: **Pacientes**, buscá a la persona y tocá su fila.
+2. En la cabecera, debajo del nombre, el documento y la edad, elegí la pestaña que necesitás.
 
-- **Ficha**: el resumen de esta pantalla.
+- **Resumen**: lo que hay que mirar hoy.
+- **Datos**: identidad, contacto, observaciones y la obra social principal.
 - **Historia clínica**: sólo para pacientes y para quien puede leer historias.
 - **Datos declarados**: lo que cuenta o trae el paciente, cargado por recepción y sin revisar hasta
   que lo vea un profesional.
 - **Documentos**: los archivos administrativos (DNI escaneado, credenciales, órdenes).
-- **Coberturas**: las obras sociales o prepagas, con el número de afiliado completo.
-- **Órdenes y autorizaciones**: las órdenes médicas, sus autorizaciones y qué le falta al paciente
-  para atenderse por una práctica.
-- **Pagos y saldos** y **Pases**: aparecen si tenés permiso para cobrar o para ver pases.
+- **Coberturas**: agrupa dos pantallas, que se eligen en una segunda fila de pestañas:
+  **Coberturas** y **Órdenes y autorizaciones**.
+- **Pagos**: agrupa **Pagos y saldos**, **Cobros** y **Pases**, según tu permiso. Si sólo podés ver
+  una de ellas, la pestaña lleva su nombre.
+
+### Mirar el resumen de la persona
+
+1. Abrí la ficha: se abre en **Resumen**.
+2. Si arriba aparece **Para completar**, ahí está lo que falta o venció (documento, teléfono, fecha
+   de nacimiento, credencial vencida, saldo pendiente), cada uno con su enlace: **Completar**,
+   **Ver coberturas** o **Cobrar**.
+3. Mirá las tarjetas: **Próximo turno** (con **Ver el turno**), **Saldo** (**Al día** o **Saldo
+   pendiente**, con **Pagos y saldos**) y **Cobertura** (obra social, plan, número de afiliado
+   completo y vigencia, con **Coberturas**).
+4. Abajo, **Documentos** cuenta los archivos cargados (**Cargar documentos** o **Ver
+   documentos**), y si es paciente, **Portal del paciente** muestra si tiene acceso al portal.
+
+Una tarjeta que no ves es porque tu rol no puede ver esos datos; en ese caso aparece una línea que
+lo dice.
+
+### Ver y corregir los datos de la persona
+
+1. Tocá la pestaña **Datos**.
+2. Mirá las tarjetas **Identidad** (documento, fecha de nacimiento, desde cuándo es paciente) y
+   **Contacto** (teléfono y correo).
+3. Al lado de **Observaciones administrativas** está la tarjeta **Obra social**, con el plan, el
+   **N.º de afiliado** y la vigencia. Tocá el nombre de la obra social para ir a **Coberturas**.
+4. Para corregir algo, tocá **Editar datos**: se abre el panel de edición del padrón, que incluye la
+   obra social.
+
+Si es paciente, abajo está **Historia clínica: datos administrativos**, que te dice, sin contenido
+clínico, si tiene historia, desde cuándo y qué casos tiene.
 
 ### Darle un turno nuevo
 
 1. En la cabecera de la ficha, tocá :icono[agregar]: **Nuevo turno**.
 2. Seguí los pasos del panel de reserva, que ya trae a la persona elegida.
 
-En la tarjeta **Turnos** ves los **Próximos turnos**. Tocá **Ver** al lado de uno para abrir su
-detalle.
+### Revisar o agregar coberturas
 
-### Revisar las coberturas vigentes
+1. Tocá la pestaña **Coberturas**.
+2. En **Coberturas cargadas** ves todas, con cuántas son: las vigentes, las terminadas y las dadas
+   de baja. Cada fila muestra la **Cobertura** (obra social y plan), el **Afiliado** completo, la
+   **Vigencia**, la **Credencial**, la **Situación** y si es la **Principal**.
+3. Para sumar una, tocá :icono[agregar]: **Agregar una cobertura**.
 
-1. Mirá la tarjeta **Coberturas**: muestra las que están vigentes hoy, con la **Principal**
-   marcada.
-2. Para ver el historial, el número de afiliado completo o si una cobertura aplica a una actividad
-   concreta, tocá **Ver coberturas del paciente**.
+Sin coberturas, la persona se atiende como particular, que siempre está disponible. Una
+**credencial vencida** no invalida la cobertura: pedí la renovada antes de presentar la prestación.
 
-Sin coberturas vigentes, la ficha avisa que se atiende como particular. Una **credencial vencida**
-no invalida la cobertura: pedí la renovada antes de presentar la prestación.
+### Registrar órdenes y autorizaciones
 
-### Abrir la historia clínica desde la ficha
+1. En la pestaña **Coberturas**, tocá **Órdenes y autorizaciones** en la segunda fila.
+2. Las dos tablas están lado a lado: **Órdenes médicas** y **Autorizaciones**.
+3. Para cargar una, tocá :icono[agregar]: **orden** o :icono[agregar]: **autorización** en la
+   cabecera de su tabla. Se abre el panel **Registrar una orden** o **Registrar una autorización**.
 
-1. En la cabecera, tocá **Abrir la historia clínica**.
-2. Si no figura que atiendas a esta persona en tu sede, te va a pedir un motivo antes de mostrarla.
-
-El botón aparece sólo si la persona es paciente y tenés permiso para leer historias. La tarjeta
-**Historia clínica: datos administrativos** te dice, sin contenido clínico, si tiene historia, desde
-cuándo y qué casos tiene.
+Para registrar una autorización, el paciente tiene que tener una cobertura cargada.
 
 ### Dar de baja el perfil de paciente o la ficha
 
@@ -84,18 +112,21 @@ cuándo y qué casos tiene.
 
 ## Qué significa cada estado
 
-- **Activa**: la ficha está vigente.
-- **Dada de baja**: no admite operaciones nuevas; arriba se ve desde cuándo y con qué motivo.
 - **Paciente**: tiene perfil clínico activo. **Persona**: está registrada, sin perfil clínico.
-- **— sin permiso**: una tarjeta con este agregado no está vacía; es que tu rol no puede ver esos
-  datos.
+- **Dada de baja**: no admite operaciones nuevas; debajo de la cabecera se ve desde cuándo y con qué
+  motivo.
+- **Al día** / **Saldo pendiente**: si la persona debe algo en el centro.
+- **Credencial vencida**: la credencial de la obra social principal venció.
+- **y N más**: hay más turnos o más coberturas que los que muestra la tarjeta.
 
 ## Problemas comunes
 
-- **No veo el botón Abrir la historia clínica**: la persona no es paciente, o tu rol no puede leer
+- **No veo la pestaña Historia clínica**: la persona no es paciente, o tu rol no puede leer
   historias clínicas.
 - **No veo Nuevo turno ni el menú de bajas**: la ficha está dada de baja, o te falta el permiso para
   manejar turnos o pacientes.
+- **No puedo tocar + autorización**: el paciente no tiene coberturas. Cargá una primero en
+  **Coberturas**.
 - **«No pudimos leer la ficha»**: tocá **Reintentar**. Si aparece **Elegir contexto de trabajo**,
   elegí centro y sede primero.
 - **Subí la foto de la credencial y la cobertura no aparece**: un documento adjunto no reemplaza un

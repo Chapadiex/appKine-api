@@ -26,10 +26,11 @@ La parte de la obra social se reclama en **Presentaciones**.
 
 ### Abrir Pagos y saldos de una persona
 
-1. Entrá a :icono[pacientes]: **Pacientes → Padrón** y buscá a la persona.
-2. Tocá :icono[mas]: en su fila y elegí **Pagos y saldos**.
+1. Entrá a :icono[pacientes]: **Pacientes** y buscá a la persona.
+2. Tocá :icono[mas]: en su fila y elegí **Pagos y saldos**. Desde su ficha, es la pestaña **Pagos**.
 
-La tabla muestra cada deuda con su **Importe**, su **Saldo** y su **Estado**. El **Precio al
+En la fila de la búsqueda, al lado del buscador, ves la situación de la persona: **Al día** o
+**Saldo pendiente**, con lo que debe. La tabla muestra cada deuda con su **Importe**, su **Saldo** y su **Estado**. El **Precio al
 devengar** es el que regía ese día: cambiar el precio de la actividad después no cambia una deuda
 ya generada. La pantalla no muestra un total a propósito.
 
@@ -51,7 +52,7 @@ necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
 
 ### Ver, anular o reintegrar un cobro
 
-1. En Pagos y saldos, tocá **Ver los cobros registrados**.
+1. En la pestaña **Pagos** de la persona, tocá **Cobros** en la segunda fila de pestañas.
 2. Tocá **Ver el comprobante** para ver cómo entró la plata y contra qué deudas se aplicó.
 3. Para dejarlo sin efecto, tocá :icono[mas]: y elegí **Anular**. Escribí el **Motivo de la
    anulacion** y tocá **Anular el cobro**.
@@ -90,7 +91,8 @@ moneda. No mueve la caja.
 - **Pagada en parte**: tiene cobros y todavía queda saldo.
 - **Pagada**: el saldo es cero.
 - **Anulada**: quedó sin efecto, con su motivo.
-- **Vigente** / **Anulado**: el estado de cada cobro en **Cobros registrados**.
+- **Al día** / **Saldo pendiente**: si la persona debe algo, al lado del buscador.
+- **Vigente** / **Anulado**: el estado de cada cobro en **Cobros**.
 
 ## Problemas comunes
 

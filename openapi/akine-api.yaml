@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.216.0
+  version: 0.217.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -50281,6 +50281,14 @@ components:
           description: Permisos que tienen que estar marcados para marcar este
           items:
             type: string
+        seccion:
+          type: string
+          description: Grupo del menu en el que esta la pantalla
+          example: AGENDA
+        seccionNombre:
+          type: string
+          description: Nombre del grupo del menu
+          example: Agenda
       required:
       - codigo
       - grupo
@@ -50289,6 +50297,8 @@ components:
       - nombre
       - porDefecto
       - requiere
+      - seccion
+      - seccionNombre
     PermisosOtorgablesResponse:
       type: object
       description: Permisos que la matriz admite otorgar como permiso adicional a
@@ -50923,7 +50933,8 @@ components:
           example: 8
     PlantillaDeRol:
       type: object
-      description: "Plantilla de permisos de un rol en el centro, agrupada por pantalla"
+      description: "Plantilla de permisos de un rol en el centro, agrupada por grupo\
+        \ del menu y pantalla"
       properties:
         permisos:
           type: array
@@ -51781,17 +51792,17 @@ components:
           example: 88
         concepto:
           type: string
-          description: "Que se cobra cuando esta PENDIENTE: `PARTICULAR` (precio del\
-            \ centro) o `COSEGURO` (precio del centro menos lo que paga la obra social,\
-            \ cotizado con la cobertura validada en la recepcion)."
+          description: "Que se cobra, junto con el importe sugerido: `PARTICULAR`\
+            \ (precio del centro) o `COSEGURO` (precio del centro menos lo que paga\
+            \ la obra social, cotizado con la cobertura validada en la recepcion)."
           enum:
           - PARTICULAR
           - COSEGURO
           example: COSEGURO
         estado:
           type: string
-          description: "`NO_EXIGIDO` (la oferta no lo exige, la atencion se resolvio\
-            \ con cobertura o la recepcion esta anulada o cerrada), `PENDIENTE` (lo\
+          description: "`NO_EXIGIDO` (el centro no cobra antes de atender, el paciente\
+            \ no paga nada o la recepcion esta anulada o cerrada), `PENDIENTE` (lo\
             \ exige y no hay anticipo) o `REGISTRADO` (hay un anticipo vigente con\
             \ este turnoId)."
           enum:
@@ -51805,8 +51816,10 @@ components:
           example: 8500.0
         importeSugerido:
           type: number
-          description: "Precio particular de la oferta, sugerido solo cuando esta\
-            \ PENDIENTE. El importe lo decide quien cobra."
+          description: "Lo que le toca pagar al paciente: el precio particular o,\
+            \ validada con cobertura, el coseguro. Viaja cuando esta PENDIENTE y tambien\
+            \ en NO_EXIGIDO si el centro tiene el cobro previo apagado y el paciente\
+            \ ya llego: ahi es informativo. El importe lo decide quien cobra."
           example: 8500.0
         moneda:
           type: string
