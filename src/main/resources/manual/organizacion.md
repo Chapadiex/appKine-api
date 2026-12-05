@@ -171,7 +171,8 @@ motivo.
 2. En **¿Cobrás antes de atender?**, elegí **No**, **Avisar** u **Obligatorio**.
 3. Tocá **Guardar**.
 
-Vale para todas las sedes y todos los servicios del centro. Con **Avisar**, la recepción muestra
+Vale para todas las sedes y todos los servicios del centro. Con **No**, la recepción igual muestra
+cuánto le toca pagar al paciente cuando llega, sin pedirlo. Con **Avisar**, la recepción muestra
 lo que falta cobrar y deja seguir. Con **Obligatorio**, sin el cobro no se pasa a la sala de
 espera; quien administra la sede puede autorizar una excepción con motivo.
 

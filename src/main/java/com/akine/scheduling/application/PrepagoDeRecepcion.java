@@ -24,8 +24,9 @@ import org.springframework.stereotype.Component;
  *
  * <pre>
  *   hay anticipo vigente del turno                 -&gt; REGISTRADO (cualquiera sea el modo)
- *   el centro tiene el cobro previo APAGADO        -&gt; NO_EXIGIDO
  *   la recepcion esta anulada o cerrada            -&gt; NO_EXIGIDO
+ *   el centro tiene el cobro previo APAGADO        -&gt; NO_EXIGIDO, con el importe informativo
+ *                                                     si el paciente ya llego (05/12/2026)
  *   validada con COBERTURA y el paciente paga cero -&gt; NO_EXIGIDO
  *   validada con COBERTURA                         -&gt; PENDIENTE, con el coseguro cotizado
  *   en cualquier otro caso                         -&gt; PENDIENTE, con el precio particular
@@ -36,6 +37,11 @@ import org.springframework.stereotype.Component;
  * <p><b>Con cobertura se cotiza</b> (RQ-REC-02): el importe sale de la misma regla que el devengo
  * del cierre, por {@link ImporteDeRecepcionProbe}. Es una consulta por turno, y solo para los que
  * estan validados con cobertura y todavia no pagaron.
+ *
+ * <p><b>Con el cobro previo apagado igual se informa lo que le toca pagar</b> (05/12/2026): la
+ * recepcion necesita saber el coseguro aunque el centro no lo exija antes de atender. Viaja como
+ * {@code NO_EXIGIDO} con {@code importeSugerido} y {@code concepto}; antes de la llegada no se
+ * informa nada, porque todavia no se sabe si se atiende con cobertura.
  *
  * <p>Este componente <b>no bloquea</b>: informa {@code obligatorio}. Quien bloquea es el paso a la
  * sala de espera ({@link CicloDeRecepcionService#pasarAEspera}).
@@ -64,7 +70,7 @@ public class PrepagoDeRecepcion {
 		PrepagoDeTurno registrado =
 				prepagos.prepagosDe(organizationId, List.of(turno.getId())).get(turno.getId());
 		ModoCobroPrevio modo = cobroPrevio.modo(organizationId);
-		if (registrado != null || modo == ModoCobroPrevio.APAGADO) {
+		if (registrado != null) {
 			return sinCotizar(registrado);
 		}
 		return conRecepcion(organizationId, consultorioId, modo, turno, recepcion,
@@ -91,19 +97,17 @@ public class PrepagoDeRecepcion {
 		Map<Long, PrepagoDeTurno> registrados = prepagos.prepagosDe(
 				organizationId, turnos.stream().map(Turno::getId).toList());
 		ModoCobroPrevio modo = cobroPrevio.modo(organizationId);
-		Map<Long, PrecioDeOferta> precios = modo == ModoCobroPrevio.APAGADO
-				? Map.of()
-				: ofertas.preciosDe(organizationId, consultorioId,
-						turnos.stream().map(Turno::getOfertaId).distinct().toList());
+		Map<Long, PrecioDeOferta> precios = ofertas.preciosDe(organizationId, consultorioId,
+				turnos.stream().map(Turno::getOfertaId).distinct().toList());
 		Map<Long, PrepagoView> resultado = new HashMap<>();
 		for (Turno turno : turnos) {
 			PrepagoDeTurno registrado = registrados.get(turno.getId());
-			if (registrado != null || modo == ModoCobroPrevio.APAGADO) {
+			Recepcion recepcion = recepcionDe.get(turno.getId());
+			if (registrado != null || (modo == ModoCobroPrevio.APAGADO && recepcion == null)) {
 				resultado.put(turno.getId(), sinCotizar(registrado));
 				continue;
 			}
 			Optional<PrecioDeOferta> precio = Optional.ofNullable(precios.get(turno.getOfertaId()));
-			Recepcion recepcion = recepcionDe.get(turno.getId());
 			resultado.put(turno.getId(), recepcion != null
 					? conRecepcion(organizationId, consultorioId, modo, turno, recepcion, precio)
 					: antesDeLaLlegada(modo, precio, turno));
@@ -160,13 +164,15 @@ public class PrepagoDeRecepcion {
 				PrepagoView.PARTICULAR);
 	}
 
+	/** Con el cobro previo apagado, lo mismo pero informativo: NO_EXIGIDO con el importe. */
 	private static PrepagoView pendiente(
 			ModoCobroPrevio modo, java.math.BigDecimal importe, String moneda, String concepto) {
-		return new PrepagoView(PrepagoView.PENDIENTE, importe, moneda, null, null, null, concepto,
+		String estado = modo == ModoCobroPrevio.APAGADO ? PrepagoView.NO_EXIGIDO : PrepagoView.PENDIENTE;
+		return new PrepagoView(estado, importe, moneda, null, null, null, concepto,
 				modo == ModoCobroPrevio.OBLIGATORIO);
 	}
 
-	/** Con anticipo vigente, REGISTRADO; si no (cobro previo apagado), NO_EXIGIDO. */
+	/** Con anticipo vigente, REGISTRADO; si no (apagado y sin llegada), NO_EXIGIDO. */
 	private static PrepagoView sinCotizar(PrepagoDeTurno registrado) {
 		return registrado == null
 				? PrepagoView.noExigido()
