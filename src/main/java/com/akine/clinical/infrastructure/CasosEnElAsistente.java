@@ -39,7 +39,7 @@ class CasosEnElAsistente implements HerramientaDelAgente {
 
 	@Override
 	public String descripcion() {
-		return "Lista los casos clinicos activos de una persona (numero de caso, oferta, estado y fecha de "
+		return "Lista los casos clinicos activos de una persona en la sede activa (numero de caso, oferta, estado y fecha de "
 				+ "apertura). No devuelve diagnosticos ni notas clinicas. Necesita persona_id.";
 	}
 
@@ -57,7 +57,7 @@ class CasosEnElAsistente implements HerramientaDelAgente {
 		if (personaId == null) {
 			throw new IllegalArgumentException("Falta 'persona_id'");
 		}
-		if (actor.organizationId() == null) {
+		if (actor.organizationId() == null || actor.consultorioId() == null) {
 			return ResultadoDeHerramienta.denegado();
 		}
 		OperatingActor operador = new OperatingActor(actor.accountId(), actor.platformAdmin(),
@@ -69,7 +69,11 @@ class CasosEnElAsistente implements HerramientaDelAgente {
 		if (encontrados.isEmpty()) {
 			return new ResultadoDeHerramienta(List.of(), List.of("No encontré esa persona"), null, false);
 		}
-		List<CasoClinicoView> vistas = encontrados.get();
+		// La HC sigue siendo organizacional. El asistente solo presenta casos de su sede activa,
+		// incluso si la persona o el operador participan tambien en otras sedes (#254).
+		List<CasoClinicoView> vistas = encontrados.get().stream()
+				.filter(caso -> caso.ofertaConsultorioId() == actor.consultorioId())
+				.toList();
 		List<String> avisos = vistas.size() > TOPE
 				? List.of("Hay " + vistas.size() + " resultados; muestro los primeros " + TOPE)
 				: List.of();

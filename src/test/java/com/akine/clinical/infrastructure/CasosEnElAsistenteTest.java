@@ -81,9 +81,36 @@ class CasosEnElAsistenteTest {
 	}
 
 	@Test
+	void no_devuelve_casos_de_otra_sede_ni_cuenta_sus_filas_en_el_aviso() {
+		var local = caso(1);
+		var otraSede = new CasoClinicoView(2, 70L, 2, 43L, 9L, "Otra sede", "dx ajeno", "obj",
+				"ABIERTO", Instant.now(), 11L, null, null, null, List.of(), 0L);
+		when(casos.listarDePersona(any(), anyLong(), anyBoolean(), anyString()))
+				.thenReturn(Optional.of(java.util.stream.Stream.concat(
+						java.util.stream.Stream.of(local), IntStream.range(0, 55).mapToObj(i -> otraSede)).toList()));
+		var r = herramienta.ejecutar(ACTOR, Map.of("persona_id", 20, "consultorio_id", 9), CTX);
+		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("caso_id", 1L));
+		assertThat(r.advertencias()).isEmpty();
+	}
+
+	@Test
+	void cambia_los_resultados_solo_si_cambia_el_contexto_del_actor() {
+		var enTres = caso(1);
+		var enNueve = new CasoClinicoView(2, 70L, 2, 43L, 9L, "Otra sede", "dx", "obj",
+				"ABIERTO", Instant.now(), 11L, null, null, null, List.of(), 0L);
+		when(casos.listarDePersona(any(), anyLong(), anyBoolean(), anyString()))
+				.thenReturn(Optional.of(List.of(enTres, enNueve)));
+		var actorEnNueve = new ActorDelAsistente(ACTOR.accountId(), false, ACTOR.organizationId(), 9L, "PROFESIONAL");
+		assertThat(herramienta.ejecutar(actorEnNueve, Map.of("persona_id", 20), CTX).filas())
+				.singleElement().satisfies(f -> assertThat(f).containsEntry("caso_id", 2L));
+	}
+
+	@Test
 	void sin_organizacion_es_denegado_y_sin_persona_es_error() {
 		ActorDelAsistente sinOrg = new ActorDelAsistente(11L, false, null, null, "PROFESIONAL");
 		assertThat(herramienta.ejecutar(sinOrg, Map.of("persona_id", 20), CTX).sinPermiso()).isTrue();
+		var sinSede = new ActorDelAsistente(11L, false, 7L, null, "PROFESIONAL");
+		assertThat(herramienta.ejecutar(sinSede, Map.of("persona_id", 20), CTX).sinPermiso()).isTrue();
 		assertThatThrownBy(() -> herramienta.ejecutar(ACTOR, Map.of(), CTX))
 				.isInstanceOf(IllegalArgumentException.class);
 		verifyNoInteractions(casos);
