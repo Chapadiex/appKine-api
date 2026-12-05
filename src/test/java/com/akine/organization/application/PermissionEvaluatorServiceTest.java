@@ -12,6 +12,8 @@ import com.akine.organization.domain.exception.PermissionDeniedException;
 import com.akine.organization.domain.port.MembershipGrantRepositoryPort;
 import com.akine.organization.domain.port.MembershipRepositoryPort;
 import com.akine.organization.domain.port.PlatformRoleRepositoryPort;
+import com.akine.organization.domain.port.RolPlantillaRepositoryPort;
+import com.akine.organization.domain.RolPlantilla;
 import com.akine.organization.domain.port.SupportAccessRepositoryPort;
 import com.akine.organization.spi.DenialKind;
 import com.akine.organization.spi.PermissionDecision;
@@ -33,6 +35,8 @@ import org.springframework.security.access.AccessDeniedException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import static com.akine.organization.application.Fixtures.ACCOUNT_ID;
 import static com.akine.organization.application.Fixtures.CONSULTORIO_ID;
@@ -80,6 +84,9 @@ class PermissionEvaluatorServiceTest {
 
 	@Mock
 	private PermissionDenialAuditor denialAuditor;
+
+	@Mock
+	private RolPlantillaRepositoryPort plantillaRepository;
 
 	@InjectMocks
 	private PermissionEvaluatorService evaluator;
@@ -223,6 +230,39 @@ class PermissionEvaluatorServiceTest {
 
 			// Sin sede en la consulta no cubre nada, igual que CONSULTORIO.
 			assertThat(decidir(PermissionCode.REPORTE_READ, null).granted()).isFalse();
+		}
+
+		@Test
+		@DisplayName("Plantilla del centro: a la secretaria le saca la caja y le suma sobreturnos")
+		void la_plantilla_del_centro_reemplaza_los_configurables() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipDeSede(CONSULTORIO_ID, RoleCode.ADMINISTRATIVO));
+			given(plantillaRepository.findByOrganizationIdAndRoleCode(ORG_ID, RoleCode.ADMINISTRATIVO))
+					.willReturn(Optional.of(new RolPlantilla(ORG_ID, RoleCode.ADMINISTRATIVO, Set.of(
+							PermissionCode.TURNO_READ, PermissionCode.TURNO_MANAGE, PermissionCode.TURNO_SOBRETURNO),
+							ACCOUNT_ID)));
+
+			assertThat(decidir(PermissionCode.TURNO_SOBRETURNO, CONSULTORIO_ID).granted()).isTrue();
+			assertThat(decidir(PermissionCode.CAJA_OPERATE, CONSULTORIO_ID).granted()).isFalse();
+			assertThat(evaluator.effectivePermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID))
+					.contains("turno:sobreturno", "turno:manage")
+					.doesNotContain("caja:operate", "cobro:register", "paciente:read");
+		}
+
+		@Test
+		@DisplayName("Plantilla del centro: el profesional conserva su alcance angosto en la agenda")
+		void la_plantilla_conserva_el_alcance_de_la_base() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipDeSede(CONSULTORIO_ID, RoleCode.PROFESIONAL));
+			given(grantRepository.findAllByMembershipIdAndActiveTrue(MEMBERSHIP_ID)).willReturn(List.of());
+			given(plantillaRepository.findByOrganizationIdAndRoleCode(ORG_ID, RoleCode.PROFESIONAL))
+					.willReturn(Optional.of(new RolPlantilla(ORG_ID, RoleCode.PROFESIONAL, Set.of(
+							PermissionCode.TURNO_READ, PermissionCode.TURNO_MANAGE, PermissionCode.CAJA_OPERATE),
+							ACCOUNT_ID)));
+
+			assertThat(decidir(PermissionCode.TURNO_MANAGE, CONSULTORIO_ID).limitadaAActividadPropia()).isTrue();
+			assertThat(decidir(PermissionCode.CAJA_OPERATE, CONSULTORIO_ID).granted()).isTrue();
+			assertThat(decidir(PermissionCode.HC_READ, CONSULTORIO_ID).granted()).isFalse();
 		}
 
 		@Test

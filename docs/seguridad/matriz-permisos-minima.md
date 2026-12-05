@@ -1076,3 +1076,41 @@ El asistente propone una accion y la graba solo al confirmar (`docs/diseno/AKINE
 - **Es sólo la puerta**: cada acción corre con el permiso del servicio que la ejecuta (`asistencia:manage`, `cobro:register`, `sesion:register`, `turno:manage`, `paciente:manage`). Lo que una pantalla no permite, el asistente tampoco.
 - **No es otorgable por grant**, y `PACIENTE` y `PLATFORM_ADMIN` no lo tienen.
 - **Apagado:** con `akine.asistente.acciones.enabled` en `false` el asistente sigue siendo sólo consulta.
+
+## 27. Enmiendas — plantilla de permisos por rol (04/12/2026)
+
+Pedido del usuario: el `ORG_ADMIN` decide, con casillas por pantalla, qué permisos tienen la
+secretaría (`ADMINISTRATIVO`) y el `PROFESIONAL` en su centro. Pantalla **Organización → Permisos
+por rol**; tabla `rol_plantilla` (`V75`); contrato 0.215.0 (`getPlantillaDeRol`,
+`guardarPlantillaDeRol`, `restablecerPlantillaDeRol`, con `tenant:update`).
+
+### 27.1 La §6 sigue siendo la plantilla por defecto
+
+`RolePermissions` y esta matriz **no cambian**: son la plantilla con la que arranca todo centro y
+el punto al que vuelve "Volver a la plantilla por defecto". La plantilla del centro sólo reemplaza
+los permisos **configurables** del rol (`PlantillaDePermisos`): parte de la base, quita los
+configurables y pone los marcados. Lo demás queda exactamente como en la §6.
+
+### 27.2 Qué no se configura
+
+- Administración: `tenant:*`, `consultorio:manage`, `colaborador:manage`, `convenio:manage`,
+  `catalogo:manage`, `producto:manage`, `pase:adjust`, `biblioteca:manage`, `sesion:reassign`,
+  `asistente:sql`.
+- Auditoría: `auditoria:read`, `auditoria:read-clinica`.
+- Para la secretaría, todo lo clínico: `hc:read`, `hc:write`, `sesion:register`, `sesion:amend`,
+  `evolucion:sugerir`. Su celda §2 es "No" y la plantilla no la reabre.
+- `turno:sobreturno` y `agenda:horario` para el profesional siguen siendo grant por persona (§21):
+  su alcance propio no está definido para ellos.
+- Los roles `ORG_ADMIN`, `CONSULTORIO_ADMIN`, `PACIENTE` y `PLATFORM_ADMIN` no tienen plantilla.
+
+### 27.3 Alcance
+
+Un permiso marcado que el rol tiene por base conserva su alcance de la §6 (`ACTIVIDAD_PROPIA` del
+profesional en turnos, agenda y reportes). Uno que no tiene por base se concede con el alcance de
+la membership: la sede, o la organización para las puertas de IA. Ampliar el profesional a la sede
+entera sigue siendo un grant (§21.3).
+
+### 27.4 Grants
+
+Los grants (§16) no cambian: siguen sumando sobre lo que rija para el rol, y se validan contra la
+§6, no contra la plantilla.

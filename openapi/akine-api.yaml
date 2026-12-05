@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.213.0
+  version: 0.215.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -25471,6 +25471,169 @@ paths:
       summary: Permisos que se le pueden otorgar como adicionales a un rol
       tags:
       - Colaboradores
+  /api/v1/organizations/{orgId}/roles/{roleCode}/plantilla:
+    delete:
+      description: Requiere tenant:update (solo el ORG_ADMIN). Borra lo que el centro
+        cambio y responde la plantilla por defecto. Sin efecto si nunca se cambio.
+        Queda en la auditoria con la lista anterior.
+      operationId: restablecerPlantillaDeRol
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Rol
+        example: ADMINISTRATIVO
+        in: path
+        name: roleCode
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlantillaDeRol"
+          description: Plantilla por defecto del rol
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El rol no tiene plantilla configurable
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+      summary: Volver a la plantilla por defecto de un rol
+      tags:
+      - Colaboradores
+    get:
+      description: "Requiere tenant:update (solo el ORG_ADMIN). Solo ADMINISTRATIVO\
+        \ (secretaria) y PROFESIONAL tienen plantilla; otro rol es 400. Devuelve los\
+        \ permisos configurables del rol, agrupados por pantalla, con lo que tiene\
+        \ hoy y lo que tiene por defecto. Un centro que nunca la cambio responde la\
+        \ plantilla por defecto con version 0."
+      operationId: getPlantillaDeRol
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Rol
+        example: ADMINISTRATIVO
+        in: path
+        name: roleCode
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlantillaDeRol"
+          description: Plantilla del rol
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El rol no tiene plantilla configurable
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+      summary: Permisos que tiene un rol en el centro
+      tags:
+      - Colaboradores
+    put:
+      description: |-
+        Requiere tenant:update (solo el ORG_ADMIN). Reemplaza la seleccion entera: los permisos configurables que no vienen quedan desmarcados. Vale desde el proximo pedido de cada persona con ese rol; los permisos adicionales otorgados a una persona siguen valiendo.
+
+        400 validation-error si un permiso no se configura para el rol o falta el que necesita (la propiedad problemas los lista). La version enviada se compara antes de mutar; si quedo vieja, 409 concurrent-modification.
+      operationId: guardarPlantillaDeRol
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Rol
+        example: ADMINISTRATIVO
+        in: path
+        name: roleCode
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuardarPlantillaDeRol"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlantillaDeRol"
+          description: "Plantilla guardada, con la version nueva"
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Rol sin plantilla, o seleccion que no se puede guardar"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: Elegir los permisos de un rol en el centro
+      tags:
+      - Colaboradores
   /api/v1/organizations/{orgId}/subscription:
     get:
       description: |-
@@ -45385,6 +45548,29 @@ components:
           minimum: 0
       required:
       - version
+    GuardarPlantillaDeRol:
+      type: object
+      description: "Seleccion completa de la plantilla de un rol, con la version leida"
+      properties:
+        permisos:
+          type: array
+          description: Codigos de los permisos marcados. Los que no estan quedan desmarcados
+          example:
+          - turno:read
+          - turno:manage
+          items:
+            type: string
+          maxItems: 100
+          minItems: 0
+        version:
+          type: integer
+          format: int64
+          description: Version leida; 0 si el centro nunca guardo la plantilla
+          example: 0
+          minimum: 0
+      required:
+      - permisos
+      - version
     HabilitacionesResponse:
       type: object
       description: "Profesionales y espacios habilitados de una oferta, con su capacidad\
@@ -50053,6 +50239,50 @@ components:
           type: string
           maxLength: 32
           minLength: 0
+    PermisoDePlantilla:
+      type: object
+      description: Un permiso que el centro puede marcar o desmarcar para el rol
+      properties:
+        codigo:
+          type: string
+          description: Codigo del permiso
+          example: turno:manage
+        descripcion:
+          type:
+          - string
+          - "null"
+          description: "Aclaracion, si hace falta"
+        grupo:
+          type: string
+          description: Pantalla en la que se agrupa
+          example: AGENDA
+        grupoNombre:
+          type: string
+          description: "Nombre de la pantalla, para el titulo del grupo"
+          example: Agenda y turnos
+        marcado:
+          type: boolean
+          description: Si el rol lo tiene hoy en el centro
+        nombre:
+          type: string
+          description: "Que permite, en palabras de la pantalla"
+          example: "Dar, mover y cancelar turnos"
+        porDefecto:
+          type: boolean
+          description: Si lo tiene en la plantilla por defecto
+        requiere:
+          type: array
+          description: Permisos que tienen que estar marcados para marcar este
+          items:
+            type: string
+      required:
+      - codigo
+      - grupo
+      - grupoNombre
+      - marcado
+      - nombre
+      - porDefecto
+      - requiere
     PermisosOtorgablesResponse:
       type: object
       description: Permisos que la matriz admite otorgar como permiso adicional a
@@ -50685,6 +50915,36 @@ components:
           description: Cuenta que escribio ESTA version. Quien modifica no suele ser
             quien escribio la original
           example: 8
+    PlantillaDeRol:
+      type: object
+      description: "Plantilla de permisos de un rol en el centro, agrupada por pantalla"
+      properties:
+        permisos:
+          type: array
+          description: "Permisos configurables del rol, en el orden en que se muestran"
+          items:
+            $ref: "#/components/schemas/PermisoDePlantilla"
+        personalizada:
+          type: boolean
+          description: Si el centro la cambio alguna vez. Si es false rige la plantilla
+            por defecto
+        rol:
+          type: string
+          description: Rol
+          enum:
+          - ADMINISTRATIVO
+          - PROFESIONAL
+          example: ADMINISTRATIVO
+        version:
+          type: integer
+          format: int64
+          description: Version para el guardado; 0 si nunca se guardo
+          example: 0
+      required:
+      - permisos
+      - personalizada
+      - rol
+      - version
     PlatformOrganizationPageResponse:
       type: object
       description: "Pagina del listado de centros de la administracion de plataforma,\
