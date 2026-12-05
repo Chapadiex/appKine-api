@@ -65,20 +65,22 @@ documento se adjunta desde la recepción o desde la atención.
 ### Registrar la factura del lote (opcional)
 
 1. Abrí el lote presentado.
-2. En **Factura del lote (opcional)**, completá el **Número de factura** y la **Fecha**.
+2. Tocá la pestaña **Pagos registrados**. En **Factura del lote (opcional)**, completá el
+   **Número de factura** y la **Fecha**.
 3. Tocá **Registrar la factura**.
 
 ### Registrar un débito
 
 1. Cuando llega la liquidación del financiador, abrí el lote.
-2. En **Prestaciones del lote**, tocá **Registrar débito** en la prestación que no reconoció.
+2. En la pestaña **Prestaciones del lote**, tocá **Registrar débito** en la prestación que no
+   reconoció.
 3. Completá el **Importe debitado** y el **Motivo informado por el financiador**.
 4. Tocá **Confirmar el débito**.
 
 ### Registrar el pago y marcar el lote como pagado
 
-1. En **Pago del financiador**, completá el **Importe**, el **Medio**, la **Fecha del pago** y, si
-   querés, el **N.º de comprobante**.
+1. En la pestaña **Pagos registrados**, en **Pago del financiador**, completá el **Importe**, el
+   **Medio**, la **Fecha del pago** y, si querés, el **N.º de comprobante**.
 2. Tocá **Registrar el pago**.
 3. Cuando el **Saldo** llegue a cero, tocá **Marcar como pagada**.
 
@@ -105,7 +107,7 @@ Se registra todo o nada: si a un lote le imputás más que su saldo, no se guard
 Para cuando el financiador paga menos sin desconocer ninguna prestación: retuvo impuestos o
 descontó gastos.
 
-1. En el lote, buscá **Retención o descuento**.
+1. En el lote, tocá la pestaña **Pagos registrados** y buscá **Retención o descuento**.
 2. Elegí el **Tipo**, completá el **Importe** y escribí **Qué se retuvo o se descontó**.
 3. Tocá **Registrar**.
 

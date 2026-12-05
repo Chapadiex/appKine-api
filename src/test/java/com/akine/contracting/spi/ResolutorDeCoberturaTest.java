@@ -191,13 +191,44 @@ class ResolutorDeCoberturaTest {
 	}
 
 	@Test
-	@DisplayName("el puntaje es plan 4 + practica 2 + sede 1")
+	@DisplayName("el puntaje es plan 8 + practica 4 + sede 2 + servicio 1")
 	void puntaje() {
-		assertThat(regla(1, null, null, null, TipoDeCobertura.TOTAL, null).puntaje()).isZero();
-		assertThat(regla(1, null, null, NORTE, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(1);
-		assertThat(regla(1, null, RPG, null, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(2);
-		assertThat(regla(1, OSDE_210, null, null, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(4);
-		assertThat(regla(1, OSDE_210, RPG, NORTE, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(7);
+		assertThat(sinServicio(1, null, null, TipoDeCobertura.TOTAL, null).puntaje()).isZero();
+		assertThat(regla(1, null, null, null, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(1);
+		assertThat(regla(1, null, null, NORTE, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(3);
+		assertThat(regla(1, null, RPG, null, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(5);
+		assertThat(regla(1, OSDE_210, null, null, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(9);
+		assertThat(regla(1, OSDE_210, RPG, NORTE, TipoDeCobertura.TOTAL, null).puntaje()).isEqualTo(15);
+	}
+
+	@Test
+	@DisplayName("una regla sin servicio vale para cualquier practica, aunque su arancel no tenga servicio")
+	void regla_sin_servicio() {
+		List<ReglaDeCobertura> reglas = List.of(sinServicio(8, null, null, TipoDeCobertura.PORCENTAJE, "50"));
+
+		CoberturaResuelta pilates = ResolutorDeCobertura.resolver(
+				reglas, APROSS_GENERAL, ACTIVIDADES, PILATES, CENTRO, HOY, new BigDecimal("12000"));
+		CoberturaResuelta nueva = ResolutorDeCobertura.resolver(
+				reglas, APROSS_GENERAL, null, SESION, CENTRO, HOY, new BigDecimal("20000"));
+
+		assertThat(pilates.pagaFinanciador()).isEqualByComparingTo("6000");
+		assertThat(nueva.pagaFinanciador()).isEqualByComparingTo("10000");
+	}
+
+	@Test
+	@DisplayName("una regla anterior con servicio solo vale para su servicio y le gana a la general sin servicio")
+	void regla_con_servicio_anterior_a_v72() {
+		List<ReglaDeCobertura> reglas = List.of(
+				sinServicio(8, null, null, TipoDeCobertura.PORCENTAJE, "50"),
+				regla(9, null, null, null, TipoDeCobertura.PORCENTAJE, "80"));
+
+		CoberturaResuelta kinesiologia = ResolutorDeCobertura.resolver(
+				reglas, APROSS_GENERAL, KINESIOLOGIA, SESION, CENTRO, HOY, new BigDecimal("20000"));
+		CoberturaResuelta sinServicio = ResolutorDeCobertura.resolver(
+				reglas, APROSS_GENERAL, null, HIDROKINESIA, CENTRO, HOY, new BigDecimal("20000"));
+
+		assertThat(kinesiologia.regla().id()).isEqualTo(9);
+		assertThat(sinServicio.regla().id()).isEqualTo(8);
 	}
 
 	private static List<ReglaDeCobertura> reglasDe(String financiador) {
@@ -210,6 +241,12 @@ class ResolutorDeCoberturaTest {
 
 	private static long servicioDe(long practica) {
 		return practica == PILATES ? ACTIVIDADES : KINESIOLOGIA;
+	}
+
+	private static ReglaDeCobertura sinServicio(
+			long id, Long plan, Long practica, TipoDeCobertura tipo, String valor) {
+		return new ReglaDeCobertura(id, plan, null, practica, null, tipo,
+				valor == null ? null : new BigDecimal(valor), DESDE, null);
 	}
 
 	private static ReglaDeCobertura regla(

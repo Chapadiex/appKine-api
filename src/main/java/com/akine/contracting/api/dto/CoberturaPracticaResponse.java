@@ -24,10 +24,12 @@ public record CoberturaPracticaResponse(
 		@Schema(description = "Si la practica es del centro. Las globales no se pueden renombrar")
 		boolean propia,
 
-		@Schema(description = "Servicio al que pertenece", example = "7")
-		long servicioId,
+		@Schema(description = "Servicio al que pertenece. Nulo si el arancel se cargo sin servicio",
+				example = "7", nullable = true)
+		Long servicioId,
 
-		@Schema(description = "Nombre del servicio", example = "Kinesiología y rehabilitación")
+		@Schema(description = "Nombre del servicio", example = "Kinesiología y rehabilitación",
+				nullable = true)
 		String servicioNombre,
 
 		@Schema(description = "Arancel de la practica, el mismo en todas las sedes", example = "30000.00")

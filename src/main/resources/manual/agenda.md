@@ -24,7 +24,7 @@ por profesional o por box. Desde acá das turnos, los movés, los cancelás y bl
 
 ![La barra de la agenda, con el período, el navegador de fecha y el botón Filtros marcados](captura:agenda/barra-de-la-agenda)
 
-1. Entrá a :icono[operacion]: **Atención → Agenda**. Elegí cómo verla: **Día**, **Semana** o
+1. Entrá a :icono[operacion]: **Agenda**. Elegí cómo verla: **Día**, **Semana** o
    **Mes**.
 2. Usá :icono[chevron-izquierda]: y :icono[chevron-derecha]: para ir para atrás o para adelante,
    **Hoy** para volver al día de hoy, o tocá la fecha :icono[calendario]: para elegir un día.

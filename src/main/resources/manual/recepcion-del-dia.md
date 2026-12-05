@@ -26,7 +26,7 @@ motivo y se lo podés explicar.
 
 ![La tabla de turnos del día, con la acción de la fila y el menú de más acciones marcados](captura:recepcion-del-dia/acciones-de-la-fila)
 
-1. Entrá a :icono[operacion]: **Atención → Recepción del día** y buscá al paciente en la tabla.
+1. Entrá a :icono[operacion]: **Agenda**, tocá la pestaña **Recepción** y buscá al paciente en la tabla.
 2. Tocá el botón de la fila. Muestra el paso que sigue, en este orden: **Registrar la llegada**,
    **Validar cobertura**, **Pasar a espera** y **Llamar**.
 3. Las demás acciones están en el menú **⋯** de la fila.

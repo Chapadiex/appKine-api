@@ -47,10 +47,11 @@ public class ReglaCobertura extends MarcaTemporal {
 	@Column(name = "plan_id")
 	private Long planId;
 
-	@Column(name = "servicio_id", nullable = false)
+	/** {@code null} = cualquier practica (todas las reglas nuevas desde V76). */
+	@Column(name = "servicio_id")
 	private Long servicioId;
 
-	/** {@code null} = todas las practicas del servicio. */
+	/** {@code null} = todas las practicas. */
 	@Column(name = "practica_id")
 	private Long practicaId;
 
@@ -86,7 +87,7 @@ public class ReglaCobertura extends MarcaTemporal {
 			long organizationId,
 			long financiadorId,
 			Long planId,
-			long servicioId,
+			Long servicioId,
 			Long practicaId,
 			Long consultorioId,
 			TipoDeCobertura tipo,
@@ -103,7 +104,7 @@ public class ReglaCobertura extends MarcaTemporal {
 	@SuppressWarnings("java:S107")
 	public void definir(
 			Long planId,
-			long servicioId,
+			Long servicioId,
 			Long practicaId,
 			Long consultorioId,
 			TipoDeCobertura tipo,

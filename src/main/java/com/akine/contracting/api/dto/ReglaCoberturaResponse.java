@@ -23,13 +23,15 @@ public record ReglaCoberturaResponse(
 		@Schema(description = "Nombre del plan", example = "210", nullable = true)
 		String planNombre,
 
-		@Schema(description = "Servicio al que se aplica", example = "7")
-		long servicioId,
+		@Schema(description = "Servicio al que se limita. Nulo = cualquier practica", example = "7",
+				nullable = true)
+		Long servicioId,
 
-		@Schema(description = "Nombre del servicio", example = "Kinesiología y rehabilitación")
+		@Schema(description = "Nombre del servicio", example = "Kinesiología y rehabilitación",
+				nullable = true)
 		String servicioNombre,
 
-		@Schema(description = "Practica puntual. Nulo = todas las del servicio", example = "412",
+		@Schema(description = "Practica puntual. Nulo = todas", example = "412",
 				nullable = true)
 		Long practicaId,
 

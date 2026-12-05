@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.215.0
+  version: 0.216.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -2638,7 +2638,7 @@ paths:
       description: |-
         El arancel es uno por practica para toda la organizacion. Cambiarlo recalcula los coseguros de aca en adelante; lo ya atendido conserva sus valores.
 
-        La primera vez hay que indicar el servicio al que pertenece la practica, y desde entonces aparece en la pantalla. Una practica con reglas de cobertura propias no se puede cambiar de servicio.
+        Desde que tiene arancel la practica aparece en la pantalla. El servicio es opcional (V76): el arancel es de la practica. Una practica que ya tenia servicio y reglas de cobertura propias no se puede cambiar de servicio.
 
         Responde la practica como particular (sin obra social).
       operationId: definirArancelDePractica
@@ -2669,8 +2669,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "Arancel negativo, servicio inexistente o faltante la primera\
-            \ vez"
+          description: Arancel negativo o servicio inexistente
         "403":
           content:
             application/problem+json:
@@ -18817,6 +18816,8 @@ paths:
 
         TOTAL y NO_CUBRE no llevan valor; PORCENTAJE lleva de 0 a 100; MONTO, un importe mayor o igual a cero (si supera el arancel, la obra social paga hasta el arancel).
 
+        El servicio es opcional (V76): sin servicio, la regla vale para cualquier practica; con servicio, solo para las de ese servicio.
+
         NO PUEDE HABER DOS REGLAS DE LA MISMA COMBINACION (plan, servicio, practica, sede) CON VIGENCIAS SUPERPUESTAS: 409 regla-cobertura-solapada. Para cambiar una cobertura se cierra la regla vieja con vigenciaHasta y se carga otra.
       operationId: createReglaDeCobertura
       parameters:
@@ -18846,8 +18847,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "Plan de otra obra social, practica de otro servicio, valor\
-            \ fuera de rango o vigencia invertida"
+          description: "Plan de otra obra social, practica sin arancel o de otro servicio,\
+            \ valor fuera de rango o vigencia invertida"
         "403":
           content:
             application/problem+json:
@@ -18873,8 +18874,8 @@ paths:
     post:
       description: "La frase \"Así queda\" y un ejemplo con arancel, lo que paga la\
         \ obra social y el coseguro. Si la regla es para todas las practicas, el ejemplo\
-        \ usa la primera del servicio con arancel. No guarda nada ni valida superposicion\
-        \ de vigencias."
+        \ usa la primera con arancel (del servicio, si la regla tiene uno). No guarda\
+        \ nada ni valida superposicion de vigencias."
       operationId: simularReglaDeCobertura
       parameters:
       - description: Identificador de la obra social
@@ -38311,12 +38312,17 @@ components:
           description: Etiqueta legible de la regla aplicada
           example: Excepción plan 210
         servicioId:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
-          description: Servicio al que pertenece
+          description: Servicio al que pertenece. Nulo si el arancel se cargo sin
+            servicio
           example: 7
         servicioNombre:
-          type: string
+          type:
+          - string
+          - "null"
           description: Nombre del servicio
           example: Kinesiología y rehabilitación
     CoberturaResponse:
@@ -42036,8 +42042,8 @@ components:
         servicioId:
           type: integer
           format: int64
-          description: "Servicio al que pertenece la practica. Obligatorio la primera\
-            \ vez; omitido despues, no cambia"
+          description: "Servicio al que pertenece la practica. Opcional; omitido,\
+            \ no cambia"
           example: 7
           exclusiveMinimum: 0
       required:
@@ -54215,13 +54221,14 @@ components:
         practicaId:
           type: integer
           format: int64
-          description: "Practica puntual, del servicio elegido. Omitida = todas"
+          description: Practica puntual. Omitida = todas
           example: 412
           exclusiveMinimum: 0
         servicioId:
           type: integer
           format: int64
-          description: Servicio al que se aplica
+          description: "Solo para reglas anteriores a V76: limita la regla a las practicas\
+            \ de ese servicio. Omitido = cualquier practica"
           example: 7
           exclusiveMinimum: 0
         tipo:
@@ -54249,7 +54256,6 @@ components:
           description: "Ultimo dia en que se aplica, INCLUSIVE. Omitido = sin fin"
           example: 2026-12-31
       required:
-      - servicioId
       - tipo
       - vigenciaDesde
     ReglaCoberturaResponse:
@@ -54298,7 +54304,7 @@ components:
           - integer
           - "null"
           format: int64
-          description: Practica puntual. Nulo = todas las del servicio
+          description: Practica puntual. Nulo = todas
           example: 412
         practicaNombre:
           type:
@@ -54307,12 +54313,16 @@ components:
           description: Nombre de la practica
           example: Hidrokinesia
         servicioId:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
-          description: Servicio al que se aplica
+          description: Servicio al que se limita. Nulo = cualquier practica
           example: 7
         servicioNombre:
-          type: string
+          type:
+          - string
+          - "null"
           description: Nombre del servicio
           example: Kinesiología y rehabilitación
         tipo:
@@ -56648,8 +56658,8 @@ components:
           - integer
           - "null"
           format: int64
-          description: "Practica del ejemplo: la de la regla o la primera del servicio\
-            \ con arancel. Nula si el servicio no tiene ninguna"
+          description: "Practica del ejemplo: la de la regla o la primera con arancel.\
+            \ Nula si no hay ninguna"
           example: 412
         practicaNombre:
           type:

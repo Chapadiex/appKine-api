@@ -21,13 +21,13 @@ public record ReglaCoberturaRequest(
 		@Positive(message = "El identificador del plan tiene que ser positivo")
 		Long planId,
 
-		@Schema(description = "Servicio al que se aplica", example = "7",
-				requiredMode = Schema.RequiredMode.REQUIRED)
-		@NotNull(message = "El servicio es obligatorio")
+		@Schema(description = "Solo para reglas anteriores a V76: limita la regla a las practicas de ese "
+				+ "servicio. Omitido = cualquier practica", example = "7",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		@Positive(message = "El identificador del servicio tiene que ser positivo")
 		Long servicioId,
 
-		@Schema(description = "Practica puntual, del servicio elegido. Omitida = todas", example = "412",
+		@Schema(description = "Practica puntual. Omitida = todas", example = "412",
 				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		@Positive(message = "El identificador de la practica tiene que ser positivo")
 		Long practicaId,
