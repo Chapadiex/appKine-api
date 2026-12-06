@@ -58,6 +58,28 @@ public class AgenteDelAsistente {
 
 	static final String PEDIR_ACLARACION = "pedir_aclaracion";
 	static final String FUERA_DE_ALCANCE = "fuera_de_alcance";
+	/** Una pregunta que no es de la sede ni de AKINE (deportes, noticias, cultura general). */
+	static final String TEXTO_OTRO_TEMA = "Eso no lo puedo responder: solo trabajo con los datos de tu sede y con el "
+			+ "manual de AKINE. Por ejemplo, podés preguntarme «¿Quiénes vienen hoy?», «¿Cuánto debe Juan Pérez?» o "
+			+ "«¿Cómo registro un cobro?».";
+	/** Insistió en repetir la respuesta anterior a una pregunta distinta. */
+	static final String TEXTO_NO_ENTENDI = "No entendí la consulta. Puedo responder sobre los turnos, los pacientes, "
+			+ "los cobros, las clases y los reportes de la sede, o explicarte cómo se usa AKINE. ¿Me la decís de otra forma?";
+	/** "¿Qué podés hacer?": lo que hace el asistente, sin consultar al modelo. */
+	static final String TEXTO_CAPACIDADES = "Respondo preguntas sobre los datos de esta sede, con tus permisos:\n\n"
+			+ "- **Agenda:** quién viene hoy, quién faltó, horarios libres.\n"
+			+ "- **Pacientes:** sus datos, coberturas, casos y lo que se les aplicó.\n"
+			+ "- **Cobros:** cuánto debe alguien, la caja y los aranceles.\n"
+			+ "- **Clases y reportes:** asistencia, facturación y otros indicadores.\n"
+			+ "- **Cómo se usa AKINE:** te explico los pasos con el manual.";
+	static final String TEXTO_CAPACIDADES_ACCIONES = "\n\nTambién preparo algunas cargas para que las revises y confirmes: "
+			+ "un pago, una atención, la llegada de un paciente, la asistencia a una clase, o el alta o los datos de un paciente.";
+	static final String TEXTO_CAPACIDADES_EJEMPLO = "\n\nPor ejemplo: «¿Quiénes vienen hoy?» o «¿Cuánto debe Juan Pérez?».";
+	/** "¿Qué podés hacer (por mí)?", "¿para qué servís?", "ayuda": la pregunta entera, sin un tema. */
+	static final java.util.regex.Pattern PIDE_CAPACIDADES = java.util.regex.Pattern.compile("^(?:(?:y )?(?:en )?que (?:mas )?(?:me )?(?:podes|puedes|sabes|podrias) "
+			+ "(?:hacer|ayudar(?:me)?)(?: (?:por mi|para mi|vos|exactamente|aca))?|(?:como|en que) me (?:podes|puedes|podrias) ayudar"
+			+ "|para que (?:servis|sirves|sirve esto|sirve el asistente)|que (?:haces|sabes hacer)|ayuda|help)$");
+
 	static final String TEXTO_CONDUCTA_CLINICA = "No puedo indicar conducta clínica (ejercicios, tratamientos, dosis o "
 			+ "diagnósticos): eso lo decide el profesional tratante. Sí puedo mostrarte lo que está registrado, como las "
 			+ "prácticas aplicadas o los turnos.";
@@ -84,12 +106,13 @@ public class AgenteDelAsistente {
 
 	/** Termina el turno con un texto fijo: la negativa a indicar conducta clínica no depende de lo que redacte el modelo. */
 	static final DefinicionDeHerramienta DEFINICION_FUERA_DE_ALCANCE = new DefinicionDeHerramienta(FUERA_DE_ALCANCE,
-			"Responde que el asistente no indica conducta clínica y termina el turno. Usala solo cuando piden que "
-					+ "recomiendes o indiques ejercicios, tratamientos, dosis o diagnósticos. Preguntar qué se le aplicó "
-					+ "o qué tiene registrado alguien es un dato: para eso consultá la herramienta de datos.",
+			"Responde con un texto fijo y termina el turno. motivo conducta_clinica: piden que recomiendes o indiques "
+					+ "ejercicios, tratamientos, dosis o diagnósticos (preguntar qué se le aplicó o qué tiene registrado "
+					+ "alguien es un dato: para eso consultá la herramienta de datos). motivo otro_tema: la pregunta no es "
+					+ "sobre la sede ni sobre cómo usar AKINE (deportes, noticias, clima, cultura general).",
 			"""
 					{"type":"object","properties":{\
-					"motivo":{"type":"string","enum":["conducta_clinica"]}},\
+					"motivo":{"type":"string","enum":["conducta_clinica","otro_tema"]}},\
 					"required":["motivo"],"additionalProperties":false}""");
 
 	static final DefinicionDeHerramienta DEFINICION_ACLARACION = new DefinicionDeHerramienta(PEDIR_ACLARACION,
@@ -351,6 +374,14 @@ public class AgenteDelAsistente {
 			// cobros). El modelo, sin acción que proponer, buscaba datos parecidos; se dice que no y se guía con el manual.
 			var fuera = AccionesFueraDelAsistente.de(pregunta);
 			if (fuera.isPresent()) return guiaDelManual(fuera.get());
+			// "¿Qué podés hacer por mí?": el modelo no tiene un dato que buscar y repetía la última herramienta.
+			if (PIDE_CAPACIDADES.matcher(TextoDeBusqueda.plegar(pregunta == null ? "" : pregunta)
+					.replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").strip()).matches()) {
+				boolean acciones = catalogo.disponiblesPara(actor).stream()
+						.anyMatch(d -> d.nombre().equals(ProponerAccionHerramienta.NOMBRE));
+				return respuesta(TEXTO_CAPACIDADES + (acciones ? TEXTO_CAPACIDADES_ACCIONES : "") + TEXTO_CAPACIDADES_EJEMPLO,
+						Resultado.RESPONDIDA, List.of());
+			}
 			List<MensajeDelAgente> mensajes = new ArrayList<>(iniciales);
 			verificador.agregarContexto(periodoPedido == null ? null : pregunta, ctx.hoy());
 			if (periodoPedido != null) verificador.agregarPeriodo(periodoPedido.desde(), periodoPedido.hasta(), ctx.hoy());
@@ -503,6 +534,10 @@ public class AgenteDelAsistente {
 					if (pasosSinManual && verificacion.error() == null) {
 						verificacion = new VerificadorDeRespuesta.Resultado(texto, "explicó pasos de pantalla sin consultar el manual", "pantalla");
 					}
+					// La misma respuesta que la anterior a una pregunta distinta: el modelo se quedó en el tema previo.
+					if (!faltaBusqueda && verificacion.error() == null && repiteLaAnterior(verificacion.texto())) {
+						verificacion = new VerificadorDeRespuesta.Resultado(texto, "repetiste la respuesta anterior", "repetida");
+					}
 					if (faltaBusqueda || verificacion.error() != null) {
 						rechazo = true;
 						if (verificacion.categoria() != null) categoriasRechazo.add(verificacion.categoria());
@@ -511,8 +546,12 @@ public class AgenteDelAsistente {
 							reintento = true;
 							avisar(PasosDeLaConsulta.CORRIGIENDO);
 							mensajes.add(new MensajeDelAgente.DelModelo(turno));
-							mensajes.add(new MensajeDelAgente.DelUsuario(faltaBusqueda
-									? "Consultá una herramienta de datos antes de responder."
+							mensajes.add(new MensajeDelAgente.DelUsuario("repetida".equals(verificacion.categoria())
+									? "Respuesta rechazada: repetiste la respuesta anterior y la pregunta es otra. Respondé la pregunta "
+											+ "nueva; si no es sobre la sede ni sobre cómo usar AKINE, llamá a fuera_de_alcance con motivo otro_tema."
+									: faltaBusqueda
+									? "Consultá una herramienta de datos antes de responder. Si la pregunta no es sobre la sede ni sobre "
+											+ "cómo usar AKINE, llamá a fuera_de_alcance con motivo otro_tema."
 									: pasosSinManual
 											? "Respuesta rechazada: explicaste pasos de pantalla sin consultar el manual. Para cómo se usa AKINE, "
 													+ "consultá como_se_hace y citá el pasaje; si la pregunta pide datos, respondé solo con los datos."
@@ -522,6 +561,9 @@ public class AgenteDelAsistente {
 															+ "consultá la herramienta de datos que corresponda; si es de uso del sistema, citá el pasaje textual."
 													: "")));
 							continue;
+						}
+						if ("repetida".equals(verificacion.categoria())) {
+							return respuesta(TEXTO_NO_ENTENDI, Resultado.RESPONDIDA, List.of());
 						}
 						if (pasosSinManual) {
 							// Insistió con pasos de pantalla propios: el sistema consulta el manual y cita el pasaje más parecido.
@@ -535,9 +577,13 @@ public class AgenteDelAsistente {
 					return respuesta(conAvisoDePermiso(conAvisoDePeriodo(verificacion.texto())), resultadoFinal(), List.of());
 				}
 				mensajes.add(new MensajeDelAgente.DelModelo(turno));
-				if (turno.llamadas().stream().anyMatch(l -> FUERA_DE_ALCANCE.equals(l.nombre()))) {
-					registradas.add(new LlamadaRegistrada(FUERA_DE_ALCANCE, Map.of("motivo", "conducta_clinica"), false, 0));
-					return respuesta(TEXTO_CONDUCTA_CLINICA, Resultado.FUERA_DE_ALCANCE, List.of());
+				LlamadaAHerramienta negativa = turno.llamadas().stream()
+						.filter(l -> FUERA_DE_ALCANCE.equals(l.nombre())).findFirst().orElse(null);
+				if (negativa != null) {
+					boolean otroTema = negativa.entradaJson() != null && negativa.entradaJson().contains("otro_tema");
+					registradas.add(new LlamadaRegistrada(FUERA_DE_ALCANCE,
+							Map.of("motivo", otroTema ? "otro_tema" : "conducta_clinica"), false, 0));
+					return respuesta(otroTema ? TEXTO_OTRO_TEMA : TEXTO_CONDUCTA_CLINICA, Resultado.FUERA_DE_ALCANCE, List.of());
 				}
 				LlamadaAHerramienta aclaracion = turno.llamadas().stream()
 						.filter(l -> PEDIR_ACLARACION.equals(l.nombre())).findFirst().orElse(null);
@@ -580,6 +626,18 @@ public class AgenteDelAsistente {
 		private Resultado resultadoFinal() {
 			return !registradas.isEmpty() && registradas.stream().allMatch(LlamadaRegistrada::sinPermiso)
 					? Resultado.SIN_PERMISO : Resultado.RESPONDIDA;
+		}
+
+		/** La respuesta es la misma que la del turno anterior y la pregunta no es la misma. */
+		private boolean repiteLaAnterior(String texto) {
+			if (historial == null || historial.isEmpty() || texto == null) return false;
+			TurnoPrevio previo = historial.getLast();
+			if (previo.respuesta() == null || previo.respuesta().isBlank()) return false;
+			if (comparable(previo.pregunta()).equals(comparable(pregunta))) return false;
+			String antes = comparable(previo.respuesta());
+			String ahora = comparable(texto);
+			return !ahora.isEmpty() && (antes.equals(ahora) || antes.length() > 80 && ahora.length() > 80
+					&& antes.substring(0, 80).equals(ahora.substring(0, 80)));
 		}
 
 		/** Un aviso que falla no corta la consulta: el progreso es para mostrar, no para responder. */
@@ -1008,7 +1066,7 @@ public class AgenteDelAsistente {
 			else if ((!buscoDatos || ultimaFueElManual) && filasDelManual != null && !filasDelManual.isEmpty() && redirigeA == null)
 				// Pregunta de uso con el borrador rechazado: el pasaje del manual, textual, en vez de una paráfrasis.
 				texto = pasajeDelManual(masParecido(filasDelManual, pregunta));
-			else if (!buscoDatos) texto = "No consulté los datos para responder. Probá de nuevo con una pregunta más específica.";
+			else if (!buscoDatos) texto = "No consulté los datos para responder. Puedo ayudarte con los turnos, los pacientes, los cobros, las clases y los reportes de la sede, o con cómo se usa AKINE: probá preguntándolo de otra forma.";
 			else if (filas.isEmpty()) {
 				String quien = nombreDe(ultimaPersona);
 				String que = QUE_SE_BUSCO.getOrDefault(ultimaHerramienta, "resultados");
@@ -1104,6 +1162,10 @@ public class AgenteDelAsistente {
 	private static final java.util.regex.Pattern PASOS_DE_PANTALLA = java.util.regex.Pattern.compile(
 			"(?<!\\p{L})(tocá|entrá (a|en)|elegí|marcá|filtrá|hacé clic|andá a|ingresá a)(?!\\p{L})"
 					+ "|(?<!\\p{L})en (la )?(sección|pantalla|menú|pestaña|solapa) \\*\\*|→");
+
+	private static String comparable(String texto) {
+		return texto == null ? "" : TextoDeBusqueda.plegar(texto).replaceAll("[^\\p{L}\\p{N}]+", "");
+	}
 
 	private static boolean exenta(String pregunta) {
 		String p = java.text.Normalizer.normalize(pregunta, java.text.Normalizer.Form.NFD)
