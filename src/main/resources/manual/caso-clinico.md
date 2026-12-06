@@ -37,12 +37,25 @@ Sólo se ofrecen como responsables los profesionales habilitados para esa activi
 
 ### Entrar a un caso
 
-1. En la tarjeta **Casos clínicos** de la historia, buscá el caso. Podés filtrar con **Mostrar**
-   (activos, cerrados o los dos).
-2. Tocá el enlace **Caso N · actividad**.
+1. En la tarjeta **Casos clínicos** de la historia, buscá el caso o escribí en **Buscar casos**.
+   Podés filtrar con **Mostrar**: **Solo los activos**, **Solo los cerrados** o **Activos y
+   cerrados**.
+2. Tocá el enlace del caso: dice **Caso**, su número y la actividad.
 
 Si no atendés a esta persona en tu sede, primero te pide el motivo del acceso y tocás **Ver el
 caso**. El motivo queda registrado con cada lectura.
+
+### Editar el diagnóstico o el objetivo
+
+1. Con el caso activo, buscá la tarjeta **Editar el caso**.
+2. Cambiá el **Diagnostico presuntivo** (no puede quedar vacío) o el **Objetivo terapeutico**.
+3. Tocá **Guardar cambios**.
+
+### Dar un turno para el caso
+
+1. Con el caso activo, tocá :icono[agregar]: **Nuevo turno** en la cabecera.
+2. Se abre el panel **Nuevo turno** de la agenda con el paciente, el caso y su actividad ya
+   cargados: elegí el horario y tocá **Confirmar turno**.
 
 ### Armar el equipo tratante
 
@@ -102,5 +115,5 @@ biblioteca que las respalda y aceptarlas no cambia el plan solo.
 - **«El diagnostico presuntivo es obligatorio»**: el caso no se abre ni se guarda sin él.
 - **Aviso de que el caso cambió mientras lo editabas**: otra persona lo guardó antes. Tocá **Releer
   el caso** y volvé a hacer tu cambio.
-- **No veo la tarjeta Evolución**: el centro la tiene apagada en Organización → Inteligencia
+- **No veo la tarjeta Evolución**: el centro la tiene apagada en Configuración → Inteligencia
   artificial.

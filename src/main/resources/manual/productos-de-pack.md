@@ -49,7 +49,7 @@ y la vigencia de cada uno.
 ### Editar un producto
 
 1. Buscá el producto en la tabla. Podés escribir en **Buscar por nombre o actividad...**.
-2. Tocá :icono[mas]: en su fila y elegí **Editar**.
+2. Tocá **Editar** en su fila.
 3. Cambiá lo que haga falta y tocá **Guardar cambios**.
 
 El tipo y la actividad no se cambian. Los pases ya vendidos conservan los créditos, el precio y la
@@ -117,7 +117,8 @@ Cada pase vendido tiene su propio estado:
 ## Problemas comunes
 
 - **No aparece la actividad en la lista**: la actividad tiene que estar activa y declarar el
-  esquema de cobro **POR_PACK** o **POR_ABONO**. Se configura en **Servicios**, en la actividad.
+  esquema de cobro **POR_PACK** o **POR_ABONO**. Se configura en **Actividades y prácticas →
+  Actividades**, con **Editar** en la fila de la actividad.
 - **«Ese producto no se puede vender hoy»**: está fuera de las fechas **Se vende desde** y **Se
   vende hasta**. Revisalas en **Editar**.
 - **«Esta persona ya tiene ese abono en un periodo que se superpone»**: elegí otro **Periodo

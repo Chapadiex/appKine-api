@@ -27,11 +27,12 @@ La parte de la obra social se reclama en **Presentaciones**.
 ### Abrir Pagos y saldos de una persona
 
 1. Entrá a :icono[pacientes]: **Pacientes** y buscá a la persona.
-2. Tocá :icono[mas]: en su fila y elegí **Pagos y saldos**. Desde su ficha, es la pestaña **Pagos**.
+2. Tocá :icono[mas]: en su fila y elegí **Pagos y saldos**. Desde su ficha, es la pestaña
+   **Pagos**, que adentro tiene **Pagos y saldos**, **Cobros** y, si corresponde, **Pases**.
 
-En la fila de la búsqueda, al lado del buscador, ves la situación de la persona: **Al día** o
-**Saldo pendiente**, con lo que debe. La tabla muestra cada deuda con su **Importe**, su **Saldo** y su **Estado**. El **Precio al
-devengar** es el que regía ese día: cambiar el precio de la actividad después no cambia una deuda
+Al lado de **Buscar por prestación o concepto** ves la situación de la persona: **Al día** o
+**Saldo pendiente**, con lo que debe. La tabla muestra cada cargo con su **Devengada**,
+**Prestación**, **Concepto**, **Importe**, **Saldo** y **Estado**. El **Precio al devengar** es el que regía ese día: cambiar el precio de la actividad después no cambia una deuda
 ya generada. La pantalla no muestra un total a propósito.
 
 ### Registrar un cobro
@@ -54,6 +55,7 @@ necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
 
 1. En la pestaña **Pagos** de la persona, tocá **Cobros** en la segunda fila de pestañas.
 2. Tocá **Ver el comprobante** para ver cómo entró la plata y contra qué deudas se aplicó.
+   **Cerrar el comprobante** lo oculta.
 3. Para dejarlo sin efecto, tocá :icono[mas]: y elegí **Anular**. Escribí el **Motivo de la
    anulacion** y tocá **Anular el cobro**.
 4. Para devolver plata que quedó a favor, elegí **Reintegrar saldo a favor**, completá el
@@ -78,7 +80,8 @@ La deuda no se borra: queda **Anulada** con su motivo.
 
 ### Imputar un saldo a favor
 
-1. En **Saldo a favor**, tocá **Imputar a pendientes** en el comprobante.
+1. En Pagos y saldos, en la sección **Saldo a favor**, tocá **Imputar a pendientes** en la fila
+   del comprobante.
 2. Escribí cuánto aplicar a cada deuda; las que quedan vacías no se tocan.
 3. Tocá **Imputar**.
 

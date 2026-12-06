@@ -4,15 +4,18 @@ titulo: Organización
 grupo: Configuración
 rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/recepcion", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
 permisos: []
-relacionadas: [sedes, colaboradores, biblioteca, primeros-pasos, portal-del-paciente]
+relacionadas: [sedes, colaboradores, permisos-por-rol, biblioteca, primeros-pasos, portal-del-paciente]
 palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, pago automático, débito automático, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
 ---
 
 ## Para qué sirve
 
-Reúne los datos y la configuración de **todo el centro**, no de una sede. Arriba tenés pestañas:
-**Datos del centro**, **Suscripción**, **Marca**, **Inteligencia artificial**, **Permisos por rol**, **Auditoría** y
-**Política de enmienda**. Cada persona ve las pestañas que su permiso le deja usar.
+Reúne los datos y la configuración de **todo el centro**, no de una sede. En **Configuración →
+Organización** tenés pestañas: **Datos del centro**, **Marca**, **Recepción**, **Permisos por rol**
+y **Política de enmienda**. Cada persona ve las pestañas que su permiso le deja usar.
+
+**Suscripción**, **Inteligencia artificial** y **Auditoría** son entradas propias del grupo
+**Configuración** del menú, y también se explican acá.
 
 > [!consejo]
 > Los datos fiscales que cargás acá los usan todas las sedes que no tienen los suyos. No hace falta
@@ -22,10 +25,10 @@ Reúne los datos y la configuración de **todo el centro**, no de una sede. Arri
 
 ### Editar los datos fiscales del centro
 
-![La tarjeta Datos del centro, con el botón Editar datos fiscales marcado](captura:organizacion/datos-fiscales)
+![La tarjeta Datos fiscales, con el botón Editar marcado](captura:organizacion/datos-fiscales)
 
 1. Entrá a :icono[configuracion]: **Configuración → Organización**. Se abre la pestaña **Datos del centro**.
-2. Tocá **Editar datos fiscales**.
+2. En la tarjeta **Datos fiscales**, tocá **Editar**.
 3. Completá **Razón social**, **CUIT o identificación fiscal** y **Domicilio fiscal**. Todos son
    opcionales, y vaciar un dato lo borra.
 4. Tocá **Guardar los cambios**.
@@ -34,7 +37,7 @@ El nombre del centro y la zona horaria no se cambian desde esta pantalla.
 
 ### Cargar los datos de contacto del pie
 
-1. En la pestaña **Datos del centro**, tocá **Editar datos de contacto**.
+1. En la pestaña **Datos del centro**, tarjeta **Datos de contacto**, tocá **Editar**.
 2. Completá **Teléfono**, **Email**, **Sitio web**, **Dirección** y, si querés, una **Leyenda del
    pie** (por ejemplo, el horario de atención).
 3. Tocá **Guardar los cambios**.
@@ -47,16 +50,16 @@ Estos datos se ven en el pie de cada pantalla, para todas las personas del centr
 
 1. Tocá la pestaña **Marca**.
 2. Elegí qué tema vas a editar: **Tema claro** o **Tema oscuro**.
-3. Tocá una de las **Paletas**, o una zona de la **Vista previa** (barra lateral, cabecera, tarjetas,
-   botones). Ajustá el color con el selector, el código o los botones :icono[menos]: y
+3. Tocá una de las **Paletas**, o una zona de la maqueta de la pantalla (barra lateral, cabecera,
+   tarjetas, botones). Ajustá el color con el selector, el código o los botones :icono[menos]: y
    :icono[agregar]: para hacerlo más claro o más oscuro.
 4. Tocá **Guardar los cambios**, arriba, en la misma fila que **Tema claro** y **Tema oscuro**. Si
    te arrepentiste, tocá **Descartar**, al lado.
 
 Mientras no guardes, al lado de los botones dice que estás viendo los cambios sólo vos.
 
-Para el logo, tocá **Subir logo** (o **Reemplazar**) en cada tema. El logo se guarda apenas lo
-subís: PNG, JPG o WebP de hasta 500 kB.
+Para el logo, tocá **Subir logo** (o **Reemplazar**) en cada tema; **Quitar** lo saca. El logo se
+guarda apenas lo subís: PNG, JPG o WebP de hasta 500 kB.
 
 > [!importante]
 > Si aparece un **aviso de contraste**, el texto puede no leerse bien con ese color. Tocá **Usar el
@@ -100,14 +103,24 @@ Al apagar una función, su pantalla desaparece del menú para todo el centro.
 
 Con el bot conectado, cada profesional vincula su Telegram desde el **Asistente de datos**.
 
+### Ver tu plan y cuánto usaste
+
+1. Entrá a :icono[configuracion]: **Configuración → Suscripción**. Se abre la pestaña **Plan**.
+2. Mirá **Tu plan** (estado y fechas), **Uso del plan** (cuánto usás de cada tope, como sedes,
+   profesionales y pacientes activos) y **Qué incluye**.
+3. En **Términos y condiciones** ves la versión vigente y cuándo se aceptó.
+
+Los pagos que ya hiciste están en la pestaña **Pagos**, en **Pagos anteriores**.
+
 ### Pagar la suscripción con Mercado Pago
 
 1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos**.
-2. En la tarjeta **Pagar por adelantado**, elegí cuántos **Meses** querés pagar, de 1 a 12.
-3. Mirá el **Desglose**: el precio mensual en dólares (US$) de tu plan con sus servicios y de la
-   inteligencia artificial si la tenés, el descuento por cantidad de meses y el total en dólares.
-   Los precios ya incluyen el IVA.
-4. Mirá el **Total a pagar en pesos**: es el total en dólares al tipo de cambio del día, que figura
+2. En la tarjeta **Pagar por adelantado**, tocá uno de los botones de meses, o escribí **Otra
+   cantidad (1 a 12)**.
+3. Mirá el desglose: el precio mensual en dólares (US$) de tu plan con sus servicios y de la
+   inteligencia artificial si la tenés, el descuento por cantidad de meses y el total en dólares,
+   con el IVA incluido.
+4. Mirá el **Total a pagar**, en pesos: es el total en dólares al tipo de cambio del día, que figura
    debajo con su fecha.
 5. Tocá **Pagar con Mercado Pago**. Se abre Mercado Pago en otra pantalla.
 6. Pagá en pesos, en una sola cuota, con tarjeta, dinero en cuenta o efectivo, y volvé a AKINE con
@@ -160,7 +173,8 @@ cobra en el momento. Cada cobro extiende la suscripción un mes.
 ### Cancelar el pago automático
 
 1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Pagos**.
-2. En la tarjeta **Pago automático mensual**, tocá **Cancelar pago automático** y confirmá.
+2. En la tarjeta **Pago automático mensual**, tocá **Cancelar pago automático** y confirmá con
+   **Sí, cancelar**.
 
 Mercado Pago deja de cobrar. Lo ya pagado se mantiene hasta su fecha.
 
@@ -185,20 +199,30 @@ motivo.
 
 ### Decidir si se cobra antes de atender
 
-1. Tocá la pestaña **Recepción**.
+1. Entrá a :icono[configuracion]: **Configuración → Organización** y tocá la pestaña
+   **Recepción**.
 2. En **¿Cobrás antes de atender?**, elegí **No**, **Avisar** u **Obligatorio**.
 3. Tocá **Guardar**.
 
-Vale para todas las sedes y todos los servicios del centro. Con **No**, la recepción igual muestra
-cuánto le toca pagar al paciente cuando llega, sin pedirlo. Con **Avisar**, la recepción muestra
-lo que falta cobrar y deja seguir. Con **Obligatorio**, sin el cobro no se pasa a la sala de
-espera; quien administra la sede puede autorizar una excepción con motivo.
+Vale para todas las sedes y todos los servicios del centro. Con **No**, la recepción no exige el
+cobro, pero igual muestra el coseguro o el precio particular apenas llega el paciente y ofrece
+**Cobrar**. Con **Avisar**, la recepción muestra lo que falta cobrar y deja seguir. Con
+**Obligatorio**, sin el cobro no se pasa a la sala de espera; quien administra la sede puede
+autorizar una excepción con motivo.
+
+### Decidir qué puede hacer cada rol
+
+1. Entrá a :icono[configuracion]: **Configuración → Organización** y tocá la pestaña **Permisos
+   por rol**.
+2. Elegí **Secretaría** o **Profesional**, marcá los permisos de cada pantalla y tocá **Guardar**.
+
+El paso a paso completo está en la ficha **Permisos por rol**.
 
 ### Consultar la auditoría
 
 1. Entrá a :icono[configuracion]: **Configuración → Auditoría**.
-2. Arriba, al lado del título, elegí un solo criterio: **Historial de una entidad**, **Actividad de una
-   persona** o **Ventana temporal**.
+2. Arriba, en la cabecera, elegí un solo criterio: **Historial de una entidad**, **Actividad de
+   una persona** o **Ventana temporal**.
 3. Completá los datos que pide ese criterio.
 4. Tocá **Buscar**.
 
@@ -237,12 +261,13 @@ atención queda como se registró.
 
 - **No anda ninguna función de inteligencia artificial**: el centro todavía no aceptó el
   consentimiento. Lo acepta quien administra el centro, en la pestaña **Inteligencia artificial**.
-- **No veo las pestañas Marca ni Inteligencia artificial**: hacen falta permisos para editar la
-  organización. Pedíselo a quien administra el centro. Lo mismo pasa con **Auditoría** y
-  **Política de enmienda**, que tienen su propio permiso.
-- **Dice «El pago en línea no está disponible»**: la plataforma todavía no cargó los precios o el
-  tipo de cambio, o el pago con Mercado Pago no está activado en esta instalación. Pedí el pago a la administración de
-  AKINE, que lo registra a mano.
+- **No veo las pestañas Marca, Recepción ni Permisos por rol, ni la entrada Inteligencia
+  artificial**: hacen falta permisos para editar la organización. Pedíselo a quien administra el
+  centro. Lo mismo pasa con la entrada **Auditoría** y la pestaña **Política de enmienda**, que
+  tienen su propio permiso.
+- **Dice «El pago en línea no está disponible; comunicate con AKINE»**: la plataforma todavía no
+  cargó los precios o el tipo de cambio, o el pago con Mercado Pago no está activado en esta
+  instalación. Pedí el pago a la administración de AKINE, que lo registra a mano.
 - **«No se pudo cobrar el pago automático»**: Mercado Pago no pudo cobrar este mes. Revisá el
   medio de pago en tu cuenta de Mercado Pago: lo vuelve a intentar. Si la suscripción vence sin
   pago, siguen los plazos de siempre: 3 días de gracia y después solo lectura.

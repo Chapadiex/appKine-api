@@ -24,7 +24,7 @@ clase, genera la deuda de esa clase.
 
 1. Entrá a :icono[actividades]: **Actividades → Asistencia**.
 2. Si no es hoy, cambiá la fecha. Va en la zona horaria de la sede.
-3. Buscá la clase en la tabla y tocá **Tomar asistencia**.
+3. Buscá la clase en la tabla (o escribí en **Buscar...**) y tocá **Tomar asistencia**.
 
 También llegás desde el detalle de una clase, con el botón **Tomar asistencia**.
 
@@ -36,6 +36,8 @@ También llegás desde el detalle de una clase, con el botón **Tomar asistencia
 2. Tocá **Iniciar clase**.
 
 La lista se toma con la clase en curso: mientras esté **Programada** no se puede marcar a nadie.
+Arriba se ven los contadores de la clase: **Presentes**, **Ausentes**, **Sin resolver**,
+**Lugares** y **En espera**.
 
 ### Tomar lista
 
@@ -43,16 +45,13 @@ La lista se toma con la clase en curso: mientras esté **Programada** no se pued
 
 1. Con la clase **En curso**, mirá la tabla **Participantes**.
 2. Si vino casi todo el grupo, tocá **Marcar presentes a los sin marcar**.
-3. En cada fila, elegí **Presente**, **Llego tarde** o **Ausente**. Si hace falta, escribí
-   **Observaciones (opcional)**.
+3. En la columna **Marcar** de cada fila, elegí **Presente**, **Llego tarde** o **Ausente**.
 4. Tocá **Guardar asistencia**. Si te equivocaste antes de guardar, tocá **Descartar cambios**.
 
-Abajo de la tabla se ve cuántos cambios hay **sin guardar**. Después de guardar aparece el
-**Resultado**: quién se guardó, quién no, qué créditos de **Pases** se consumieron y qué **Deudas
-de la clase** se generaron.
-
-> [!importante]
-> Las observaciones son operativas: no anotes datos de salud.
+Al lado de los botones se ve cuántos cambios hay **sin guardar**. Al guardar aparece el aviso
+**Asistencia guardada**. Si algo necesita que lo mires, abajo de la clase aparece **Para revisar**:
+quién no se pudo guardar (queda marcado para reintentar) y las **Deudas de la clase** con algún
+aviso.
 
 ### Cerrar la clase
 
@@ -65,21 +64,18 @@ Al cerrar, quienes tenían lugar y nadie marcó quedan **ausentes**.
 
 1. Abrí la clase **Realizada** desde **Asistencia**.
 2. Cambiá la marca de la persona.
-3. Escribí el **Motivo de la correccion**.
-4. Tocá **Guardar asistencia**.
+3. Tocá **Guardar asistencia**.
 
-El resultado anterior no se pierde: tocá **Historial** en la fila para ver cada registro y cada
-corrección. **Cerrar historial** lo oculta.
-
-> [!consejo]
-> Si a una persona derivada a un caso hay que atenderla clínicamente, usá **Atención clínica de la
-> clase** en la cabecera.
+La corrección queda registrada con el motivo «Corregida desde la asistencia de la clase». El
+resultado anterior no se pierde: la columna **Corregida** dice cuántas veces se cambió, y el
+:icono[horarios]: de esa celda abre el **Historial** de la persona con cada registro y cada
+corrección (P presente, T tarde, A ausente).
 
 ## Qué significa cada estado
 
 - **Programada**: todavía no se inició. Hay que tocar **Iniciar clase** para tomar lista.
 - **En curso**: se está tomando lista.
-- **Realizada**: la clase cerró. Se puede corregir una asistencia, con motivo.
+- **Realizada**: la clase cerró. Se puede corregir una asistencia.
 - **Cancelada**: la clase se suspendió y no tuvo asistentes.
 - **Sin marcar**: a esa persona todavía no se le registró asistencia.
 - **Sin lugar en la clase**: la inscripción está cancelada o en lista de espera; no se marca.
@@ -87,10 +83,12 @@ corrección. **Cerrar historial** lo oculta.
 ## Problemas comunes
 
 - **«Faltan motivos de corrección»**: cambiar una asistencia ya registrada es una corrección y
-  necesita un motivo en cada fila corregida.
+  necesita un motivo. Volvé a guardar; si sigue, recargá la pantalla.
 - **«No tiene un pase vigente con créditos para esta clase»**: la asistencia quedó registrada
   igual, pero no se consumió nada. Hay que venderle un pase desde **Pacientes**.
 - **«La actividad no tiene precio vigente el día de la clase»**: no se generó deuda. La
   asistencia quedó registrada igual.
 - **«La clase no tiene inscriptos»**: se inscribe desde el detalle de la clase, en **Clases**.
 - **No puedo ver otra página de participantes**: guardá o descartá los cambios primero.
+- **No veo Cerrar clase**: cerrar pide permiso para gestionar la clase, la asistencia y las
+  inscripciones. Pedíselo a quien administra el centro.

@@ -49,23 +49,29 @@ está tu nombre: tocalo para ir a **Mi perfil**, **Preferencias** o **Cerrar ses
 ![La barra lateral, con los grupos del menú marcados](captura:primeros-pasos/menu)
 
 1. Mirá la barra lateral, a la izquierda. Las pantallas están agrupadas por tarea, en el orden del
-   día: :icono[operacion]: **Atención**, :icono[pacientes]: **Pacientes**, :icono[actividades]:
-   **Actividades**, :icono[economia]: **Economía**, :icono[servicios]: **Servicios y catálogo**,
-   :icono[contratacion]: **Contratación**, :icono[horarios]: **Espacios y horarios** y
-   :icono[configuracion]: **Configuración**.
-2. Tocá un grupo para desplegarlo y elegí la pantalla.
+   día: :icono[operacion]: **Agenda**, **Atención**, :icono[chispa]: **Inteligencia artificial**,
+   :icono[pacientes]: **Pacientes**, :icono[actividades]: **Actividades**, :icono[economia]:
+   **Economía**, :icono[servicios]: **Actividades y prácticas**, :icono[contratacion]:
+   **Coberturas**, :icono[horarios]: **Espacios y horarios** y :icono[configuracion]:
+   **Configuración**.
+2. Tocá un grupo para desplegarlo y elegí la pantalla. Los grupos de una sola pantalla, como
+   **Agenda** y **Pacientes**, la abren directo.
+
+Algunas pantallas no están en el menú sino como pestañas de otra. Por ejemplo, **Recepción**,
+**Disponibilidad** y **Series** son pestañas de la **Agenda**.
 
 En una tablet, el menú se abre con el botón :icono[menu]: de la barra superior. Cada persona ve
 solo las pantallas que su rol le permite.
 
 ### Seguir el circuito de un día
 
-1. **Turno**: en :icono[operacion]: **Agenda** o **Buscar disponibilidad**, reservás el horario
-   del paciente.
-2. **Recepción**: cuando llega, lo marcás en **Recepción del día**.
+1. **Turno**: en :icono[operacion]: **Agenda**, o en su pestaña **Disponibilidad**, reservás el
+   horario del paciente.
+2. **Recepción**: cuando llega, lo marcás en la pestaña **Recepción** de la Agenda.
 3. **Atención**: el profesional registra la sesión. Al cerrarla, el sistema calcula lo que se debe.
-4. **Cobro**: en Pagos y saldos del paciente registrás lo que paga.
-5. **Caja**: al final del día, en :icono[economia]: **Caja diaria**, contás el efectivo y cerrás.
+4. **Cobro**: en **Pagos y saldos** del paciente, o desde la recepción, registrás lo que paga.
+5. **Caja**: al final del día, en :icono[economia]: **Economía → Caja diaria**, contás el efectivo
+   y cerrás.
 
 > [!importante]
 > Turno no es atención, y deuda no es cobro. Que un paciente tenga turno no prueba que se lo
@@ -83,12 +89,23 @@ términos. Tocá **Ayuda** de nuevo para cerrarlo.
 
 ### Seguir una guía
 
-1. Tocá **Guía rápida**, al pie del menú lateral.
+1. Tocá **Guía rápida**, al pie del menú lateral. También está en el menú de tu nombre, arriba a
+   la derecha.
 2. Elegí qué querés aprender: **Conocer el menú**, **Dar un turno**, **Registrar un cobro**,
    **Sumar un colaborador**, **Cargar una obra social** o **Publicar una actividad**.
 3. La guía te lleva a cada pantalla y marca dónde tocar. Avanzá con **Siguiente**.
 
 Sólo aparecen las guías de pantallas que tenés en el menú. **Otras guías** vuelve a la lista.
+
+### Ver qué falta para empezar a atender
+
+1. Abrí la **Guía rápida**.
+2. Arriba está **Para empezar a atender**: **Sede y horario de atención**, **Profesionales y sus
+   horarios**, **Actividades y precios**, **Obras sociales y planes** y **Suscripción**. Los pasos
+   hechos llevan una tilde.
+3. Tocá un paso pendiente para ir a la pantalla donde se completa.
+
+Lo ve quien administra las sedes del centro.
 
 ## Problemas comunes
 

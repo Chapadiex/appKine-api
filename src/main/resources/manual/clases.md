@@ -30,8 +30,13 @@ color, el mismo en todos sus días, y las canceladas se ven tachadas.
    (**Programadas**, **En curso**, **Realizadas**, **Canceladas**). En :icono[filtro]: tenés
    **Profesional**, **Actividad** y **Lugar**.
 
-Cada tarjeta muestra el horario, quién la dicta, el lugar y los lugares ocupados sobre el cupo
-(por ejemplo, 8/10). Cuando no queda lugar dice **Completa**.
+En **Semana** las clases se ubican como en una agenda: cada día es una columna y cada clase queda a
+la altura de su hora; si dos se cruzan, van lado a lado. Cada tarjeta muestra el horario, quién la
+dicta, el lugar y los lugares ocupados sobre el cupo (por ejemplo, 8/10). Cuando no queda lugar dice
+**Completa**. Al pasar el mouse por una tarjeta aparece su detalle completo; tocala para abrir la
+clase. En **Lista**, cada fila tiene **Ver clase**.
+
+Arriba están las pestañas **Clases** y **Asistencia**, para pasar a tomar lista.
 
 ### Programar una clase
 
@@ -73,20 +78,21 @@ Calendar** y **Copiar enlace para los inscriptos**, para mandárselo por otro me
 ### Confirmar o dar de baja una inscripción
 
 1. En la clase, buscá a la persona en **Participantes**.
-2. Tocá :icono[mas]: en su fila.
-3. Elegí **Confirmar** o **Dar de baja**.
-4. Para dar de baja, escribí el **Motivo de la baja** y confirmá con **Dar de baja**.
+2. Para confirmarla, tocá **Confirmar** en su fila.
+3. Para darla de baja, tocá :icono[mas]: en su fila y elegí **Dar de baja**. Escribí el **Motivo
+   de la baja** y confirmá con **Dar de baja**.
 
 Dar de baja libera el lugar: si había lista de espera, entra la primera persona de la cola. Para
 sacar a alguien de la cola, tocá **Sacar de la espera** en **Lista de espera**.
 
 ### Reprogramar o cancelar una clase
 
-1. Abrí la clase y tocá :icono[mas]: en la cabecera.
-2. Para moverla, elegí **Reprogramar**, cambiá **Fecha**, **Hora de inicio**, **Hora de fin**,
-   **Cupo** o **Box**, y tocá **Guardar el cambio**. Si te arrepentiste, **Volver sin cambiar**.
-3. Para suspenderla, elegí **Cancelar la clase**, escribí el **Motivo de la cancelacion** y tocá
-   **Cancelar la clase**.
+1. Abrí la clase.
+2. Para moverla, tocá **Reprogramar** en la cabecera, cambiá **Fecha**, **Hora de inicio**, **Hora
+   de fin**, **Cupo** o **Box** (o **Que el sistema elija uno libre**), y tocá **Guardar el
+   cambio**. Si te arrepentiste, **Volver sin cambiar**.
+3. Para suspenderla, tocá :icono[mas]: en la cabecera y elegí **Cancelar la clase**. Escribí el
+   **Motivo de la cancelacion** y tocá **Cancelar la clase**.
 
 Reprogramar mantiene la misma clase, con sus inscriptos y su historial, y cada inscripto recibe un
 aviso del cambio.
@@ -94,6 +100,24 @@ aviso del cambio.
 > [!importante]
 > Cancelar la clase cancela todas sus inscripciones y avisa a cada inscripto. Sólo se puede
 > reprogramar, cancelar o inscribir mientras la clase está **Programada**.
+
+Lo que le pasó a la clase (reprogramaciones, cancelación) queda en la tarjeta **Historial**.
+
+### Sumar instructores a una clase
+
+1. Abrí la clase y bajá a **Instructores**: se ven el **Principal** y los **Adicionales**.
+2. Tocá **Cambiar los instructores adicionales**.
+3. Marcá a quienes la dan con el principal. Lo que destildes deja de ser instructor.
+4. Tocá **Guardar los instructores**.
+
+Los honorarios de la clase se reparten en partes iguales entre todos los instructores. Un adicional
+no ocupa agenda: la clase solo bloquea el horario del principal.
+
+### Tomar lista o atender a un participante
+
+1. Abrí la clase y tocá **Tomar asistencia** en la cabecera: se abre la lista de la clase.
+2. Si un participante que vino fue derivado a un caso, en **Participantes** tocá **Atención
+   clínica** para abrir su atención.
 
 ## Qué significa cada estado
 
@@ -108,7 +132,7 @@ Cada inscripción también tiene su estado: **Reservada**, **Confirmada**, **En 
 ## Problemas comunes
 
 - **«Esta sede todavía no tiene actividades grupales»**: falta cargar el lugar (un box con su
-  capacidad), la actividad de modalidad grupal en el catálogo y publicarla en la sede.
+  capacidad) y publicar una actividad grupal en **Actividades y prácticas → Actividades**.
 - **«Ese horario no está libre»**: el box o el profesional ya tienen un turno u otra clase que se
   cruza. Elegí otro horario, otro box u otro profesional.
 - **«Ese cupo no se puede usar»**: el cupo no puede superar la capacidad de la actividad ni la del

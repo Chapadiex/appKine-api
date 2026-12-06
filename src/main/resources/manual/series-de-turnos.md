@@ -1,7 +1,7 @@
 ---
 id: series-de-turnos
 titulo: Series de turnos
-grupo: Atención
+grupo: Agenda
 rutas: ["/agenda/series", "/agenda/series/:serieId"]
 permisos: [turno:read]
 relacionadas: [agenda, caso-clinico, buscar-disponibilidad, recepcion-del-dia]
@@ -21,14 +21,15 @@ con los demás.
 
 ### Crear una serie
 
-1. Tocá :icono[agregar]: **Nuevo turno** y, en el panel, **Programar varias sesiones**.
+1. En :icono[operacion]: **Agenda** (o en su pestaña **Recepción**), tocá :icono[agregar]: **Nuevo
+   turno** y, en el panel, **Programar varias sesiones**.
 2. Elegí la **Prestación**, el **Profesional**, el **Horario preferido**, la **Fecha inicial**, la
    **Cantidad de sesiones** y los **Días**.
 3. Tocá **Buscar disponibilidad**. Cada sesión aparece como **Disponible**, **Horario cambiado** o
    sin lugar, con un horario sugerido si hay.
-4. Para las que no tienen lugar, tocá **Usar el sugerido**, **Buscar alternativa** o **Excluir**.
-   Los feriados se omiten solos.
-5. Tocá **Confirmar** con la cantidad de turnos.
+4. Para las que no tienen lugar, tocá **Usar el sugerido**, **Buscar alternativa** o **Excluir**
+   (**Incluir** la vuelve a sumar). Los feriados se omiten solos.
+5. Tocá el botón que confirma con la cantidad, por ejemplo **Confirmar 10 turnos**.
 
 También se programa desde el plan de tratamiento, con **Programar sesiones restantes**.
 
@@ -36,7 +37,8 @@ También se programa desde el plan de tratamiento, con **Programar sesiones rest
 
 ![La tabla de series, con el botón Ver serie de la primera fila marcado](captura:series-de-turnos/bandeja)
 
-1. Entrá a :icono[operacion]: **Agenda** y tocá la pestaña **Series**. Por defecto se ven las vigentes.
+1. Entrá a :icono[operacion]: **Agenda** y tocá la pestaña **Series**. Por defecto se ven las
+   **Vigentes**.
 2. Buscá por paciente, documento, actividad o profesional. En :icono[filtro]: **Filtros** podés
    ver **Finalizadas**, **Canceladas** o **Todas**.
 3. Tocá **Ver serie** en la fila.
@@ -55,12 +57,14 @@ derecha. **Ver o mover** abre el panel de un turno suelto.
 
 ### Reprogramar una serie
 
-1. Elegí **Que turnos se mueven**: **Solo este turno**, **Este turno y los siguientes** o **Toda la
+1. En la serie, tocá **Reprogramar toda la serie**, arriba a la derecha.
+2. Elegí **Que turnos se mueven**: **Solo este turno**, **Este turno y los siguientes** o **Toda la
    serie**.
-2. Elegí el horario nuevo del turno de partida. Los demás se corren lo mismo.
-3. Si querés que pasen al profesional del horario elegido, marcá **Pasar los turnos al profesional
+3. Elegí el horario nuevo del turno de partida. Los demás se corren lo mismo.
+4. Si querés que pasen al profesional del horario elegido, marcá **Pasar los turnos al profesional
    del horario elegido**.
-4. Escribí el **Motivo del cambio** y tocá **Mover** con la cantidad de turnos.
+5. Escribí el **Motivo del cambio** y tocá el botón que mueve con la cantidad, por ejemplo **Mover
+   4 turnos**.
 
 > [!importante]
 > Se mueven todos o ninguno. Los turnos confirmados vuelven a quedar reservados.

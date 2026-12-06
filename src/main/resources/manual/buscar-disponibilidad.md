@@ -1,7 +1,7 @@
 ---
 id: buscar-disponibilidad
 titulo: Buscar disponibilidad
-grupo: Atención
+grupo: Agenda
 rutas: ["/agenda/disponibilidad"]
 permisos: []
 relacionadas: [agenda, lista-de-espera, series-de-turnos, horarios-de-profesionales, actividades-de-la-sede]
@@ -25,13 +25,14 @@ sesión clínica.
 
 1. Entrá a :icono[operacion]: **Agenda**, tocá la pestaña **Disponibilidad** y elegí la
    **Prestación**.
-2. Ajustá **Desde** y **Hasta (sin incluir)**. Si querés, elegí un **Profesional** o la
-   **Franja** (**Mañana**, **Tarde** o **Todo el día**).
+2. Ajustá **Desde** y **Hasta (sin incluir)**. Si querés, cambiá **Todos los habilitados** por un
+   **Profesional**, o elegí la **Franja** (**Mañana**, **Tarde** o **Todo el día**).
 3. Tocá un horario libre. Se abre el panel **Nuevo turno** con la fecha, la hora y la prestación
    ya cargadas: elegí al paciente y tocá **Confirmar turno**.
 
 Con :icono[chevron-izquierda]: y :icono[chevron-derecha]: corrés la ventana entera de fechas, con
-su mismo largo.
+su mismo largo. Debajo de cada fecha se ve cuántos lugares quedan ese día, por ejemplo «Quedan 3
+lugares de 8».
 
 > [!consejo]
 > «Hasta» no se incluye: para ver toda una semana de lunes a domingo, poné el lunes siguiente.
@@ -61,7 +62,7 @@ horarios en esta franja**, probá con **Todo el día**.
 ## Problemas comunes
 
 - **No aparece la prestación que busco**: solo las actividades activas de esta sede se pueden
-  agendar. Se activan en la configuración de actividades de la sede.
+  agendar. Se publican en **Actividades y prácticas → Actividades**.
 - **Me avisa que recortó el rango**: la búsqueda mira como máximo 62 días por vez. Corré la
   ventana con las flechas para ver más.
 - **Los horarios parecen corridos**: se muestran en la zona horaria de la sede, que figura arriba

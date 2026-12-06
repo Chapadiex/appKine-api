@@ -62,6 +62,19 @@ Las prestaciones que no tienen adjunto el documento de la obra social llevan la 
 documento**, y arriba de la tabla se indica cuántas son. Es un aviso: podés presentar igual. El
 documento se adjunta desde la recepción o desde la atención.
 
+### Descartar un borrador
+
+1. Abrí el lote en borrador y, en **Revisión antes de presentar**, tocá **Descartar el borrador**.
+2. Escribí el **Motivo** y tocá **Descartar**.
+
+El lote queda anulado y no se deshace. Sus prestaciones vuelven a estar disponibles para otro lote.
+
+### Ver el resumen por paciente
+
+1. Abrí el lote.
+2. Tocá la pestaña **Resumen por paciente**: cada paciente con sus **Sesiones**, las **Fechas** y el
+   **Importe**.
+
 ### Registrar la factura del lote (opcional)
 
 1. Abrí el lote presentado.
@@ -133,7 +146,7 @@ otra vez. Si no lo vas a reclamar:
 1. Abrí un lote en borrador de ese financiador.
 2. En **Prestaciones elegibles**, buscá la que dice que vuelve por el saldo de un débito parcial y
    tocá **Dar de baja**.
-3. Escribí el **Motivo** y confirmá.
+3. Escribí el **Motivo** y tocá **Dar de baja**.
 
 La deuda queda saldada y deja de aparecer. No se deshace.
 
@@ -168,5 +181,3 @@ parte** o **Anulada**.
 - **Una liquidación del estado de cuenta no se puede marcar**: es de otra sede. Cambiá de sede
   arriba para registrar su ingreso.
 - **«Ese número de factura ya esta en otro lote del mismo financiador»**: revisá el número.
-- **Descartar el borrador**: queda anulado con su motivo y no se deshace. Las prestaciones vuelven
-  a estar disponibles para otro lote.

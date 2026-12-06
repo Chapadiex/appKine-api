@@ -55,7 +55,7 @@ puede actualizar, y queda registrada cada versión.
 ### Oferta o actividad
 
 Lo que una sede ofrece concretamente: un servicio con su duración, su precio y sus profesionales.
-Se ve en **Actividades de la sede**.
+Se ve en **Actividades y prácticas → Actividades**.
 
 ### Servicio
 
@@ -87,15 +87,15 @@ La variante de cobertura del financiador que tiene el paciente, por ejemplo «Pl
 
 ### Convenio
 
-El acuerdo del centro con un financiador: qué prácticas cubre, a qué valor y con qué requisitos. Se carga en cada plan, en **Precios**, y vale para todas las sedes.
+El acuerdo del centro con un financiador: qué prácticas cubre, cuánto paga y con qué requisitos. Lo que paga se carga en **Coberturas → Aranceles**; los requisitos, en cada plan de **Coberturas → Obras sociales**.
 
 ### Arancel
 
-Lo que paga la obra social por una práctica: uno de los **precios del plan**. El coseguro es el precio de la actividad menos el arancel.
+El valor que el centro le fija a una práctica. Se carga en **Coberturas → Aranceles** y de ahí sale cuánto paga la obra social y cuánto el paciente.
 
 ### Coseguro
 
-La parte del valor que paga el propio paciente aunque tenga cobertura.
+La parte del valor que paga el propio paciente aunque tenga cobertura: el arancel de la práctica menos lo que paga la obra social. Lo que paga la obra social sale de una regla: **TOTAL** (todo), **PORCENTAJE**, **MONTO** fijo o **NO_CUBRE** (nada).
 
 ### Orden o autorización
 

@@ -35,4 +35,4 @@ El cambio se ve al instante, sin guardar.
 - **En otra computadora vuelve el tema de antes**: es normal. Las preferencias se guardan en cada
   navegador. Elegilo de nuevo allá.
 - **Quiero cambiar los colores del centro**: eso no es una preferencia personal. Se hace en
-  **Organización → Marca** y lo ven todas las personas del centro.
+  **Configuración → Organización**, pestaña **Marca**, y lo ven todas las personas del centro.

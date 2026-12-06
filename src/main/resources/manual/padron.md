@@ -26,7 +26,7 @@ alguien. Desde acá lo das de alta o corregís sus datos; todo lo demás (cobert
 
 ![El buscador del padrón y el resultado de la búsqueda marcados](captura:padron/buscar-persona)
 
-1. Entrá a :icono[pacientes]: **Pacientes**.
+1. Entrá a :icono[pacientes]: **Pacientes** en el menú. Se abre el **Padrón de personas**.
 2. En el buscador :icono[buscar]:, escribí el documento, el apellido, el nombre, el teléfono o el
    número de afiliado, sin puntos ni guiones, y apretá Enter.
 3. Mirá la tabla: cada fila muestra a la **Persona**, su **Teléfono** y su **Situación**.
@@ -50,12 +50,14 @@ persona**.
    **Nueva persona**.
 2. Completá **Apellido** y **Nombre**, que son los únicos obligatorios.
 3. Si tiene documento, elegí el **Tipo de documento** y escribí el **Número de documento**. Van
-   juntos.
+   juntos. Si querés, cargá la **Fecha de nacimiento (opcional)**.
 4. Si querés, completá **Contacto (opcional)**: **Teléfono** y **Correo de contacto**.
 5. Si tiene obra social, completala en el bloque **Obra social o prepaga (opcional)**, que viene
    abierto: elegí la **Obra social o prepaga**, el **Plan**, y si querés el **Número de afiliado
    (opcional)**, **Vigente desde** y **Vigente hasta (opcional)**. Todo va en una sola fila.
-6. Tocá **Dar de alta**.
+6. Si hace falta, abrí **Observaciones: cómo llega, quién la acompaña, preferencias** y escribí las
+   **Observaciones administrativas**. Nada clínico: eso va en la historia clínica.
+7. Tocá **Dar de alta**. Con **Cancelar** cerrás el panel sin guardar.
 
 La persona queda registrada **como paciente** en el mismo paso. No se le crea historia clínica:
 esa se abre con la primera sesión o desde su ficha. Si elegiste obra social, queda cargada como su
@@ -75,7 +77,8 @@ particular.
 
 1. En la fila de la persona, abrí el menú :icono[mas]: de acciones y tocá **Editar**. También
    podés tocar **Editar datos** en la pestaña **Datos** de su ficha.
-2. Corregí lo que haga falta en el panel: datos, contacto y su obra social.
+2. Corregí lo que haga falta en el panel **Editar a …**: datos, contacto, observaciones y su obra
+   social.
 3. Si ya tiene obra social, en el bloque **Obra social o prepaga (opcional)** podés corregir el
    **Número de afiliado**, **Vigente desde** y **Vigente hasta (opcional)**. Si no tiene, la podés
    elegir igual que en el alta.

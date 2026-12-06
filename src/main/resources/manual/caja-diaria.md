@@ -34,9 +34,9 @@ La fecha de la jornada la pone el sistema, con el horario de la sede.
 ![El formulario Registrar un movimiento manual, con el tipo, el importe y el botón marcados](captura:caja-diaria/registrar-movimiento)
 
 1. Con la caja abierta, tocá :icono[agregar]: **Registrar movimiento**.
-2. En **Tipo**, elegí si **entró** o **salió** efectivo.
-3. Completá el **Importe** y el **Concepto** (por ejemplo, «cambio para el día» o «compra de
-   insumos»).
+2. En **Tipo**, elegí **Ingreso** o **Egreso**.
+3. Completá el **Importe**, el **Medio** y el **Concepto** (por ejemplo, «cambio para el día» o
+   «compra de insumos»).
 4. Tocá **Registrar el movimiento**.
 
 > [!consejo]
@@ -45,11 +45,22 @@ La fecha de la jornada la pone el sistema, con el horario de la sede.
 
 ### Revertir un movimiento
 
-1. En **Movimientos de esta jornada**, buscá la fila.
+1. En la tabla de movimientos de la jornada, buscá la fila.
 2. Tocá **Revertir**.
-3. Escribí el **motivo de la reversión** y tocá **Confirmar la reversión**.
+3. Escribí el **Motivo de la reversión** y tocá **Confirmar la reversión**.
 
-El movimiento no se borra: queda marcado **Revertido** y se suma uno nuevo que lo compensa.
+El movimiento no se borra: queda marcado **Revertido** y se suma uno nuevo que lo compensa. Cada
+movimiento se revierte una sola vez.
+
+### Ver cuánto entró por cada medio de pago
+
+1. Con la caja abierta, mirá arriba la línea **Por medio de pago**, con el total de cada medio.
+2. Tocá **Ver detalle** para abrir el **Detalle por medio de pago**, con lo que **Entró**, lo que
+   **Salió** y el **Total** de cada uno.
+
+Arriba también ves cuánto **Debería haber en el cajón** (solo efectivo), el **Saldo inicial** y los
+**Ingresos de la jornada** y **Egresos de la jornada**. Para traer lo último que se cobró, tocá
+:icono[repetir]: (**Actualizar**).
 
 ### Arquear y cerrar la caja
 
@@ -57,9 +68,11 @@ El movimiento no se borra: queda marcado **Revertido** y se suma uno nuevo que l
 
 1. Tocá **Arquear y cerrar**.
 2. Contá el efectivo del cajón y escribilo en **Efectivo contado**.
-3. Mirá la **Diferencia** contra lo que **debería haber en el cajón**. Si no da cero, explicá por
+3. Mirá la **Diferencia** contra lo que **Debería haber en el cajón**. Si no da cero, explicá por
    qué en **Motivo de la diferencia**.
 4. Tocá **Cerrar la caja**. Si te arrepentiste, tocá **Seguir con la caja abierta**.
+
+Al cerrar aparece el **Arqueo registrado**, con lo contado y la **Diferencia**.
 
 > [!importante]
 > Un cierre no se revierte y una caja cerrada no se reabre. Un error se compensa con movimientos en
