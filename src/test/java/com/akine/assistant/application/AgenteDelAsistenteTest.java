@@ -147,6 +147,32 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void avisa_cada_paso_cuando_ocurre_y_no_repite_un_documento() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"),
+				pide("buscar_persona", "{\"texto\":\"30111001\"}"), final_("Listo."));
+		List<String> pasos = new ArrayList<>();
+
+		agente(modelo, null).responder(ACTOR, CTX, null, "vino Pérez?", List.of(), null, pasos::add);
+
+		assertThat(pasos).startsWith(PasosDeLaConsulta.LEYENDO, "Buscando a Pérez entre las personas de la sede",
+				PasosDeLaConsulta.ORDENANDO, "Buscando a la persona", PasosDeLaConsulta.ORDENANDO,
+				PasosDeLaConsulta.VERIFICANDO);
+		assertThat(pasos).noneMatch(p -> p.contains("30111001"));
+	}
+
+	@Test
+	void un_aviso_que_falla_no_corta_la_consulta() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"), final_("Listo."));
+
+		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, null, "vino Pérez?", List.of(), null,
+				paso -> {
+					throw new IllegalStateException("sin lugar");
+				});
+
+		assertThat(r.herramientas()).extracting(LlamadaRegistrada::herramienta).containsExactly("buscar_persona");
+	}
+
+	@Test
 	void el_mensaje_de_validacion_de_una_herramienta_vuelve_al_modelo_para_que_corrija() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("agenda_del_dia", "{\"fecha\":\"23 de noviembre\"}"),
 				final_("No pude leer la fecha."));

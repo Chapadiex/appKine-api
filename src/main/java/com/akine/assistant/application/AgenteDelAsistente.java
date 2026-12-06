@@ -163,10 +163,17 @@ public class AgenteDelAsistente {
 	 */
 	public RespuestaDelAsistente responder(ActorDelAsistente actor, ContextoDeConsulta contexto, String nombreSede,
 			String pregunta, List<TurnoPrevio> historial, Long personaElegida) {
+		return responder(actor, contexto, nombreSede, pregunta, historial, personaElegida, PasosDeLaConsulta.NINGUNO);
+	}
+
+	/** @param pasos a quién avisar cada paso mientras se responde, para mostrarlo a quien espera */
+	public RespuestaDelAsistente responder(ActorDelAsistente actor, ContextoDeConsulta contexto, String nombreSede,
+			String pregunta, List<TurnoPrevio> historial, Long personaElegida, PasosDeLaConsulta pasos) {
 		// La pregunta viaja en el contexto para las herramientas que la necesitan textual.
 		ContextoDeConsulta ctx = contexto.conPregunta(pregunta);
 		Corrida corrida = new Corrida(actor, ctx, pregunta, historial, personaElegida);
 		corrida.nombreSede = nombreSede;
+		corrida.pasos = pasos == null ? PasosDeLaConsulta.NINGUNO : pasos;
 		try {
 			RespuestaDelAsistente respuesta = corrida.correr(
 					mensajesIniciales(actor, ctx, nombreSede, pregunta, historial, personaElegida));
@@ -261,6 +268,8 @@ public class AgenteDelAsistente {
 		private final Long personaElegida;
 		/** Sede activa, para decir en la respuesta de qué sede son los pacientes (decisión del 06/12). */
 		private String nombreSede;
+		/** Lo que se va haciendo, para quien espera; nunca cambia la respuesta. */
+		private PasosDeLaConsulta pasos = PasosDeLaConsulta.NINGUNO;
 		/** Se consultó algo acotado a la sede activa (turnos, atenciones, casos...), con o sin filas. */
 		private boolean datosDeLaSede;
 		private final ProveedoresDelAgente.Conversacion conversacion = proveedores.conversacion();
@@ -412,6 +421,7 @@ public class AgenteDelAsistente {
 				if (restante.isNegative() || restante.isZero()) {
 					break;
 				}
+				avisar(vueltas == 0 ? PasosDeLaConsulta.LEYENDO : PasosDeLaConsulta.ORDENANDO);
 				TurnoDelAgente turno;
 				try {
 					turno = conversacion.responder(
@@ -488,6 +498,7 @@ public class AgenteDelAsistente {
 					boolean faltaBusqueda = !buscoDatos && !exenta(pregunta) && (filasDelManual == null || redirigeA != null);
 					// Pasos de pantalla ("tocá", "en la sección") sin haber consultado el manual: los escribió el modelo.
 					boolean pasosSinManual = filasDelManual == null && PASOS_DE_PANTALLA.matcher(texto.toLowerCase(Locale.ROOT)).find();
+					avisar(PasosDeLaConsulta.VERIFICANDO);
 					VerificadorDeRespuesta.Resultado verificacion = verificador.verificar(texto);
 					if (pasosSinManual && verificacion.error() == null) {
 						verificacion = new VerificadorDeRespuesta.Resultado(texto, "explicó pasos de pantalla sin consultar el manual", "pantalla");
@@ -498,6 +509,7 @@ public class AgenteDelAsistente {
 						log.debug("Respuesta rechazada ({}): {}", verificacion.categoria(), texto);
 						if (!reintento && vueltas < maxVueltas) {
 							reintento = true;
+							avisar(PasosDeLaConsulta.CORRIGIENDO);
 							mensajes.add(new MensajeDelAgente.DelModelo(turno));
 							mensajes.add(new MensajeDelAgente.DelUsuario(faltaBusqueda
 									? "Consultá una herramienta de datos antes de responder."
@@ -530,6 +542,7 @@ public class AgenteDelAsistente {
 				LlamadaAHerramienta aclaracion = turno.llamadas().stream()
 						.filter(l -> PEDIR_ACLARACION.equals(l.nombre())).findFirst().orElse(null);
 				if (aclaracion != null) {
+					avisar(PasosDeLaConsulta.ACLARANDO);
 					RespuestaDelAsistente aclarada = aclarar(aclaracion);
 					if (verificador.verificar(aclarada.texto()).error() != null) {
 						rechazo = true;
@@ -545,6 +558,7 @@ public class AgenteDelAsistente {
 						.filter(l -> ProponerAccionHerramienta.NOMBRE.equals(l.nombre())).findFirst().orElse(null);
 				ResultadoDeLlamada errorDeAccion = null;
 				if (accion != null) {
+					avisar(PasosDeLaConsulta.PROPONIENDO);
 					Propuesta propuesta = proponer(accion);
 					if (propuesta.respuesta() != null) {
 						return propuesta.respuesta();
@@ -566,6 +580,17 @@ public class AgenteDelAsistente {
 		private Resultado resultadoFinal() {
 			return !registradas.isEmpty() && registradas.stream().allMatch(LlamadaRegistrada::sinPermiso)
 					? Resultado.SIN_PERMISO : Resultado.RESPONDIDA;
+		}
+
+		/** Un aviso que falla no corta la consulta: el progreso es para mostrar, no para responder. */
+		private void avisar(String paso) {
+			if (paso == null) return;
+			try {
+				pasos.paso(paso);
+			}
+			catch (RuntimeException e) {
+				log.debug("No se pudo avisar el paso de la consulta: {}", e.getClass().getSimpleName());
+			}
 		}
 
 		private ResultadoDeLlamada ejecutar(LlamadaAHerramienta llamada) {
@@ -593,6 +618,7 @@ public class AgenteDelAsistente {
 				registradas.add(new LlamadaRegistrada(llamada.nombre(), entrada, false, 0));
 				return error(llamada, "No puedo verificar el filtro de período de la SQL. Usá una herramienta específica para " + periodoPedido.descripcion() + ".");
 			}
+			avisar(PasosDeLaConsulta.deHerramienta(llamada.nombre(), entrada));
 			ResultadoDeHerramienta resultado;
 			try {
 				resultado = catalogo.ejecutar(llamada.nombre(), actor, entrada, ctx);
