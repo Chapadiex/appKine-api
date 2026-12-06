@@ -19,16 +19,20 @@ Se llega desde tu nombre, arriba a la derecha: tocalo y elegí :icono[perfil]: *
 
 ### Cambiar tu contraseña
 
-![La tarjeta Contraseña, con el botón Cambiar contraseña marcado](captura:mi-perfil/cambiar-contrasena)
+![La tarjeta Contraseña, con el botón Enviarme el enlace marcado](captura:mi-perfil/cambiar-contrasena)
 
 1. Tocá tu nombre en la barra superior y elegí :icono[perfil]: **Mi perfil**.
-2. En **Contraseña**, tocá **Cambiar contraseña**.
-3. Abrí el correo que te llega y seguí el enlace para elegir la contraseña nueva.
+2. En **Contraseña**, tocá **Enviarme el enlace**. Te mandamos un correo a la dirección de tu
+   cuenta.
+3. Abrí el correo y seguí el enlace para elegir la contraseña nueva. Hasta entonces sigue valiendo
+   la actual.
 
 ### Cerrar sesión en todos los dispositivos
 
-1. En **Sesiones abiertas**, tocá **Cerrar sesión en todos los dispositivos**.
-2. Leé el aviso y tocá **Cerrar todas las sesiones**. Si te arrepentiste, tocá **Cancelar**.
+1. En **Mi perfil**, tarjeta **Sesiones abiertas**, tocá **Cerrar sesión en todos los
+   dispositivos**.
+2. En el panel que se abre, leé el aviso y tocá **Cerrar todas las sesiones**. Si te arrepentiste,
+   tocá **Cancelar**.
 
 Vas a salir también de esta computadora y vas a tener que volver a ingresar. En las demás puede
 tardar hasta diez minutos.
@@ -44,6 +48,11 @@ tardar hasta diez minutos.
 
 Tu rol decide qué pantallas y botones ves. Si cambiás de sede, el rol puede ser otro.
 
+### Salir de AKINE en esta computadora
+
+1. Tocá tu nombre en la barra superior.
+2. Tocá **Cerrar sesión**, al pie del menú.
+
 ## Problemas comunes
 
 - **Quiero cambiar mi nombre, correo o foto**: todavía no se editan desde AKINE. Tu avatar son tus
@@ -51,4 +60,5 @@ Tu rol decide qué pantallas y botones ves. Si cambiás de sede, el rol puede se
 - **No me llega el correo para cambiar la contraseña**: revisá la carpeta de correo no deseado y
   que el correo que figura en **Datos personales** sea el tuyo.
 - **No veo una pantalla que usa un compañero**: depende del rol. Pedíle a quien administra el centro
-  que revise tu rol o tus permisos en **Colaboradores**.
+  que revise tu rol o tus permisos en **Colaboradores**, o lo que puede tu rol en **Configuración →
+  Organización**, pestaña **Permisos por rol**.

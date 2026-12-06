@@ -29,10 +29,18 @@ Hay tres formas de sumar a alguien:
    **Invitaciones**. Ahí tocá :icono[agregar]: **Invitar a alguien**.
 2. Escribí el **Email de la persona**.
 3. Elegí el **Rol con el que entraria**.
-4. En **Donde trabajaria**, elegí la sede activa o **En toda la organización**.
+4. En **Donde trabajaria**, elegí **Solo en** la sede activa o **En toda la organización**.
 5. Tocá **Enviar la invitacion**.
 
 El vínculo nace cuando la persona **acepta**, no cuando invitás.
+
+### Reenviar o cancelar una invitación
+
+1. En **Colaboradores**, tocá la pestaña **Invitaciones**.
+2. En la fila de una invitación pendiente, tocá **Reenviar** para mandarle un enlace nuevo, o
+   :icono[mas]: y **Cancelar** para anularla.
+
+Una invitación aceptada muestra **Ver el colaborador**.
 
 > [!importante]
 > Tu plan limita cuántos **profesionales** podés tener: el plan Inicial admite 2, el Consultorio 6 y el
@@ -59,16 +67,18 @@ No se manda ningún correo: la persona ya puede trabajar en el centro.
 2. En **Tipo y persona**, elegí el **Tipo de colaborador** y completá nombre, apellido, documento y
    el **Email para la invitación**. Si es profesional, sumá profesión, matrícula y especialidades.
 3. Tocá **Siguiente →**.
-4. En **Función y sedes**, elegí las **Sedes de trabajo** y marcá si está **Previsto para recibir
-   turnos** o como instructor de actividades. Tocá **Siguiente →**.
+4. En **Función y sedes**, elegí las **Sedes de trabajo**. Si es profesional, marcá si está
+   **Previsto para recibir turnos** o **Previsto como instructor de actividades**, y elegí sus
+   **Servicios previstos**. Tocá **Siguiente →**.
 5. En **Revisión y acceso**, revisá y tocá **Guardar y enviar invitación**.
 
 ### Cambiar el rol o el alcance de alguien
 
-1. En la tabla, buscá a la persona.
-2. Tocá **Cambiar rol o alcance**.
-3. Elegí el nuevo **Rol** y, si corresponde, el nuevo **Alcance**. Lo que no quieras tocar, dejalo en
-   **No cambiar**.
+1. En la tabla, buscá a la persona por nombre o correo.
+2. En su fila, tocá **Cambiar rol o alcance**.
+3. Elegí el nuevo **Rol** y, si corresponde, el nuevo **Alcance**: **Toda la organización** o
+   **Una sede en particular**. Lo que no quieras tocar, dejalo en **No cambiar el rol** o **No
+   cambiar el alcance**.
 4. Escribí el **Motivo** y tocá **Aplicar el cambio**.
 
 ### Dar un permiso adicional
@@ -86,7 +96,8 @@ Para sacarlo, tocá **Dar de baja** al lado del permiso, en **Permisos vigentes*
 2. Escribí el motivo.
 3. Tocá **Confirmar**.
 
-**Suspender** se puede deshacer con **Reactivar**. **Revocar** no: es definitivo.
+**Suspender** se puede deshacer: en la fila de la persona suspendida, tocá **Reactivar**, escribí
+el motivo y confirmá. **Revocar** no: es definitivo.
 
 > [!importante]
 > Antes de revocar, el panel muestra lo que queda pendiente a su nombre, como turnos futuros.

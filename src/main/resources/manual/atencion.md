@@ -1,7 +1,7 @@
 ---
 id: atencion
 titulo: Atención clínica
-grupo: Pacientes
+grupo: Atención
 rutas: ["/atencion/turnos/:turnoId", "/atencion/sesiones/:sesionId", "/atencion/sesiones/:sesionId/enmienda", "/atencion/sesiones/:sesionId/versiones"]
 permisos: [sesion:register]
 servicio: KINESIOLOGIA
@@ -42,7 +42,8 @@ mantener los dos.
 
 La atención se ve entera en una sola pantalla: arriba la **Evaluación** y el **Tratamiento
 aplicado**; abajo el **Examen físico**, las **Notas** y el **Cierre**. En la fila del título están el
-caso con su diagnóstico, **Sesión rápida / Evaluación completa**, **Guardar** y **Cerrar ▸**.
+caso con su diagnóstico, el selector **Sesión rápida** o **Evaluación completa**, **Guardar** y
+**Cerrar ▸**.
 
 ### Cargar la evaluación
 
@@ -73,9 +74,10 @@ si el centro tiene el dictado habilitado.
 ### Registrar mediciones y tratamientos
 
 1. En **Examen físico**, elegí la **Medida**, el **Lado** (sin lado, izquierda o derecha) y el
-   valor, y tocá :icono[agregar]:.
+   valor, y tocá :icono[agregar]: (o Enter en el valor). Al lado ves lo que dio **La vez pasada**.
 2. En **Tratamiento aplicado**, elegí la **Práctica**, la zona, el lado y los minutos, y tocá
-   :icono[agregar]:. **Más datos** suma técnica, espacio, parámetros y una nota.
+   :icono[agregar]:. **Más datos** suma técnica, espacio, parámetros (**Agregar un parámetro**) y
+   una observación.
 3. Para sacar una medición o un tratamiento cargado por error, tocá :icono[papelera]: en su fila.
 
 Las tablas muestran tres filas; si hay más, se desplazan por dentro.
@@ -89,8 +91,11 @@ Registrar un tratamiento no mueve el plan de tratamiento: lo planificado no es l
 1. Tocá **Cerrar ▸** o bajá hasta el **Cierre**, debajo de las notas.
 2. En **Asistencia**, elegí **Vino a la sesión** o **No vino**.
 3. Si vino, las **Notas** son la nota de cierre: tienen que decir qué se hizo en la sesión.
-   Tolerancia, próxima conducta, respuesta al tratamiento e indicaciones son opcionales.
 4. Tocá :icono[candado]: **Cerrar la atención**.
+5. Si vino, se abre el panel **Cerrar la atención** con lo opcional: **Tolerancia**, **Próxima
+   conducta**, **Respuesta al tratamiento** e **Indicaciones**. Podés tocar el micrófono de
+   **Dictar el cierre** para cargarlos de viva voz.
+6. Tocá **Confirmar el cierre**. **Volver** te deja seguir con la atención.
 
 Las **Notas** se guardan solas después de un momento sin escribir, o con **Guardar**.
 
@@ -112,14 +117,23 @@ la historia clínica.
 
 ### Corregir una atención cerrada (enmienda)
 
-1. Abrí la atención cerrada y bajá hasta el **Cierre**.
-2. Tocá **Enmendar esta atención**.
-3. Escribí el **Motivo de la enmienda** y corregí lo que haga falta.
-4. Tocá **Registrar la enmienda**.
+1. Abrí la atención cerrada y tocá :icono[documento]: (**Enmendar**) en la fila del título. Al
+   pasar el mouse dice hasta cuándo se puede enmendar.
+2. En el panel **Enmendar la atención**, escribí el **Motivo de la enmienda** y corregí la
+   evaluación, la nota o lo opcional del cierre.
+3. Tocá **Guardar la enmienda**.
 
-Cada enmienda crea una versión nueva y ninguna anterior se borra: las ves con **Ver las versiones**.
-Enmendar no vuelve a cobrar ni consume autorizaciones. La atención muestra hasta cuándo se puede
-enmendar.
+Tratamientos y mediciones no cambian con una enmienda, ni la asistencia, los números de sesión, la
+actividad, el profesional o las fechas. Cada enmienda crea una versión nueva y ninguna anterior se
+borra: las ves con :icono[capas]: (**Versiones**), en la misma fila. Enmendar no vuelve a cobrar ni
+consume autorizaciones.
+
+### Programar la próxima sesión
+
+1. En la atención cerrada, tocá :icono[calendario]: (**Programar próxima sesión**) en la fila del
+   título.
+2. Se abre **Nuevo turno** con el paciente y la prestación ya cargados: elegí el horario y tocá
+   **Confirmar turno**.
 
 ## Qué significa cada estado
 

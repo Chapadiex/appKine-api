@@ -1,7 +1,7 @@
 ---
 id: lista-de-espera
 titulo: Lista de espera
-grupo: Atención
+grupo: Agenda
 rutas: ["/agenda/lista-de-espera"]
 permisos: [turno:read]
 relacionadas: [agenda, buscar-disponibilidad, recepcion-del-dia]
@@ -16,13 +16,20 @@ prioridad y, a igual prioridad, por quién espera hace más tiempo.
 Estar en la lista **no ocupa la agenda**. Asignar crea un turno común, con los mismos controles
 que cualquier reserva.
 
+> [!importante]
+> La lista de espera no está en el menú ni en las pestañas de la agenda. Se abre desde el aviso
+> **Ver lista de espera** que aparece al cancelar un turno, y se anota gente desde **Nuevo turno**
+> o desde la pestaña **Disponibilidad** de :icono[operacion]: **Agenda**.
+
 ## Tareas
 
 ### Anotar a un paciente
 
 ![El panel Agregar a la lista de espera, con la prestación, las fechas, la prioridad y el botón Agregar a la lista marcados](captura:lista-de-espera/agregar)
 
-1. Tocá :icono[agregar]: **Agregar a la lista** y elegí al paciente.
+1. En **Nuevo turno** o en la pestaña **Disponibilidad** de la agenda, cuando no hay lugar, tocá
+   **Agregar a lista de espera**. Dentro de la lista, tocá :icono[agregar]: **Agregar a la lista**.
+   Se abre el panel **Agregar a la lista de espera**: elegí al paciente si no viene elegido.
 2. Elegí la **Prestación** y, si quiere, un **Profesional preferido**.
 3. Completá **Fecha desde**, **Fecha hasta**, **Hora desde** y **Hora hasta**, y marcá los **Días
    posibles** (sin marcar, sirve cualquiera).
@@ -31,12 +38,11 @@ que cualquier reserva.
 5. Tocá **Agregar a la lista**.
 
 > [!consejo]
-> También podés anotarlo desde **Nuevo turno** o desde **Buscar disponibilidad** cuando no hay
-> lugar: los datos ya cargados pasan solos.
+> Desde **Nuevo turno** o **Disponibilidad**, los datos ya cargados pasan solos al panel.
 
 ### Darle un turno a alguien de la lista
 
-1. En la fila, tocá **Asignar**.
+1. En la fila, tocá **Asignar**. Con **Prestación** y **Estado**, arriba, filtrás la lista.
 2. En **Próximos horarios compatibles**, elegí uno.
 
 El turno queda reservado y la entrada pasa a **Asignadas**. Si el horario ya no está, la persona
@@ -52,7 +58,7 @@ mostrar** oculta ese bloque.
 ### Sacar a alguien de la lista
 
 1. En el menú **⋯** de la fila, tocá **Descartar**.
-2. Escribí un motivo si querés y tocá **Descartar**.
+2. Escribí un **Motivo (opcional)** y tocá **Descartar**.
 
 Sale de la lista sin turno. No se borra: queda en las descartadas, con su motivo.
 

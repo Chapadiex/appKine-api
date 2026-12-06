@@ -30,14 +30,18 @@ pagar** y **En borrador**.
 1. Entrá a :icono[economia]: **Economía → Egresos** y tocá :icono[agregar]: **Registrar egreso**.
 2. En **Beneficiario**, elegí **Un colaborador del centro** o **Alguien externo (proveedor,
    locador)** y completá quién es.
-3. Elegí la **Categoría** y escribí el **Concepto**.
-4. Poné el **Importe total** y la **Moneda**.
-5. Si ya lo tenés, completá el **Comprobante** (tipo, número y fecha). Es obligatorio para
-   confirmar, no para cargar.
-6. Tocá **Cargar el borrador**.
+3. En **Gasto**, elegí la **Categoría**, poné el **Importe total** y escribí el **Concepto**.
+4. Si ya lo tenés, completá el **Comprobante** (**Tipo**, **Número** y **Fecha**). Es obligatorio
+   para confirmar, no para cargar.
+5. Tocá **Cargar el borrador**.
 
-En **Servicio y período liquidado** podés imputarlo a un servicio: se resta de la rentabilidad de
-ese servicio. El alquiler o los impuestos van sin imputar.
+En **Servicio y período liquidado** podés elegir un **Servicio o actividad (opcional)**: se resta
+de la rentabilidad de ese servicio. El alquiler o los impuestos van **Sin imputar a un servicio**.
+
+### Buscar un egreso
+
+1. Escribí el beneficiario, el documento, el concepto o el número de comprobante y tocá **Buscar**.
+2. Si querés, filtrá por **Estado**, **Categoría**, **Registrados desde** y **Registrados hasta**.
 
 ### Corregir y confirmar un egreso
 

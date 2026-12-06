@@ -1,7 +1,7 @@
 ---
 id: catalogo-de-servicios
 titulo: Catálogo de servicios
-grupo: Servicios y catálogo
+grupo: Actividades y prácticas
 rutas: ["/servicios/catalogo"]
 permisos: []
 relacionadas: [actividades-de-la-sede, catalogo-clinico, espacios-y-boxes]
@@ -21,21 +21,25 @@ yoga. Acá no se pone precio ni horario: eso lo define cada sede en sus activida
 Hay dos clases de servicios en la tabla, según la columna **Origen**:
 
 - **AKINE**: el catálogo común. Lo ven todos los centros y lo mantiene la plataforma. Viene
-  precargado con cientos de actividades y prestaciones de kinesiología, agrupadas por **Categoría**:
-  elegí las que da tu centro y publicalas como actividad de tu sede.
+  precargado con cientos de actividades y prestaciones de kinesiología, agrupadas por **Categoría**.
 - **Del centro**: los dio de alta tu centro y los ve solo tu organización.
+
+> [!consejo]
+> El catálogo ya no está en el menú del centro. Para usar un servicio no hace falta abrirlo: lo
+> elegís de la lista al publicar una actividad, en :icono[servicios]: **Actividades y prácticas →
+> Actividades**. La pantalla queda en la consola de la plataforma, en **Catálogos → Catálogo de
+> servicios**.
 
 ## Tareas
 
 ### Buscar un servicio
 
-1. Entrá a :icono[servicios]: **Servicios y catálogo → Catálogo de servicios**.
-2. Escribí parte del nombre o del código en **Buscar**. La lista se filtra mientras escribís, sin
-   importar mayúsculas ni acentos.
-3. Para recorrer una sola área, abrí el embudo y elegí una **Categoría**.
-4. Si no aparece, cambiá **Mostrar** a **Todos** para ver también los dados de baja.
+1. Escribí parte del nombre o del código en **Buscar por nombre o código**. La lista se filtra
+   mientras escribís, sin importar mayúsculas ni acentos.
+2. Para recorrer una sola área, abrí :icono[filtro]: **Filtros** y elegí una **Categoría**.
+3. Si no aparece, cambiá **Mostrar** a **Todos** para ver también los dados de baja.
 
-### Dar de alta un servicio propio
+### Dar de alta un servicio
 
 ![El panel Nuevo servicio, con el código, el nombre, la naturaleza, la modalidad y el botón Crear servicio marcados](captura:catalogo-de-servicios/nuevo-servicio)
 
@@ -51,9 +55,9 @@ Hay dos clases de servicios en la tabla, según la columna **Origen**:
 En **Seguimiento clínico** podés marcar **Requiere caso clínico** y **Genera registro clínico**.
 Son valores que se proponen y cada sede los puede ajustar en su actividad.
 
-> [!consejo]
-> Al crearlo aparece un aviso con el botón **Crear actividad**: te lleva directo a publicarlo en tu
-> sede. Hasta que no tenga una actividad, nadie lo puede reservar.
+Lo que da de alta la plataforma lo ven todos los centros. Lo que da de alta un centro lo ve solo
+su organización: al crearlo aparece un aviso con el botón **Crear actividad**, que te lleva directo
+a publicarlo en tu sede. Hasta que no tenga una actividad, nadie lo puede reservar.
 
 ### Editar un servicio
 
@@ -62,14 +66,16 @@ Son valores que se proponen y cada sede los puede ajustar en su actividad.
 3. Tocá **Guardar cambios**.
 
 Renombrar no cambia lo que ya quedó registrado. La modalidad que cambies es la propuesta para las
-actividades nuevas: no toca las ya creadas.
+actividades nuevas: no toca las ya creadas. Si cerrás el panel con cambios sin guardar, te pregunta
+**¿Descartar cambios?**: elegí **Seguir editando** o **Descartar cambios**.
 
-Si el servicio es de **AKINE**, **Editar** crea una copia para **toda tu organización** (todas las
-sedes) y tus actividades pasan a usarla. AKINE y los otros centros no cambian.
+Si el servicio es de **AKINE** y lo edita un centro, **Editar** crea una copia para **toda la
+organización** (todas las sedes) y sus actividades pasan a usarla. AKINE y los otros centros no
+cambian.
 
 ### Dar de baja un servicio
 
-1. En la fila, tocá **Dar de baja**.
+1. En la fila, tocá :icono[mas]: y elegí **Dar de baja**.
 2. Escribí el **Motivo de la baja** y confirmá.
 
 La baja **no cascadea**: las actividades que ya lo usan siguen funcionando y conservan su historia.
@@ -89,4 +95,4 @@ Lo único que se impide es crear actividades nuevas sobre ese servicio.
   Buscalo con **Mostrar → Todos**: puede estar dado de baja.
 - **Una fila dice «La mantiene AKINE.»**: es del catálogo común y no se da de baja desde tu centro.
 - **Creé el servicio y no aparece en la agenda**: falta publicarlo en la sede. Hacelo desde
-  **Actividades de la sede**.
+  **Actividades y prácticas → Actividades**.

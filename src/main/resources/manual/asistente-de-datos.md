@@ -1,7 +1,7 @@
 ---
 id: asistente-de-datos
 titulo: Asistente de datos
-grupo: Atención
+grupo: Inteligencia artificial
 rutas: ["/asistente"]
 permisos: [asistente:use]
 funcionIa: ASISTENTE
@@ -30,21 +30,34 @@ externo, el que eligió tu centro.
 
 ![El asistente de datos, con las preguntas de ejemplo, el campo de la pregunta y el botón Preguntar marcados](captura:asistente-de-datos/preguntar)
 
-1. Entrá a :icono[operacion]: **Atención → Asistente de datos**. Si no sabés por dónde empezar,
-   tocá una pregunta de ejemplo, como **¿Quiénes vienen hoy?**
+1. Entrá a :icono[chispa]: **Inteligencia artificial → Asistente de datos**. Si no sabés por dónde
+   empezar, tocá una pregunta de ejemplo, como **¿Quiénes vienen hoy?**
 2. O escribí la tuya en el campo de abajo.
-3. Tocá **Preguntar**, o apretá Enter.
+3. Apretá Enter o tocá :icono[flecha-derecha]: (**Enviar pregunta**).
 
 Si tu centro tiene el dictado activado, tocá :icono[microfono]: para dictar la pregunta y
 :icono[detener]: para terminar.
+
+### Preguntar desde cualquier pantalla
+
+1. Tocá el botón redondo **Asistente**, abajo a la izquierda. Se abre la misma charla en un panel,
+   sin salir de lo que estabas haciendo.
+2. Preguntá como en la pantalla del asistente. Si cerrás el panel con **Cerrar**, la charla queda;
+   **+ Nueva charla** empieza otra.
+
+El botón se puede arrastrar a cualquier lugar. Cuando llega una respuesta con el panel cerrado, el
+borde late. Para esconderlo, tocá la **×** chica que tiene al lado; vuelve con :icono[chispa]:
+**Asistente**, al pie del menú, que lo muestra y lo oculta. La elección queda en ese navegador.
 
 ### Revisar la respuesta
 
 - Si hay varias personas con ese nombre, elegí la correcta en los botones que aparecen.
 - **Ver cómo lo resolví** muestra qué datos buscó el asistente para armar la respuesta.
 - **Ver los datos** despliega la tabla con la que se armó la respuesta.
+- **Ver la consulta** aparece cuando la respuesta salió de una consulta a los datos y la muestra.
 - Los botones del pie de la respuesta dicen adónde llevan, por ejemplo **Abrir la ficha del
-  paciente** o **Abrir la caja**.
+  paciente** o **Abrir la caja**. Si preguntaste cómo se usa una pantalla, **Leer la ficha
+  completa** abre la ayuda de esa pantalla.
 
 Para empezar otra conversación, tocá **Nueva charla** arriba a la derecha.
 
@@ -79,7 +92,7 @@ Para dejar de cargar desde ese Telegram, tocá **Desvincular**.
 - **El bot dice que no conoce tu cuenta**: todavía no te vinculaste, o el código venció. Pedí otro
   con **Otro código**.
 - **No veo la franja Telegram**: el centro no conectó un bot. Lo conecta quien administra el centro
-  en Organización → Inteligencia artificial, pestaña **Telegram**.
+  en Configuración → Inteligencia artificial, pestaña **Telegram**.
 - **«El asistente no está habilitado en este entorno.»**: la función no está disponible. Avisá a
   quien administra el centro.
 - **«El asistente no está disponible en este momento.»**: probá de nuevo en unos segundos.
@@ -87,5 +100,5 @@ Para dejar de cargar desde ese Telegram, tocá **Desvincular**.
 - **La respuesta no trae un dato que sé que existe**: puede ser de otra sede o de algo que tus
   permisos no te dejan ver. Cambiá de sede o preguntá a quien administra.
 - **La tarjeta venció**: pasó un rato sin confirmarla y no se grabó nada. Volvé a pedirlo.
-- **No veo la pantalla en el menú**: el centro puede tener apagado el asistente en Organización →
+- **No veo la pantalla en el menú**: el centro puede tener apagado el asistente en Configuración →
   Inteligencia artificial.

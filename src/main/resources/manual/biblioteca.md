@@ -1,7 +1,7 @@
 ---
 id: biblioteca
 titulo: Bibliografía de la IA
-grupo: Configuración
+grupo: Inteligencia artificial
 rutas: ["/biblioteca"]
 permisos: [biblioteca:manage]
 funcionIa: BIBLIOTECA
@@ -16,7 +16,7 @@ para responder en **Consultar bibliografía** y en las sugerencias de evolución
 dónde sacó cada respuesta.
 
 > [!consejo]
-> Si la bibliografía no aparece en el menú, puede estar apagada. Se prende en **Organización →
+> Si la bibliografía no aparece en el menú, puede estar apagada. Se prende en **Configuración →
 > Inteligencia artificial**.
 
 ## Tareas
@@ -25,7 +25,8 @@ dónde sacó cada respuesta.
 
 ![El panel Subir libro, con el archivo, el título, la declaración y el botón Subir marcados](captura:biblioteca/subir-libro)
 
-1. Entrá a :icono[configuracion]: **Configuración → Bibliografía de la IA** y tocá **Subir libro**.
+1. Entrá a :icono[chispa]: **Inteligencia artificial → Bibliografía de la IA** y tocá **Subir
+   libro**.
 2. Arrastrá el PDF al recuadro, o tocá el recuadro para elegirlo.
 3. Escribí el **Título**. Si querés, completá **Autores**, **Edición** y **Área**.
 4. Marcá **Declaro que el centro tiene derecho a usar este material**.
@@ -36,7 +37,7 @@ El libro aparece **En cola** y después **Procesando**. Cuando dice **Listo**, y
 ### Probar qué encuentra la búsqueda
 
 1. Tocá **Probar búsqueda**.
-2. Escribí una pregunta o un tema y mirá qué pedazos devuelve y de qué libro.
+2. Escribí la **Pregunta** o el tema, tocá **Buscar** y mirá qué pedazos devuelve y de qué libro.
 
 Sirve para saber si el material cargado cubre un tema antes de usarlo en la atención.
 

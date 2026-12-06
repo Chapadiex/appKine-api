@@ -35,7 +35,8 @@ que se crea.
 4. Completá la **Capacidad**: cuántas personas admite a la vez. Un box individual es 1.
 5. Tocá **Dar de alta el espacio**.
 
-Si el espacio abre más adelante, poné la fecha en **En servicio desde (opcional)**. Hasta ese día
+Lo único obligatorio es el nombre. Si el espacio abre más adelante, desplegá **Ventana de
+vigencia** y poné la fecha en **En servicio desde (opcional)**. Hasta ese día
 queda **activo y todavía sin servicio**, y es lo correcto.
 
 > [!consejo]
@@ -51,7 +52,7 @@ queda **activo y todavía sin servicio**, y es lo correcto.
 ### Sacar un espacio de servicio por un tiempo
 
 1. En la fila, tocá **Editar**.
-2. Poné la fecha en **En servicio hasta (opcional)**. El fin es exclusivo: si termina el 30, se
+2. Desplegá **Ventana de vigencia** y poné la fecha en **En servicio hasta (opcional)**. El fin es exclusivo: si termina el 30, se
    ofrece hasta el 29 inclusive.
 3. Tocá **Guardar los cambios**.
 
@@ -60,8 +61,8 @@ una refacción.
 
 ### Dar de baja un espacio
 
-1. En la fila, tocá **Dar de baja**.
-2. Escribí el **Motivo de la baja** y confirmá.
+1. En la fila, tocá :icono[mas]: y elegí **Dar de baja**.
+2. Escribí el **Motivo de la baja** y tocá **Confirmar la baja**.
 
 > [!importante]
 > La baja no se deshace desde la aplicación. Si el espacio vuelve, se da de alta como uno nuevo.

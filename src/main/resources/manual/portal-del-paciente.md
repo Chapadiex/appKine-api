@@ -23,43 +23,71 @@ ve cuántas sesiones se hicieron de cuántas y el próximo turno.
 
 ## Tareas
 
+La pantalla tiene cuatro tarjetas: **Acceso**, **Reglas para reservar**, **Servicios que se
+reservan** y **Pacientes que ya tenés**.
+
 ### Prender el portal
 
 1. Entrá a **Configuración → Portal del paciente**.
-2. En la tarjeta **Acceso**, a la derecha, prendé **Portal habilitado**.
-3. Elegí si **invitar al dar de alta**. Si está prendido, cada paciente nuevo con correo
-   y documento recibe la invitación solo.
-4. Ajustá las reglas: **anticipación mínima** para reservar, **hasta cuántas horas antes** se puede
-   cancelar, **cuántos turnos** puede tener reservados a la vez y **cuántos días hacia adelante**.
-5. Marcá los **servicios reservables**. Si no marcás ninguno, el paciente ve sus turnos pero no
-   puede reservar.
-6. Tocá **Guardar cambios**, arriba a la derecha.
+2. En la tarjeta **Acceso**, prendé **Portal habilitado**. La marca de la tarjeta pasa de
+   **Apagado** a **Habilitado**.
+3. Elegí si prendés **Invitar al dar de alta**. Si está prendido, cada paciente nuevo con correo y
+   documento recibe la invitación solo.
+4. Tocá **Guardar cambios**, arriba a la derecha.
+
+### Ajustar las reglas para reservar
+
+1. En la tarjeta **Reglas para reservar**, cargá:
+   - **Anticipación mínima**: cuántas horas antes del turno puede reservar.
+   - **Cancelación**: hasta cuántas horas antes cancela solo; después, tiene que llamar al centro.
+   - **Turnos a la vez**: cuántas reservas futuras puede tener cada paciente.
+   - **Reserva hasta**: cuántos días hacia adelante puede elegir la fecha.
+2. Tocá **Guardar cambios**.
+
+### Elegir qué servicios se reservan desde el portal
+
+1. En la tarjeta **Servicios que se reservan**, prendé cada servicio que el paciente puede reservar
+   solo. Debajo de cada uno ves la sede.
+2. Tocá **Guardar cambios**.
+
+Si no prendés ninguno, la tarjeta dice **Sin reservas desde el portal**: el paciente ve sus turnos
+pero no puede reservar.
 
 ### Invitar a los pacientes que ya tenés
 
-1. Con el portal prendido, tocá **Invitar a los pacientes actuales**.
-2. La invitación sale en segundo plano, por tandas. Cuando termina, la pantalla dice cuántos invitó
-   y cuántos salteó por no tener correo o documento.
+1. Con el portal habilitado y guardado, en la tarjeta **Pacientes que ya tenés** tocá **Invitar a
+   los pacientes actuales**.
+2. La invitación sale en segundo plano. Mientras dura, la tarjeta dice **Invitando…** y cuántos van.
+   Cuando termina, dice cuántos invitó y cuántos salteó por no tener correo, por no tener documento
+   o porque su correo ya tiene acceso.
 
 Quien ya tiene acceso o una invitación pendiente no recibe otra.
 
 ### Invitar, reenviar o quitar el acceso de una persona
 
-1. Abrí la **ficha de la persona**. En la pestaña **Resumen**, la tarjeta **Portal del paciente**
-   dice si está sin invitar, invitada o con acceso.
-2. Tocá **Invitar**, **Reenviar** (el enlace anterior deja de servir) o **Quitar acceso** (pide un
-   motivo).
+1. Abrí la **ficha de la persona**. En la pestaña **Resumen**, abajo, la tarjeta **Portal del
+   paciente** dice si está **Sin invitar**, **Invitada**, **Con acceso** o **Sin acceso**.
+2. Según el estado:
+   - **Invitar al portal**, si todavía no la invitaste.
+   - **Reenviar invitación**, si está invitada y no entró. El enlace anterior deja de servir.
+   - **Quitar acceso**: escribí el **Motivo para quitar el acceso** y tocá **Quitar acceso** otra
+     vez. Con **Volver** no se quita nada.
 
 Al dar de baja el perfil de paciente, el acceso se quita solo.
 
 ## Problemas
 
-- **"Sin correo" o "Sin documento" en la ficha**: cargá el dato que falta con **Editar datos**, en
-  la pestaña **Datos** de su ficha, y tocá **Invitar**.
+- **"Sin correo" o "Sin documento" en la tarjeta del portal**: cargá el dato que falta con **Editar
+  datos**, en la pestaña **Datos** de su ficha, y volvé a **Resumen** para tocar **Invitar al
+  portal**.
 - **"Ese correo ya tiene acceso a este centro"**: el correo es de alguien del equipo o de otro
   paciente. Usá otro correo.
+- **"Primero guardá el portal habilitado"**: prendé **Portal habilitado**, tocá **Guardar cambios**
+  y recién ahí invitá a los pacientes actuales.
 - **El paciente dice que el documento no coincide**: revisá el documento cargado en su ficha. Al
   quinto intento la invitación se cancela; corregí el dato y volvé a invitar.
-- **No puede reservar un servicio**: el servicio no está marcado como reservable, es una clase
-  grupal, o exige caso clínico y la persona no tiene un tratamiento en curso con ese servicio.
-- **No puede cancelar**: ya pasó el plazo del centro. Puede llamar y lo cancelás desde la agenda.
+- **No puede reservar un servicio**: el servicio no está prendido en **Servicios que se reservan**,
+  es una clase grupal, o exige caso clínico y la persona no tiene un tratamiento en curso con ese
+  servicio.
+- **No puede cancelar**: ya pasó el plazo de **Cancelación** del centro. Puede llamar y lo cancelás
+  desde la agenda.

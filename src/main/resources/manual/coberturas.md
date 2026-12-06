@@ -1,7 +1,7 @@
 ---
 id: coberturas
 titulo: Coberturas
-grupo: Contratación
+grupo: Coberturas
 rutas: ["/contratacion/coberturas", "/contratacion/coberturas/aranceles", "/contratacion/coberturas/carga-masiva"]
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
@@ -26,20 +26,30 @@ en qué actividad se haga. Las **reglas** dicen cuánto paga cada obra social.
 
 ### Ver cuánto paga una obra social
 
-1. Entrá a :icono[contratacion]: **Contratación → Coberturas**. La pantalla se llama **Aranceles y
+1. Entrá a :icono[contratacion]: **Coberturas → Aranceles**. La pantalla se llama **Aranceles y
    coseguro**.
-2. En la columna izquierda elegí la obra social. Podés buscar por su nombre o por el de un plan.
-3. Elegí el **Plan** y, si hay más de una, la **Sede**.
-4. En **Prácticas y coseguro** cada fila muestra el arancel, lo que paga la obra social en
-   porcentaje y en pesos, el coseguro y la regla que se aplicó.
+2. En **Obra social**, arriba, escribí el nombre de la obra social o de un plan y elegila de la
+   lista.
+3. Tocá el **Plan** que querés ver. Si el centro tiene más de una sede, elegí también la **Sede**.
+4. En la tabla, cada práctica muestra el **Arancel**, lo que **Cubre** la obra social en
+   porcentaje, lo que **Paga la OS** en pesos, el **Coseguro** y la **Regla** que se aplicó, con
+   su vigencia en el ícono del calendario.
 
 **Particular (sin cobertura)** muestra lo que paga el paciente sin obra social: el arancel completo.
+Con **Buscar por práctica o código** filtrás la tabla.
+
+### Agregar una obra social que no está en la lista
+
+1. Tocá :icono[agregar]: **Agregar obra social**, arriba a la derecha.
+2. Se abre **Obras sociales y planes**: dala de alta ahí con sus planes y volvé a **Coberturas →
+   Aranceles** para cargarle las reglas.
 
 ### Cargar una regla
 
-1. Elegí la obra social y tocá :icono[agregar]: **Nueva regla**.
-2. En **¿A qué se aplica?** dejá **Todos** donde la regla vale para todo, o elegí un plan, una
-   sede o una práctica puntual.
+1. Elegí la obra social y tocá :icono[agregar]: **Nueva regla**. Sin obra social elegida el botón
+   no se puede tocar.
+2. En **¿A qué se aplica?** dejá **Todos los planes**, **Todas las sedes** y **Todas las
+   prácticas** donde la regla vale para todo, o elegí un plan, una sede o una práctica puntual.
 3. En **¿Cuánto paga la obra social?** elegí **Porcentaje**, **Monto fijo**, **Cubre todo** o
    **No se atiende**, y cargá el valor si hace falta.
 4. Completá **Vigente desde** y, si la regla termina, **Vigente hasta (opcional)**.
@@ -55,7 +65,7 @@ Lo ya atendido conserva los valores de ese día.
 
 ### Cambiar el arancel de una práctica
 
-1. En **Prácticas y coseguro**, tocá **Editar** en la fila de la práctica.
+1. En la tabla, tocá **Editar** en la fila de la práctica.
 2. Cargá el **Arancel** y tocá **Guardar arancel**.
 
 Para una práctica que todavía no tiene arancel, usá **Cargar aranceles**: muestra todo el
@@ -64,8 +74,8 @@ clínico.
 
 ### Cargar los aranceles de varias prácticas a la vez
 
-1. En **Prácticas y coseguro**, tocá :icono[economia]: **Cargar aranceles**, al lado del
-   buscador. Abre con la cobertura elegida arriba.
+1. Tocá :icono[economia]: **Cargar aranceles**, al lado del buscador de prácticas. Abre con la
+   obra social y el plan elegidos arriba.
 2. En **Obra social o prepaga** elegí o cambiá la cobertura. Sin elegirla no aparecen las prácticas.
    - **Particular (sin cobertura)**: el arancel es lo que vale la práctica para quien no tiene
      obra social.
@@ -76,7 +86,7 @@ clínico.
    Con una obra social, tocá **$** para pasar a **%** si paga un porcentaje del precio
    particular. Con filas marcadas, el **$** de la cabecera va a todas.
    Con **Todas**, **Sin arancel** y **Con arancel** filtrás la lista.
-4. Tocá **Guardar N aranceles**.
+4. Tocá **Guardar N aranceles**. Para volver, tocá **Volver a Aranceles y coseguro**.
 
 Con una obra social, lo cargado queda como una regla de **Monto fijo** o de **Porcentaje** para
 ese plan, o para todos.
@@ -95,8 +105,8 @@ particular.
 
 ## Cuántas sesiones cubre
 
-Lo marca la autorización de la obra social, no la regla. Si el plan tiene tildado **Requiere
-autorización previa** (en Obras sociales, en los planes), cada sesión necesita una autorización
+Lo marca la autorización de la obra social, no la regla. Si el plan tiene tildada
+**Autorización** (en **Coberturas → Obras sociales**, en sus planes), cada sesión necesita una autorización
 aprobada, vigente y con sesiones restantes. Cada sesión cerrada descuenta una. Cuando falta o se
 agotó, la recepción marca la llegada como **Observada** y avisa qué falta: hay que cargar una
 autorización nueva en la ficha del paciente.
@@ -106,7 +116,7 @@ autorización nueva en la ficha del paciente.
 **"Se superpone con otra regla".** Ya hay una regla del mismo plan, práctica y sede en esas
 fechas. Cambiá su valor desde **Cargar aranceles** en lugar de cargar otra.
 
-**Una práctica no aparece.** En **Prácticas y coseguro** aparece cuando tiene arancel: cargáselo
+**Una práctica no aparece.** En la tabla aparece cuando tiene arancel: cargáselo
 con **Cargar aranceles**. El catálogo trae diez prácticas de kinesiología y
 fisioterapia; las que se dieron de baja no aparecen aunque hayan tenido arancel. Una práctica
 propia del centro se agrega en el catálogo clínico.

@@ -1,7 +1,7 @@
 ---
 id: consultar-biblioteca
 titulo: Consultar bibliografía
-grupo: Atención
+grupo: Inteligencia artificial
 rutas: ["/consulta"]
 permisos: [biblioteca:consultar]
 funcionIa: BIBLIOTECA
@@ -24,7 +24,8 @@ solo con esa bibliografía y cita de dónde sacó cada respuesta.
 
 ![La consulta a la biblioteca, con el campo de la pregunta y el botón Enviar marcados](captura:consultar-biblioteca/preguntar)
 
-1. Entrá a :icono[operacion]: **Atención → Consultar bibliografía** y escribí tu pregunta abajo.
+1. Entrá a :icono[chispa]: **Inteligencia artificial → Consultar bibliografía** y escribí tu
+   pregunta abajo.
 2. Tocá **Enviar**, o apretá Enter.
 
 Mientras trabaja muestra **Buscando en la biblioteca…** y después **Redactando…**. Si la pregunta
@@ -32,7 +33,7 @@ es ambigua, ofrece opciones para que elijas una.
 
 ### Ver de dónde sale la respuesta
 
-1. Debajo de la respuesta, tocá **Fuentes**.
+1. Debajo de la respuesta, tocá **Fuentes (N)**.
 2. Cada fuente muestra el libro, las páginas y el fragmento usado. Si administrás la biblioteca, el
    título abre el libro.
 
@@ -48,5 +49,5 @@ tocá **Nueva charla** arriba a la derecha.
 - **«La consulta no está habilitada en este entorno.»**: la función no está disponible. Avisá a
   quien administra el centro.
 - **«El asistente no está disponible en este momento.»**: probá de nuevo en un momento.
-- **No veo la pantalla en el menú**: el centro puede tener apagada la biblioteca en Organización →
+- **No veo la pantalla en el menú**: el centro puede tener apagada la biblioteca en Configuración →
   Inteligencia artificial, o te falta el permiso para consultarla.

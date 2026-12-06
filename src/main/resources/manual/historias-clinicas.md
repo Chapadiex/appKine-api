@@ -26,12 +26,12 @@ en orden de fecha.
 
 ![El buscador de historias clínicas y el botón Historia y sesiones de una tarjeta marcados](captura:historias-clinicas/buscar-paciente)
 
-1. Entrá a :icono[pacientes]: **Pacientes → Historias clínicas**.
+1. Entrá a :icono[pacientes]: **Pacientes**.
 2. En el buscador :icono[buscar]:, escribí apellido, nombre o documento.
-3. En la tarjeta del paciente, tocá **Historia y sesiones**.
+3. En la fila del paciente, abrí el menú :icono[mas]: y tocá **Ver la historia clínica** (o
+   **Abrir la historia clínica**, si todavía no tiene).
 
-Sólo aparecen las personas con perfil de paciente. Para ver sus datos administrativos, tocá
-**Ficha**.
+También llegás desde la ficha de la persona, en la pestaña **Historia clínica**.
 
 ### Declarar el motivo del acceso
 
@@ -68,33 +68,30 @@ antecedentes o adjuntos antes de atenderlo.
 1. En la tarjeta **Registrar en la historia**, abrí **Nueva entrada clínica** o **Subir un adjunto**.
 2. Para una entrada, elegí el **Tipo de entrada**, escribí el **Texto** y tocá **Registrar
    entrada**.
-3. Para un adjunto, elegí la **Categoría**, el **Archivo** y tocá **Subir adjunto**.
+3. Para un adjunto, elegí la **Categoría**, si querés un **Titulo (opcional)**, el **Archivo** y
+   tocá **Subir adjunto**.
 
-Lo registrado aparece en el **Timeline clínico**, del hecho más reciente al más antiguo. Tocá una
-fila para ver su contenido; usá :icono[filtro]: **Filtros** para ver un caso, un tipo de hecho o
-unas fechas.
+### Ver las sesiones del paciente
 
-### Revisar lo que declaró el paciente
+1. A la derecha de la historia está la columna **Sesiones**, con la más reciente arriba.
+2. Tocá el ojo de una sesión para abrir esa atención.
+3. Para ver las más viejas, tocá **Ver sesiones anteriores**.
 
-1. Si aparece el aviso **Datos declarados por el paciente sin revisar**, leé cada dato.
-2. Tocá :icono[tilde]: **Revisado** en cada uno que confirmaste.
+### Ver lo que declaró el paciente
 
-Lo que cuenta el paciente lo carga recepción y puede no ser exacto: revisalo antes de usarlo.
+Lo que cuenta el paciente está en la pestaña **Datos declarados** de su ficha. Puede no ser exacto:
+leelo antes de usarlo.
 
 ## Qué significa cada estado
 
-- **Sin revisar** o **Declarado · sin revisar**: un dato que trajo el paciente y que todavía no
-  confirmó un profesional.
 - **Con motivo declarado**: entraste declarando un motivo; se ve cuál.
 - **Por relación asistencial**: entraste porque atendés a esta persona en tu sede.
 
 ## Problemas comunes
 
-- **«Todavía no hay pacientes»**: una persona aparece acá recién cuando se le activa el perfil de
-  paciente en el padrón.
 - **«Sin motivo no se puede seguir»**: el motivo del acceso es obligatorio cuando no atendés a esa
   persona.
-- **No encuentro a alguien**: probá con el documento sin puntos o con parte del apellido. Si no es
-  paciente, no aparece: activale el perfil desde el padrón.
-- **No veo esta pantalla en el menú**: hace falta el permiso para leer historias clínicas y que el
-  centro tenga contratada la parte clínica.
+- **No encuentro a alguien**: probá con el documento sin puntos o con parte del apellido.
+- **No veo «Ver la historia clínica» en el menú de la fila**: hace falta el permiso para leer
+  historias clínicas y que el centro tenga contratada la parte clínica. La historia no tiene un
+  lugar propio en el menú lateral: se entra desde **Pacientes**.

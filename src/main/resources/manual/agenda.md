@@ -1,7 +1,7 @@
 ---
 id: agenda
 titulo: Agenda
-grupo: Atención
+grupo: Agenda
 rutas: ["/agenda", "/agenda/turnos/:turnoId"]
 permisos: []
 relacionadas: [buscar-disponibilidad, recepcion-del-dia, series-de-turnos, lista-de-espera, horarios-de-profesionales, atencion]
@@ -34,6 +34,10 @@ por profesional o por box. Desde acá das turnos, los movés, los cancelás y bl
 En la vista **Día** podés elegir columnas por profesional (:icono[pacientes]:) o por box
 (:icono[edificio]:). En **Mes** cada día muestra cuántos turnos tiene; tocalo para abrir ese día.
 Para encontrar a alguien, escribí su nombre o DNI en **Buscar paciente o DNI**.
+
+Arriba de la agenda están las pestañas de la sección: **Recepción**, **Agenda**, **Disponibilidad**
+y **Series**. Son la única entrada a esas pantallas: no están en el menú. Sin permiso para ver los
+turnos del día, solo aparecen **Agenda** y **Disponibilidad**.
 
 ### Dar un turno a un paciente
 
@@ -113,6 +117,9 @@ Es el mismo turno: conserva paciente, caso, plan e historial. Si estaba confirma
 Si creás el bloqueo con turnos adentro, esos turnos **no se cancelan**: quedan marcados **A
 reubicar** hasta que los muevas o los canceles.
 
+En la grilla, el bloqueo se ve con :icono[candado]:. Para revisarlo o sacarlo, tocá **Ver o quitar**
+sobre el bloqueo.
+
 ### Resolver los turnos de un profesional que falta
 
 1. Cargá la ausencia con :icono[candado]: **Bloquear** y tocá **Revisar**: se listan los turnos
@@ -147,7 +154,7 @@ no se tocó y hay que moverlo de hora o cancelarlo.
 
 - **«No hay turnos para este día»**: si además dice que no hay horarios de atención cargados, el
   profesional no tiene horario ese día. Se carga en **Cargar horarios**. **Próximo día con
-  turnos** salta al siguiente día con reservas.
+  turnos** salta al siguiente día con reservas, y **Crear turno** abre el alta.
 - **«Ese horario ya no está disponible»** o **«Este horario acaba de ser reservado»**: alguien lo
   tomó mientras elegías. Elegí otra de las **Opciones disponibles**, o tocá **Agregar a lista de
   espera**.

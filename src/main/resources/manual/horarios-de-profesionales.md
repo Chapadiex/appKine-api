@@ -33,7 +33,8 @@ su agenda real. Tiene tres pestañas:
    profesional en **Elegí un profesional** y tocá :icono[agregar]: **Agregar horario**.
 2. En **Días de atención**, elegí **Lunes a viernes**, **Lunes a sábado**, **Toda la semana** o
    **Personalizado** para marcar los días uno por uno.
-3. En **Horario**, elegí **Desde** y **Hasta**.
+3. En **Horario**, elegí **Desde** y **Hasta**. Con **Cada 30 min** (o **Cada 15 min**) cambiás
+   el paso de las horas que ofrece la lista.
 4. En **Vigencia**, dejá **Desde hoy** o tocá **Elegir fecha de inicio**. Para el fin, **Sin fecha
    de finalización** o **Hasta una fecha**.
 5. Tocá **Guardar horario**.
@@ -46,9 +47,10 @@ Se carga el mismo horario en cada día elegido. Si un día no se puede guardar, 
 
 ### Cambiar un bloque de horario
 
-1. Elegí al profesional y buscá el bloque en el día que corresponde.
-2. Tocá **Editar**.
-3. Cambiá el día, las horas o la vigencia.
+1. Elegí al profesional y buscá el bloque en el día que corresponde. Con **Día**, **Semana** o
+   **Mes** cambiás cómo se muestra el horario.
+2. En el bloque, tocá **Editar**.
+3. Cambiá el **Día de atención**, las horas o la **Vigencia** (**Rige desde** y el fin).
 4. Revisá **Turnos afectados**: si el cambio quita horario, esos turnos quedan en conflicto. No se
    cancelan ni se mueven.
 5. Tocá **Guardar los cambios** (o **Guardar igual** si hay turnos afectados).
@@ -59,8 +61,13 @@ Se carga el mismo horario en cada día elegido. Si un día no se puede guardar, 
 2. En **Vigencia**, elegí **Hasta una fecha** y poné el primer día en que ya no rige.
 3. Guardá.
 
-Así el horario viejo sigue explicando los turnos que ya se dieron. **Dar de baja** un bloque no se
-deshace y se usa sólo para borrar un error de carga.
+Así el horario viejo sigue explicando los turnos que ya se dieron. **Dar de baja** un bloque (en el
+menú :icono[mas]: del bloque) no se deshace y se usa sólo para borrar un error de carga.
+
+### Ver la agenda o dar un turno al profesional
+
+1. Elegí al profesional.
+2. Tocá **Ver agenda** para abrir su agenda, o **Nuevo turno** para reservarle un turno.
 
 ### Ver cuándo atiende de verdad en unas fechas
 
@@ -74,8 +81,9 @@ fuera de vigencia o que ese día no trabaja.
 ### Ver quién cambió la agenda
 
 1. Abrí la pestaña **Cambios** y elegí el **Profesional**.
-2. Si querés, filtrá por **Qué cambió**, **Cambios desde** y **Hasta (incluido)**, y tocá **Aplicar
-   filtros**.
+2. Si querés, escribí en **Buscar en los cambios** y tocá **Buscar**, o filtrá por **Qué cambió**
+   (**Horario habitual**, **Cierres y aperturas**, **Cierres generales de sede**, **Turnos**),
+   **Cambios desde**, **Hasta (incluido)** y **Solo los de** la sede, y tocá **Aplicar filtros**.
 
 Cada fila dice quién lo hizo, cuándo y por qué. Desde un cierre de sede podés tocar **Reubicar
 turnos**.

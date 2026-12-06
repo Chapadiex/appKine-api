@@ -20,8 +20,8 @@ ocupa ni libera agenda: va directo a la **sesión**, y la atiende quien la inici
 
 ![La pantalla Atender sin turno, con la búsqueda de la persona, la actividad, el motivo y el botón Iniciar atención marcados](captura:atender-sin-turno/iniciar)
 
-1. Entrá a :icono[operacion]: **Atención → Atender sin turno**. En **Documento, apellido, nombre o
-   teléfono**, escribí y tocá **Buscar**. Elegí a la persona de la lista.
+1. Entrá a :icono[operacion]: **Atender sin turno**, en el menú. En **Documento, apellido, nombre
+   o teléfono**, escribí y tocá **Buscar**. Elegí a la persona de la lista.
 2. Elegí la **Actividad**.
 3. Si la actividad lo pide, elegí el **Caso clínico**. Si no, es opcional.
 4. Escribí el **Motivo (obligatorio)**.

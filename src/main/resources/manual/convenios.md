@@ -1,7 +1,7 @@
 ---
 id: convenios
 titulo: Precios del plan
-grupo: Contratación
+grupo: Coberturas
 rutas: ["/contratacion/convenios/:convenioId/aranceles", "/contratacion/convenios/:convenioId/aranceles/importar"]
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
@@ -16,7 +16,10 @@ las sedes** del centro. El **coseguro** (lo que paga el paciente) no se carga: e
 actividad menos lo que paga la obra social, y nunca baja de cero.
 
 > [!importante]
-> Sin precios cargados en el plan, lo que se atiende con esa obra social se cobra como particular.
+> Desde diciembre de 2026 lo que paga cada obra social se carga en un solo lugar:
+> :icono[contratacion]: **Coberturas → Aranceles**, con reglas y **Cargar aranceles** (ver la
+> ficha Coberturas). Los planes ya no muestran **Precios**: esta pantalla queda para consultar y
+> corregir los precios que se cargaron antes, y se abre sólo desde un enlace guardado.
 
 ## Tareas
 
@@ -24,11 +27,11 @@ actividad menos lo que paga la obra social, y nunca baja de cero.
 
 ![El panel Nuevo arancel, con la práctica, lo que pone el financiador, la fecha de inicio y el botón Cargar arancel marcados](captura:convenios/nuevo-arancel)
 
-1. Entrá a :icono[contratacion]: **Contratación → Financiadores**, tocá **Planes** en la obra
-   social y después **Precios** en el plan. Ahí tocá :icono[agregar]: **Cargar un arancel**.
+1. En **Precios de** (el plan), tocá :icono[agregar]: **Cargar un arancel**. Se abre el panel
+   **Nuevo arancel**.
 2. Elegí la **Práctica**. Si el precio vale sólo dentro de una actividad, elegila en **Actividad
    (opcional)**; si no, queda **General**.
-3. Completá **Pone el financiador**: lo que paga la obra social. El coseguro se calcula solo al
+3. Completá **Paga la obra social**. El coseguro se calcula solo al
    cerrar cada sesión. Si la obra social paga lo mismo o más que el precio de la actividad, el
    paciente no paga nada.
 4. Completá **Vigente desde**.
@@ -39,7 +42,7 @@ siguiente. **Editar** es para corregir un número mal escrito.
 
 ### Poner un tope de sesiones por mes
 
-1. En los **Precios** del plan, tocá **Poner un tope** (o **Cambiar tope** si ya tiene uno).
+1. En **Precios de** (el plan), tocá **Poner un tope** (o **Cambiar tope** si ya tiene uno).
 2. Completá **Sesiones por mes que cubre el plan**. Es por paciente y cuenta las sesiones de todas
    las sedes.
 3. Tocá **Guardar**.
@@ -52,11 +55,11 @@ quitar el tope, dejá el campo vacío y guardá.
 
 ![El paso 1 de la importación, con el botón Subir un CSV, el cuadro para pegar la planilla y el botón Vista previa marcados](captura:convenios/importar-planilla)
 
-1. En los **Precios** del plan, tocá **Importar aranceles**.
+1. En **Precios de** (el plan), tocá **Importar aranceles**.
 2. Elegí **Subir un CSV** (desde Excel, «Guardar como» CSV) o pegá la planilla en **O pegala acá**.
    Si no sabés el formato, tocá **Empezar desde el ejemplo**.
 3. Tocá **Vista previa** y revisá cada fila: **Entra** o **No entra**, con el motivo.
-4. Tocá **Continuar** y después **Confirmar … aranceles**.
+4. Tocá **Continuar** y después **Confirmar N aranceles**.
 
 La importación es **todo o nada**: si una sola fila no entra, no se carga ninguna. Sólo agrega
 precios; no edita ni cierra los vigentes.
@@ -72,9 +75,9 @@ precios; no edita ni cierra los vigentes.
 
 - **«Se superpone con otro arancel de esta práctica»**: cerrale la vigencia al precio actual antes
   de cargar el nuevo.
-- **No veo Precios en el plan**: el plan está dado de baja. Los planes activos lo muestran en su
-  fila.
-- **«Este plan todavía no tiene precios cargados»**: los carga quien administra las obras sociales
-  del centro; hace falta permiso para administrar convenios.
-- **El coseguro sale en cero**: la actividad no tiene precio ese día, o la obra social paga igual o
-  más que el precio. Cargale precio a la actividad en **Servicios → Actividades**.
+- **No veo Precios en el plan**: ya no existe. Lo que paga la obra social se carga en
+  **Coberturas → Aranceles**.
+- **«Este convenio todavía no tiene aranceles»**: cargá lo que paga la obra social en
+  **Coberturas → Aranceles**. Cargar e importar acá necesita permiso para administrar convenios.
+- **El coseguro sale en cero**: la práctica no tiene arancel ese día, o la obra social paga igual
+  o más que el arancel. Cargale el arancel en **Coberturas → Aranceles**.

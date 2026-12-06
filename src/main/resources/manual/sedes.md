@@ -51,11 +51,21 @@ Todo se puede cambiar después desde la edición de la sede.
 ### Editar una sede
 
 1. En el listado, buscá la fila de la sede.
-2. Tocá **Editar**.
+2. Tocá **Editar** en su fila.
 3. Recorré los pasos y cambiá lo que necesites.
 4. En el último paso, tocá **Guardar cambios**.
 
-El horario se cambia en el calendario de la sede, y los boxes, en **Espacios y boxes**.
+El horario se cambia en el calendario de la sede, y los boxes, en **Espacios y horarios → Espacios
+y boxes**.
+
+### Ir al horario general de la sede
+
+1. En la fila de la sede en la que estás trabajando (dice **Estás trabajando acá**), tocá
+   :icono[mas]: y elegí **Horario general**.
+2. Se abre el **Calendario de la sede**, donde cambiás el horario de atención.
+
+Sólo aparece en la sede en la que estás. Para otra sede, cambiala primero con el selector de la
+barra superior.
 
 ### Dar de baja una sede
 

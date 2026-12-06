@@ -1,7 +1,7 @@
 ---
 id: recepcion-del-dia
 titulo: Recepción del día
-grupo: Atención
+grupo: Agenda
 rutas: ["/agenda/recepcion"]
 permisos: [turno:read]
 relacionadas: [agenda, atender-sin-turno, atencion, caja-diaria, ficha-de-la-persona, clases]
@@ -26,7 +26,8 @@ motivo y se lo podés explicar.
 
 ![La tabla de turnos del día, con la acción de la fila y el menú de más acciones marcados](captura:recepcion-del-dia/acciones-de-la-fila)
 
-1. Entrá a :icono[operacion]: **Agenda**, tocá la pestaña **Recepción** y buscá al paciente en la tabla.
+1. Entrá a :icono[operacion]: **Agenda**, tocá la pestaña **Recepción** y buscá al paciente en
+   la tabla.
 2. Tocá el botón de la fila. Muestra el paso que sigue, en este orden: **Registrar la llegada**,
    **Validar cobertura**, **Pasar a espera** y **Llamar**.
 3. Las demás acciones están en el menú **⋯** de la fila.
@@ -45,6 +46,14 @@ La hora de llegada la pone el sistema. Tocar dos veces **Registrar la llegada** 
 
 Para ver otro día, usá :icono[chevron-izquierda]:, :icono[chevron-derecha]: o **Hoy**. En
 :icono[filtro]: **Filtros** podés elegir una **Prestación**.
+
+### Dar un turno desde la recepción
+
+1. Tocá **Nuevo turno**, arriba a la derecha.
+2. Se abre el alta del turno sobre esta pantalla, con el día que estás mirando. Completalo como en
+   la **Agenda**.
+
+Si el paciente viene sin turno y lo atienden igual, tocá **Atender sin turno**, al lado.
 
 ### Atender a alguien como Particular
 
@@ -75,18 +84,21 @@ puede abrir igual.
 
 La fila muestra lo que le toca pagar al paciente: **Particular** con el precio del centro, o
 **Coseguro** cuando la llegada se validó con cobertura. El coseguro es el precio del centro menos
-lo que paga la obra social. Si el centro no cobra antes de atender, el importe aparece igual
+lo que paga la obra social. Aunque el centro no cobre antes de atender, el importe aparece igual
 cuando el paciente llega, con la aclaración de que no se exige.
 
-1. Tocá **Cobrar** en la fila; antes de validar la llegada está en el menú **⋯**. Se abre el cobro con el importe ya cargado.
-2. Registrá el cobro. La fila pasa a **Cobrado**.
+1. Tocá **Cobrar** en la fila; antes de validar la llegada está en el menú **⋯**. Se abre el
+   registro de cobro del paciente con el importe ya cargado.
+2. Registrá el cobro. Al volver, la fila dice **Cobrado** con el importe.
 
 Se puede cobrar antes de que llegue el paciente. Si al cerrar la sesión el importe resulta otro,
 la diferencia queda como saldo a favor o como deuda del paciente.
 
-Qué pasa si no se cobra lo decide el centro en **Organización → Recepción**:
+Qué pasa si no se cobra lo decide el centro en **Configuración → Organización**, pestaña
+**Recepción**:
 
-- **No**: la fila muestra el importe y se puede cobrar, pero nada lo pide.
+- **No**: la fila muestra el importe con «A cobrar; el centro no lo exige antes de atender» y
+  ofrece **Cobrar**, pero nada lo pide.
 - **Avisar**: la fila lo muestra y deja seguir.
 - **Obligatorio**: al tocar **Pasar a espera** aparece **Falta cobrar antes de pasar a la sala de
   espera**. Tocá **Cobrar ahora**, o **Pasar sin cobrar** si administrás la sede: pide un motivo
