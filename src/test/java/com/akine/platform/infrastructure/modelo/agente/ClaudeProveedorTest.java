@@ -201,4 +201,13 @@ class ClaudeProveedorTest {
 	private static BetaMessage mensaje(String json) throws Exception {
 		return ObjectMappers.jsonMapper().readValue(json, BetaMessage.class);
 	}
+
+	@org.junit.jupiter.api.Test
+	void sin_credito_pasa_al_alternativo_y_otro_400_no() {
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(400,
+				"400: Your credit balance is too low to access the Anthropic API.")).isTrue();
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(400, "400: messages: field required"))
+				.isFalse();
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(500, "credit balance")).isFalse();
+	}
 }

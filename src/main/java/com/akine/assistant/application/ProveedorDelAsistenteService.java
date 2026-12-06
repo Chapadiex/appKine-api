@@ -46,8 +46,12 @@ import java.util.regex.Pattern;
 @Service
 public class ProveedorDelAsistenteService {
 
-	/** La forma de una clave de API de Anthropic: {@code sk-ant-api03-} y el resto. */
-	static final Pattern FORMA_DE_CLAVE = Pattern.compile("sk-ant-api\\d{2}-[A-Za-z0-9_-]{20,250}");
+	/**
+	 * Lo minimo para mandarla a Anthropic: {@code sk-ant-} y caracteres de clave. Si es valida lo decide
+	 * Anthropic: un formato propio mas estricto rechazaria claves buenas si Console cambia el formato.
+	 */
+	static final Pattern FORMA_DE_CLAVE = Pattern.compile("sk-ant-[A-Za-z0-9_-]{20,300}");
+	private static final Pattern ESPACIOS = Pattern.compile("\\s+");
 	static final Duration PLAZO_DE_VERIFICACION = Duration.ofSeconds(10);
 	/** Verificaciones por centro en la ventana: alcanza para corregir un error de copiado, no para probar claves. */
 	static final int VERIFICACIONES_POR_VENTANA = 6;
@@ -108,7 +112,7 @@ public class ProveedorDelAsistenteService {
 	 */
 	public EstadoDelProveedor cargarClave(ActorDelAsistente actor, long organizationId, String clave) {
 		exigirAdministrador(actor, organizationId);
-		String limpia = clave == null ? "" : clave.strip();
+		String limpia = limpiar(clave);
 		exigirForma(limpia);
 		contarVerificacion(organizationId);
 		VerificacionDeClave verificacion = claude.verificar(limpia, PLAZO_DE_VERIFICACION);
@@ -177,6 +181,22 @@ public class ProveedorDelAsistenteService {
 		return servidor.alternativo() != null ? servidor.alternativo() : principal;
 	}
 
+	/**
+	 * Sin espacios ni saltos de linea (ninguna clave los tiene: aparecen al copiarla partida) y sin las
+	 * comillas o el {@code ANTHROPIC_API_KEY=} de un archivo .env.
+	 */
+	static String limpiar(String clave) {
+		String limpia = clave == null ? "" : ESPACIOS.matcher(clave).replaceAll("");
+		if (limpia.startsWith("ANTHROPIC_API_KEY=")) {
+			limpia = limpia.substring("ANTHROPIC_API_KEY=".length());
+		}
+		if (limpia.length() >= 2 && (limpia.startsWith("\"") && limpia.endsWith("\"")
+				|| limpia.startsWith("'") && limpia.endsWith("'"))) {
+			limpia = limpia.substring(1, limpia.length() - 1);
+		}
+		return limpia;
+	}
+
 	static void exigirForma(String clave) {
 		if (clave.startsWith("sk-ant-oat")) {
 			throw new ClaveDeAnthropicInvalidaException("Eso es un token de una suscripción de Claude (claude setup-token), "
@@ -188,9 +208,13 @@ public class ProveedorDelAsistenteService {
 					+ "control de toda la organización. El asistente necesita una clave de API común: creala en "
 					+ "Claude Console → API keys.");
 		}
+		if (!clave.startsWith("sk-ant-")) {
+			throw new ClaveDeAnthropicInvalidaException("Eso no parece una clave de API de Anthropic: tiene que empezar "
+					+ "con sk-ant-. Copiala entera desde Claude Console → API keys.");
+		}
 		if (!FORMA_DE_CLAVE.matcher(clave).matches()) {
-			throw new ClaveDeAnthropicInvalidaException(
-					"Eso no parece una clave de API de Anthropic: empieza con sk-ant-api y se copia entera desde Claude Console.");
+			throw new ClaveDeAnthropicInvalidaException("La clave empieza bien pero tiene " + clave.length()
+					+ " caracteres o alguno que una clave no lleva. Copiala de nuevo, entera, desde Claude Console.");
 		}
 	}
 
