@@ -66,6 +66,8 @@ public final class ClinicalRepositoryPorts {
 		Optional<HistoriaClinica> buscarVigentePorPersona(Long organizationId, Long personaId);
 
 		/** Pares {@code [historia_clinica_id, persona_id]} de esas historias del tenant, vigentes o no. */
+		List<Long> idsDePersona(long organizationId, long personaId);
+
 		List<Object[]> personasDeHistorias(long organizationId, Collection<Long> historiaIds);
 	}
 

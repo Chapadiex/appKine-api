@@ -28,6 +28,12 @@ import static org.mockito.Mockito.when;
 /** {@code buscar_persona}, {@code datos_persona} y la mascara del afiliado. */
 class PersonaParaElAgenteTest {
 
+	private static com.akine.organization.spi.PermissionEvaluator concedido() {
+		var p = mock(com.akine.organization.spi.PermissionEvaluator.class);
+		when(p.evaluate(any())).thenReturn(com.akine.organization.spi.PermissionDecision.concedida("CONSULTORIO", false));
+		return p;
+	}
+
 	private static final ActorDelAsistente ACTOR = new ActorDelAsistente(11L, false, 7L, 3L, "ADMINISTRATIVO");
 	private static final ContextoDeConsulta CTX = new ContextoDeConsulta(LocalDate.of(2026, 11, 23),
 			ZoneId.of("America/Argentina/Cordoba"), null);
@@ -68,7 +74,7 @@ class PersonaParaElAgenteTest {
 
 	@Test
 	void buscar_devuelve_id_nombre_y_documento_enmascarado() {
-		PersonasParaElAgente herramienta = new PersonasParaElAgente(personas);
+		PersonasParaElAgente herramienta = new PersonasParaElAgente(personas, concedido());
 		List<PersonaView> encontradas = List.of(persona(20L, "Pedro", "Quiroga", "30123456"),
 				persona(21L, "Ana", "Díaz", null));
 		when(personas.buscar(any(), any(), eq(0), eq(PersonasParaElAgente.MAXIMO)))
@@ -87,7 +93,7 @@ class PersonaParaElAgenteTest {
 
 	@Test
 	void buscar_nombre_y_apellido_juntos_ancla_en_la_palabra_mas_larga() {
-		PersonasParaElAgente herramienta = new PersonasParaElAgente(personas);
+		PersonasParaElAgente herramienta = new PersonasParaElAgente(personas, concedido());
 		when(personas.buscar(any(), argThat(b -> b != null && "pedro quiroga".equals(b.texto())), eq(0), eq(10)))
 				.thenReturn(new PersonaPagina(List.of(), 0));
 		List<PersonaView> quirogas = List.of(persona(20L, "Pedro", "Quiroga", "12"),
@@ -104,7 +110,7 @@ class PersonaParaElAgenteTest {
 
 	@Test
 	void buscar_sin_texto_es_error() {
-		assertThatThrownBy(() -> new PersonasParaElAgente(personas).ejecutar(ACTOR, Map.of(), CTX))
+		assertThatThrownBy(() -> new PersonasParaElAgente(personas, concedido()).ejecutar(ACTOR, Map.of(), CTX))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 
@@ -112,12 +118,12 @@ class PersonaParaElAgenteTest {
 
 	@Test
 	void datos_con_coberturas_vigentes_y_afiliado_enmascarado() {
-		DatosDePersonaParaElAgente herramienta = new DatosDePersonaParaElAgente(personas, coberturas);
+		DatosDePersonaParaElAgente herramienta = new DatosDePersonaParaElAgente(personas, coberturas, concedido());
 		PersonaView pedro = persona(20L, "Pedro", "Quiroga", "30123456");
 		when(pedro.esPaciente()).thenReturn(true);
 		when(personas.ver(any(), eq(20L))).thenReturn(pedro);
 		List<CoberturaView> suyas = List.of(cobertura(true, "998877665"), cobertura(false, "111122223"));
-		when(coberturas.listar(any(), eq(20L), any(), eq(null))).thenReturn(suyas);
+		when(coberturas.listar(any(), eq(20L), any(), any())).thenReturn(suyas);
 
 		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of("persona_id", 20), CTX);
 
@@ -135,13 +141,13 @@ class PersonaParaElAgenteTest {
 	void datos_de_una_persona_ajena_no_la_encuentra() {
 		when(personas.ver(any(), eq(20L))).thenThrow(new PersonaNotAccessibleException(20L));
 
-		assertThat(new DatosDePersonaParaElAgente(personas, coberturas).ejecutar(ACTOR, Map.of("persona_id", 20), CTX)
+		assertThat(new DatosDePersonaParaElAgente(personas, coberturas, concedido()).ejecutar(ACTOR, Map.of("persona_id", 20), CTX)
 				.advertencias()).containsExactly("No encontré esa persona");
 	}
 
 	@Test
 	void datos_sin_persona_es_error() {
-		assertThatThrownBy(() -> new DatosDePersonaParaElAgente(personas, coberturas).ejecutar(ACTOR, Map.of(), CTX))
+		assertThatThrownBy(() -> new DatosDePersonaParaElAgente(personas, coberturas, concedido()).ejecutar(ACTOR, Map.of(), CTX))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 }
