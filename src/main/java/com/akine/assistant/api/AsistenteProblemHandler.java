@@ -5,6 +5,10 @@ import com.akine.assistant.domain.exception.AccionNoEncontradaException;
 import com.akine.assistant.domain.exception.AccionNoVigenteException;
 import com.akine.assistant.domain.exception.AccionesDeshabilitadasException;
 import com.akine.assistant.domain.exception.AsistenteDeshabilitadoException;
+import com.akine.assistant.domain.exception.AsistenteSinClaveException;
+import com.akine.assistant.domain.exception.ClaveDeAnthropicInvalidaException;
+import com.akine.assistant.domain.exception.ClaveNoVerificadaException;
+import com.akine.assistant.domain.exception.DemasiadasVerificacionesException;
 import com.akine.assistant.domain.exception.DictadoDeshabilitadoException;
 import com.akine.assistant.domain.exception.DictadoInvalidoException;
 import com.akine.assistant.domain.exception.DictadoNoDisponibleException;
@@ -99,6 +103,30 @@ public class AsistenteProblemHandler {
 	}
 
 	/** Inexistente o de otra organizacion: 404, nunca 403. */
+	@ExceptionHandler(ClaveDeAnthropicInvalidaException.class)
+	public ProblemDetail handleClaveDeAnthropicInvalida(ClaveDeAnthropicInvalidaException exception) {
+		return problema(HttpStatus.BAD_REQUEST, ProblemType.VALIDATION_ERROR, "Clave de Anthropic invalida",
+				exception.getMessage());
+	}
+
+	@ExceptionHandler(AsistenteSinClaveException.class)
+	public ProblemDetail handleAsistenteSinClave(AsistenteSinClaveException exception) {
+		return problema(HttpStatus.CONFLICT, ProblemType.ASISTENTE_SIN_CLAVE, "El centro no cargo su clave",
+				exception.getMessage());
+	}
+
+	@ExceptionHandler(ClaveNoVerificadaException.class)
+	public ProblemDetail handleClaveNoVerificada(ClaveNoVerificadaException exception) {
+		return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.CLAVE_NO_VERIFICADA,
+				"No se pudo verificar la clave", exception.getMessage());
+	}
+
+	@ExceptionHandler(DemasiadasVerificacionesException.class)
+	public ProblemDetail handleDemasiadasVerificaciones(DemasiadasVerificacionesException exception) {
+		return problema(HttpStatus.TOO_MANY_REQUESTS, ProblemType.RATE_LIMITED, "Demasiados intentos",
+				exception.getMessage());
+	}
+
 	@ExceptionHandler(SedeNoEncontradaException.class)
 	public ProblemDetail handleSedeNoEncontrada(SedeNoEncontradaException exception) {
 		return problema(HttpStatus.NOT_FOUND, ProblemType.NOT_FOUND, "Sede no encontrada", exception.getMessage());

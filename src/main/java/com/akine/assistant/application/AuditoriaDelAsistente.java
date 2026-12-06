@@ -55,7 +55,7 @@ public class AuditoriaDelAsistente {
 	 * el contenido de la tarjeta. Lo que la accion graba lo audita ademas su propio servicio.
 	 */
 	@Transactional
-	public void registrarAccion(String evento, long organizationId, long consultorioId, long accountId,
+	public void registrarAccion(String evento, long organizationId, Long consultorioId, long accountId,
 			Map<String, String> detalles) {
 		auditTrail.record(new AuditEntry(organizationId, consultorioId, accountId, evento, ENTIDAD, null,
 				null, null, detalles, null, MDC.get("traceId"), Instant.now()));

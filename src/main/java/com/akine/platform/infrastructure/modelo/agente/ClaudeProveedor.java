@@ -5,10 +5,10 @@ import com.akine.platform.spi.modelo.agente.DefinicionDeHerramienta;
 import com.akine.platform.spi.modelo.agente.LlamadaAHerramienta;
 import com.akine.platform.spi.modelo.agente.MensajeDelAgente;
 import com.akine.platform.spi.modelo.agente.PedidoAlAgente;
-import com.akine.platform.spi.modelo.agente.ProveedorDeAgente;
 import com.akine.platform.spi.modelo.agente.ResultadoDeLlamada;
 import com.akine.platform.spi.modelo.agente.TurnoDelAgente;
 import com.akine.platform.spi.modelo.agente.UsoDelModelo;
+import com.akine.platform.spi.modelo.agente.FabricaDeClaude;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
@@ -56,7 +56,7 @@ import org.slf4j.LoggerFactory;
  * <p>El turno del modelo se guarda entero en {@link TurnoDelAgente#crudo()} (el {@link BetaMessage},
  * con los bloques de pensamiento y su firma) y se reenvia tal cual en la vuelta siguiente.
  */
-public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
+public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCierre {
 
 	static final String BETA_FALLBACK = "server-side-fallback-2026-07-01";
 	static final String TEXTO_RECHAZO = "No puedo responder eso.";
@@ -73,11 +73,18 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 
 	/** Crea el cliente HTTP solo si hay key: sin ella {@link #responder} falla y el agente cae al alternativo. */
 	public ClaudeProveedor(AgenteProperties properties) {
+		this(properties.claude().apiKey(), properties);
+	}
+
+	/**
+	 * Con la clave de un centro en lugar de la del despliegue; vacia, igual que sin key. La clave va
+	 * primero para no confundirse con el constructor de tests.
+	 */
+	ClaudeProveedor(String key, AgenteProperties properties) {
 		this.properties = properties;
-		String key = properties.claude().apiKey();
 		// Sin reintentos del SDK: el plazo de cada pedido ya es el que le queda a la pregunta, y el
 		// agente tiene su propio alternativo.
-		this.client = key.isEmpty() ? null
+		this.client = key == null || key.isBlank() ? null
 				: AnthropicOkHttpClient.builder().apiKey(key).maxRetries(0).build();
 		this.mensajes = client == null ? null : client.beta().messages();
 	}
