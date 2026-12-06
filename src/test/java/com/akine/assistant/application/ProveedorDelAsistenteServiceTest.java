@@ -113,6 +113,28 @@ class ProveedorDelAsistenteServiceTest {
 	}
 
 	@Test
+	void una_clave_copiada_partida_entre_comillas_o_desde_un_env_se_limpia_antes_de_verificar() {
+		anthropicResponde(Resultado.VALIDA);
+		String partida = CLAVE.substring(0, 30) + "\n  " + CLAVE.substring(30);
+
+		for (String pegada : new String[] {partida, "\"" + CLAVE + "\"", "ANTHROPIC_API_KEY=" + CLAVE,
+				" '" + CLAVE + "' "}) {
+			servicio.cargarClave(ADMIN, ORG, pegada);
+		}
+
+		verify(centros, org.mockito.Mockito.times(4)).guardarClave(eq(ORG), eq(CLAVE), eq(11L), any(Instant.class));
+	}
+
+	@Test
+	void un_formato_nuevo_de_clave_que_empieza_con_sk_ant_lo_decide_anthropic() {
+		anthropicResponde(Resultado.VALIDA);
+
+		servicio.cargarClave(ADMIN, ORG, "sk-ant-api04-otroFormatoDeClaveSintetico_abcdefghijklmnop");
+
+		verify(claude).verificar(eq("sk-ant-api04-otroFormatoDeClaveSintetico_abcdefghijklmnop"), any());
+	}
+
+	@Test
 	void despues_de_seis_verificaciones_en_diez_minutos_responde_429_sin_llamar_a_anthropic() {
 		anthropicResponde(Resultado.RECHAZADA);
 		for (int i = 0; i < ProveedorDelAsistenteService.VERIFICACIONES_POR_VENTANA; i++) {

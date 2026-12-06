@@ -115,7 +115,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 			respuesta = mensajes.create(params, opciones);
 		} catch (AnthropicServiceException e) {
 			int status = e.statusCode();
-			if (pasaAlAlternativo(status)) {
+			if (pasaAlAlternativo(status) || sinCredito(status, e.getMessage())) {
 				throw new ModeloNoDisponibleException(e);
 			}
 			// 400 y demas 4xx: un error del pedido, no una caida. El mensaje del SDK trae el cuerpo del
@@ -132,6 +132,14 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	 * plazo (408), cupo (429), caida (5xx) y tambien key revocada o sin permiso (401, 403) o modelo
 	 * inexistente (404), que no se arreglan reintentando. El 400 queda como error del pedido.
 	 */
+	/**
+	 * Sin saldo, Anthropic responde 400 ("Your credit balance is too low..."): no es un error del pedido
+	 * sino que Claude no va a responder hasta que se cargue credito, asi que se pasa al alternativo.
+	 */
+	static boolean sinCredito(int status, String mensaje) {
+		return status == 400 && mensaje != null && mensaje.toLowerCase(java.util.Locale.ROOT).contains("credit balance");
+	}
+
 	static boolean pasaAlAlternativo(int status) {
 		return status == 401 || status == 403 || status == 404 || status == 408 || status == 429 || status >= 500;
 	}
