@@ -338,6 +338,10 @@ public class AgenteDelAsistente {
 				registradas.add(new LlamadaRegistrada(FUERA_DE_ALCANCE, Map.of("motivo", "conducta_clinica"), false, 0));
 				return respuesta(TEXTO_CONDUCTA_CLINICA, Resultado.FUERA_DE_ALCANCE, List.of());
 			}
+			// "Agendale un turno a Diego": el asistente no da, cancela ni reprograma turnos (ni abre la caja ni anula
+			// cobros). El modelo, sin acción que proponer, buscaba datos parecidos; se dice que no y se guía con el manual.
+			var fuera = AccionesFueraDelAsistente.de(pregunta);
+			if (fuera.isPresent()) return guiaDelManual(fuera.get());
 			List<MensajeDelAgente> mensajes = new ArrayList<>(iniciales);
 			verificador.agregarContexto(periodoPedido == null ? null : pregunta, ctx.hoy());
 			if (periodoPedido != null) verificador.agregarPeriodo(periodoPedido.desde(), periodoPedido.hasta(), ctx.hoy());
@@ -926,6 +930,28 @@ public class AgenteDelAsistente {
 					.replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
 			return java.util.Arrays.stream(plano.split("[^\\p{L}]+")).filter(w -> w.length() >= 3 && !VACIAS.contains(w))
 					.map(w -> w.length() > 5 ? w.substring(0, 5) : w).collect(Collectors.toSet());
+		}
+
+		/** No lo hace el asistente: lo dice y cita del manual cómo se hace en la pantalla, si el rol puede verlo. */
+		private RespuestaDelAsistente guiaDelManual(AccionesFueraDelAsistente.Pedido pedido) {
+			String no = "Desde el asistente no puedo " + pedido.que() + ": se hace en la pantalla, y queda registrado a tu nombre.";
+			// Solo el pasaje que explica esa tarea: otro parecido ("Abrir una sede" por "abrir la caja") confunde más que
+			// no citar nada. Si la primera búsqueda no lo trae, se busca por su título.
+			Map<String, Object> fila = null;
+			if (catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(COMO_SE_HACE)))
+				for (String busqueda : List.of(pedido.busqueda(), pedido.pasaje())) {
+					ejecutar(new LlamadaAHerramienta("guia-" + busqueda.length(), COMO_SE_HACE, "{\"pregunta\":\"" + busqueda + "\"}"));
+					fila = filasDelManual == null ? null : filasDelManual.stream()
+							.filter(f -> String.valueOf(f.get("titulo")).endsWith("→ " + pedido.pasaje())).findFirst().orElse(null);
+					if (fila != null) break;
+				}
+			if (fila == null) {
+				filasDelManual = null;
+				return respuesta(no + " No encontré en el manual los pasos para tu usuario: puede que tu rol no tenga permiso para hacerlo.",
+						Resultado.FUERA_DE_ALCANCE, List.of());
+			}
+			if (enlace == null && fila.get("ruta") != null) enlace = String.valueOf(fila.get("ruta"));
+			return respuesta(no + " Te explico cómo:\n\n" + pasajeDelManual(fila), Resultado.RESPONDIDA, List.of());
 		}
 
 		private static String pasajeDelManual(Map<String, Object> fila) {

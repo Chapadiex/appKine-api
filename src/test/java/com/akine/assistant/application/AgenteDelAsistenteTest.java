@@ -1104,4 +1104,42 @@ class AgenteDelAsistenteTest {
 		assertThat(r.texto()).startsWith("López, María: tope 2.");
 		assertThat(AgenteDelAsistente.PIDE_TOPE_O_PARTICULAR.matcher("¿cuanto debe maria lopez?").find()).isFalse();
 	}
+
+	@Test
+	void un_pedido_de_agendar_un_turno_dice_que_no_y_guia_con_el_manual_sin_consultar_al_modelo() {
+		var manual = herramienta(AgenteDelAsistente.COMO_SE_HACE, new ResultadoDeHerramienta(List.of(
+				Map.of("titulo", "Agenda → Reprogramar un turno", "texto", "1. Abrí el turno.", "ruta", "/agenda"),
+				Map.of("titulo", "Agenda → Dar un turno a un paciente", "texto", "1. Tocá un horario libre.\n2. Elegí la persona.", "ruta", "/agenda")),
+				List.of(), null, false));
+		ModeloGrabado modelo = new ModeloGrabado();
+
+		var r = agenteCon(modelo, manual).responder(ACTOR, CTX, "Podes agendar un nuevo turno para Alvarez diego?", List.of(), null);
+
+		assertThat(modelo.pedidos).isEmpty();
+		assertThat(r.resultado()).isEqualTo(RespuestaDelAsistente.Resultado.RESPONDIDA);
+		assertThat(r.texto()).startsWith("Desde el asistente no puedo dar turnos")
+				.contains("Según el manual (Agenda → Dar un turno a un paciente):\n1. Tocá un horario libre.")
+				.doesNotContain("Reprogramar");
+		assertThat(r.enlace()).isEqualTo("/agenda");
+	}
+
+	@Test
+	void un_pasaje_parecido_que_no_es_el_de_la_tarea_no_se_cita() {
+		var manual = herramienta(AgenteDelAsistente.COMO_SE_HACE, new ResultadoDeHerramienta(List.of(
+				Map.of("titulo", "Sedes → Abrir una sede nueva", "texto", "1. Entrá a Configuración.", "ruta", "/configuracion/sedes")),
+				List.of(), null, false));
+		var r = agenteCon(new ModeloGrabado(), manual).responder(ACTOR, CTX, "abrí la caja", List.of(), null);
+
+		assertThat(r.resultado()).isEqualTo(RespuestaDelAsistente.Resultado.FUERA_DE_ALCANCE);
+		assertThat(r.texto()).startsWith("Desde el asistente no puedo abrir la caja").doesNotContain("sede").contains("puede que tu rol no tenga permiso");
+	}
+
+	@Test
+	void sin_pasaje_visible_para_el_rol_lo_dice_sin_inventar_pasos() {
+		var manual = herramienta(AgenteDelAsistente.COMO_SE_HACE, new ResultadoDeHerramienta(List.of(), List.of("El manual no tiene un pasaje sobre eso"), null, false));
+		var r = agenteCon(new ModeloGrabado(), manual).responder(ACTOR, CTX, "cerrá la caja", List.of(), null);
+
+		assertThat(r.resultado()).isEqualTo(RespuestaDelAsistente.Resultado.FUERA_DE_ALCANCE);
+		assertThat(r.texto()).startsWith("Desde el asistente no puedo cerrar la caja").contains("puede que tu rol no tenga permiso");
+	}
 }
