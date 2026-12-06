@@ -44,6 +44,7 @@ public class OllamaMotorDeModelos implements MotorDeModelos {
 
 	private final Semaphore uno = new Semaphore(1);
 	private final List<Consumidor> consumidores;
+	private final int numCtx;
 	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 	private final ObjectMapper json = JsonMapper.builder().build();
 
@@ -59,7 +60,9 @@ public class OllamaMotorDeModelos implements MotorDeModelos {
 			@Value("${akine.biblioteca.consulta.tipo:ollama}") String bibliotecaTipo,
 			@Value("${akine.biblioteca.consulta.url:http://localhost:11434}") String bibliotecaUrl,
 			@Value("${akine.biblioteca.consulta.modelo:qwen3:4b-instruct}") String bibliotecaModelo,
-			@Value("${akine.biblioteca.consulta.keep-alive:2h}") String bibliotecaKeepAlive) {
+			@Value("${akine.biblioteca.consulta.keep-alive:2h}") String bibliotecaKeepAlive,
+			@Value("${akine.modelos.ollama.num-ctx:16384}") int numCtx) {
+		this.numCtx = numCtx;
 		List<Consumidor> lista = new ArrayList<>();
 		agregar(lista, "ASISTENTE", asistenteTipo, asistenteUrl, asistenteModelo, asistenteKeepAlive);
 		agregar(lista, "SUGERENCIAS", sugerenciasTipo, sugerenciasUrl, sugerenciasModelo, sugerenciasKeepAlive);
@@ -134,7 +137,7 @@ public class OllamaMotorDeModelos implements MotorDeModelos {
 		}
 		long inicio = System.nanoTime();
 		try {
-			new OllamaModeloDeLenguaje(c.url(), c.modelo(), c.keepAlive(), http).completar(
+			new OllamaModeloDeLenguaje(c.url(), c.modelo(), c.keepAlive(), numCtx, "auto", http).completar(
 					List.of(new MensajeChat(MensajeChat.Rol.USUARIO, "Responde solo: OK")),
 					new OpcionesGeneracion(BigDecimal.ZERO, 5), plazo);
 			return new PruebaDelMotor(true, c.modelo(), (System.nanoTime() - inicio) / 1_000_000, null);
@@ -151,7 +154,7 @@ public class OllamaMotorDeModelos implements MotorDeModelos {
 	/** Nunca lanza: una URL mal configurada termina como un pedido fallido mas. */
 	private CompletableFuture<Integer> precargar(Consumidor c, Duration plazo) {
 		try {
-			return new OllamaModeloDeLenguaje(c.url(), c.modelo(), c.keepAlive(), http).precargar(plazo)
+			return new OllamaModeloDeLenguaje(c.url(), c.modelo(), c.keepAlive(), numCtx, "auto", http).precargar(plazo)
 					.exceptionally(e -> -1);
 		}
 		catch (RuntimeException e) {

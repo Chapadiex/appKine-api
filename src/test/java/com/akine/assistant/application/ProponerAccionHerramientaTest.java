@@ -82,4 +82,19 @@ class ProponerAccionHerramientaTest {
 		assertThat(pedido.getValue().personaId()).isEqualTo(42L);
 		assertThat(pedido.getValue().personaNombre()).isEqualTo("Quiroga, Pedro");
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void un_alta_con_todo_en_persona_vuelve_al_modelo_para_separar_los_datos() {
+		AccionesDelAsistente acciones = mock(AccionesDelAsistente.class);
+		ProponerAccionHerramienta proponer = new ProponerAccionHerramienta(
+				new AsistenteAjustes(true, Duration.ofSeconds(5), false, true, Duration.ofMinutes(15)),
+				mock(PermissionEvaluator.class), acciones, mock(ObjectProvider.class));
+
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> proponer.proponer(ACTOR, CTX,
+				"nuevo paciente Carlos Ruiz DNI 30111222",
+				Map.of("tipo", "PACIENTE_ALTA", "persona", "Carlos Ruiz DNI 30111222")))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'datos'");
+		org.mockito.Mockito.verifyNoInteractions(acciones);
+	}
 }

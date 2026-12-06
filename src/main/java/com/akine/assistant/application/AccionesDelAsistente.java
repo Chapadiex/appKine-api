@@ -145,7 +145,9 @@ public class AccionesDelAsistente {
 		long id = propuestas.guardar(AccionPropuesta.nueva(actor.organizationId(), actor.consultorioId(),
 				actor.accountId(), tipo, propuesta.referencias(), ahora, venceEn));
 		auditar("ASISTENTE_ACCION_PROPUESTA", actor, id, tipo, propuesta.referencias());
-		return new RespuestaDelAsistente(TEXTO_PROPUESTA, Interpretacion.FUERA_DE_ALCANCE, List.of(),
+		String texto = propuesta.titulo() == null || propuesta.titulo().isBlank() ? TEXTO_PROPUESTA
+				: "Entendí esto: " + propuesta.titulo() + ". Revisalo y confirmá.";
+		return new RespuestaDelAsistente(texto, Interpretacion.FUERA_DE_ALCANCE, List.of(),
 				List.of(), null, List.of(), Resultado.PROPUESTA, null, new AccionParaConfirmar(id, tipo,
 						propuesta.titulo(), venceEn, propuesta.tarjeta(), propuesta.avisos(), propuesta.bloqueos()));
 	}

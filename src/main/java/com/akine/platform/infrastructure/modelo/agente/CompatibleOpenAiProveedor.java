@@ -43,12 +43,15 @@ public class CompatibleOpenAiProveedor implements ProveedorDeAgente {
 	private final RestClient http;
 	private final String modelo;
 	private final String apiKey;
+	private final AgenteProperties.Compatible opciones;
 	/** Con el cliente propio, cada pedido lleva su plazo de lectura; nulo con un builder ajeno (tests). */
 	private final HttpClient cliente;
 	private final Duration plazoPorDefecto;
 
 	/** Con un builder ya armado (lo usan los tests con {@code MockRestServiceServer}): sin plazo por pedido. */
-	public CompatibleOpenAiProveedor(RestClient.Builder builder, String url, String modelo, String apiKey) {
+	public CompatibleOpenAiProveedor(RestClient.Builder builder, String url, String modelo, String apiKey,
+			AgenteProperties.Compatible opciones) {
+		this.opciones = opciones;
 		this.http = builder.baseUrl(url.replaceAll("/+$", "")).build();
 		this.modelo = modelo;
 		this.apiKey = apiKey;
@@ -61,7 +64,8 @@ public class CompatibleOpenAiProveedor implements ProveedorDeAgente {
 	 * queda al bucle del agente) o, si no viene, {@code plazoPorDefecto}.
 	 */
 	public CompatibleOpenAiProveedor(HttpClient cliente, String url, String modelo, String apiKey,
-			Duration plazoPorDefecto) {
+			Duration plazoPorDefecto, AgenteProperties.Compatible opciones) {
+		this.opciones = opciones;
 		this.cliente = cliente;
 		this.plazoPorDefecto = plazoPorDefecto;
 		this.http = RestClient.builder().requestFactory(fabrica(plazoPorDefecto))
@@ -112,6 +116,13 @@ public class CompatibleOpenAiProveedor implements ProveedorDeAgente {
 	private ObjectNode armar(PedidoAlAgente pedido) {
 		ObjectNode raiz = json.createObjectNode();
 		raiz.put("model", modelo);
+		raiz.put("temperature", opciones.temperature());
+		raiz.put("top_p", opciones.topP());
+		raiz.put("top_k", opciones.topK());
+		raiz.put("presence_penalty", opciones.presencePenalty());
+		if (!opciones.reasoningEffort().isBlank()) {
+			raiz.put("reasoning_effort", opciones.reasoningEffort());
+		}
 		ArrayNode mensajes = raiz.putArray("messages");
 		if (pedido.system() != null && !pedido.system().isBlank()) {
 			mensajes.addObject().put("role", "system").put("content", pedido.system());

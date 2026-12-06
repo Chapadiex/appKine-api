@@ -14,6 +14,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
 
@@ -40,7 +43,8 @@ class CompatibleOpenAiProveedorTest {
 	void preparar() {
 		RestClient.Builder builder = RestClient.builder();
 		servidor = MockRestServiceServer.bindTo(builder).build();
-		proveedor = new CompatibleOpenAiProveedor(builder, "http://modelo/v1/", "m", "secreta");
+		proveedor = new CompatibleOpenAiProveedor(builder, "http://modelo/v1/", "m", "secreta",
+				new AgenteProperties.Compatible("", "", "", 0.7, 0.8, 20, 1.5, "none"));
 	}
 
 	private PedidoAlAgente pedido(List<MensajeDelAgente> mensajes) {
@@ -57,6 +61,11 @@ class CompatibleOpenAiProveedorTest {
 				.andExpect(jsonPath("$.tools[0].type").value("function"))
 				.andExpect(jsonPath("$.tools[0].function.name").value("contar"))
 				.andExpect(jsonPath("$.tool_choice").value("auto"))
+				.andExpect(jsonPath("$.temperature").value(0.7))
+				.andExpect(jsonPath("$.top_p").value(0.8))
+				.andExpect(jsonPath("$.top_k").value(20))
+				.andExpect(jsonPath("$.presence_penalty").value(1.5))
+				.andExpect(jsonPath("$.reasoning_effort").value("none"))
 				.andRespond(withSuccess(RESPUESTA_CON_LLAMADA, MediaType.APPLICATION_JSON));
 		TurnoDelAgente turno = proveedor.responder(pedido(List.of(new MensajeDelAgente.DelUsuario("cuantos?"))));
 
@@ -118,4 +127,52 @@ class CompatibleOpenAiProveedorTest {
 		assertThatThrownBy(() -> proveedor.responder(pedido(List.of(new MensajeDelAgente.DelUsuario("hola")))))
 				.isInstanceOf(ModeloNoDisponibleException.class);
 	}
+	@Test
+	void usaElPlazoRestanteDeCadaPedido() throws Exception {
+		HttpServer lento = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		lento.createContext("/v1/chat/completions", intercambio -> {
+			try {
+				Thread.sleep(1000);
+				intercambio.sendResponseHeaders(200, -1);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			finally {
+				intercambio.close();
+			}
+		});
+		lento.start();
+		try {
+			var opciones = new AgenteProperties.Compatible("", "", "", 0.7, 0.8, 20, 1.5, "none");
+			var cliente = new CompatibleOpenAiProveedor(HttpClient.newHttpClient(),
+					"http://127.0.0.1:" + lento.getAddress().getPort() + "/v1", "m", "",
+					Duration.ofSeconds(5), opciones);
+			var pedido = new PedidoAlAgente("", List.of(), List.of(new MensajeDelAgente.DelUsuario("hola")),
+					Duration.ofMillis(100));
+			assertThatThrownBy(() -> cliente.responder(pedido)).isInstanceOf(ModeloNoDisponibleException.class);
+		}
+		finally {
+			lento.stop(0);
+		}
+	}
+
+	@Test
+	void enviaParametrosPersonalizadosYPermiteRazonamiento() {
+		RestClient.Builder builder = RestClient.builder();
+		MockRestServiceServer mock = MockRestServiceServer.bindTo(builder).build();
+		var opciones = new AgenteProperties.Compatible("", "", "", 0.6, 0.95, 12, 0.0, "high");
+		var otro = new CompatibleOpenAiProveedor(builder, "http://modelo/v1", "m", "", opciones);
+		mock.expect(requestTo("http://modelo/v1/chat/completions"))
+				.andExpect(jsonPath("$.temperature").value(0.6))
+				.andExpect(jsonPath("$.top_p").value(0.95))
+				.andExpect(jsonPath("$.top_k").value(12))
+				.andExpect(jsonPath("$.presence_penalty").value(0.0))
+				.andExpect(jsonPath("$.reasoning_effort").value("high"))
+				.andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}",
+						MediaType.APPLICATION_JSON));
+		otro.responder(pedido(List.of(new MensajeDelAgente.DelUsuario("hola"))));
+		mock.verify();
+	}
+
 }

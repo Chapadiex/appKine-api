@@ -1,5 +1,6 @@
 package com.akine.assistant.application;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -55,5 +56,11 @@ class ValidadorDeSqlTest {
 		assertThat(ValidadorDeSql.rechazo(sql, true)).isEmpty();
 		assertThat(ValidadorDeSql.vistasClinicas(sql)).containsExactly("clinico_casos");
 		assertThat(ValidadorDeSql.vistasClinicas("SELECT 'clinico_casos' FROM jornadas_caja")).isEmpty();
+	}
+
+	@Test
+	void preparaIlikeSinAlterarLiterales() {
+		assertThat(ValidadorDeSql.preparar("SELECT 'ilike', nombre FROM personas WHERE nombre NOT iLiKe '%ilike%'"))
+				.isEqualTo("SELECT 'ilike', nombre FROM personas WHERE nombre NOT LIKE '%ilike%'");
 	}
 }

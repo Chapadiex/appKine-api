@@ -199,13 +199,13 @@ class OllamaModeloDeLenguajeTest {
 		assertThat(cuerpo.path("format").asString()).isEqualTo("json");
 		assertThat(cuerpo.path("stream").asBoolean()).isFalse();
 		assertThat(cuerpo.path("options").path("temperature").asInt()).isZero();
-		assertThat(cuerpo.path("options").path("num_ctx").asInt()).isEqualTo(8192);
+		assertThat(cuerpo.path("options").path("num_ctx").asInt()).isEqualTo(16384);
 		assertThat(cuerpo.path("messages").get(0).path("role").asString()).isEqualTo("system");
 		assertThat(cuerpo.path("messages").get(1).path("content").asString()).isEqualTo("juan vino hoy?");
 	}
 
 	@Test
-	void completarJson_con_opciones_manda_temperatura_tope_y_num_ctx_de_las_opciones() throws IOException {
+	void completarJson_con_opciones_usa_el_contexto_configurado() throws IOException {
 		String url = levantar(200, "{\"message\":{\"role\":\"assistant\",\"content\":\"{}\"}}");
 
 		new OllamaModeloDeLenguaje(url, "qwen3:4b-instruct", "2h").completarJson(MENSAJES_ASISTENTE, null,
@@ -214,7 +214,47 @@ class OllamaModeloDeLenguajeTest {
 		JsonNode opciones = JsonMapper.builder().build().readTree(pedido.get()).path("options");
 		assertThat(opciones.path("temperature").asDouble()).isEqualTo(0.2);
 		assertThat(opciones.path("num_predict").asInt()).isEqualTo(1500);
-		assertThat(opciones.path("num_ctx").asInt()).isEqualTo(8192);
+		assertThat(opciones.path("num_ctx").asInt()).isEqualTo(16384);
+	}
+
+
+	@Test
+	void think_y_contexto_configurados_viajan_en_el_pedido() throws IOException {
+		String url = levantar(200, "{\"message\":{\"content\":\"{}\"}}");
+		new OllamaModeloDeLenguaje(url, "qwen3.6:35b-a3b", "2h", 12000, "auto")
+				.completarJson(MENSAJES_ASISTENTE, null, Duration.ofSeconds(5));
+		JsonNode cuerpo = JsonMapper.builder().build().readTree(pedido.get());
+		assertThat(cuerpo.path("think").asBoolean(true)).isFalse();
+		assertThat(cuerpo.path("options").path("num_ctx").asInt()).isEqualTo(12000);
+	}
+
+	@Test
+	void think_puede_omitirse_o_activarse() throws IOException {
+		String url = levantar(200, "{\"message\":{\"content\":\"{}\"}}");
+		new OllamaModeloDeLenguaje(url, "qwen3.6:35b-a3b", "2h", 16384, "omit")
+				.completarJson(MENSAJES_ASISTENTE, null, Duration.ofSeconds(5));
+		assertThat(JsonMapper.builder().build().readTree(pedido.get()).has("think")).isFalse();
+		new OllamaModeloDeLenguaje(url, "otro", "2h", 16384, "true")
+				.completarJson(MENSAJES_ASISTENTE, null, Duration.ofSeconds(5));
+		assertThat(JsonMapper.builder().build().readTree(pedido.get()).path("think").asBoolean()).isTrue();
+	}
+
+	@Test
+	void fabrica_aplica_configuracion_global_y_override_por_funcion() throws IOException {
+		String url = levantar(200, "{\"message\":{\"content\":\"{}\"}}");
+		var entorno = new org.springframework.mock.env.MockEnvironment()
+				.withProperty("akine.modelos.ollama.num-ctx", "12288")
+				.withProperty("akine.modelos.ollama.think", "true")
+				.withProperty("akine.modelos.ollama.biblioteca.think", "false");
+		var fabrica = new FabricaDeModelosOllama();
+		fabrica.configurar(entorno);
+		var config = new com.akine.platform.spi.modelo.ConfiguracionDeModelo("ollama", url, "qwen3.6:35b-a3b", "2h", 0, null);
+		fabrica.crear(config, "biblioteca").completarJson(MENSAJES_ASISTENTE, null, Duration.ofSeconds(5));
+		JsonNode cuerpo = JsonMapper.builder().build().readTree(pedido.get());
+		assertThat(cuerpo.path("think").asBoolean(true)).isFalse();
+		assertThat(cuerpo.path("options").path("num_ctx").asInt()).isEqualTo(12288);
+		fabrica.crear(config, "sugerencias").completarJson(MENSAJES_ASISTENTE, null, Duration.ofSeconds(5));
+		assertThat(JsonMapper.builder().build().readTree(pedido.get()).path("think").asBoolean()).isTrue();
 	}
 
 	@Test
