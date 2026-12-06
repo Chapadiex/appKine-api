@@ -96,7 +96,7 @@ public class EconomiaEnElReporte implements ReporteContributor {
 
 	@Override
 	public String titulo() {
-		return "Economia";
+		return "Economía";
 	}
 
 	/**

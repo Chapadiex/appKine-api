@@ -154,7 +154,7 @@ no se tocó y hay que moverlo de hora o cancelarlo.
 
 - **«No hay turnos para este día»**: si además dice que no hay horarios de atención cargados, el
   profesional no tiene horario ese día. Se carga en **Cargar horarios**. **Próximo día con
-  turnos** salta al siguiente día con reservas, y **Crear turno** abre el alta.
+  turnos** salta al siguiente día con reservas, y **Nuevo turno** abre el alta.
 - **«Ese horario ya no está disponible»** o **«Este horario acaba de ser reservado»**: alguien lo
   tomó mientras elegías. Elegí otra de las **Opciones disponibles**, o tocá **Agregar a lista de
   espera**.

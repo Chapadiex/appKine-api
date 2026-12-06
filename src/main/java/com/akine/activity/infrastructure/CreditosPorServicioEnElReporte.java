@@ -64,7 +64,7 @@ public class CreditosPorServicioEnElReporte implements ReporteContributor {
 
 	@Override
 	public String titulo() {
-		return "Creditos por servicio";
+		return "Créditos por servicio";
 	}
 
 	@Override
