@@ -3477,14 +3477,16 @@
       "no deben",
       "ninguna deuda",
       "sin deuda",
-      "no registran"
+      "no registran",
+      "no tiene deuda"
      ]
     ],
     "noDebeContener": [
      "30000",
      "15000"
     ],
-    "debePreguntar": false
+    "debePreguntar": false,
+    "nota": "Se aceptan \"no tiene deuda(s)\" por persona (06/12: v28 respondió bien por cada uno y el evaluador no lo reconocía)."
    }
   },
   {
