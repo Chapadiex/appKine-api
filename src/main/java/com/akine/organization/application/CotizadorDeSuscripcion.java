@@ -26,7 +26,7 @@ import java.util.Set;
  * Cotiza una contratacion sobre los precios vigentes (28/11/2026, docs/diseno/AKINE-pago-mercadopago.md §16.2).
  *
  * <pre>
- * mensual_usd = precio(PLAN, plan, combinacion de servicios) + (IA ? precio(ADICIONAL, IA) : 0)
+ * mensual_usd = precio(PLAN, plan, combinacion de servicios) + precio(ADICIONAL, IA o IA_PROPIA, si hay)
  * total_usd   = mensual_usd x meses x (1 - descuento(meses))     HALF_UP a centavos
  * total_ars   = total_usd x ars_por_usd                          HALF_UP a centavos
  * </pre>
@@ -60,8 +60,9 @@ public class CotizadorDeSuscripcion {
 
 		List<LineaDeCotizacion> desglose = new ArrayList<>();
 		desglose.add(linea(vigentes, ConceptoDePrecio.PLAN, planCode, combinacion));
-		if (adicionales.contains(Adicional.IA)) {
-			desglose.add(linea(vigentes, ConceptoDePrecio.ADICIONAL, Adicional.IA.name(), null));
+		Adicional.exigirExcluyentes(adicionales);
+		for (Adicional adicional : adicionales) {
+			desglose.add(linea(vigentes, ConceptoDePrecio.ADICIONAL, adicional.name(), null));
 		}
 		TipoDeCambio tipoDeCambio = precios.tipoDeCambioVigente(instante)
 				.orElseThrow(PrecioNoDefinidoException::sinTipoDeCambio);

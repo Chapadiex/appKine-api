@@ -200,6 +200,14 @@ public class PrecioService {
 		return esperados;
 	}
 
+	/**
+	 * Precios que la tanda puede traer o no (06/12/2026): la IA con key propia. Los vigentes son por
+	 * clave, asi que una tanda sin ella deja vigente el ultimo cargado (V78 siembra el primero).
+	 */
+	private static Set<String> opcionales() {
+		return Set.of(clave(ConceptoDePrecio.ADICIONAL, Adicional.IA_PROPIA.name(), null));
+	}
+
 	private static Set<String> claves(List<Precio> precios) {
 		Set<String> claves = new HashSet<>();
 		for (Precio p : precios) {
@@ -219,6 +227,7 @@ public class PrecioService {
 		faltan.removeAll(recibidos);
 		Set<String> sobran = new TreeSet<>(recibidos);
 		sobran.removeAll(esperados);
+		sobran.removeAll(opcionales());
 		if (!faltan.isEmpty() || !sobran.isEmpty()) {
 			throw new IllegalArgumentException("La tanda tiene que traer un precio por cada plan ofrecido y cada "
 					+ "combinacion de servicios, y el de la IA. Faltan: " + faltan + ". Sobran: " + sobran);

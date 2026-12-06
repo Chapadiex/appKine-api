@@ -23,7 +23,9 @@ public record SolicitudDePruebaView(
 		Long organizationId,
 		Instant recibidaEn,
 		Instant resueltaEn,
-		long version) {
+		long version,
+		@io.swagger.v3.oas.annotations.media.Schema(description = "Nivel de IA que le interesa; nulo en pedidos anteriores a 0.218.0")
+		com.akine.organization.spi.NivelIa nivelIa) {
 
 	static SolicitudDePruebaView de(SolicitudDePrueba s) {
 		return new SolicitudDePruebaView(
@@ -31,6 +33,6 @@ public record SolicitudDePruebaView(
 				s.getNombreCentro(), s.getCiudad(), s.isKinesiologia(), s.isActividades(),
 				s.getSedes(), s.isInteresaIa(), s.getComentario(), s.getEstado(),
 				s.getMotivoDescarte(), s.getOrganizationId(), s.getCreatedAt(), s.getResueltaEn(),
-				s.getVersion());
+				s.getVersion(), s.getNivelIa());
 	}
 }

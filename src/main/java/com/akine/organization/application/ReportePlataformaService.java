@@ -7,6 +7,7 @@ import com.akine.organization.domain.port.PrecioRepositoryPort;
 import com.akine.organization.domain.port.ReportePlataformaPort;
 import com.akine.organization.domain.port.ReportePlataformaPort.Centro;
 import com.akine.organization.domain.port.ReportePlataformaPort.Cobro;
+import com.akine.organization.spi.Adicional;
 import com.akine.organization.spi.Servicio;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -99,6 +100,7 @@ public class ReportePlataformaService {
 		List<Long> ids = todos.stream().map(Centro::id).toList();
 		Map<Long, Set<Servicio>> servicios = contratacion.serviciosDe(ids);
 		Set<Long> conIa = contratacion.conIa(ids);
+		Set<Long> conIaPropia = contratacion.conIaPropia(ids);
 		List<Centro> centros = todos.stream()
 				.filter(c -> filtro.plan() == null || filtro.plan().equals(c.planCode()))
 				.filter(c -> filtro.servicio() == null
@@ -110,7 +112,8 @@ public class ReportePlataformaService {
 		List<Precio> vigentes = precios.preciosVigentes(ahora);
 		Function<Long, BigDecimal> mensual = id -> mensualUsd(vigentes,
 				todos.stream().filter(c -> c.id() == id).findFirst().map(Centro::planCode).orElse(null),
-				servicios.getOrDefault(id, Set.of()), conIa.contains(id));
+				servicios.getOrDefault(id, Set.of()),
+				!conIa.contains(id) ? null : conIaPropia.contains(id) ? Adicional.IA_PROPIA : Adicional.IA);
 
 		// --- Indicadores del momento -------------------------------------------------------
 		List<Centro> activos = centros.stream()
@@ -209,8 +212,9 @@ public class ReportePlataformaService {
 		List<Cantidad> porServicio = contar(centros,
 				c -> CombinacionDeServicios.de(servicios.getOrDefault(c.id(), Set.of())).name(),
 				List.of("KINESIOLOGIA", "ACTIVIDADES", "AMBOS"));
-		List<Cantidad> porIa = contar(centros, c -> conIa.contains(c.id()) ? "CON_IA" : "SIN_IA",
-				List.of("CON_IA", "SIN_IA"));
+		List<Cantidad> porIa = contar(centros,
+				c -> !conIa.contains(c.id()) ? "SIN_IA" : conIaPropia.contains(c.id()) ? "CON_IA_PROPIA" : "CON_IA",
+				List.of("CON_IA", "CON_IA_PROPIA", "SIN_IA"));
 
 		// --- Embudo de pruebas gratis (los pedidos no tienen plan: solo el rango los recorta) ---
 		var pedidos = datos.pedidosDePrueba().stream()
@@ -237,7 +241,7 @@ public class ReportePlataformaService {
 	}
 
 	/** Precio mensual en dólares de lo contratado; cero si falta algún precio. */
-	static BigDecimal mensualUsd(List<Precio> vigentes, String plan, Set<Servicio> servicios, boolean ia) {
+	static BigDecimal mensualUsd(List<Precio> vigentes, String plan, Set<Servicio> servicios, Adicional ia) {
 		if (plan == null || servicios.isEmpty()) {
 			return BigDecimal.ZERO;
 		}
@@ -246,8 +250,8 @@ public class ReportePlataformaService {
 				.filter(p -> p.concepto() == ConceptoDePrecio.PLAN && plan.equals(p.codigo())
 						&& p.servicios() == combinacion)
 				.map(Precio::montoMensual).findFirst().orElse(BigDecimal.ZERO);
-		BigDecimal adicional = !ia ? BigDecimal.ZERO : vigentes.stream()
-				.filter(p -> p.concepto() == ConceptoDePrecio.ADICIONAL && "IA".equals(p.codigo()))
+		BigDecimal adicional = ia == null ? BigDecimal.ZERO : vigentes.stream()
+				.filter(p -> p.concepto() == ConceptoDePrecio.ADICIONAL && ia.name().equals(p.codigo()))
 				.map(Precio::montoMensual).findFirst().orElse(BigDecimal.ZERO);
 		return base.add(adicional);
 	}

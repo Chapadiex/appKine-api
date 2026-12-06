@@ -56,8 +56,8 @@ de `IA` (que pasa a significar "integrada"). El cambio en el contrato es aditivo
   lleve `adicionales` (contratación, compra directa, pedido de cambio de plan).
 - Nivel derivado: ninguna de las dos → Sin IA; `IA_PROPIA` → tu key; `IA` → integrada.
 - `ServicioContratadoInterceptor`: los controllers del adicional de IA pasan con cualquiera de las dos.
-- Precio: fila `ADICIONAL / IA_PROPIA` en `precio`. `PrecioService.esperados()` exige también ésa en
-  cada tanda. El cotizador suma la que corresponda.
+- Precio: fila `ADICIONAL / IA_PROPIA` en `precio`. `PrecioService` la acepta como **opcional** en cada tanda (vigentes por clave: queda la última cargada), para no
+  romper las tandas existentes. El cotizador suma la que corresponda.
 - `ReportePlataformaService.porIa`: tres cantidades, `SIN_IA`, `CON_IA_PROPIA` y `CON_IA`.
 - `SolicitudDePruebaRequest`: se agrega `nivelIa` opcional (`NINGUNA | PROPIA | INTEGRADA`).
   `interesaIa` queda, deprecado, y se deriva (`nivelIa != NINGUNA`) si viene sólo el nivel.

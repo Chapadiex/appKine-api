@@ -70,6 +70,10 @@ public class IntentoDePago extends TimestampedEntity {
 	@Column(name = "ia", nullable = false, updatable = false)
 	private boolean ia;
 
+	/** IA con la key del centro (V78); excluyente con {@link #ia}. */
+	@Column(name = "ia_propia", nullable = false, updatable = false)
+	private boolean iaPropia;
+
 	@Column(name = "meses", nullable = false, updatable = false)
 	private int meses;
 
@@ -161,7 +165,9 @@ public class IntentoDePago extends TimestampedEntity {
 		this.planCode = planCode;
 		this.kinesiologia = servicios.contains(Servicio.KINESIOLOGIA);
 		this.actividades = servicios.contains(Servicio.ACTIVIDADES);
+		Adicional.exigirExcluyentes(adicionales);
 		this.ia = adicionales.contains(Adicional.IA);
+		this.iaPropia = adicionales.contains(Adicional.IA_PROPIA);
 		this.meses = meses;
 		this.montoMensualUsd = montoMensualUsd;
 		this.porcentajeDescuento = porcentajeDescuento;
@@ -364,7 +370,7 @@ public class IntentoDePago extends TimestampedEntity {
 	}
 
 	public Set<Adicional> getAdicionales() {
-		return ia ? EnumSet.of(Adicional.IA) : EnumSet.noneOf(Adicional.class);
+		return adicionales(ia, iaPropia);
 	}
 
 	public Long getId() { return id; }
@@ -395,4 +401,15 @@ public class IntentoDePago extends TimestampedEntity {
 	public Instant getResueltoEn() { return resueltoEn; }
 	public Long getDebitoId() { return debitoId; }
 	public long getVersion() { return version; }
+
+	private static Set<Adicional> adicionales(boolean integrada, boolean propia) {
+		Set<Adicional> adicionales = EnumSet.noneOf(Adicional.class);
+		if (integrada) {
+			adicionales.add(Adicional.IA);
+		}
+		if (propia) {
+			adicionales.add(Adicional.IA_PROPIA);
+		}
+		return adicionales;
+	}
 }

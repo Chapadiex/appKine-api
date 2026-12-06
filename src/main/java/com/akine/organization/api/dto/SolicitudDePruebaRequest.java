@@ -1,6 +1,7 @@
 package com.akine.organization.api.dto;
 
 import com.akine.organization.domain.SolicitudDePrueba;
+import com.akine.organization.spi.NivelIa;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -41,5 +42,24 @@ public record SolicitudDePruebaRequest(
 		Boolean aceptaTerminos,
 		@Schema(description = "Version de los terminos que se acepto, la versionVigente de GET "
 				+ "/api/v1/terms. Tiene que coincidir exacta", example = "2026-11-19")
-		@Size(max = 40, message = "La version de los terminos admite hasta 40 caracteres") String versionTerminos) {
+		@Size(max = 40, message = "La version de los terminos admite hasta 40 caracteres") String versionTerminos,
+		@Schema(description = "Nivel de IA que le interesa: NINGUNA, PROPIA (con su key) o INTEGRADA. Opcional; si "
+				+ "viene, manda sobre interesaIa")
+		NivelIa nivelIa) {
+
+	/** Sin nivel de IA (clientes anteriores a 0.218.0). */
+	public SolicitudDePruebaRequest(String nombre, String apellido, String email, String telefono, String nombreCentro,
+			String ciudad, boolean kinesiologia, boolean actividades, SolicitudDePrueba.Sedes sedes, boolean interesaIa,
+			String comentario, String sitioWeb, Boolean aceptaTerminos, String versionTerminos) {
+		this(nombre, apellido, email, telefono, nombreCentro, ciudad, kinesiologia, actividades, sedes, interesaIa,
+				comentario, sitioWeb, aceptaTerminos, versionTerminos, null);
+	}
+
+	/** El nivel declarado, o el que se deduce de {@code interesaIa}. */
+	public NivelIa nivelIaEfectivo() {
+		if (nivelIa != null) {
+			return nivelIa;
+		}
+		return interesaIa ? NivelIa.INTEGRADA : NivelIa.NINGUNA;
+	}
 }

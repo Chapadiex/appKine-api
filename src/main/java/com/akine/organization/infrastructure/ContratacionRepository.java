@@ -62,7 +62,7 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 	@Override
 	public Set<Adicional> adicionalesDe(long organizationId) {
 		if (!definida(organizationId)) {
-			return EnumSet.allOf(Adicional.class);
+			return EnumSet.of(Adicional.IA);
 		}
 		Set<Adicional> adicionales = EnumSet.noneOf(Adicional.class);
 		jdbc.query("SELECT adicional FROM subscription_adicional WHERE organization_id = ?",
@@ -160,18 +160,21 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 
 	@Override
 	public Set<Long> conAdicional(java.util.Collection<Long> organizationIds, Adicional adicional) {
+		// IA cuenta en cualquiera de sus dos niveles; IA_PROPIA, solo la propia (06/12/2026). Un centro
+		// sin contratacion definida tiene la IA integrada, nunca la propia.
 		if (organizationIds.isEmpty()) {
 			return Set.of();
 		}
 		Set<Long> con = new HashSet<>();
+		String sinDefinir = adicional == Adicional.IA_PROPIA ? "" : "s.contratacion_definida = false OR ";
 		jdbc.query("SELECT s.organization_id FROM subscription s"
 						+ " WHERE s.organization_id = ANY (?) AND s.deleted_at IS NULL"
-						+ " AND (s.contratacion_definida = false OR EXISTS (SELECT 1 FROM subscription_adicional a"
-						+ " WHERE a.organization_id = s.organization_id AND a.adicional = ?))",
+						+ " AND (" + sinDefinir + "EXISTS (SELECT 1 FROM subscription_adicional a"
+						+ " WHERE a.organization_id = s.organization_id AND a.adicional = ANY (?)))",
 				rs -> {
 					con.add(rs.getLong(1));
 				},
-				organizationIds.toArray(Long[]::new), adicional.name());
+				organizationIds.toArray(Long[]::new), niveles(adicional));
 		return con;
 	}
 
@@ -187,11 +190,11 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 		}
 		if (adicional != null && conAdicional != null) {
 			String existe = "EXISTS (SELECT 1 FROM subscription_adicional a"
-					+ " WHERE a.organization_id = s.organization_id AND a.adicional = ?)";
+					+ " WHERE a.organization_id = s.organization_id AND a.adicional = ANY (?))";
 			sql.append(conAdicional
 					? " AND (s.contratacion_definida = false OR " + existe + ")"
 					: " AND s.contratacion_definida = true AND NOT " + existe);
-			parametros.add(adicional.name());
+			parametros.add(niveles(adicional));
 		}
 		return new HashSet<>(jdbc.queryForList(sql.toString(), Long.class, parametros.toArray()));
 	}
@@ -217,5 +220,12 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 				// El cast evita que el arreglo se reparta como varargs: es UN parametro, el de ANY (?).
 				(Object) organizationIds.toArray(Long[]::new));
 		return porCentro;
+	}
+
+	/** IA busca los dos niveles de IA; IA_PROPIA, solo el suyo. */
+	private static String[] niveles(Adicional adicional) {
+		return adicional == Adicional.IA
+				? new String[] {Adicional.IA.name(), Adicional.IA_PROPIA.name()}
+				: new String[] {adicional.name()};
 	}
 }
