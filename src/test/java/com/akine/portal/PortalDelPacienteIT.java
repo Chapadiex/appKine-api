@@ -48,7 +48,9 @@ class PortalDelPacienteIT {
 				1, false).ofertaId();
 		s.prenderPortal(admin, 3, ofertaId);
 		ZoneId zona = ZoneId.of(AgendaFixtures.ZONA);
-		LocalDate lunes = LocalDate.now(zona).plusDays(1).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+		// Dos dias como minimo: un domingo despues de las 10, "manana" quedaba dentro de las 24 h del plazo
+		// de cancelacion y reservar_y_cancelar daba 409.
+		LocalDate lunes = LocalDate.now(zona).plusDays(2).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
 		proximoLunes = lunes.atTime(10, 0).atZone(zona).toInstant();
 	}
 
