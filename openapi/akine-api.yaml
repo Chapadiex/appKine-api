@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.218.0
+  version: 0.219.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -17,6 +17,9 @@ security:
 tags:
 - description: "Arancel por practica, reglas de cobertura de obras sociales y coseguro"
   name: Coberturas
+- description: "Con que modelo responde el asistente del centro: el del servidor o\
+    \ Claude con la clave del centro"
+  name: Modelo del asistente
 - description: Eventos grupales unicos de agenda. Una clase NO es N turnos (M28)
   name: Clases
 - description: Prueba gratis de 30 dias pedida desde la landing
@@ -23929,6 +23932,150 @@ paths:
       summary: Elegir que funciones de IA usa el centro
       tags:
       - Inteligencia artificial del centro
+  /api/v1/organizations/{orgId}/ia/asistente/proveedor:
+    get:
+      description: "El modelo elegido y, si hay, los ultimos cuatro caracteres de\
+        \ la clave de Anthropic, quien la cargo y cuando. Nunca devuelve la clave.\
+        \ Requiere `tenant:update` (el ORG_ADMIN). Con el asistente apagado en el\
+        \ despliegue, 409 `asistente-deshabilitado`."
+      operationId: getProveedorDelAsistente
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProveedorDelAsistente"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProveedorDelAsistente"
+          description: OK
+      summary: Con que modelo responde el asistente del centro
+      tags:
+      - Modelo del asistente
+    put:
+      description: "SERVIDOR: el modelo del servidor. CLAUDE: Claude con la clave\
+        \ del centro; si Claude no responde (clave revocada, sin credito, caido),\
+        \ la pregunta la contesta el modelo del servidor. Elegir CLAUDE sin clave\
+        \ cargada responde 409 `asistente-sin-clave`. Requiere `tenant:update`."
+      operationId: elegirProveedorDelAsistente
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElegirProveedorDelAsistente"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProveedorDelAsistente"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProveedorDelAsistente"
+          description: OK
+      summary: Elegir el modelo del asistente del centro
+      tags:
+      - Modelo del asistente
+  /api/v1/organizations/{orgId}/ia/asistente/proveedor/clave-anthropic:
+    delete:
+      description: Borra la clave y vuelve al modelo del servidor. Requiere `tenant:update`.
+      operationId: borrarClaveDeAnthropic
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProveedorDelAsistente"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProveedorDelAsistente"
+          description: OK
+      summary: Borrar la clave de Anthropic del centro
+      tags:
+      - Modelo del asistente
+    put:
+      description: "Verifica la clave con Anthropic (consulta el modelo, sin generar\
+        \ texto ni gastar tokens) y, si la acepta, la guarda cifrada y reemplaza a\
+        \ la anterior. No cambia el modelo elegido. Solo claves de API (`sk-ant-api...`):\
+        \ un token de suscripcion o una clave de administracion responden 400. Una\
+        \ clave que Anthropic rechaza, 400 `validation-error`; si no se pudo hablar\
+        \ con Anthropic, 503 `clave-no-verificada` y no se guarda nada. Mas de seis\
+        \ verificaciones en diez minutos, 429 `rate-limited`. Requiere `tenant:update`."
+      operationId: cargarClaveDeAnthropic
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CargarClaveDeAnthropic"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProveedorDelAsistente"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProveedorDelAsistente"
+          description: OK
+      summary: Cargar la clave de API de Anthropic del centro
+      tags:
+      - Modelo del asistente
+  /api/v1/organizations/{orgId}/ia/asistente/proveedor/clave-anthropic/prueba:
+    post:
+      description: "Vuelve a verificar la clave con Anthropic, sin generar texto ni\
+        \ cambiar nada. Sin clave, 409 `asistente-sin-clave`. Cuenta para el limite\
+        \ de verificaciones. Requiere `tenant:update`."
+      operationId: probarClaveDeAnthropic
+      parameters:
+      - in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PruebaDeClave"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PruebaDeClave"
+          description: OK
+      summary: Probar la clave de Anthropic guardada
+      tags:
+      - Modelo del asistente
   /api/v1/organizations/{orgId}/ia/consentimiento:
     get:
       description: "El texto que el centro tiene que aceptar para usar cualquier funcion\
@@ -36829,6 +36976,20 @@ components:
       required:
       - items
       - motivo
+    CargarClaveDeAnthropic:
+      type: object
+      properties:
+        clave:
+          type: string
+          format: password
+          description: "La clave de API, tal como la muestra Claude Console al crearla.\
+            \ Se verifica con Anthropic, se guarda cifrada y no se vuelve a mostrar"
+          example: sk-ant-api03-...
+          maxLength: 300
+          minLength: 0
+          writeOnly: true
+      required:
+      - clave
     CargarPreciosRequest:
       type: object
       description: "Tanda completa de precios y descuentos de la suscripcion, en dolares.\
@@ -37949,6 +38110,28 @@ components:
           example: Credencial 2026
           maxLength: 160
           minLength: 0
+    ClaveDeAnthropicDelCentro:
+      type: object
+      properties:
+        cargadaEn:
+          type: string
+          format: date-time
+          description: Cuando se cargo
+        cargadaPor:
+          type: string
+          description: Quien la cargo
+        ultimos4:
+          type: string
+          description: "Los ultimos cuatro caracteres, para reconocerla en Claude\
+            \ Console"
+          example: x7Qa
+        utilizable:
+          type: boolean
+          description: "false si no se puede descifrar (cambio la clave del despliegue):\
+            \ hay que volver a cargarla"
+      required:
+      - ultimos4
+      - utilizable
     ClosedSessionsResponse:
       type: object
       description: Resultado del cierre masivo de sesiones de la propia cuenta
@@ -43160,6 +43343,18 @@ components:
           description: "Lo que el convenio exige, uno por uno, con su veredicto"
           items:
             $ref: "#/components/schemas/RequisitoResponse"
+    ElegirProveedorDelAsistente:
+      type: object
+      properties:
+        eleccion:
+          type: string
+          description: "SERVIDOR: el modelo del servidor. CLAUDE: Claude con la clave\
+            \ del centro (exige haberla cargado)"
+          enum:
+          - SERVIDOR
+          - CLAUDE
+      required:
+      - eleccion
     EnmendarEntradaClinicaRequest:
       type: object
       description: Enmienda de una entrada clinica. Escribe una version nueva; la
@@ -52562,6 +52757,8 @@ components:
       - https://akine.app/problems/dictado-no-disponible
       - https://akine.app/problems/telegram-deshabilitado
       - https://akine.app/problems/telegram-sin-bot
+      - https://akine.app/problems/asistente-sin-clave
+      - https://akine.app/problems/clave-no-verificada
       - https://akine.app/problems/generacion-en-curso
       - https://akine.app/problems/modelo-ocupado
       - https://akine.app/problems/modelo-no-disponible
@@ -52956,6 +53153,33 @@ components:
       required:
       - nombre
       - tieneKey
+    ProveedorDelAsistente:
+      type: object
+      properties:
+        clave:
+          $ref: "#/components/schemas/ClaveDeAnthropicDelCentro"
+          description: "La clave de Anthropic del centro, o vacio si no cargo ninguna"
+        eleccion:
+          type: string
+          description: El modelo elegido
+          enum:
+          - SERVIDOR
+          - CLAUDE
+        modeloClaude:
+          type: string
+          description: El modelo de Claude que se usa con la clave del centro
+          example: claude-opus-5-5
+        modeloDelServidor:
+          type: string
+          description: "El modelo del servidor, si se conoce"
+          example: qwen3.6:35b-a3b
+        proveedorDelServidor:
+          type: string
+          description: "El proveedor del servidor (claude, compatible o prueba), el\
+            \ que responde con SERVIDOR y si Claude no responde"
+      required:
+      - eleccion
+      - modeloClaude
     ProveedorDelAsistenteResponse:
       type: object
       description: "Proveedor del agente del asistente: el principal y, si hay, el\
@@ -52979,6 +53203,24 @@ components:
       required:
       - nombre
       - tieneKey
+    PruebaDeClave:
+      type: object
+      properties:
+        detalle:
+          type: string
+          description: El detalle para el administrador
+        resultado:
+          type: string
+          description: "VALIDA, RECHAZADA (no la reconoce o sin permiso), SIN_MODELO\
+            \ (sin acceso al modelo) o SIN_RESPUESTA (no se pudo hablar con Anthropic)"
+          enum:
+          - VALIDA
+          - RECHAZADA
+          - SIN_MODELO
+          - SIN_RESPUESTA
+      required:
+      - detalle
+      - resultado
     PruebaDelMotorResponse:
       type: object
       description: Resultado de una pregunta minima al modelo

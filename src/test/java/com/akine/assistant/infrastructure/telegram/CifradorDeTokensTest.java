@@ -27,4 +27,24 @@ class CifradorDeTokensTest {
 		assertThatThrownBy(() -> new CifradorDeTokens("clave B").descifrar(guardado))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
+
+	@Test
+	void con_otro_proposito_no_se_descifra_aunque_la_clave_del_despliegue_sea_la_misma() {
+		String guardado = new CifradorDeTokens("misma clave", "akine-asistente-clave-anthropic").cifrar(TOKEN);
+
+		assertThatThrownBy(() -> new CifradorDeTokens("misma clave").descifrar(guardado))
+				.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void con_dato_asociado_solo_se_descifra_con_el_mismo_dato() {
+		CifradorDeTokens cifrador = new CifradorDeTokens("una clave larga", "proposito");
+
+		String guardado = cifrador.cifrar(TOKEN, "organizacion:1");
+
+		assertThat(cifrador.descifrar(guardado, "organizacion:1")).isEqualTo(TOKEN);
+		assertThatThrownBy(() -> cifrador.descifrar(guardado, "organizacion:2"))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> cifrador.descifrar(guardado)).isInstanceOf(IllegalArgumentException.class);
+	}
 }

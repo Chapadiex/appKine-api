@@ -5,7 +5,7 @@ grupo: Configuración
 rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/recepcion", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
 permisos: []
 relacionadas: [sedes, colaboradores, permisos-por-rol, biblioteca, primeros-pasos, portal-del-paciente]
-palabras: [centro, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, pago automático, débito automático, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
+palabras: [centro, claude, anthropic, clave de api, modelo del asistente, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, pago automático, débito automático, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
 ---
 
 ## Para qué sirve
@@ -81,12 +81,29 @@ que volver a aceptarlo.
 ![La pestaña Inteligencia artificial, con el interruptor del Asistente de datos y su estado marcados](captura:organizacion/inteligencia-artificial)
 
 1. Entrá a :icono[configuracion]: **Configuración → Inteligencia artificial**. La pantalla tiene
-   tres pestañas: **Funciones**, **Motor de modelos** y **Telegram**.
+   cuatro pestañas: **Funciones**, **Modelo del asistente**, **Motor de modelos** y **Telegram**.
 2. En la pestaña **Funciones**, tocá el interruptor de la función: **Asistente de datos**,
    **Evolución del caso**, **Sugerencias de evolución** o **Biblioteca del centro**.
 3. Mirá el estado a la derecha: **Activa** o **Apagada para el centro**.
 
 Al apagar una función, su pantalla desaparece del menú para todo el centro.
+
+### Elegir con qué modelo responde el asistente
+
+1. En **Configuración → Inteligencia artificial**, tocá la pestaña **Modelo del asistente**.
+2. Para usar Claude, primero cargá la clave de API de Anthropic del centro: creala en
+   [Claude Console](https://platform.claude.com) (**Settings → API keys**), pegala en **Clave de
+   API de Anthropic** y tocá **Verificar y guardar**. AKINE la verifica con Anthropic antes de
+   guardarla.
+3. En **Con qué modelo responde**, elegí **Claude** o **Modelo del servidor**. Se guarda al tocarlo.
+
+La clave se guarda cifrada y no se vuelve a mostrar: después solo se ven sus últimos cuatro
+caracteres, quién la cargó y cuándo. **Probar** la vuelve a verificar y **Borrar la clave** vuelve
+al modelo del servidor. Si Claude no responde, la pregunta la contesta el modelo del servidor.
+
+> [!consejo]
+> Poné un tope de gasto mensual en Claude Console (**Settings → Limits**). Lo que use el asistente
+> se cobra en la cuenta de Anthropic del centro.
 
 ### Revisar el motor de modelos
 
@@ -278,6 +295,14 @@ atención queda como se registró.
   pagos y lo revisa.
 - **«La política cambió mientras la editabas»**: otra persona la guardó antes. Volvé a cargar la
   pantalla y repetí el cambio.
+- **«Eso es un token de una suscripción de Claude»**: pegaste el token de `claude setup-token`. El
+  asistente necesita una clave de API, que se crea en Claude Console → **API keys**.
+- **«Anthropic no reconoce la clave»**: la clave está mal copiada o fue revocada. Creá una nueva en
+  Claude Console y volvé a cargarla.
+- **«No se pudo verificar la clave»**: AKINE no pudo hablar con Anthropic. No se guardó nada:
+  volvé a intentar en un momento.
+- **La clave dice «Hay que volver a cargarla»**: cambió la clave de cifrado de la instalación y la
+  guardada ya no se puede leer. Mientras tanto responde el modelo del servidor.
 - **«El motor no responde»**: el programa que corre los modelos no está levantado. Las funciones
   prendidas van a dar error hasta que vuelva. Avisale a quien administra la instalación.
 - **Cambié los colores y nadie más los ve**: todavía no guardaste. Mientras no toques **Guardar los

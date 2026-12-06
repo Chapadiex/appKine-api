@@ -4,6 +4,10 @@ import com.akine.assistant.application.AgenteDelAsistente;
 import com.akine.assistant.application.AuditoriaDelAsistente;
 import com.akine.assistant.application.CatalogoDeHerramientas;
 import com.akine.assistant.application.ProveedoresDelAgente;
+import com.akine.assistant.application.ProveedoresElegidosPorCentro;
+import com.akine.assistant.application.ProveedoresPorCentro;
+import com.akine.assistant.domain.port.ProveedoresDeLosCentros;
+import com.akine.platform.spi.modelo.agente.FabricaDeClaude;
 import com.akine.assistant.spi.HerramientaDelAgente;
 import com.akine.platform.spi.modelo.agente.ProveedorDeAgente;
 import org.slf4j.Logger;
@@ -79,8 +83,18 @@ public class AgenteConfig {
 		return disponibles.stream().filter(p -> nombre.strip().equals(p.nombre())).findFirst().orElse(null);
 	}
 
+	/**
+	 * Los proveedores que eligio cada centro: Claude con su clave (y el servidor de alternativo) o los del
+	 * servidor (docs/diseno/AKINE-asistente-clave-anthropic.md).
+	 */
 	@Bean
-	public AgenteDelAsistente agenteDelAsistente(ProveedoresDelAgente proveedores, CatalogoDeHerramientas catalogo,
+	public ProveedoresPorCentro proveedoresPorCentro(ProveedoresDelAgente delServidor, ProveedoresDeLosCentros centros,
+			FabricaDeClaude claude) {
+		return new ProveedoresElegidosPorCentro(delServidor, centros, claude);
+	}
+
+	@Bean
+	public AgenteDelAsistente agenteDelAsistente(ProveedoresPorCentro proveedores, CatalogoDeHerramientas catalogo,
 			AuditoriaDelAsistente auditoria,
 			@Value("${akine.asistente.agente.max-vueltas:8}") int maxVueltas,
 			@Value("${akine.asistente.agente.plazo-total-segundos:30}") int plazoTotalSegundos) {

@@ -1,6 +1,7 @@
 package com.akine.platform.infrastructure.modelo.agente;
 
 import com.akine.platform.spi.modelo.agente.ConfiguracionDelAgente;
+import com.akine.platform.spi.modelo.agente.FabricaDeClaude;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +19,12 @@ public class ProveedoresDeAgenteConfig {
 	@Bean
 	public ConfiguracionDelAgente configuracionDelAgente(AgenteProperties properties) {
 		return new ConfiguracionDelAgenteDesdePropiedades(properties);
+	}
+
+	/** Existe siempre: sin el asistente prendido nadie la usa para responder, solo para verificar. */
+	@Bean
+	public FabricaDeClaude fabricaDeClaude(AgenteProperties properties) {
+		return new FabricaDeClaudeAnthropic(properties);
 	}
 
 	@Bean
