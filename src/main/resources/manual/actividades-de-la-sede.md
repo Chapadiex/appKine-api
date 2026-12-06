@@ -4,7 +4,7 @@ titulo: Actividades de la sede
 grupo: Actividades y prácticas
 rutas: ["/servicios", "/servicios/ofertas", "/servicios/ofertas/:ofertaId/habilitaciones", "/servicios/ofertas/:ofertaId/practicas", "/servicios/ofertas/:ofertaId/precios", "/servicios/ofertas/:ofertaId/honorarios"]
 permisos: []
-relacionadas: [catalogo-de-servicios, catalogo-clinico, convenios, espacios-y-boxes, colaboradores, productos-de-pack, honorarios]
+relacionadas: [catalogo-de-servicios, catalogo-clinico, coberturas, espacios-y-boxes, colaboradores, productos-de-pack, honorarios]
 palabras: [actividad, oferta, publicar servicio, precio, duración, capacidad, vigencia, prepago, habilitaciones, precio particular]
 ---
 

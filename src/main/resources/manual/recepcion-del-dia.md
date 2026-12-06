@@ -147,6 +147,6 @@ La columna **Turno** es la reserva; la columna **Recepción** es el paso en el m
 - **«Falta cobrar antes de pasar a la sala de espera»**: el centro tiene el cobro como
   obligatorio. Cobrá, o pedile a quien administra la sede que autorice el paso sin cobro.
 - **El coseguro no es el que esperaba**: sale del precio del centro y de lo que paga el plan del
-  paciente. Revisá los precios del plan, y si el paciente ya usó las sesiones del mes se cobra
-  como particular.
+  paciente. Revisá en **Coberturas → Aranceles** el arancel de la práctica y la regla de ese
+  plan.
 - **Un paciente viene sin turno**: tocá **Atender sin turno** arriba a la derecha.

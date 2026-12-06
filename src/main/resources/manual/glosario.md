@@ -4,7 +4,7 @@ titulo: Glosario
 grupo: Primeros pasos
 rutas: []
 permisos: []
-relacionadas: [primeros-pasos, agenda, atencion, caja-diaria, convenios, presentaciones]
+relacionadas: [primeros-pasos, agenda, atencion, caja-diaria, coberturas, presentaciones]
 palabras: [qué significa, definición, términos, vocabulario, conceptos, palabras del sistema, significado]
 ---
 

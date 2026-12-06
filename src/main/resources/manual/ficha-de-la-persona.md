@@ -4,7 +4,7 @@ titulo: Ficha de la persona
 grupo: Pacientes
 rutas: ["/pacientes/:personaId", "/pacientes/:personaId/datos", "/pacientes/:personaId/documentos", "/pacientes/:personaId/coberturas", "/pacientes/:personaId/autorizaciones", "/pacientes/:personaId/datos-declarados"]
 permisos: [paciente:read]
-relacionadas: [padron, historias-clinicas, agenda, convenios, portal-del-paciente, cuenta-corriente, glosario]
+relacionadas: [padron, historias-clinicas, agenda, coberturas, portal-del-paciente, cuenta-corriente, glosario]
 palabras: [ficha del paciente, 360, resumen, datos del paciente, coberturas, obra social, afiliado, documentos, próximo turno, dar de baja paciente, órdenes, autorizaciones, editar datos]
 ---
 
