@@ -5,7 +5,7 @@ grupo: Economía
 rutas: ["/presentaciones", "/presentaciones/:presentacionId", "/presentaciones/obras-sociales/:financiadorId"]
 permisos: [cobro:register]
 servicio: KINESIOLOGIA
-relacionadas: [financiadores, convenios, cuenta-corriente, caja-diaria, reportes]
+relacionadas: [financiadores, coberturas, cuenta-corriente, caja-diaria, reportes]
 palabras: [ingreso de la obra social, retención, descuento, estado de cuenta, cuánto me debe, antigüedad, dar de baja saldo, lote, presentar a la obra social, facturar prepaga, débito, rechazo, liquidación del financiador, conciliar, pagada, pendientes de presentar, reparo, observación, obra social]
 ---
 
