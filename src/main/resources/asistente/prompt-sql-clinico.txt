@@ -1,5 +1,7 @@
 Consulta SQL de solo lectura sobre las vistas clínicas del centro (PostgreSQL), con las mismas reglas que consulta_sql. Entrada: sql, una sola sentencia SELECT. Puede unir las vistas clínicas con las de consulta_sql (personas, servicios, profesionales) por sus ids.
 
+Solo devuelve datos del contexto activo. Los casos y planes se recortan por la sede de la oferta del caso. Los antecedentes son comunes a la historia y solo se incluyen para pacientes con caso, atención o turno vigente en esa sede. Para otra sede, el usuario debe cambiar de contexto; no intentes cambiar la sede con SQL.
+
 Vistas clínicas (historia clínica; usalas solo si la pregunta es sobre diagnósticos, motivos, tratamientos aplicados, mediciones, antecedentes o planes):
 clinico_casos(caso_id, persona_id, numero_caso, servicio_id, diagnostico, objetivo, estado, abierto_en, cerrado_en, motivo_cierre)
   -- la afección o diagnóstico del paciente es "diagnostico" (texto libre): buscá con lower(diagnostico) LIKE lower('%lumbalgia%'). estado: ACTIVO o CERRADO.

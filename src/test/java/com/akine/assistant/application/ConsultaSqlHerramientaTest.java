@@ -19,6 +19,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.eq;
 
 class ConsultaSqlHerramientaTest {
 
@@ -83,5 +86,27 @@ class ConsultaSqlHerramientaTest {
 
 		assertThatThrownBy(() -> comun.ejecutar(ADMIN, Map.of("sql", "SELECT x FROM personas"), null))
 				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("does not exist");
+	}
+
+	@Test
+	void revalida_permiso_en_la_sede_activa_aunque_la_cuenta_tenga_acceso_en_otra() {
+		var permisos = mock(PermissionEvaluator.class);
+		when(permisos.evaluate(any())).thenAnswer(inv -> {
+			var q = (com.akine.organization.spi.PermissionQuery) inv.getArgument(0);
+			return Long.valueOf(3).equals(q.consultorioId()) ? PermissionDecision.concedida("ORGANIZACION", false)
+					: PermissionDecision.rechazada(DenialKind.NO_PERMISSION);
+		});
+		var lector = mock(LectorDeVistas.class);
+		var herramienta = new ConsultaSqlHerramienta(true, "clinica", lector, auditoria, permisos, ajustes);
+		var actorSinPermisoEnNueve = new ActorDelAsistente(ADMIN.accountId(), false, 7L, 9L, "ORG_ADMIN");
+		assertThat(herramienta.ejecutar(actorSinPermisoEnNueve,
+				Map.of("sql", "SELECT * FROM clinico_casos", "consultorio_id", 3), null).sinPermiso()).isTrue();
+		var sinContexto = new ActorDelAsistente(ADMIN.accountId(), false, 7L, null, "ORG_ADMIN");
+		assertThat(herramienta.ejecutar(sinContexto, Map.of("sql", "SELECT * FROM clinico_casos"), null)
+				.sinPermiso()).isTrue();
+		verifyNoInteractions(lector);
+		assertThat(herramienta.ejecutar(ADMIN, Map.of("sql", "SELECT * FROM clinico_casos"), null)
+				.sinPermiso()).isFalse();
+		verify(lector).leer(eq("SELECT * FROM clinico_casos"), eq(7L), eq(3L), any(), org.mockito.ArgumentMatchers.anyInt());
 	}
 }
