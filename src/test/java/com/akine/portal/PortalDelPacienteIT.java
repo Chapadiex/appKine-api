@@ -48,7 +48,9 @@ class PortalDelPacienteIT {
 				1, false).ofertaId();
 		s.prenderPortal(admin, 3, ofertaId);
 		ZoneId zona = ZoneId.of(AgendaFixtures.ZONA);
-		LocalDate lunes = LocalDate.now(zona).plusDays(1).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+		// Dos dias como minimo: un domingo despues de las 10, "manana" quedaba dentro de las 24 h del plazo
+		// de cancelacion y reservar_y_cancelar daba 409.
+		LocalDate lunes = LocalDate.now(zona).plusDays(2).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
 		proximoLunes = lunes.atTime(10, 0).atZone(zona).toInstant();
 	}
 
@@ -129,6 +131,13 @@ class PortalDelPacienteIT {
 	void cancelacion_fuera_de_plazo() {
 		Usuario ana = s.pacienteConAcceso(admin, "ana", "30111225");
 		long turnoId = reservar(ana, proximoLunes).json().get("id").asLong();
+		// El lunes puede quedar a mas de 168 h (un domingo, el de la semana siguiente): se acerca la fila a
+		// 48 h, como la dejaria el tiempo, para que el plazo de 168 h la deje afuera cualquier dia.
+		jdbc.update("""
+				UPDATE turno SET inicio = CURRENT_TIMESTAMP + INTERVAL '48 hours',
+				                 fin = CURRENT_TIMESTAMP + INTERVAL '49 hours'
+				 WHERE id = ?
+				""", turnoId);
 		jdbc.update("UPDATE portal_politica SET cancelacion_hasta_horas = 168 WHERE organization_id = ?",
 				admin.organizationId());
 

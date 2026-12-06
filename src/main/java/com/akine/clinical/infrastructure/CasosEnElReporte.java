@@ -59,7 +59,7 @@ public class CasosEnElReporte implements ReporteContributor {
 
 	@Override
 	public String titulo() {
-		return "Casos clinicos";
+		return "Casos clínicos";
 	}
 
 	/** {@code hc:read}: un caso es historia clinica. */
