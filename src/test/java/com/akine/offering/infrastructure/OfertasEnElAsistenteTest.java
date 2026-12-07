@@ -1,6 +1,6 @@
 package com.akine.offering.infrastructure;
 
-import com.akine.assistant.application.LecturaDeVigencia;
+import com.akine.assistant.application.PeriodoDeLaPregunta;
 import com.akine.assistant.spi.*;
 import com.akine.offering.spi.*;
 import com.akine.organization.spi.*;
@@ -37,9 +37,9 @@ class OfertasEnElAsistenteTest {
             // Es lo vigente hoy, no un rango: declarar periodo haria que el agente descarte el resultado.
             assertThat(r.advertencias()).noneMatch(a -> a.startsWith("Período consultado:"));
             assertThat(r.advertencias()).contains("Datos vigentes al 2026-03-01.");
-            assertThat(LecturaDeVigencia.fecha(r.advertencias())).isEqualTo(hoy);
+            assertThat(r.advertencias()).map(PeriodoDeLaPregunta::vigencia).contains(hoy);
             for (String pregunta : List.of("¿cuánto sale mañana?", "¿qué ofertas hay este mes?"))
-                assertThat(LecturaDeVigencia.descartaLasFilas(pregunta, Map.of("texto", texto), r.advertencias(), hoy))
+                assertThat(PeriodoDeLaPregunta.cobertura(pregunta, Map.of("texto", texto), r, hoy).descartaLasFilas())
                         .as(pregunta).isFalse();
         }
         assertThat(herramienta.descripcion()).contains("afiliado", "arancel_vigente").hasSizeLessThanOrEqualTo(300);
