@@ -7,7 +7,7 @@
 -- Un tipo de cambio automatico no tiene cuenta que lo cargue: cargado_por pasa a ser opcional y
 -- origen dice de donde salio. Los ya cargados son todos MANUAL.
 --
--- V78 la tiene reservada la rama de los tres niveles de IA (akine-ia-key-propia).
+-- V78 a V80 las toman api #260, #264 y #265 (07/12/2026).
 
 ALTER TABLE tipo_de_cambio
     ALTER COLUMN cargado_por DROP NOT NULL;

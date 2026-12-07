@@ -8,7 +8,7 @@ import java.time.Instant;
  * insercion: el vigente es el de mayor {@code vigenteDesde <= instante}.
  *
  * @param cargadoPor cuenta de plataforma que lo cargo; {@code null} si es automatico o no se leyo
- * @param origen     a mano por la plataforma o traido de internet (06/12/2026, V79)
+ * @param origen     a mano por la plataforma o traido de internet (06/12/2026, V81)
  */
 public record TipoDeCambio(BigDecimal arsPorUsd, Instant vigenteDesde, Long cargadoPor, Origen origen) {
 

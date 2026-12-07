@@ -434,7 +434,7 @@ akine:
       user-agent: ${AKINE_GEO_NOMINATIM_USER_AGENT:AKINE/0.1 (akine-tesis; contacto@akine.app)}
 
   tipo-de-cambio:
-    # Tipo de cambio traido de internet (06/12/2026, V79): dolar oficial del Banco Nacion, precio de
+    # Tipo de cambio traido de internet (06/12/2026, V81): dolar oficial del Banco Nacion, precio de
     # venta, desde dolarapi.com (gratis, sin clave). El job lo consulta cada intervalo-ms y solo carga
     # uno nuevo si cambio; la consola de plataforma tiene un boton para traerlo en el momento.
     # Apagado, el boton responde 503 tipo-de-cambio-no-disponible y se carga a mano como antes.
