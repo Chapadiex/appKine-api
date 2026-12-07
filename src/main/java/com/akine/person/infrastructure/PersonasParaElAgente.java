@@ -91,7 +91,7 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 				? List.of("Hay " + total + " resultados; muestro los primeros " + filas.size()
 						+ ". Afiná la búsqueda.")
 				: List.of();
-		return new ResultadoDeHerramienta(filas, advertencias, null, false);
+		return new ResultadoDeHerramienta(filas, advertencias, "/pacientes", false);
 	}
 
 	private static boolean contieneTodas(PersonaView persona, String[] palabras) {

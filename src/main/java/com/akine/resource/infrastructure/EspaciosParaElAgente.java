@@ -49,6 +49,6 @@ class EspaciosParaElAgente implements HerramientaDelAgente {
 				.filter(e -> e.deletedAt() == null && (id == null || e.id() == id)).toList();
 		List<Map<String, Object>> filas = lista.stream().limit(30).map(e -> Map.<String, Object>of(
 				"espacio_id", e.id(), "espacio", Objects.toString(e.name(), ""), "tipo", Objects.toString(e.tipo(), ""), "capacidad", e.capacidad(), "activo", "ACTIVO".equals(e.estado()))).toList();
-		return new ResultadoDeHerramienta(filas, lista.size() > 30 ? List.of("Hay " + lista.size() + " resultados; muestro los primeros 30.") : List.of(), null, false);
+		return new ResultadoDeHerramienta(filas, lista.size() > 30 ? List.of("Hay " + lista.size() + " resultados; muestro los primeros 30.") : List.of(), "/espacios", false);
 	}
 }

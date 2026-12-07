@@ -54,6 +54,11 @@ class HorariosParaElAgente implements HerramientaDelAgente {
 		avisos.add("Período consultado: del " + periodo.desde() + " al " + periodo.hasta() + ".");
 		if ("semanal".equals(tipo)) avisos.add("Los bloques semanales no incluyen el efecto de excepciones, feriados ni horario general de la sede.");
 		if (filas.size() > 30) avisos.add("Hay " + filas.size() + " resultados; muestro los primeros 30.");
-		return new ResultadoDeHerramienta(filas.stream().limit(30).toList(), avisos, null, false);
+		String enlace = switch (tipo) {
+			case "excepciones" -> "/horarios/excepciones";
+			case "feriados" -> "/horarios/calendario/feriados";
+			default -> "/horarios";
+		};
+		return new ResultadoDeHerramienta(filas.stream().limit(30).toList(), avisos, enlace, false);
 	}
 }

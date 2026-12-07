@@ -30,6 +30,9 @@ class PortalParaElAgente implements HerramientaDelAgente {
 		fila.put("persona_id", id); fila.put("estado", vista.estado().name());
 		fila.put("fecha", fecha == null ? null : Periodo.horaLocal(fecha, ctx.zona()));
 		if (fecha != null) fila.put("dia", Periodo.dia(fecha.atZone(ctx.zona()).toLocalDate()));
-		return new ResultadoDeHerramienta(List.of(fila), List.of(), null, false);
+		// La configuracion del portal exige tenant:update; sin el, la ficha de la persona muestra su acceso.
+		boolean configura = permisos.evaluate(new PermissionQuery(actor.accountId(), "tenant:update", actor.organizationId(),
+				actor.consultorioId(), null, Instant.now())).granted();
+		return new ResultadoDeHerramienta(List.of(fila), List.of(), configura ? "/organizacion/portal" : "/pacientes/" + id, false);
 	}
 }

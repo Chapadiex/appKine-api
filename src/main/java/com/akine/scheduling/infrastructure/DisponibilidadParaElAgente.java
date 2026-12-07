@@ -15,6 +15,7 @@ import java.util.*;
 
 @Component
 class DisponibilidadParaElAgente implements HerramientaDelAgente {
+	private static final String ENLACE = "/agenda/disponibilidad";
 	private final DisponibilidadDeTurnosService servicio;
 	private final OfertaDirectory ofertas;
 	private final PermissionEvaluator permisos;
@@ -76,7 +77,7 @@ class DisponibilidadParaElAgente implements HerramientaDelAgente {
 			if (propio && profesional != null && lista.isEmpty()) return ResultadoDeHerramienta.denegado();
 			if ("profesionales".equals(tipo)) {
 				List<Map<String, Object>> filas = lista.stream().limit(20).map(p -> Map.<String, Object>of("profesional_id", p.id(), "profesional", p.nombre())).toList();
-				return new ResultadoDeHerramienta(filas, lista.size() > 20 ? List.of("Hay " + lista.size() + " resultados; muestro los primeros 20.") : List.of(), null, false);
+				return new ResultadoDeHerramienta(filas, lista.size() > 20 ? List.of("Hay " + lista.size() + " resultados; muestro los primeros 20.") : List.of(), ENLACE, false);
 			}
 			if (lista.size() != 1) return aviso(lista.isEmpty() ? "No encontré ese profesional." : "Hay varios profesionales con ese nombre; indicá cuál.");
 			profesionalId = lista.getFirst().id();
@@ -100,7 +101,7 @@ class DisponibilidadParaElAgente implements HerramientaDelAgente {
 			if (h.espacioNombre() != null) fila.put("box", h.espacioNombre());
 			return fila;
 		}).toList();
-		return new ResultadoDeHerramienta(filas, avisos, null, false);
+		return new ResultadoDeHerramienta(filas, avisos, ENLACE, false);
 	}
 	private ResultadoDeHerramienta aviso(String texto) { return new ResultadoDeHerramienta(List.of(), List.of(texto), null, false); }
 }

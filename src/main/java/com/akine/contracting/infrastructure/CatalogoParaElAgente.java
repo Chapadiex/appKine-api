@@ -58,7 +58,9 @@ class CatalogoParaElAgente implements HerramientaDelAgente {
   else if ("planes".equals(tipo) || "financiadores".equals(tipo))
    avisos.add("Para precio, coseguro, cobertura o tope mensual de sesiones de un plan, consultá arancel_vigente.");
   if (filas.size()>30) avisos.add("Hay " + filas.size() + " resultados; muestro los primeros 30.");
-  return new ResultadoDeHerramienta(filas.subList(0,Math.min(30,filas.size())),avisos,null,false);
+   // Practicas y productos se ven en otras pantallas, con otros permisos.
+  String enlace="financiadores".equals(tipo) || "planes".equals(tipo) ? "/contratacion/financiadores" : null;
+  return new ResultadoDeHerramienta(filas.subList(0,Math.min(30,filas.size())),avisos,enlace,false);
  }
  private static boolean coincide(String texto,String valor) {
   return texto==null || texto.isBlank() || (valor!=null && TextoDeBusqueda.plegar(valor).contains(TextoDeBusqueda.plegar(texto.strip())));

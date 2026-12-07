@@ -108,6 +108,6 @@ class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 		fila.put("coberturas_vigentes", vigentes);
 		return new ResultadoDeHerramienta(List.of(fila), vigentes.isEmpty() && !existentes.isEmpty()
 				&& existentes.stream().allMatch(c -> c.vigenciaHasta() != null && c.vigenciaHasta().isBefore(ctx.hoy()))
-				? List.of("La persona solo tiene coberturas vencidas.") : List.of(), null, false);
+				? List.of("La persona solo tiene coberturas vencidas.") : List.of(), "/pacientes/" + persona.id(), false);
 	}
 }
