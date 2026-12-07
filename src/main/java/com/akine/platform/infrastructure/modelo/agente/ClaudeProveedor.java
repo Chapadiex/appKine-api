@@ -18,6 +18,7 @@ import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicRetryableException;
 import com.anthropic.errors.AnthropicServiceException;
 import com.anthropic.models.beta.messages.BetaCacheControlEphemeral;
+import com.anthropic.models.beta.messages.BetaCacheCreation;
 import com.anthropic.models.beta.messages.BetaContentBlock;
 import com.anthropic.models.beta.messages.BetaContentBlockParam;
 import com.anthropic.models.beta.messages.BetaFallbacksParam;
@@ -124,7 +125,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 		} catch (AnthropicIoException | AnthropicRetryableException e) {
 			throw new ModeloNoDisponibleException(e);
 		}
-		return turnoDe(respuesta);
+		return turnoDe(respuesta, properties.effort());
 	}
 
 	/**
@@ -185,7 +186,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	}
 
 	/** La respuesta del SDK a un {@link TurnoDelAgente}. */
-	static TurnoDelAgente turnoDe(BetaMessage respuesta) {
+	static TurnoDelAgente turnoDe(BetaMessage respuesta, String effort) {
 		StringBuilder texto = new StringBuilder();
 		List<LlamadaAHerramienta> llamadas = new ArrayList<>();
 		for (BetaContentBlock bloque : respuesta.content()) {
@@ -196,7 +197,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 				llamadas.add(new LlamadaAHerramienta(uso.id(), uso.name(), json(uso._input())));
 			}
 		}
-		UsoDelModelo uso = uso(respuesta.usage());
+		UsoDelModelo uso = uso(respuesta.usage(), respuesta.model().asString(), effort);
 		BetaStopReason motivo = respuesta.stopReason().orElse(null);
 		// Rechazo y respuesta cortada: crudo null, asi delModelo reenvia solo el texto. Reenviar el
 		// mensaje original mandaria tool_use sin su tool_result (400) o el contenido rechazado.
@@ -217,11 +218,14 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 		return new TurnoDelAgente(texto.toString(), llamadas, respuesta, uso);
 	}
 
-	private static UsoDelModelo uso(BetaUsage usage) {
+	private static UsoDelModelo uso(BetaUsage usage, String modelo, String effort) {
 		// Diagnóstico de costo (solo DEBUG): la escritura de caché no viaja en UsoDelModelo.
 		log.debug("DIAG uso claude entrada={} salida={} cacheLeida={} cacheEscrita={}", usage.inputTokens(), usage.outputTokens(),
 				usage.cacheReadInputTokens().orElse(0L), usage.cacheCreationInputTokens().orElse(0L));
-		return new UsoDelModelo(usage.inputTokens(), usage.outputTokens(), usage.cacheReadInputTokens().orElse(0L));
+		BetaCacheCreation porTtl = usage.cacheCreation().orElse(null);
+		return new UsoDelModelo(usage.inputTokens(), usage.outputTokens(), usage.cacheReadInputTokens().orElse(0L),
+				usage.cacheCreationInputTokens().orElse(0L), porTtl == null ? 0L : porTtl.ephemeral5mInputTokens(),
+				porTtl == null ? 0L : porTtl.ephemeral1hInputTokens(), modelo, effort);
 	}
 
 	private static BetaTool herramienta(DefinicionDeHerramienta d, boolean ultima) {

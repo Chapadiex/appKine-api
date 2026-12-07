@@ -358,6 +358,12 @@ public class AgenteDelAsistente {
 		private long tokensEntrada;
 		private long tokensSalida;
 		private long tokensCache;
+		private long tokensCacheEscrita;
+		private long tokensCacheEscrita5m;
+		private long tokensCacheEscrita1h;
+		/** Mas de uno si la consulta paso al alternativo o el proveedor cayo a otro modelo. */
+		private final Set<String> modelos = new LinkedHashSet<>();
+		private final Set<String> variantes = new LinkedHashSet<>();
 
 		Corrida(ActorDelAsistente actor, ContextoDeConsulta ctx, String pregunta, List<TurnoPrevio> historial, Long personaElegida) {
 			this.actor = actor;
@@ -1135,6 +1141,11 @@ public class AgenteDelAsistente {
 				tokensEntrada += uso.entrada();
 				tokensSalida += uso.salida();
 				tokensCache += uso.cacheLeida();
+				tokensCacheEscrita += uso.cacheEscrita();
+				tokensCacheEscrita5m += uso.cacheEscrita5m();
+				tokensCacheEscrita1h += uso.cacheEscrita1h();
+				if (uso.modelo() != null && !uso.modelo().isBlank()) modelos.add(uso.modelo());
+				if (uso.variante() != null) variantes.add(uso.variante());
 			}
 		}
 
@@ -1148,9 +1159,17 @@ public class AgenteDelAsistente {
 					: registradas.stream().map(LlamadaRegistrada::herramienta).collect(Collectors.joining(",")));
 			detalles.put("vueltas", String.valueOf(vueltas));
 			detalles.put("proveedor", conversacion.nombre());
-			detalles.put("tokensEntrada", String.valueOf(tokensEntrada));
-			detalles.put("tokensSalida", String.valueOf(tokensSalida));
-			detalles.put("tokensCacheLeida", String.valueOf(tokensCache));
+			// Una llamada por vuelta con respuesta; las que fallaron no informan consumo.
+			detalles.put("llamadas", String.valueOf(vueltas));
+			// "consumo_" y no "tokens": AuditTrailImpl redacta toda clave que contenga "token".
+			detalles.put("consumo_entrada", String.valueOf(tokensEntrada));
+			detalles.put("consumo_salida", String.valueOf(tokensSalida));
+			detalles.put("consumo_cache_leida", String.valueOf(tokensCache));
+			detalles.put("consumo_cache_escrita", String.valueOf(tokensCacheEscrita));
+			detalles.put("consumo_cache_escrita_5m", String.valueOf(tokensCacheEscrita5m));
+			detalles.put("consumo_cache_escrita_1h", String.valueOf(tokensCacheEscrita1h));
+			if (!modelos.isEmpty()) detalles.put("modelo", String.join(",", modelos));
+			if (!variantes.isEmpty()) detalles.put("effort", String.join(",", variantes));
 			if (error != null) {
 				detalles.put("error", error);
 			}

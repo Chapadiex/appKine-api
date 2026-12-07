@@ -245,11 +245,11 @@ class AgenteDelAsistenteTest {
 
 	private static TurnoDelAgente pide(String herramienta, String entrada) {
 		return new TurnoDelAgente(null, List.of(new LlamadaAHerramienta("l1", herramienta, entrada)), null,
-				new UsoDelModelo(10, 2, 1));
+				new UsoDelModelo(10, 2, 1, 7, 4, 3, "modelo-x", "medium"));
 	}
 
 	private static TurnoDelAgente final_(String texto) {
-		return new TurnoDelAgente(texto, List.of(), null, new UsoDelModelo(10, 5, 0));
+		return new TurnoDelAgente(texto, List.of(), null, new UsoDelModelo(10, 5, 0, 0, 0, 0, "modelo-x", "medium"));
 	}
 
 	@Test
@@ -265,9 +265,42 @@ class AgenteDelAsistenteTest {
 		assertThat(r.texto()).startsWith(AgenteDelAsistente.TOPE);
 		assertThat(r.advertencias()).contains(AgenteDelAsistente.AVISO_TOPE);
 		assertThat(auditados).singleElement().satisfies(e -> {
-			assertThat(e.details()).containsEntry("vueltas", "8").containsEntry("tokensEntrada", "80");
+			assertThat(e.details()).containsEntry("vueltas", "8").containsEntry("consumo_entrada", "80");
 			assertThat(e.details().values()).noneMatch(v -> v.contains("Pérez"));
 		});
+	}
+
+	@Test
+	void la_auditoria_suma_el_consumo_que_informa_el_proveedor() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Pérez\"}"), final_("Listo."));
+
+		agente(modelo, null).responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
+
+		assertThat(auditados).singleElement().satisfies(e -> assertThat(e.details())
+				.containsEntry("llamadas", "2").containsEntry("vueltas", "2")
+				.containsEntry("consumo_entrada", "20").containsEntry("consumo_salida", "7")
+				.containsEntry("consumo_cache_leida", "1").containsEntry("consumo_cache_escrita", "7")
+				.containsEntry("consumo_cache_escrita_5m", "4").containsEntry("consumo_cache_escrita_1h", "3")
+				.containsEntry("modelo", "modelo-x").containsEntry("effort", "medium"));
+	}
+
+	@Test
+	void el_consumo_auditado_no_queda_redactado_por_el_sanitizador_de_la_plataforma() {
+		var repositorio = org.mockito.Mockito.mock(com.akine.platform.infrastructure.AuditEventRepository.class);
+		var guardado = org.mockito.ArgumentCaptor.forClass(com.akine.platform.domain.AuditEvent.class);
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Pérez\"}"), final_("Listo."));
+
+		new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null), new CatalogoDeHerramientas(List.of(buscarPersona)),
+				new AuditoriaDelAsistente(new com.akine.platform.infrastructure.audit.AuditTrailImpl(repositorio)),
+				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC())
+				.responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
+
+		org.mockito.Mockito.verify(repositorio).save(guardado.capture());
+		assertThat(guardado.getValue().getDetails())
+				.doesNotContain(com.akine.platform.infrastructure.audit.AuditTrailImpl.VALOR_REDACTADO)
+				.contains("\"consumo_entrada\":\"20\"", "\"consumo_salida\":\"7\"", "\"consumo_cache_leida\":\"1\"",
+						"\"consumo_cache_escrita\":\"7\"", "\"consumo_cache_escrita_5m\":\"4\"",
+						"\"consumo_cache_escrita_1h\":\"3\"");
 	}
 
 	@Test

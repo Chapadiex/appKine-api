@@ -44,7 +44,8 @@ class ClaudeProveedorTest {
 			   {"type":"tool_use","id":"toolu_1","name":"turnos_del_dia","input":{"fecha":"2026-11-23"}}],
 			 "stop_reason":"tool_use","stop_sequence":null,
 			 "usage":{"input_tokens":120,"output_tokens":40,"cache_read_input_tokens":900,
-			          "cache_creation_input_tokens":0}}""";
+			          "cache_creation_input_tokens":300,
+			          "cache_creation":{"ephemeral_5m_input_tokens":200,"ephemeral_1h_input_tokens":100}}}""";
 
 	@Test
 	void armaLosParametrosConPrefijoCacheadoYElTurnoAnteriorIntacto() throws Exception {
@@ -107,7 +108,7 @@ class ClaudeProveedorTest {
 	void traduceLaRespuestaConLlamadasYUso() throws Exception {
 		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA);
 
-		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta);
+		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta, "medium");
 
 		assertThat(turno.texto()).isEqualTo("Miro la agenda.");
 		assertThat(turno.terminado()).isFalse();
@@ -121,6 +122,11 @@ class ClaudeProveedorTest {
 		assertThat(turno.uso().entrada()).isEqualTo(120);
 		assertThat(turno.uso().salida()).isEqualTo(40);
 		assertThat(turno.uso().cacheLeida()).isEqualTo(900);
+		assertThat(turno.uso().cacheEscrita()).isEqualTo(300);
+		assertThat(turno.uso().cacheEscrita5m()).isEqualTo(200);
+		assertThat(turno.uso().cacheEscrita1h()).isEqualTo(100);
+		assertThat(turno.uso().modelo()).isEqualTo("claude-opus-5-5");
+		assertThat(turno.uso().variante()).isEqualTo("medium");
 	}
 
 	@Test
@@ -128,7 +134,7 @@ class ClaudeProveedorTest {
 		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA.replace("\"stop_reason\":\"tool_use\"",
 				"\"stop_reason\":\"refusal\""));
 
-		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta);
+		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta, "medium");
 
 		assertThat(turno.texto()).isEqualTo(ClaudeProveedor.TEXTO_RECHAZO);
 		assertThat(turno.terminado()).isTrue();
@@ -141,7 +147,7 @@ class ClaudeProveedorTest {
 		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA.replace("\"stop_reason\":\"tool_use\"",
 				"\"stop_reason\":\"max_tokens\""));
 
-		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta);
+		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta, "medium");
 
 		assertThat(turno.texto()).startsWith("Miro la agenda.").endsWith(ClaudeProveedor.ADVERTENCIA_CORTADA);
 		assertThat(turno.terminado()).isTrue();

@@ -1,5 +1,18 @@
 package com.akine.platform.spi.modelo.agente;
 
-/** Tokens consumidos en un turno. */
-public record UsoDelModelo(long entrada, long salida, long cacheLeida) {
+/**
+ * Consumo de un turno del modelo, en tokens.
+ *
+ * @param entrada         tokens de entrada sin cache
+ * @param salida          tokens de salida
+ * @param cacheLeida      tokens de entrada leidos de cache
+ * @param cacheEscrita    tokens de entrada escritos en cache (todos los TTL); 0 si el proveedor no cachea
+ * @param cacheEscrita5m  parte de {@code cacheEscrita} con TTL de 5 minutos; 0 si el proveedor no la desglosa
+ * @param cacheEscrita1h  parte de {@code cacheEscrita} con TTL de 1 hora; 0 si el proveedor no la desglosa
+ * @param modelo          el modelo que respondio el turno
+ * @param variante        ajuste propio del proveedor que cambia el consumo (en Claude, el effort); puede
+ *                        ser nulo cuando el proveedor no tiene uno
+ */
+public record UsoDelModelo(long entrada, long salida, long cacheLeida, long cacheEscrita, long cacheEscrita5m,
+		long cacheEscrita1h, String modelo, String variante) {
 }
