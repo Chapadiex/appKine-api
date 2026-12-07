@@ -392,6 +392,7 @@ public class AgenteDelAsistente {
 			}
 			List<MensajeDelAgente> mensajes = new ArrayList<>(iniciales);
 			verificador.agregarContexto(periodoPedido == null ? null : pregunta, ctx.hoy());
+			verificador.agregarPregunta(pregunta);
 			if (periodoPedido != null) verificador.agregarPeriodo(periodoPedido.desde(), periodoPedido.hasta(), ctx.hoy());
 			if (actor.organizationId() != null && nombresPersonas != null && cuentasOrganizacion != null
 					&& identidades != null) {
@@ -545,6 +546,11 @@ public class AgenteDelAsistente {
 					// La misma respuesta que la anterior a una pregunta distinta: el modelo se quedó en el tema previo.
 					if (!faltaBusqueda && verificacion.error() == null && repiteLaAnterior(verificacion.texto())) {
 						verificacion = new VerificadorDeRespuesta.Resultado(texto, "repetiste la respuesta anterior", "repetida");
+					}
+					// Lo único que consultó volvió sin permiso: no hay nada que corregir. Pedirle otra vuelta al modelo
+					// terminaba igual en este mismo texto, dos vueltas después.
+					if (faltaBusqueda && huboSinPermiso && filasAcumuladas.isEmpty()) {
+						return respuesta(segura(), resultadoFinal(), List.of());
 					}
 					if (faltaBusqueda || verificacion.error() != null) {
 						rechazo = true;
@@ -728,6 +734,7 @@ public class AgenteDelAsistente {
 								+ "consultá turnos pasando su nombre en profesional.")).toList(), resultado.enlace(), false);
 			}
 			advertencias.addAll(resultado.advertencias());
+			if (!resultado.sinPermiso() && consultado != null) verificador.agregarPeriodoConsultado(consultado.desde(), consultado.hasta());
 			if (resultado.enlace() != null) {
 				enlace = resultado.enlace();
 			}
@@ -784,7 +791,7 @@ public class AgenteDelAsistente {
 			}
 			Map<String, String> referencias = resultado.sinPermiso() ? Map.of()
 					: verificador.registrar(resultado.filas().size() > MAX_FILAS
-							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size());
+							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size(), resultado.enlace());
 			return new ResultadoDeLlamada(llamada.id(), serializarConReferencias(resultado, referencias), false);
 		}
 

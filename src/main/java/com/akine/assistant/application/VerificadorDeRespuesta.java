@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 
 /** Registro aislado por consulta: los datos que ve el usuario solo salen de valores registrados. */
 final class VerificadorDeRespuesta {
-	private static final Pattern MARCADOR = Pattern.compile("\\{\\{(r[0-9]+\\.(?:f[0-9]+(?:\\.[A-Za-z_][A-Za-z_0-9]*)?|total))}}",
+	private static final Pattern MARCADOR = Pattern.compile("\\{\\{(r[0-9]+\\.(?:f[0-9]+(?:\\.[A-Za-z_][A-Za-z_0-9]*)?|total|enlace))}}",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern PALABRA = Pattern.compile("[\\p{L}]+", Pattern.UNICODE_CHARACTER_CLASS);
 	private static final Set<String> DATOS = Set.of("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre", "diciembre", "reservado", "reservada", "confirmado", "confirmada", "presente", "atendido", "atendida", "ausente", "cancelado", "cancelada", "retirado", "retirada", "pagado", "pagada", "pendiente", "cobrado", "cobrada", "anulado", "anulada");
@@ -66,6 +66,8 @@ final class VerificadorDeRespuesta {
 	private static final String CONTEXTO = "ctx";
 	/** El período que escribió el usuario: puede acompañar datos de filas, porque no fecha a ninguna. */
 	private static final String PERIODO = "periodo";
+	/** El enlace de un resultado: una ruta de pantalla, no un dato de ninguna fila (sus números no son cifras). */
+	private static final String ENLACE = "enlace";
 
 	/**
 	 * Lo que se puede decir sin herramienta: la fecha de hoy (la fija el sistema) y los períodos que el usuario
@@ -101,11 +103,56 @@ final class VerificadorDeRespuesta {
 		}
 	}
 
+	/** Palabras que escribió el usuario: nombrar a la persona por la que preguntó no es inventar un nombre. */
+	private final Set<String> palabrasDeLaPregunta = new java.util.HashSet<>();
+	/** Claves de los campos cuyo valor es un número corto ("2" de tope_mensual): la etiqueta en la oración lo ancla. */
+	private final Map<String, Set<String>> etiquetasDeNumero = new java.util.HashMap<>();
+	private int filasRegistradas;
+
+	/**
+	 * La pregunta nombra a una persona y la herramienta consultada no trae el nombre en sus filas (un arancel, una
+	 * autorización, la caja): repetir ese nombre vale. Un nombre que el usuario no escribió sigue rechazado.
+	 */
+	void agregarPregunta(String pregunta) {
+		if (pregunta == null) return;
+		Matcher palabras = PALABRA.matcher(normalizar(pregunta));
+		while (palabras.find()) palabrasDeLaPregunta.add(palabras.group());
+	}
+
+	/**
+	 * El período que informó la herramienta ("Período consultado: del … al …"): sus fechas son contexto y, si
+	 * termina hoy, también vale decirlo como "últimos N días". El usuario no lo escribió, pero es lo que se buscó.
+	 */
+	void agregarPeriodoConsultado(java.time.LocalDate desde, java.time.LocalDate hasta) {
+		if (desde == null || hasta == null || hasta.isBefore(desde)) return;
+		agregarPeriodo(desde, hasta, hoy);
+		if (hasta.equals(hoy)) {
+			long dias = java.time.temporal.ChronoUnit.DAYS.between(desde, hasta);
+			for (long n : List.of(dias, dias + 1)) if (n > 1) {
+				agregarForma("ultimos " + n + " dias", PERIODO);
+			}
+		}
+	}
+
 	Map<String, String> registrar(List<Map<String, Object>> filas, int total) {
+		return registrar(filas, total, null);
+	}
+
+	/**
+	 * Con el enlace del resultado: se puede citar con {@code {{rN.enlace}}} o copiar tal cual. El resultado se lo
+	 * muestra al modelo y el prompt lo deja sugerirlo; sin esto, el marcador no existía y la ruta copiada
+	 * ("/pacientes/74/cuenta-corriente") se rechazaba por sus dígitos.
+	 */
+	Map<String, String> registrar(List<Map<String, Object>> filas, int total, String enlace) {
 		String corrida = "r" + (++numero);
 		Map<String, String> nuevas = new LinkedHashMap<>();
 		nuevas.put(corrida + ".total", String.valueOf(total));
+		if (enlace != null && !enlace.isBlank()) {
+			nuevas.put(corrida + ".enlace", enlace.strip());
+			agregarForma(enlace.strip(), ENLACE);
+		}
 		agregarForma(String.valueOf(total), "*");
+		filasRegistradas += filas.size();
 		for (int i = 0; i < filas.size(); i++) {
 			String fila = corrida + ".f" + (i + 1);
 			Map<String, Object> datos = filas.get(i);
@@ -187,8 +234,18 @@ final class VerificadorDeRespuesta {
 			java.math.BigDecimal n = new java.math.BigDecimal(valor).stripTrailingZeros();
 			String plano = n.toPlainString();
 			agregarForma(plano, fila);
+			if (NUMERO_SUELTO.matcher(plano).matches())
+				etiquetasDeNumero.computeIfAbsent(plano, k -> new java.util.HashSet<>()).add(normalizar(clave.replace('_', ' ')));
 			if (n.scale() <= 0 && n.abs().compareTo(java.math.BigDecimal.valueOf(1000)) >= 0) {
 				agregarForma(String.format(Locale.ROOT, "%,d", n.longValueExact()).replace(',', '.'), fila);
+			}
+			// Un monto con centavos como se escribe acá: "30.000,00" o "30000,00" por 30000.00.
+			if (n.scale() <= 2) {
+				java.math.BigDecimal dos = n.setScale(2);
+				long entero = dos.longValue();
+				String centavos = String.format(Locale.ROOT, "%02d", dos.subtract(java.math.BigDecimal.valueOf(entero)).abs().movePointRight(2).intValueExact());
+				agregarForma(entero + "," + centavos, fila);
+				agregarForma(String.format(Locale.ROOT, "%,d", entero).replace(',', '.') + "," + centavos, fila);
 			}
 		}
 		if (CLAVE_DE_NOMBRE.matcher(clave).matches()) {
@@ -208,7 +265,7 @@ final class VerificadorDeRespuesta {
 	}
 
 	/** Las citas literales de una oracion: tramos cubiertos y filas posibles de cada una. */
-	private record Citas(String resto, List<Set<String>> filas, List<Set<String>> numerosSueltos) { }
+	private record Citas(String resto, List<Set<String>> filas, List<Set<String>> numerosSueltos, List<String> numeros) { }
 
 	private static final Pattern NUMERO_SUELTO = Pattern.compile("^\\d{1,3}$");
 	private static final Pattern ENUMERACION = Pattern.compile("(?m)^(\\s*)\\d{1,2}[.)](?=\\s)");
@@ -217,6 +274,7 @@ final class VerificadorDeRespuesta {
 		char[] resto = oracion.toCharArray();
 		List<Set<String>> filas = new ArrayList<>();
 		List<Set<String>> numerosSueltos = new ArrayList<>();
+		List<String> numeros = new ArrayList<>();
 		List<String> candidatas = formas.keySet().stream().sorted((a, b) -> b.length() - a.length()).toList();
 		for (String forma : candidatas) {
 			int desde = 0;
@@ -229,11 +287,12 @@ final class VerificadorDeRespuesta {
 					// Un número corto suelto ("2") puede coincidir por azar con un campo cualquiera: vale
 					// solo si es un total o si la oración ancla la fila con otro dato.
 					(NUMERO_SUELTO.matcher(forma).matches() ? numerosSueltos : filas).add(formas.get(forma));
+					if (NUMERO_SUELTO.matcher(forma).matches()) numeros.add(forma);
 				}
 				desde = hasta;
 			}
 		}
-		return new Citas(new String(resto), filas, numerosSueltos);
+		return new Citas(new String(resto), filas, numerosSueltos, numeros);
 	}
 
 	Resultado verificar(String texto) {
@@ -273,18 +332,21 @@ final class VerificadorDeRespuesta {
 			while (senas.find()) restricciones.add(Set.of(filasDeMarcadores.get(Integer.parseInt(senas.group(1)))));
 			Citas citas = citasLiterales(senas.replaceAll(" "));
 			List<Set<String>> deFilas = citas.filas().stream()
-					.filter(r -> !r.equals(Set.of(CONTEXTO)) && !r.equals(Set.of(PERIODO))).toList();
+					.filter(r -> !r.equals(Set.of(CONTEXTO)) && !r.equals(Set.of(PERIODO)) && !r.equals(Set.of(ENLACE))).toList();
 			boolean conContexto = citas.filas().stream().anyMatch(r -> r.equals(Set.of(CONTEXTO)));
 			for (Set<String> r : deFilas) {
 				Set<String> sinContexto = new java.util.HashSet<>(r);
 				sinContexto.remove(CONTEXTO);
 				sinContexto.remove(PERIODO);
+				sinContexto.remove(ENLACE);
 				restricciones.add(sinContexto);
 			}
 			boolean anclada = restricciones.stream().anyMatch(r -> !r.contains("*"));
-			for (Set<String> numero : citas.numerosSueltos()) {
-				if (!numero.contains("*") && !anclada)
-					return new Resultado(null, "número suelto que no es un total de la consulta", "digitos");
+			for (int i = 0; i < citas.numerosSueltos().size(); i++) {
+				Set<String> numero = citas.numerosSueltos().get(i);
+				// "Tope mensual: 2 sesiones": el número va con la etiqueta de su campo, no es una coincidencia.
+				if (!numero.contains("*") && !anclada && !conEtiqueta(citas.numeros().get(i), oracion))
+					return new Resultado(null, "número suelto que no es un total de la consulta: «" + citas.numeros().get(i) + "»", "digitos");
 				if (!numero.contains("*")) restricciones.add(numero);
 			}
 			if (conContexto && (restricciones.stream().anyMatch(r -> !r.contains("*"))
@@ -301,20 +363,31 @@ final class VerificadorDeRespuesta {
 			}
 			libre.append(citas.resto()).append('\n');
 		}
-		if (libre.codePoints().anyMatch(Character::isDigit)) return new Resultado(null, "dígitos que no son datos de las filas", "digitos");
+		Matcher cifra = Pattern.compile("\\S*\\d\\S*").matcher(libre);
+		if (cifra.find()) return new Resultado(null, "dígitos que no son datos de las filas: «" + cifra.group() + "»", "digitos");
 		if (!citaDatos && ultimoTotal > 0 && !ultimaEnCero && NEGACION.matcher(libre).find())
 			return new Resultado(null, "niega datos pero la ultima busqueda trajo filas; citalas con marcadores", "niega_datos");
 		Matcher palabras = PALABRA.matcher(libre);
 		while (palabras.find()) {
 			String palabra = palabras.group();
-			if (NOMBRES.contains(palabra) || nombresOrganizacion.contains(palabra))
-				return new Resultado(null, "nombre que no está en las filas de esta consulta", "nombre");
+			if ((NOMBRES.contains(palabra) || nombresOrganizacion.contains(palabra)) && !palabrasDeLaPregunta.contains(palabra))
+				return new Resultado(null, "nombre que no está en las filas de esta consulta: «" + palabra + "»", "nombre");
 			if (DATOS.contains(palabra) || datosDeFilas.contains(palabra))
-				return new Resultado(null, "dato fuera de marcadores", "fuera_de_vocabulario");
+				return new Resultado(null, "dato fuera de marcadores: «" + palabra + "»", "fuera_de_vocabulario");
 		}
 		String diaRelativo = diaRelativoIncoherente(renderizado.toString());
 		if (diaRelativo != null) return new Resultado(null, diaRelativo, "dia_relativo");
 		return new Resultado(renderizado.toString(), null, null);
+	}
+
+	/** Solo con una única fila en toda la consulta: con varias, "hubo 4 atenciones" no dice de cuál es el 4. */
+	private boolean conEtiqueta(String numero, String oracion) {
+		if (filasRegistradas != 1) return false;
+		for (String etiqueta : etiquetasDeNumero.getOrDefault(numero, Set.of())) {
+			List<String> palabras = java.util.Arrays.stream(etiqueta.split("\\s+")).filter(w -> w.length() >= 3).toList();
+			if (!palabras.isEmpty() && palabras.stream().allMatch(oracion::contains)) return true;
+		}
+		return false;
 	}
 
 	private java.time.LocalDate hoy;

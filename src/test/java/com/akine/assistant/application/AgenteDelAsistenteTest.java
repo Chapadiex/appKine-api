@@ -939,6 +939,16 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void si_lo_unico_que_consulto_volvio_sin_permiso_responde_sin_pedirle_otra_vuelta_al_modelo() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("practicas_aplicadas", "{}"),
+				final_("No tenés permiso para ver este dato."), final_("No tenés permiso para ver este dato."));
+		RespuestaDelAsistente r = agenteCon(modelo, herramienta("practicas_aplicadas", ResultadoDeHerramienta.denegado()))
+				.responder(ACTOR, CTX, "¿a quiénes les aplicaron TENS?", List.of(), null);
+		assertThat(r.texto()).startsWith("No tenés permiso");
+		assertThat(modelo.pedidos).as("una vuelta para consultar y otra para responder, sin corrección").hasSize(2);
+	}
+
+	@Test
 	void si_la_herramienta_de_datos_volvio_sin_permiso_la_respuesta_segura_lo_dice_aunque_haya_buscado_a_la_persona() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"), pide("deudas_persona", "{\"persona_id\":1}"),
 				final_("Debe 3000."), final_("Debe 3000."));

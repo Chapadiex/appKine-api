@@ -185,4 +185,54 @@ class VerificadorDeRespuestaTest {
 		assertThat(verificador.verificar("Ayer no hubo nada; {{r1.f1.persona}} el {{r1.f1.dia}}.").error())
 				.as("cada oración por separado").isNull();
 	}
+
+	@Test
+	void el_enlace_del_resultado_se_cita_con_marcador_o_copiado_y_sus_numeros_no_son_cifras() {
+		var refs = verificador.registrar(List.of(Map.of("persona", "López, María", "deuda_abierta", "30000.00")), 1,
+				"/pacientes/74/cuenta-corriente");
+		assertThat(refs).containsEntry("r1.enlace", "/pacientes/74/cuenta-corriente");
+		assertThat(verificador.verificar("Podés verlo en {{r1.enlace}}.").texto()).isEqualTo("Podés verlo en /pacientes/74/cuenta-corriente.");
+		assertThat(verificador.verificar("{{r1.f1.persona}} debe {{r1.f1.deuda_abierta}}. Detalle: /pacientes/74/cuenta-corriente").error()).isNull();
+		assertThat(verificador.verificar("María López debe $30.000, ver /pacientes/74/cuenta-corriente.").error()).isNull();
+		assertThat(verificador.verificar("Podés verlo en /pacientes/75/cuenta-corriente.").categoria()).as("otra ruta").isEqualTo("digitos");
+		assertThat(verificador.verificar("Tiene 74 sesiones.").categoria()).as("el número del enlace no es un dato").isEqualTo("digitos");
+		var sinEnlace = new VerificadorDeRespuesta();
+		sinEnlace.registrar(List.of(Map.of("persona", "López, María")), 1);
+		assertThat(sinEnlace.verificar("Podés verlo en {{r1.enlace}}.").categoria()).isEqualTo("marcador_inexistente");
+	}
+
+	@Test
+	void acepta_montos_con_centavos_escritos_con_coma() {
+		verificador.registrar(List.of(Map.of("persona", "López, María", "deuda_abierta", "30000.00", "saldo", "1234.50")), 1);
+		for (String texto : List.of("María López debe $30.000,00.", "María López debe 30000,00 en total.", "Saldo de María López: $1.234,50."))
+			assertThat(verificador.verificar(texto).error()).as(texto).isNull();
+		assertThat(verificador.verificar("María López debe $30.000,50.").categoria()).isEqualTo("digitos");
+	}
+
+	@Test
+	void el_nombre_que_escribio_el_usuario_vale_aunque_la_fila_no_lo_traiga() {
+		var v = new VerificadorDeRespuesta();
+		v.agregarPregunta("¿Cuántas sesiones autorizadas tiene Juan Pérez?");
+		v.registrar(List.of(Map.of("practica", "TENS", "autorizadas", 10, "consumidas", 0)), 1);
+		assertThat(v.verificar("Juan Pérez tiene la práctica {{r1.f1.practica}} autorizada.").error()).isNull();
+		assertThat(v.verificar("Carlos Pérez tiene la práctica {{r1.f1.practica}} autorizada.").categoria()).isEqualTo("nombre");
+	}
+
+	@Test
+	void un_numero_corto_vale_con_la_etiqueta_de_su_campo() {
+		verificador.registrar(List.of(Map.of("plan", "Plan 300", "coseguro", "6000.00", "tope_mensual", 2)), 1);
+		assertThat(verificador.verificar("- Tope mensual: 2 sesiones").error()).isNull();
+		assertThat(verificador.verificar("Le quedan 2 sesiones.").categoria()).as("sin la etiqueta sigue siendo un número suelto").isEqualTo("digitos");
+		assertThat(verificador.verificar("- Tope mensual: 3 sesiones").categoria()).isEqualTo("digitos");
+	}
+
+	@Test
+	void el_periodo_que_informo_la_herramienta_se_puede_decir_como_ultimos_dias() {
+		var v = new VerificadorDeRespuesta();
+		v.agregarContexto(null, java.time.LocalDate.of(2026, 12, 7));
+		v.agregarPeriodoConsultado(java.time.LocalDate.of(2026, 11, 8), java.time.LocalDate.of(2026, 12, 7));
+		v.registrar(List.of(Map.of("persona", "Olmos, Tomás", "practica", "TENS")), 1);
+		assertThat(v.verificar("En los últimos 30 días se le aplicó TENS a:\n- {{r1.f1.persona}}").error()).isNull();
+		assertThat(v.verificar("En los últimos 90 días se le aplicó TENS a:\n- {{r1.f1.persona}}").categoria()).isEqualTo("digitos");
+	}
 }
