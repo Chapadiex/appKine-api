@@ -73,8 +73,8 @@ class AgenteDelAsistenteTest {
 				ContextoDeConsulta ctx) {
 			llamadasABuscar.incrementAndGet();
 			return new ResultadoDeHerramienta(List.of(
-					Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.NOMBRE, "Pérez, Juan", ClavesDeFila.DOCUMENTO, "***456"),
-					Map.of(ClavesDeFila.PERSONA_ID, 2L, ClavesDeFila.NOMBRE, "Pérez, Juana")), List.of(), null, false);
+					Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.PERSONA, "Pérez, Juan", ClavesDeFila.DOCUMENTO, "***456"),
+					Map.of(ClavesDeFila.PERSONA_ID, 2L, ClavesDeFila.PERSONA, "Pérez, Juana")), List.of(), null, false);
 		}
 	};
 
@@ -359,6 +359,22 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void un_turno_consultado_antes_no_le_saca_el_documento_a_la_opcion() {
+		var turnos = herramienta("turnos", new ResultadoDeHerramienta(
+				List.of(Map.of("persona_id", 1L, "persona", "Pérez, Juan")), List.of(), null, false));
+		var buscar = herramienta("buscar_persona", new ResultadoDeHerramienta(
+				List.of(Map.of("persona_id", 1L, "persona", "Pérez, Juan", "documento", "DNI ***456"),
+						Map.of("persona_id", 2L, "persona", "Pérez, Juana")), List.of(), null, false));
+		ModeloGrabado modelo = new ModeloGrabado(pide("turnos", "{}"), pide("buscar_persona", "{}"),
+				pide(AgenteDelAsistente.PEDIR_ACLARACION, "{\"pregunta\":\"¿Cuál?\",\"personaIds\":[1,2]}"));
+
+		var r = agenteCon(modelo, turnos, buscar).responder(ACTOR, CTX, "¿vino Pérez?", List.of(), null);
+
+		assertThat(r.opciones()).extracting(RespuestaDelAsistente.OpcionDePersona::etiqueta)
+				.containsExactly("Pérez, Juan · DNI ***456", "Pérez, Juana");
+	}
+
+	@Test
 	void pedir_aclaracion_devuelve_las_opciones_que_trajo_una_herramienta() {
 		ProveedorDeAgenteDePrueba modelo = new ProveedorDeAgenteDePrueba(Map.of("vino", List.of(
 				pide("buscar_persona", "{\"nombre\":\"Pérez\"}"),
@@ -407,7 +423,7 @@ class AgenteDelAsistenteTest {
 			@Override
 			public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada,
 					ContextoDeConsulta ctx) {
-				return new ResultadoDeHerramienta(List.of(Map.of("persona_id", 1L, "nombre", "Pérez, Juan")),
+				return new ResultadoDeHerramienta(List.of(Map.of("persona_id", 1L, "persona", "Pérez, Juan")),
 						List.of(), null, false);
 			}
 		};
@@ -476,9 +492,9 @@ class AgenteDelAsistenteTest {
 					ContextoDeConsulta ctx) {
 				// Como buscar_persona y como una ficha: la seccion anida sus filas.
 				return new ResultadoDeHerramienta(List.of(
-						Map.of("persona_id", 1L, "nombre", "Pérez, Juan", "documento", "DNI ***456"),
+						Map.of("persona_id", 1L, "persona", "Pérez, Juan", "documento", "DNI ***456"),
 						Map.of("seccion", "datos_persona", "filas",
-								List.of(Map.of("persona_id", 2L, "nombre", "Pérez, Juana")))),
+								List.of(Map.of("persona_id", 2L, "persona", "Pérez, Juana")))),
 						List.of(), null, false);
 			}
 		};
@@ -570,7 +586,7 @@ class AgenteDelAsistenteTest {
 		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "quién es Pérez?", List.of(), null);
 
 		assertThat(r.filas()).hasSize(2);
-		assertThat(r.filas().getFirst()).containsEntry(ClavesDeFila.NOMBRE, "Pérez, Juan");
+		assertThat(r.filas().getFirst()).containsEntry(ClavesDeFila.PERSONA, "Pérez, Juan");
 	}
 
 	@Test
@@ -631,7 +647,7 @@ class AgenteDelAsistenteTest {
 
 	@Test
 	void acepta_nombre_respaldado_por_fila_de_esta_consulta() {
-		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"), final_("Es {{r1.f1.nombre}}."));
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"), final_("Es {{r1.f1.persona}}."));
 		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "¿Quién es?", List.of(), null);
 		assertThat(r.texto()).isEqualTo("Es Pérez, Juan.");
 		assertThat(auditados.getFirst().details()).containsEntry("verificacion", "ok");
@@ -640,7 +656,7 @@ class AgenteDelAsistenteTest {
 	@Test
 	void sin_filas_de_una_persona_dice_que_no_registra_lo_buscado() {
 		HerramientaDelAgente personas = herramienta("buscar_persona", new ResultadoDeHerramienta(
-				List.of(Map.of("persona_id", 69L, "nombre", "Molina, Sergio")), List.of(), null, false));
+				List.of(Map.of("persona_id", 69L, "persona", "Molina, Sergio")), List.of(), null, false));
 		HerramientaDelAgente vacia = herramienta("turnos", new ResultadoDeHerramienta(List.of(), List.of(), null, false));
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"sergio\"}"),
 				pide("turnos", "{\"persona_id\":69}"), final_("Tiene turno 77."), final_("Tiene turno 77."));
@@ -651,7 +667,7 @@ class AgenteDelAsistenteTest {
 	@Test
 	void datos_sin_filtro_de_fecha_ante_una_pregunta_con_periodo_lo_aclaran() {
 		HerramientaDelAgente deudas = herramienta("deudas_persona", new ResultadoDeHerramienta(
-				List.of(Map.of("nombre", "Ferro, Elvira", "total_adeudado", 900)), List.of(), null, false));
+				List.of(Map.of("persona", "Ferro, Elvira", "total_adeudado", 900)), List.of(), null, false));
 		ModeloGrabado modelo = new ModeloGrabado(pide("deudas_persona", "{}"), final_("- {{r1.f1}}"));
 		var r = agenteCon(modelo, deudas).responder(ACTOR, CTX, "¿quién quedó debiendo el mes pasado?", List.of(), null);
 		assertThat(r.texto()).contains("Ferro, Elvira", "no se pueden filtrar por el período");
@@ -693,9 +709,9 @@ class AgenteDelAsistenteTest {
 		var clases = herramienta("clases", new ResultadoDeHerramienta(List.of(),
 				List.of("Ninguna clase grupal coincide. Si la pregunta es por turnos, consultá turnos."), null, false));
 		var turnos = herramienta("turnos", new ResultadoDeHerramienta(
-				List.of(Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.NOMBRE, "Pérez, Juan")), List.of(), null, false));
+				List.of(Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.PERSONA, "Pérez, Juan")), List.of(), null, false));
 		ModeloGrabado modelo = new ModeloGrabado(pide("clases", "{}"), final_("No asistió."),
-				pide("turnos", "{}"), final_("{{r1.f1.nombre}}"));
+				pide("turnos", "{}"), final_("{{r1.f1.persona}}"));
 		var r = agenteCon(modelo, clases, turnos).responder(ACTOR, CTX, "¿asistió Pérez?", List.of(), null);
 		assertThat(modelo.pedidos.get(2).mensajes().toString()).contains("sugiere otra herramienta");
 		assertThat(r.texto()).contains("Pérez, Juan");
@@ -717,9 +733,9 @@ class AgenteDelAsistenteTest {
 
 	@Test
 	void las_indicaciones_para_el_modelo_no_llegan_a_las_advertencias_del_usuario() {
-		var turnos = herramienta("turnos", new ResultadoDeHerramienta(List.of(Map.of(ClavesDeFila.NOMBRE, "Pérez, Juan")),
+		var turnos = herramienta("turnos", new ResultadoDeHerramienta(List.of(Map.of(ClavesDeFila.PERSONA, "Pérez, Juan")),
 				List.of("Además hay 1 turnos ya pasados sin llegada registrada.", "Para incluirlos, consultá turnos con vinieron=false."), null, false));
-		ModeloGrabado modelo = new ModeloGrabado(pide("turnos", "{}"), final_("{{r1.f1.nombre}}"));
+		ModeloGrabado modelo = new ModeloGrabado(pide("turnos", "{}"), final_("{{r1.f1.persona}}"));
 		var r = agenteCon(modelo, turnos).responder(ACTOR, CTX, "¿quién faltó?", List.of(), null);
 		assertThat(r.advertencias()).contains("Además hay 1 turnos ya pasados sin llegada registrada.")
 				.noneMatch(a -> a.contains("consultá"));
@@ -746,7 +762,7 @@ class AgenteDelAsistenteTest {
 	@Test
 	void respuestas_invalidas_reintentan_y_terminan_en_filas_reales() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"),
-				final_("asignado a maria gonzalez"), final_("{{r1.f9.nombre}}"));
+				final_("asignado a maria gonzalez"), final_("{{r1.f9.persona}}"));
 		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "¿quién?", List.of(), null);
 		assertThat(r.texto()).doesNotContain("maria", "gonzalez").contains("Pérez, Juan");
 		assertThat(modelo.pedidos.getLast().mensajes().toString()).contains("nombre que no está en las filas");
@@ -902,7 +918,7 @@ class AgenteDelAsistenteTest {
 			public String descripcion() { return "SQL"; }
 			public String esquemaEntrada() { return "{\"type\":\"object\"}"; }
 			public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada, ContextoDeConsulta ctx) {
-				return new ResultadoDeHerramienta(List.of(Map.of("nombre", "Rocío Ficticia")), List.of(), null, false);
+				return new ResultadoDeHerramienta(List.of(Map.of("persona", "Rocío Ficticia")), List.of(), null, false);
 			}
 		};
 		ModeloGrabado modelo = new ModeloGrabado(pide("practicas", "{}"),
@@ -920,10 +936,10 @@ class AgenteDelAsistenteTest {
 	@Test
 	void conserva_filas_del_periodo_correcto_si_sql_es_bloqueada() {
 		HerramientaDelAgente practicas = herramientaConPeriodo("practicas", "2026-10-01", "2026-10-31",
-				List.of(Map.of("nombre", "Amalia Sintética"), Map.of("nombre", "Bruno Sintético")));
+				List.of(Map.of("persona", "Amalia Sintética"), Map.of("persona", "Bruno Sintético")));
 		HerramientaDelAgente sql = herramientaConPeriodo("consulta_sql_clinica", "2026-11-01", "2026-11-30", List.of());
 		ModeloGrabado modelo = new ModeloGrabado(pide("practicas", "{}"), pide("consulta_sql_clinica", "{\"sql\":\"SELECT 1\"}"),
-				final_("{{r1.f1.nombre}} y {{r1.f2.nombre}}"));
+				final_("{{r1.f1.persona}} y {{r1.f2.persona}}"));
 		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
 				new CatalogoDeHerramientas(List.of(practicas, sql)), new AuditoriaDelAsistente(auditados::add),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
@@ -936,7 +952,7 @@ class AgenteDelAsistenteTest {
 	@Test
 	void descarta_filas_incompatibles_cuando_ninguna_consulta_cubre_el_periodo() {
 		HerramientaDelAgente practicas = herramientaConPeriodo("practicas", "2026-11-01", "2026-11-30",
-				List.of(Map.of("nombre", "Celina Sintética")));
+				List.of(Map.of("persona", "Celina Sintética")));
 		ModeloGrabado modelo = new ModeloGrabado(pide("practicas", "{}"), final_("Celina Sintética"), final_("Celina Sintética"));
 		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
 				new CatalogoDeHerramientas(List.of(practicas)), new AuditoriaDelAsistente(auditados::add),
@@ -1056,7 +1072,7 @@ class AgenteDelAsistenteTest {
 	}
 
 	private static final HerramientaDelAgente UNA_PERSONA = herramienta("buscar_persona", new ResultadoDeHerramienta(
-			List.of(Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.NOMBRE, "Pérez, Juan")), List.of(), null, false));
+			List.of(Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.PERSONA, "Pérez, Juan")), List.of(), null, false));
 
 	@Test
 	void si_pregunta_en_el_texto_entre_varias_personas_la_aclaracion_la_arma_el_codigo() {
@@ -1122,9 +1138,9 @@ class AgenteDelAsistenteTest {
 	void si_una_consulta_fue_denegada_la_respuesta_lo_dice() {
 		var practicas = herramienta("practicas_aplicadas", ResultadoDeHerramienta.denegado());
 		var atenciones = herramienta("atenciones", new ResultadoDeHerramienta(
-				List.of(Map.of(ClavesDeFila.NOMBRE, "Pérez, Juan")), List.of(), null, false));
+				List.of(Map.of(ClavesDeFila.PERSONA, "Pérez, Juan")), List.of(), null, false));
 		ModeloGrabado modelo = new ModeloGrabado(pide("practicas_aplicadas", "{}"), pide("atenciones", "{}"),
-				final_("{{r2.f1.nombre}} se atendió hoy."));
+				final_("{{r2.f1.persona}} se atendió hoy."));
 		var r = agenteCon(modelo, practicas, atenciones).responder(ACTOR, CTX, "¿qué tratamiento recibió Pérez?", List.of(), null);
 		assertThat(r.texto()).contains("Pérez, Juan", "no tenés permiso para verlo");
 	}
@@ -1140,9 +1156,9 @@ class AgenteDelAsistenteTest {
 	@Test
 	void un_profesional_buscado_como_paciente_lleva_a_consultar_sus_turnos() {
 		var vacia = herramienta("buscar_persona", new ResultadoDeHerramienta(List.of(), List.of(), null, false));
-		var turnos = herramienta("turnos", new ResultadoDeHerramienta(List.of(Map.of(ClavesDeFila.NOMBRE, "Rocío Benítez")), List.of(), null, false));
+		var turnos = herramienta("turnos", new ResultadoDeHerramienta(List.of(Map.of(ClavesDeFila.PERSONA, "Rocío Benítez")), List.of(), null, false));
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Diego Paz\"}"), final_("No encontré a Diego Paz."),
-				pide("turnos", "{\"profesional\":\"Diego Paz\"}"), final_("{{r2.f1.nombre}} tiene turno."));
+				pide("turnos", "{\"profesional\":\"Diego Paz\"}"), final_("{{r2.f1.persona}} tiene turno."));
 		AgenteDelAsistente a = agenteCon(modelo, vacia, turnos);
 		a.padron(id -> List.of(), id -> List.of(7L));
 		a.identidades(ids -> Map.of(7L, new com.akine.platform.spi.identity.AccountIdentity(7L, "Diego Paz", "d@x.test")));
@@ -1183,7 +1199,7 @@ class AgenteDelAsistenteTest {
 	void una_respuesta_cortada_por_largo_se_reemplaza_por_la_armada_con_las_filas() {
 		String dia = CTX.hoy().toString();
 		var turnos = herramienta("turnos", new ResultadoDeHerramienta(List.of(
-				Map.of("persona_id", 1, "paciente", "Pérez, Juan", "inicio", dia + "T10:00", "estado", "ATENDIDO")),
+				Map.of("persona_id", 1, "persona", "Pérez, Juan", "inicio", dia + "T10:00", "estado", "ATENDIDO")),
 				List.of("Período consultado: del " + dia + " al " + dia + "."), null, false));
 		ModeloGrabado modelo = new ModeloGrabado(pide("turnos", "{\"desde\":\"" + dia + "\",\"hasta\":\"" + dia + "\"}"),
 				final_("No puedo\n\n" + TurnoDelAgente.CORTADA));
@@ -1279,8 +1295,8 @@ class AgenteDelAsistenteTest {
 	@Test
 	void una_respuesta_con_datos_de_pacientes_dice_la_sede_consultada() {
 		var turnos = herramienta("turnos", new ResultadoDeHerramienta(List.of(
-				Map.of("paciente", "Gómez, Juan", "inicio", "2026-12-06 10:00", "estado", "RESERVADO")), List.of(), null, false));
-		ModeloGrabado modelo = new ModeloGrabado(pide("turnos", "{}"), final_("{{r1.f1.paciente}} tiene turno."));
+				Map.of("persona", "Gómez, Juan", "inicio", "2026-12-06 10:00", "estado", "RESERVADO")), List.of(), null, false));
+		ModeloGrabado modelo = new ModeloGrabado(pide("turnos", "{}"), final_("{{r1.f1.persona}} tiene turno."));
 		var r = agenteCon(modelo, turnos).responder(ACTOR, CTX, "Sede Centro", "¿qué pacientes míos tienen turno hoy?", List.of(), null);
 		assertThat(r.texto()).startsWith("Gómez, Juan tiene turno.").endsWith("Sede consultada: Sede Centro.");
 

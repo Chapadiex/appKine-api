@@ -64,7 +64,7 @@ class ProponerAccionHerramientaTest {
 		when(acciones.proponerPedido(any(), any(), any())).thenReturn(new RespuestaDelAsistente(
 				AccionesDelAsistente.TEXTO_PROPUESTA, Interpretacion.FUERA_DE_ALCANCE, List.of(), List.of(), null,
 				List.of(), Resultado.PROPUESTA));
-		Map<String, Object> pedro = Map.of("persona_id", 42L, "nombre", "Quiroga, Pedro");
+		Map<String, Object> pedro = Map.of("persona_id", 42L, "persona", "Quiroga, Pedro");
 		ObjectProvider<CatalogoDeHerramientas> proveedor = mock(ObjectProvider.class);
 		when(proveedor.getIfAvailable()).thenReturn(new CatalogoDeHerramientas(List.of(
 				herramienta(ProponerAccionHerramienta.BUSCAR_PERSONA, List.of(pedro)),

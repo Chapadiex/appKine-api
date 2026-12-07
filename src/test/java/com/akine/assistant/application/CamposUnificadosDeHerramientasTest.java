@@ -1,6 +1,5 @@
 package com.akine.assistant.application;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -47,7 +46,6 @@ class CamposUnificadosDeHerramientasTest {
 	private static final Pattern CLAVE = Pattern.compile("(?:\\.put\\(|Map(?:\\.<String, Object>)?\\.of\\()\\s*\"([a-z_]+)\"");
 
 	@Test
-	@Disabled("Lo habilita la tanda de herramientas de la etapa 1, cuando unifique los nombres de campo (C6)")
 	void las_herramientas_nombran_igual_persona_dia_moneda_y_enlace() throws IOException {
 		List<String> faltas = new ArrayList<>();
 		List<Path> fuentes;
@@ -65,7 +63,7 @@ class CamposUnificadosDeHerramientasTest {
 			for (String alias : List.of("paciente", "participante")) {
 				if (claves.contains(alias)) faltas.add(archivo + ": '" + alias + "' debe ser 'persona'");
 			}
-			if (NOMBRE_ES_PERSONA.contains(archivo) && claves.contains("nombre") && !claves.contains("persona"))
+			if (NOMBRE_ES_PERSONA.contains(archivo) && claves.contains("nombre"))
 				faltas.add(archivo + ": 'nombre' de una persona debe ser 'persona'");
 			if (FECHAS_DE_HECHO.stream().anyMatch(claves::contains) && !claves.contains("dia"))
 				faltas.add(archivo + ": filas con fecha sin 'dia'");

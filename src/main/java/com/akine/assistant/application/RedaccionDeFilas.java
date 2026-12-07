@@ -49,16 +49,16 @@ final class RedaccionDeFilas {
 		String especial = formasAdicionales(f);
 		if (especial != null) return especial;
 		if (f.containsKey("con_turno") && f.containsKey("persona") && f.containsKey("estado")) return atencion(f);
-		if (f.containsKey("paciente") && f.containsKey("estado") && f.containsKey("inicio")) return turno(f, ahora);
+		if (f.containsKey("persona") && f.containsKey("estado") && f.containsKey("inicio")) return turno(f, ahora);
 		if (!f.containsKey("concepto") && f.keySet().stream().anyMatch(k -> DEUDA_ABIERTA.matcher(k).matches()))
 			return totalDeDeuda(f);
 		if (f.containsKey("concepto") && f.containsKey("saldo")) return deuda(f);
 		if (f.containsKey("tope_mensual") || f.containsKey("a_cobrar_al_paciente")) return arancel(f);
 		if (f.containsKey("precio_particular") && f.containsKey("nombre")) return oferta(f);
 		if (f.containsKey("practica") && f.containsKey("persona")) return practica(f);
-		if (f.containsKey("participante") && f.containsKey("clase")) return participante(f);
+		if (f.containsKey("persona") && f.containsKey("clase")) return participante(f);
 		if (f.containsKey("es_paciente") || f.containsKey("coberturas_vigentes")) return datosDePersona(f);
-		if (f.containsKey("nombre") && f.containsKey("documento") && f.size() <= 3) return persona(f);
+		if (f.containsKey("persona") && f.containsKey("documento") && f.size() <= 3) return persona(f);
 		return null;
 	}
 
@@ -121,8 +121,8 @@ final class RedaccionDeFilas {
 	}
 
 	private static String formasAdicionales(Map<String, Object> f) {
-		if (f.containsKey("total_adeudado") && f.containsKey("nombre"))
-			return partes(f, "Deuda", "nombre", "total_adeudado", "deudas_abiertas");
+		if (f.containsKey("total_adeudado") && f.containsKey("persona"))
+			return partes(f, "Deuda", "persona", "total_adeudado", "deudas_abiertas");
 		if ("autorizacion".equals(f.get("tipo")) || "orden".equals(f.get("tipo")))
 			return partes(f, "autorizacion".equals(f.get("tipo")) ? "Autorización" : "Orden", "practica", "financiador", "plan", "estado", "cantidad_autorizada", "sesiones_prescriptas", "cantidad_consumida", "saldo", "dia_vigencia_desde", "dia_vigencia_hasta");
 		if (f.containsKey("ingresos") && f.containsKey("egresos"))
@@ -136,7 +136,7 @@ final class RedaccionDeFilas {
 		if (f.containsKey("notificacion_id")) return partes(f, "Notificación", "dia", "canal", "destinatario", "estado", "error");
 		if (f.containsKey("numero_caso")) return partes(f, "Caso", "numero_caso", "oferta", "estado", "dia");
 		if (f.containsKey("seccion") && f.containsKey("indicador") && f.containsKey("valor")) return partes(f, "Reporte", "seccion", "indicador", "valor");
-		if (f.containsKey("clase_id") && !f.containsKey("participante")) return partes(f, "Clase", "clase", "actividad", "dia", "hora", "estado_clase", "resultado");
+		if (f.containsKey("clase_id") && !f.containsKey("persona")) return partes(f, "Clase", "clase", "actividad", "dia", "hora", "estado_clase", "resultado");
 		if (f.containsKey("persona_id") && f.containsKey("fecha") && f.containsKey("estado") && f.size() <= 4)
 			return partes(f, "Portal", "estado", "dia");
 		if (f.containsKey("espacio") && f.containsKey("capacidad")) return partes(f, "Espacio", "espacio", "tipo", "capacidad", "activo");
@@ -161,6 +161,7 @@ final class RedaccionDeFilas {
 				case "cantidad_consumida" -> "consumidas";
 				case "sesiones_prescriptas" -> "sesiones prescriptas";
 				case "total_adeudado" -> "debe";
+				case "persona" -> "nombre";
 				case "saldo_resultante" -> "saldo resultante";
 				case "pase_id" -> "número";
 				default -> campo.replace('_', ' ');
@@ -209,7 +210,7 @@ final class RedaccionDeFilas {
 					+ " sin llegada registrada" : "turno " + estado.toLowerCase(Locale.ROOT);
 			default -> "estado " + estado.toLowerCase(Locale.ROOT);
 		};
-		StringBuilder sb = new StringBuilder(texto(f.get("paciente"))).append(": ");
+		StringBuilder sb = new StringBuilder(texto(f.get("persona"))).append(": ");
 		sb.append(f.get("dia") != null ? f.get("dia") : f.get("inicio"));
 		String hora = hora(f.get("inicio"));
 		if (hora != null) sb.append(" a las ").append(hora);
@@ -294,14 +295,14 @@ final class RedaccionDeFilas {
 	}
 
 	private static String participante(Map<String, Object> f) {
-		StringBuilder sb = new StringBuilder(texto(f.get("participante"))).append(": ").append(f.get("clase"));
+		StringBuilder sb = new StringBuilder(texto(f.get("persona"))).append(": ").append(f.get("clase"));
 		if (f.get("dia") != null) sb.append(", ").append(f.get("dia"));
 		if (f.get("resultado") != null) sb.append(": ").append(texto(f.get("resultado")).toLowerCase(Locale.ROOT));
 		return sb.append('.').toString();
 	}
 
 	private static String datosDePersona(Map<String, Object> f) {
-		StringBuilder sb = new StringBuilder(texto(f.get("nombre")));
+		StringBuilder sb = new StringBuilder(texto(f.get("persona")));
 		if (f.get("documento") != null) sb.append(" (").append(f.get("documento")).append(')');
 		if (f.get("financiador") != null) {
 			sb.append(": cobertura ").append(f.get("financiador"));
@@ -327,7 +328,7 @@ final class RedaccionDeFilas {
 	}
 
 	private static String persona(Map<String, Object> f) {
-		return f.get("nombre") + " (" + f.get("documento") + ").";
+		return f.get("persona") + " (" + f.get("documento") + ").";
 	}
 
 	private static boolean paso(Object inicio, LocalDateTime ahora) {

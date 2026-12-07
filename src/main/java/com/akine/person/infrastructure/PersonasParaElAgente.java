@@ -102,7 +102,7 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 	private static Map<String, Object> fila(PersonaView persona) {
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("persona_id", persona.id());
-		fila.put("nombre", persona.apellido() + ", " + persona.nombre());
+		fila.put("persona", persona.apellido() + ", " + persona.nombre());
 		fila.put("documento", enmascarado(persona.tipoDocumento(), persona.numeroDocumento()));
 		return fila;
 	}

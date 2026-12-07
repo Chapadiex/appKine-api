@@ -210,7 +210,7 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			Map<String, Object> fila = new LinkedHashMap<>();
 			fila.put("persona_id", d.personaId());
 			fila.put("sede_id", d.consultorioId());
-			fila.put("nombre", persona == null ? null : persona.nombreCompleto());
+			fila.put("persona", persona == null ? null : persona.nombreCompleto());
 			fila.put("total_adeudado", d.totalAdeudado());
 			fila.put("deudas_abiertas", d.deudas());
 			fila.put("moneda", d.moneda());

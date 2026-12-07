@@ -191,7 +191,7 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 						+ " en el padron: buscala con buscar_persona.");
 			}
 			else {
-				Object nombre = persona.filas().getFirst().get("nombre");
+				Object nombre = persona.filas().getFirst().get(ClavesDeFila.PERSONA);
 				personaNombre = nombre == null ? null : String.valueOf(nombre);
 			}
 		}
@@ -227,7 +227,7 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 			if (!(id instanceof Number n) || opciones.stream().anyMatch(o -> o.personaId() == n.longValue())) {
 				continue;
 			}
-			Object nombre = fila.get(ClavesDeFila.NOMBRE);
+			Object nombre = fila.get(ClavesDeFila.PERSONA);
 			Object documento = fila.get(ClavesDeFila.DOCUMENTO);
 			opciones.add(new OpcionDePersona(n.longValue(),
 					(nombre == null ? "Persona " + n.longValue() : String.valueOf(nombre))

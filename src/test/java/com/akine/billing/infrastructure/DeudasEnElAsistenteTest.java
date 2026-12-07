@@ -73,7 +73,7 @@ class DeudasEnElAsistenteTest {
 		assertThat(r.filas()).extracting(f -> f.get("persona_id")).containsExactly(20L, 21L);
 		assertThat(r.resumen()).containsExactly(Map.entry("deudores_ars", 2L),
 				Map.entry("total_adeudado_ars", new BigDecimal("35000.00")));
-		assertThat(r.filas().getFirst()).containsEntry("nombre", "Quiroga, Pedro")
+		assertThat(r.filas().getFirst()).containsEntry("persona", "Quiroga, Pedro")
 				.containsEntry("total_adeudado", new BigDecimal("30000.00"))
 				.containsEntry("deudas_abiertas", 2L);
 	}

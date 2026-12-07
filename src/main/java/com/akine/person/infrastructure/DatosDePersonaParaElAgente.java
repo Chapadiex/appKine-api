@@ -81,7 +81,7 @@ class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 		}
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("persona_id", persona.id());
-		fila.put("nombre", persona.apellido() + ", " + persona.nombre());
+		fila.put("persona", persona.apellido() + ", " + persona.nombre());
 		fila.put("documento", PersonasParaElAgente.enmascarado(persona.tipoDocumento(), persona.numeroDocumento()));
 		fila.put("fecha_nacimiento", persona.fechaNacimiento() == null ? null : persona.fechaNacimiento().toString());
 		if (persona.fechaNacimiento() != null) fila.put("dia_nacimiento", com.akine.assistant.spi.Periodo.dia(persona.fechaNacimiento()));

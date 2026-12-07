@@ -331,6 +331,8 @@ final class VerificadorDeRespuesta {
 			if (!clave.matches("[A-Za-z_][A-Za-z_0-9]*") || !esEscalar(valor) || valor instanceof Boolean) return;
 			String campo = clave.replaceFirst("(_id|Id)$", "");
 			boolean esId = !campo.equals(clave);
+			// El nombre y el id de la persona caen en el mismo campo: juntos contarian cada una dos veces.
+			if (!esId && campo.equals("persona") && fila.get("persona_id") != null) return;
 			if (campo.equalsIgnoreCase("id") || campo.equals("moneda")
 					|| !esId && (valor instanceof Number || NUMERO.matcher(String.valueOf(valor)).matches())) return;
 			porCampo.computeIfAbsent(campo, k -> new java.util.HashSet<>()).add(String.valueOf(valor));
@@ -357,7 +359,7 @@ final class VerificadorDeRespuesta {
 
 	private void registrarDatos(Object objeto) {
 		if (objeto instanceof Map<?, ?> mapa) mapa.forEach((clave, valor) -> {
-			if (valor instanceof String texto && String.valueOf(clave).toLowerCase(Locale.ROOT).matches(".*(servicio|oferta|profesional|paciente|nombre|apellido).*")) {
+			if (valor instanceof String texto && String.valueOf(clave).toLowerCase(Locale.ROOT).matches(".*(servicio|oferta|profesional|paciente|persona|nombre|apellido).*")) {
 				Matcher palabras = PALABRA.matcher(normalizar(texto));
 				while (palabras.find()) datosDeFilas.add(palabras.group());
 			} else registrarDatos(valor);
@@ -667,7 +669,7 @@ final class VerificadorDeRespuesta {
 			campos.add(String.valueOf(dia) + (hora.isBlank() ? "" : " " + hora));
 			usados.add("dia"); usados.add("inicio"); usados.add("hora");
 		}
-		for (String clave : List.of("paciente", "servicio", "profesional", "estado")) {
+		for (String clave : List.of("persona", "servicio", "profesional", "estado")) {
 			if (fila.get(clave) != null) { campos.add(clave + ": " + publicar(clave, fila.get(clave), null, hoy)); usados.add(clave); }
 		}
 		fila.forEach((k, v) -> {

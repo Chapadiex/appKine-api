@@ -679,7 +679,7 @@ public class AgenteDelAsistente {
 					+ (marcadores.isEmpty() ? "" : " Marcadores disponibles: " + String.join(". ", marcadores) + ".");
 		}
 
-		/** "{{r1.total}}, {{r1.f1}} a {{r1.f8}}, campos como {{r1.f1.paciente}}: paciente, dia": sin repetir cada fila. */
+		/** "{{r1.total}}, {{r1.f1}} a {{r1.f8}}, campos como {{r1.f1.persona}}: persona, dia": sin repetir cada fila. */
 		private void recordarMarcadores(Map<String, String> referencias) {
 			List<String> sueltos = new ArrayList<>();
 			List<String> filas = new ArrayList<>();
@@ -936,7 +936,7 @@ public class AgenteDelAsistente {
 		/**
 		 * Las personas que devolvio alguna herramienta: lo unico que una aclaracion puede ofrecer. Una fila
 		 * es una persona si trae id ({@code persona_id}, o {@code personaId} de las claves viejas) y
-		 * {@code nombre}; las fichas anidan las filas de cada seccion en {@code filas}.
+		 * {@code persona}; las fichas anidan las filas de cada seccion en {@code filas}.
 		 */
 		private void recordarPersonas(List<?> filas) {
 			recordarPersonas(filas, 0);
@@ -951,10 +951,12 @@ public class AgenteDelAsistente {
 					continue;
 				}
 				Object id = fila.get(PERSONA_ID) != null ? fila.get(PERSONA_ID) : fila.get(ClavesDeFila.PERSONA_ID);
-				Object nombre = fila.get(ClavesDeFila.NOMBRE);
+				Object nombre = fila.get(ClavesDeFila.PERSONA);
 				if (id instanceof Number n && nombre != null) {
 					Object documento = fila.get(ClavesDeFila.DOCUMENTO);
-					etiquetas.putIfAbsent(n.longValue(), nombre + (documento == null ? "" : " · " + documento));
+					// La etiqueta con documento distingue homonimos: gana aunque antes haya llegado un turno.
+					if (documento == null) etiquetas.putIfAbsent(n.longValue(), String.valueOf(nombre));
+					else etiquetas.put(n.longValue(), nombre + " · " + documento);
 				}
 				if (fila.get("filas") instanceof List<?> anidadas) {
 					recordarPersonas(anidadas, profundidad + 1);

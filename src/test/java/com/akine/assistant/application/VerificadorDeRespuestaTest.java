@@ -10,7 +10,7 @@ class VerificadorDeRespuestaTest {
 
 	@Test
 	void rinde_campos_y_total_solo_de_referencias_registradas() {
-		var refs = verificador.registrar(List.of(Map.of("paciente", "Pérez, Juan", "profesional", "Ana Díaz", "inicio", "2026-12-03 15:30")), 1);
+		var refs = verificador.registrar(List.of(Map.of("persona", "Pérez, Juan", "profesional", "Ana Díaz", "inicio", "2026-12-03 15:30")), 1);
 		assertThat(refs).containsEntry("r1.f1.profesional", "Ana Díaz");
 		assertThat(verificador.verificar("Profesional: {{r1.f1.profesional}}. Total: {{r1.total}}.").texto())
 				.isEqualTo("Profesional: Ana Díaz. Total: 1.");
@@ -19,8 +19,8 @@ class VerificadorDeRespuestaTest {
 
 	@Test
 	void rechaza_texto_literal_y_cruce_de_filas() {
-		verificador.registrar(List.of(Map.of("paciente", "Juan Pérez", "profesional", "Ana Díaz"),
-				Map.of("paciente", "Luis Ramos", "profesional", "María González")), 2);
+		verificador.registrar(List.of(Map.of("persona", "Juan Pérez", "profesional", "Ana Díaz"),
+				Map.of("persona", "Luis Ramos", "profesional", "María González")), 2);
 		verificador.agregarNombres(List.of("Xiomara Frías", "Rosa Beltrán", "Sede Raro"));
 		for (String texto : List.of("18:30", "15.000", "rosa", "sede", "asignado a Rosa Beltrán", "lo atiende Carlos")) {
 			assertThat(verificador.verificar(texto).error()).as(texto).isNotNull();
@@ -29,17 +29,17 @@ class VerificadorDeRespuestaTest {
 		for (String texto : List.of("asignado a maria gonzalez", "JUAN PÉREZ", "juan pérez")) {
 			assertThat(verificador.verificar(texto).error()).as(texto).isNull();
 		}
-		assertThat(verificador.verificar("{{r1.f1.paciente}} asignado a {{r1.f2.profesional}}").error())
+		assertThat(verificador.verificar("{{r1.f1.persona}} asignado a {{r1.f2.profesional}}").error())
 				.contains("filas distintas");
 		assertThat(verificador.verificar("{{r1.f1}}\n{{r1.f2}}").error()).isNull();
 	}
 
 	@Test
 	void no_puede_negar_datos_cuando_la_busqueda_trajo_filas() {
-		verificador.registrar(List.of(Map.of("paciente", "Godoy, Verónica", "inicio", "2026-12-03 15:30")), 1);
+		verificador.registrar(List.of(Map.of("persona", "Godoy, Verónica", "inicio", "2026-12-03 15:30")), 1);
 		assertThat(verificador.verificar("No hay turnos").error()).contains("niega datos");
 		assertThat(verificador.verificar("no encontre turnos").error()).contains("niega datos");
-		assertThat(verificador.verificar("El turno es de {{r1.f1.paciente}}").error()).isNull();
+		assertThat(verificador.verificar("El turno es de {{r1.f1.persona}}").error()).isNull();
 	}
 
 	@Test
@@ -49,30 +49,30 @@ class VerificadorDeRespuestaTest {
 	}
 	@Test
 	void categorias_y_respuesta_real_de_qwen() {
-		verificador.registrar(List.of(Map.of("paciente", "Rodríguez, Camila", "dia", "lunes 07/12", "inicio", "2026-12-07 08:00", "estado", "RESERVADO", "servicio", "Kinesiología general", "profesional", "Martina Gómez"), Map.of("paciente", "Otra persona")), 2);
+		verificador.registrar(List.of(Map.of("persona", "Rodríguez, Camila", "dia", "lunes 07/12", "inicio", "2026-12-07 08:00", "estado", "RESERVADO", "servicio", "Kinesiología general", "profesional", "Martina Gómez"), Map.of("persona", "Otra persona")), 2);
 		assertThat(verificador.verificar("{{r1.f9}}").categoria()).isEqualTo("marcador_inexistente");
 		assertThat(verificador.verificar("turno 12").categoria()).isEqualTo("digitos");
 		assertThat(verificador.verificar("Joaquín").categoria()).isEqualTo("nombre");
 		assertThat(verificador.verificar("cancelado").categoria()).isEqualTo("fuera_de_vocabulario");
 		assertThat(verificador.verificar("{{r1.f1}} y {{r1.f2}}").categoria()).isEqualTo("filas_distintas");
 		assertThat(verificador.verificar("No hay turnos").categoria()).isEqualTo("niega_datos");
-		String real = "El próximo turno es de {{r1.f1.paciente}} el {{r1.f1.dia}} a las {{r1.f1.inicio}}, con estado {{r1.f1.estado}} y servicio {{r1.f1.servicio}} a cargo de {{r1.f1.profesional}}.";
+		String real = "El próximo turno es de {{r1.f1.persona}} el {{r1.f1.dia}} a las {{r1.f1.inicio}}, con estado {{r1.f1.estado}} y servicio {{r1.f1.servicio}} a cargo de {{r1.f1.profesional}}.";
 		assertThat(verificador.verificar(real).error()).isNull();
 	}
 
 	@Test
 	void presenta_fila_sin_identificadores() {
-		String texto = VerificadorDeRespuesta.presentar(Map.of("turno_id", 1, "persona_id", 2, "sesion_id", 3, "dia", "lunes 07/12", "inicio", "2026-12-07 08:00", "paciente", "Ana", "servicio", "Kinesiología", "profesional", "Pérez", "estado", "RESERVADO"));
-		assertThat(texto).contains("lunes 07/12 08:00", "paciente: Ana", "servicio: Kinesiología", "profesional: Pérez", "estado: RESERVADO").doesNotContain("_id");
+		String texto = VerificadorDeRespuesta.presentar(Map.of("turno_id", 1, "persona_id", 2, "sesion_id", 3, "dia", "lunes 07/12", "inicio", "2026-12-07 08:00", "persona", "Ana", "servicio", "Kinesiología", "profesional", "Pérez", "estado", "RESERVADO"));
+		assertThat(texto).contains("lunes 07/12 08:00", "persona: Ana", "servicio: Kinesiología", "profesional: Pérez", "estado: RESERVADO").doesNotContain("_id");
 	}
 
 
 	@Test
 	void acepta_valores_copiados_de_una_misma_fila_en_formatos_equivalentes() {
 		verificador.registrar(List.of(
-				Map.of("paciente", "Rodríguez, Camila", "dia", "lunes 07/12", "inicio", "2026-12-07 08:00", "estado", "RESERVADO",
+				Map.of("persona", "Rodríguez, Camila", "dia", "lunes 07/12", "inicio", "2026-12-07 08:00", "estado", "RESERVADO",
 						"profesional", "Martina Gómez", "monto", "18000.00"),
-				Map.of("paciente", "Godoy, Verónica", "dia", "jueves 03/12", "inicio", "2026-12-03 15:30", "estado", "ATENDIDO",
+				Map.of("persona", "Godoy, Verónica", "dia", "jueves 03/12", "inicio", "2026-12-03 15:30", "estado", "ATENDIDO",
 						"profesional", "Tomás Herrera", "monto", "15000.00")), 2);
 		for (String texto : List.of(
 				"El próximo turno es de Camila Rodríguez el lunes 07/12 a las 08:00 con Martina Gómez.",
@@ -89,8 +89,8 @@ class VerificadorDeRespuestaTest {
 	@Test
 	void sigue_rechazando_lo_que_no_sale_de_una_sola_fila() {
 		verificador.registrar(List.of(
-				Map.of("paciente", "Rodríguez, Camila", "inicio", "2026-12-07 08:00", "profesional", "Martina Gómez", "atenciones", "1"),
-				Map.of("paciente", "Godoy, Verónica", "inicio", "2026-12-03 15:30", "profesional", "Tomás Herrera", "atenciones", "4")), 2);
+				Map.of("persona", "Rodríguez, Camila", "inicio", "2026-12-07 08:00", "profesional", "Martina Gómez", "atenciones", "1"),
+				Map.of("persona", "Godoy, Verónica", "inicio", "2026-12-03 15:30", "profesional", "Tomás Herrera", "atenciones", "4")), 2);
 		// Datos reales, pero de filas distintas en la misma oracion: asociacion inventada.
 		assertThat(verificador.verificar("Camila Rodríguez tiene turno a las 15:30.").categoria()).isEqualTo("filas_distintas");
 		assertThat(verificador.verificar("A Camila Rodríguez la atiende Tomás Herrera.").categoria()).isEqualTo("filas_distintas");
@@ -129,8 +129,8 @@ class VerificadorDeRespuestaTest {
 	void la_fecha_de_hoy_no_fecha_una_fila_ni_permite_negar_filas() {
 		var v = new VerificadorDeRespuesta();
 		v.agregarContexto(null, java.time.LocalDate.of(2026, 12, 5));
-		v.registrar(List.of(Map.of("paciente", "Pérez, Juan", "dia", "lunes 07/12", "hora", "08:00")), 1);
-		assertThat(v.verificar("El turno de {{r1.f1.paciente}} es el sábado 05/12 a las {{r1.f1.hora}}.").categoria()).isEqualTo("digitos");
+		v.registrar(List.of(Map.of("persona", "Pérez, Juan", "dia", "lunes 07/12", "hora", "08:00")), 1);
+		assertThat(v.verificar("El turno de {{r1.f1.persona}} es el sábado 05/12 a las {{r1.f1.hora}}.").categoria()).isEqualTo("digitos");
 		assertThat(v.verificar("No hay turnos el 05/12.").categoria()).isEqualTo("niega_datos");
 		assertThat(v.verificar("Hoy, sábado 05/12, tiene turno:\n- {{r1.f1}}").texto()).isNotNull();
 	}
@@ -275,12 +275,12 @@ class VerificadorDeRespuestaTest {
 	void c2_los_conteos_derivables_de_las_filas_valen() {
 		var filas = new java.util.ArrayList<Map<String, Object>>();
 		for (String nombre : List.of("Ana", "Bruno", "Carla", "Dario", "Elsa", "Fabio", "Ana", "Bruno"))
-			filas.add(Map.of("paciente", nombre, "obligacion_id", filas.size() + 1));
+			filas.add(Map.of("persona", nombre, "obligacion_id", filas.size() + 1));
 		var refs = verificador.registrar(filas, 20);
-		assertThat(refs).containsEntry("r1.filas", "8").containsEntry("r1.paciente_distintos", "6")
+		assertThat(refs).containsEntry("r1.filas", "8").containsEntry("r1.persona_distintos", "6")
 				.doesNotContainKey("r1.obligacion_distintos");
 		for (String texto : List.of("Son 6 pacientes distintos.", "Hay 6 personas.", "La deuda está repartida en 8 obligaciones.",
-				"Son {{r1.paciente_distintos}} pacientes en {{r1.filas}} filas."))
+				"Son {{r1.persona_distintos}} pacientes en {{r1.filas}} filas."))
 			assertThat(verificador.verificar(texto).error()).as(texto).isNull();
 		var tres = new VerificadorDeRespuesta();
 		tres.registrar(List.of(Map.of("obligacion_id", 11), Map.of("obligacion_id", 12), Map.of("obligacion_id", 13)), 3);
@@ -289,9 +289,9 @@ class VerificadorDeRespuestaTest {
 
 	@Test
 	void c2_un_numero_que_no_se_deriva_sigue_rechazado() {
-		verificador.registrar(List.of(Map.of("paciente", "Ana", "servicio", "Kinesiología"),
-				Map.of("paciente", "Ana", "servicio", "Pilates"), Map.of("paciente", "Bruno", "servicio", "Pilates"),
-				Map.of("paciente", "Bruno", "servicio", "Pilates"), Map.of("paciente", "Bruno", "servicio", "Pilates")), 5);
+		verificador.registrar(List.of(Map.of("persona", "Ana", "servicio", "Kinesiología"),
+				Map.of("persona", "Ana", "servicio", "Pilates"), Map.of("persona", "Bruno", "servicio", "Pilates"),
+				Map.of("persona", "Bruno", "servicio", "Pilates"), Map.of("persona", "Bruno", "servicio", "Pilates")), 5);
 		assertThat(verificador.verificar("Son 4 pacientes.").categoria()).isEqualTo("digitos");
 		// 2 es la cantidad de pacientes distintos, pero no de sesiones ni un dato de Ana.
 		assertThat(verificador.verificar("Le quedan 2 sesiones.").categoria()).isEqualTo("digitos");
@@ -443,5 +443,20 @@ class VerificadorDeRespuestaTest {
 		for (String texto : List.of("María López debe $ 19.000.", "{{r1.f1.persona}} debe {{r1.f1.importe}} y $ 500.",
 				"{{r1.f1.persona}} vino el 24/11."))
 			assertThat(verificador.verificar(texto).categoria()).as(texto).isEqualTo("digitos");
+	}
+
+	@Test
+	void el_nombre_y_el_id_de_la_persona_no_la_cuentan_dos_veces() {
+		var v = new VerificadorDeRespuesta();
+		var refs = v.registrar(List.of(Map.of("persona_id", 1, "persona", "Pérez, Juan"),
+				Map.of("persona_id", 1, "persona", "Pérez, Juan")), 2);
+		assertThat(refs).containsEntry("r1.persona_distintos", "1");
+	}
+
+	@Test
+	void una_palabra_de_la_persona_de_una_fila_no_va_fuera_de_los_marcadores() {
+		var v = new VerificadorDeRespuesta();
+		v.registrar(List.of(Map.of("persona", "Li, Qwerty")), 1);
+		assertThat(v.verificar("Li tiene turno.").categoria()).isEqualTo("fuera_de_vocabulario");
 	}
 }
