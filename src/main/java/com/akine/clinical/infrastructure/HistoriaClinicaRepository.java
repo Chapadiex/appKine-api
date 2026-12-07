@@ -42,6 +42,10 @@ public interface HistoriaClinicaRepository
 			@Param("organizationId") Long organizationId, @Param("personaId") Long personaId);
 
 	@Override
+	@Query("SELECT hc.id FROM HistoriaClinica hc WHERE hc.organizationId = :organizationId AND hc.personaId = :personaId")
+	List<Long> idsDePersona(@Param("organizationId") long organizationId, @Param("personaId") long personaId);
+
+	@Override
 	@Query("""
 			SELECT hc.id, hc.personaId FROM HistoriaClinica hc
 			 WHERE hc.organizationId = :organizationId
