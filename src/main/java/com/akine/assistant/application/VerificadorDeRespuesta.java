@@ -245,10 +245,10 @@ final class VerificadorDeRespuesta {
 				agregarForma(String.valueOf(propios.remove("moneda")), corrida + DE_LA_CONSULTA);
 			registrarFormas(propios, fila);
 			// El marcador de fila se expande con sus etiquetas, preservando la asociación original.
-			nuevas.put(fila, presentar(datos));
+			nuevas.put(fila, presentar(datos, hoy));
 			datos.forEach((clave, valor) -> {
 				if (clave.matches("[A-Za-z_][A-Za-z_0-9]*") && esEscalar(valor)) {
-					nuevas.put(fila + "." + clave, String.valueOf(valor));
+					nuevas.put(fila + "." + clave, publicar(clave, valor, datos.get("moneda"), hoy));
 				}
 			});
 		}
@@ -257,7 +257,7 @@ final class VerificadorDeRespuesta {
 			String ref = corrida + "." + clave;
 			if (!clave.matches("[A-Za-z_][A-Za-z_0-9]*") || clave.matches("f\\d+") || nuevas.containsKey(ref)
 					|| !esEscalar(valor)) return;
-			nuevas.put(ref, String.valueOf(valor));
+			nuevas.put(ref, publicar(clave, valor, resumen.get("moneda"), hoy));
 			deResumen.add(ref);
 			formasDe(clave.toLowerCase(Locale.ROOT), String.valueOf(valor).strip(), corrida + DE_LA_CONSULTA);
 		});
@@ -268,6 +268,52 @@ final class VerificadorDeRespuesta {
 		if (hayResumen) conCifras.add(resumen);
 		ultimaEnCero = !conCifras.isEmpty() && conCifras.stream().allMatch(VerificadorDeRespuesta::cifrasEnCero);
 		return nuevas;
+	}
+
+	/**
+	 * Claves que son un importe cuando se conoce la moneda. Es una lista cerrada: una cantidad, un id o un conteo no
+	 * entran, y ante la duda un valor queda como vino. {@code saldo} y {@code total} sin moneda son creditos,
+	 * sesiones o conteos.
+	 */
+	private static final Set<String> IMPORTES = Set.of("a_cobrar_al_paciente", "arancel_total", "cobrado", "coseguro",
+			"debitado", "deuda_abierta", "diferencia", "egresos", "importe", "ingresos", "monto", "neto_a_pagar",
+			"paga_la_obra_social", "precio", "precio_particular", "presentado", "retenido", "saldo", "saldo_a_favor",
+			"saldo_declarado", "saldo_inicial", "saldo_pendiente", "saldo_teorico", "saldo_teorico_cierre", "total",
+			"total_adeudado", "valor");
+	/** Los totales de varias monedas llevan sufijo: {@code total_usd}, {@code importe_pendiente_ars} (egresos). */
+	private static final Pattern CON_MONEDA = Pattern.compile("^(?:(importe|saldo_pendiente)_[a-z_]+|([a-z_]+))_(ars|usd)$");
+
+	/**
+	 * Como se lee un valor al sustituir su marcador: fechas ISO a dd/MM (con el anio si no es el de hoy) e importes
+	 * como los escribe {@link RedaccionDeFilas#plata}. Solo cambia lo que se publica: lo que el verificador acepta
+	 * como literal sale del valor crudo.
+	 */
+	private static String publicar(String clave, Object valor, Object moneda, java.time.LocalDate hoy) {
+		String crudo = String.valueOf(valor);
+		Matcher fecha = FECHA_HORA.matcher(crudo);
+		if (fecha.matches()) {
+			String anio = fecha.group(1);
+			boolean esteAnio = hoy != null && Integer.parseInt(anio) == hoy.getYear();
+			return fecha.group(3) + "/" + fecha.group(2) + (esteAnio ? "" : "/" + anio)
+					+ (fecha.group(4) == null ? "" : " " + fecha.group(4) + ":" + fecha.group(5));
+		}
+		String base = clave.toLowerCase(Locale.ROOT);
+		String codigo = moneda == null ? null : String.valueOf(moneda);
+		Matcher sufijo = CON_MONEDA.matcher(base);
+		if (sufijo.matches()) {
+			base = sufijo.group(1) != null ? sufijo.group(1) : sufijo.group(2);
+			codigo = sufijo.group(3).toUpperCase(Locale.ROOT);
+		}
+		if (codigo == null || codigo.isBlank() || !IMPORTES.contains(base) || !NUMERO.matcher(crudo).matches()) return crudo;
+		java.math.BigDecimal monto = new java.math.BigDecimal(crudo);
+		if (monto.stripTrailingZeros().scale() > 2) return crudo;
+		return RedaccionDeFilas.plata(monto) + (codigo.equals("ARS") ? "" : " " + codigo);
+	}
+
+	private static void quitarSignoPesos(StringBuilder texto) {
+		int fin = texto.length();
+		while (fin > 0 && texto.charAt(fin - 1) == ' ') fin--;
+		if (fin > 0 && texto.charAt(fin - 1) == '$') texto.setLength(fin - 1);
 	}
 
 	private static boolean esEscalar(Object valor) {
@@ -459,6 +505,8 @@ final class VerificadorDeRespuesta {
 			// El marcador queda en el marco como una seña con su fila, para la regla de una fila por oración.
 			marco.append(previo).append(" \u0001").append(filasDeMarcadores.size()).append("\u0002 ");
 			filasDeMarcadores.add(fila);
+			// El importe ya sale con "$": si el modelo lo escribio antes del marcador, no se repite.
+			if (valor.startsWith("$ ") || valor.startsWith("-$ ")) quitarSignoPesos(renderizado);
 			renderizado.append(valor);
 			fin = matcher.end();
 		}
@@ -607,6 +655,10 @@ final class VerificadorDeRespuesta {
 	}
 
 	static String presentar(Map<String, Object> fila) {
+		return presentar(fila, null);
+	}
+
+	private static String presentar(Map<String, Object> fila, java.time.LocalDate hoy) {
 		List<String> campos = new ArrayList<>();
 		Set<String> usados = new java.util.HashSet<>();
 		Object dia = fila.get("dia"), inicio = fila.get("inicio");
@@ -616,7 +668,7 @@ final class VerificadorDeRespuesta {
 			usados.add("dia"); usados.add("inicio"); usados.add("hora");
 		}
 		for (String clave : List.of("paciente", "servicio", "profesional", "estado")) {
-			if (fila.get(clave) != null) { campos.add(clave + ": " + fila.get(clave)); usados.add(clave); }
+			if (fila.get(clave) != null) { campos.add(clave + ": " + publicar(clave, fila.get(clave), null, hoy)); usados.add(clave); }
 		}
 		fila.forEach((k, v) -> {
 			if (v == null || usados.contains(k) || k.toLowerCase(Locale.ROOT).endsWith("_id") || k.endsWith("Id") || k.equalsIgnoreCase("id")) return;
@@ -624,9 +676,9 @@ final class VerificadorDeRespuesta {
 				for (Object elemento : lista) if (elemento instanceof Map<?, ?> mapa) {
 					Map<String, Object> anidada = new LinkedHashMap<>();
 					mapa.forEach((clave, valor) -> anidada.put(String.valueOf(clave), valor));
-					String texto = presentar(anidada); if (!texto.isBlank()) campos.add(texto);
+					String texto = presentar(anidada, hoy); if (!texto.isBlank()) campos.add(texto);
 				}
-			} else if (!(v instanceof Map<?, ?>)) campos.add(k.replace('_', ' ') + ": " + (v instanceof Boolean b ? (b ? "sí" : "no") : v));
+			} else if (!(v instanceof Map<?, ?>)) campos.add(k.replace('_', ' ') + ": " + (v instanceof Boolean b ? (b ? "sí" : "no") : publicar(k, v, fila.get("moneda"), hoy)));
 		});
 		return String.join(", ", campos);
 	}
