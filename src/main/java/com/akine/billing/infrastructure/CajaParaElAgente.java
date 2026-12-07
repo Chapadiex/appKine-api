@@ -123,6 +123,7 @@ class CajaParaElAgente implements HerramientaDelAgente {
 				if ("ABIERTA".equals(detalle.estado())) avisos.add("La jornada " + detalle.id() + " está ABIERTA; sus totales pueden cambiar.");
 				Map<String, Object> arqueo = new LinkedHashMap<>();
 				arqueo.put("tipo", "ARQUEO"); arqueo.put("fecha", detalle.fechaNegocio().toString());
+				arqueo.put("dia", Periodo.dia(detalle.fechaNegocio()));
 				arqueo.put("jornada_id", detalle.id()); arqueo.put("estado", detalle.estado()); arqueo.put("moneda", detalle.moneda());
 				arqueo.put("saldo_inicial", detalle.saldoInicial()); arqueo.put("saldo_teorico", detalle.saldoTeorico());
 				if (detalle.saldoTeoricoCierre() != null) arqueo.put("saldo_teorico_cierre", detalle.saldoTeoricoCierre());

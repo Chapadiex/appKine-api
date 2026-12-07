@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 
 @Component
@@ -48,7 +49,8 @@ class EgresosParaElAgente implements HerramientaDelAgente {
 				suma[0] = suma[0].add(e.importeTotal()); suma[1] = suma[1].add(e.saldoPendiente());
 				if (filas.size() < 30) {
 					Map<String, Object> f = new LinkedHashMap<>();
-					f.put("egreso_id", e.id()); f.put("fecha_registro", e.registradoEn().atZone(ctx.zona()).toLocalDate().toString());
+					LocalDate registro = e.registradoEn().atZone(ctx.zona()).toLocalDate();
+					f.put("egreso_id", e.id()); f.put("fecha_registro", registro.toString()); f.put("dia", Periodo.dia(registro));
 					f.put("categoria", e.categoria()); f.put("estado", e.estado()); f.put("beneficiario", e.beneficiarioNombre());
 					f.put("concepto", e.concepto()); f.put("importe", e.importeTotal()); f.put("saldo_pendiente", e.saldoPendiente()); f.put("moneda", e.moneda()); filas.add(f);
 				}

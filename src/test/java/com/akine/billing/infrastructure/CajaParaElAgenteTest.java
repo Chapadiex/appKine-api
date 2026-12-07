@@ -86,7 +86,8 @@ class CajaParaElAgenteTest {
 				.containsEntry("cantidad_usd", 2L).doesNotContainKeys("total", "moneda");
 		// El desglose por medio y el arqueo siguen como filas.
 		assertThat(r.filas()).filteredOn(f -> "TOTAL".equals(f.get("tipo"))).hasSize(2);
-		assertThat(r.filas()).filteredOn(f -> "ARQUEO".equals(f.get("tipo"))).hasSize(2);
+		assertThat(r.filas()).filteredOn(f -> "ARQUEO".equals(f.get("tipo"))).hasSize(2)
+				.allSatisfy(f -> assertThat(f).containsEntry("dia", Periodo.dia(ctx.hoy())));
 	}
 	@Test void sin_jornadas_y_mas_de_31_dias_declara_el_periodo_de_los_movimientos() {
 		conceder();
