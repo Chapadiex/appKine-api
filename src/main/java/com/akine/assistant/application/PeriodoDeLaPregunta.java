@@ -4,6 +4,7 @@ import java.text.Normalizer;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Locale;
@@ -92,6 +93,32 @@ record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
 		Matcher m = VIGENCIA.matcher(aviso);
 		return m.matches() ? LocalDate.parse(m.group(1)) : null;
 	}
+	private static final Pattern TOPE = Pattern.compile(
+			"(.+) limitad[oa]s a (\\d{1,4}) días, hasta el (\\d{4}-\\d{2}-\\d{2})\\.");
+	/** "<Que> limitados a N días, hasta el AAAA-MM-DD.": la herramienta no puede leer mas de N dias por consulta. */
+	record Tope(String que, int dias, LocalDate hasta) { }
+	static Tope tope(String aviso) {
+		Matcher m = TOPE.matcher(aviso);
+		return m.matches() ? new Tope(m.group(1), Integer.parseInt(m.group(2)), LocalDate.parse(m.group(3))) : null;
+	}
+	/**
+	 * Cobertura parcial declarada: este periodo consultado empieza donde empieza el pedido, no llega a su fin y la
+	 * herramienta declara que ahi esta su tope. Volver a consultar no traeria mas, asi que no es un error. Un
+	 * recorte que se arregla reconsultando (otro inicio, menos dias que el tope) no entra.
+	 *
+	 * @return lo que el usuario tiene que leer, o {@code null} si no es este caso
+	 */
+	String parcialDe(PeriodoDeLaPregunta pedido, List<String> avisos) {
+		if (!desde.equals(pedido.desde) || !hasta.isBefore(pedido.hasta)) return null;
+		for (String aviso : avisos) {
+			Tope tope = tope(aviso);
+			if (tope != null && tope.hasta().equals(hasta) && dias() == tope.dias())
+				return tope.que() + ": los datos cubren solo " + dias() + " de los " + pedido.dias()
+						+ " días pedidos, del " + desde + " al " + hasta + ". El resto del período no está incluido.";
+		}
+		return null;
+	}
+	private long dias() { return ChronoUnit.DAYS.between(desde, hasta) + 1; }
 	/** Si la fecha cae dentro de este periodo. */
 	boolean incluye(LocalDate fecha) { return !fecha.isBefore(desde) && !fecha.isAfter(hasta); }
 	String descripcion() { return "el período del " + desde + " al " + hasta; }

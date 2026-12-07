@@ -362,6 +362,8 @@ public class AgenteDelAsistente {
 		private boolean periodoIncorrecto;
 		private boolean periodoCubierto;
 		private boolean periodoCubiertoConFilas;
+		/** Lo que se acepto cubriendo solo una parte: va siempre en el texto que lee el usuario. */
+		private final Set<String> coberturasParciales = new LinkedHashSet<>();
 		private final VerificadorDeRespuesta verificador = new VerificadorDeRespuesta();
 		private int vueltas;
 		private long tokensEntrada;
@@ -518,7 +520,7 @@ public class AgenteDelAsistente {
 								.map(id -> new OpcionDePersona(id, etiquetas.get(id))).toList();
 						if (opciones.size() > 1) return respuesta("¿A qué persona te referís?", Resultado.ACLARACION, opciones);
 					}
-					if (periodoIncorrecto && !periodoCubierto) {
+					if (periodoIncorrecto && !periodoCubierto && coberturasParciales.isEmpty()) {
 						rechazo = true;
 						categoriasRechazo.add("periodo");
 						if (!reintento && vueltas < maxVueltas) {
@@ -777,7 +779,16 @@ public class AgenteDelAsistente {
 			registradas.add(new LlamadaRegistrada(llamada.nombre(), entrada, resultado.sinPermiso(),
 					resultado.filas().size()));
 			PeriodoDeLaPregunta consultado = PeriodoDeLaPregunta.consultado(entrada, resultado.advertencias(), ctx.hoy());
-			if (!resultado.sinPermiso() && periodoPedido != null && consultado != null && !consultado.cubre(periodoPedido)) {
+			// Tres casos: cubre lo pedido; es un estado a una fecha (consultado null); o cubre una parte y declara su
+			// tope, que se acepta y se le dice al usuario. Cualquier otro recorte se vuelve a consultar.
+			String parcial = resultado.sinPermiso() || consultado == null || periodoPedido == null ? null
+					: consultado.parcialDe(periodoPedido, resultado.advertencias());
+			if (parcial != null) coberturasParciales.add(parcial);
+			// Sin un periodo reconocido en la pregunta no se sabe cuanto falta: el tope va tal cual.
+			else if (periodoPedido == null) resultado.advertencias().stream()
+					.filter(a -> PeriodoDeLaPregunta.tope(a) != null).forEach(coberturasParciales::add);
+			if (!resultado.sinPermiso() && periodoPedido != null && consultado != null && parcial == null
+					&& !consultado.cubre(periodoPedido)) {
 				periodoIncorrecto = true;
 				return error(llamada, "El período consultado no cubre " + periodoPedido.descripcion() + ". Volvé a consultar el período pedido.");
 			}
@@ -1028,6 +1039,12 @@ public class AgenteDelAsistente {
 		}
 
 		private RespuestaDelAsistente respuesta(String texto, Resultado resultado, List<OpcionDePersona> opciones) {
+			// El limite se agrega aca, por donde sale toda respuesta: no depende de que el modelo lo repita.
+			if (resultado == Resultado.RESPONDIDA && texto != null) {
+				for (String limite : coberturasParciales) {
+					if (!texto.contains(limite)) texto = texto + "\n" + limite;
+				}
+			}
 			// Los pacientes salen de consultas acotadas a la sede activa (#254): la respuesta dice cuál.
 			if (resultado == Resultado.RESPONDIDA && datosDeLaSede && nombreSede != null && texto != null
 					&& !texto.contains("Sede consultada:"))
@@ -1154,7 +1171,7 @@ public class AgenteDelAsistente {
 						: quien + " no registra " + que + " para " + periodoPedido.descripcion() + ".");
 			}
 			// Con una consulta denegada, "no encontré datos" ocultaría la falta de permiso: eso lo dice más abajo.
-			if (filasAcumuladas.isEmpty() && !huboSinPermiso && ((periodoIncorrecto && !periodoCubierto) || (periodoCubierto && !periodoCubiertoConFilas)))
+			if (filasAcumuladas.isEmpty() && !huboSinPermiso && ((periodoIncorrecto && !periodoCubierto && coberturasParciales.isEmpty()) || (periodoCubierto && !periodoCubiertoConFilas)))
 				return conAvisos("No encontré datos para " + periodoPedido.descripcion() + ".");
 			String periodos = advertencias.stream().filter(a -> PeriodoDeLaPregunta.delAviso(a) != null)
 					.map(a -> a.replaceFirst("^Período consultado:.*?\\bdel (?=\\d)", "Busqué del "))

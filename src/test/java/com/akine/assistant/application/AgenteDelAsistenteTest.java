@@ -1450,4 +1450,62 @@ class AgenteDelAsistenteTest {
 		assertThat(modelo.pedidos).hasSize(2);
 		assertThat(modelo.pedidos.getLast().mensajes().toString()).doesNotContain("no cubre");
 	}
+
+	/** Lo que declara caja ante un rango mas largo que su tope. */
+	private HerramientaDelAgente cajaConTope(List<Map<String, Object>> filas) {
+		LocalDate desde = CTX.hoy().minusDays(59);
+		LocalDate fin = desde.plusDays(30);
+		return herramienta("caja", new ResultadoDeHerramienta(filas, List.of(
+				"Período consultado: del " + desde + " al " + fin + ".",
+				"Movimientos limitados a 31 días, hasta el " + fin + "."), "/caja", false));
+	}
+
+	private String limiteDeSesenta() {
+		LocalDate desde = CTX.hoy().minusDays(59);
+		return "Movimientos: los datos cubren solo 31 de los 60 días pedidos, del " + desde + " al " + desde.plusDays(30)
+				+ ". El resto del período no está incluido.";
+	}
+
+	@Test
+	void una_cobertura_parcial_declarada_se_acepta_sin_pedir_reconsulta() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), final_("Total: {{r1.f1.monto}}"));
+
+		var r = agenteCon(modelo, cajaConTope(List.of(Map.of("medio", "EFECTIVO", "monto", "1500"))))
+				.responder(ACTOR, CTX, "¿cuánto entró en los últimos 60 días?", List.of(), null);
+
+		assertThat(modelo.pedidos).hasSize(2);
+		assertThat(modelo.pedidos.getLast().mensajes().toString()).doesNotContain("no cubre");
+		assertThat(r.texto()).contains("Total: 1500", limiteDeSesenta()).doesNotContain("No encontré");
+		assertThat(r.filas()).hasSize(1);
+	}
+
+	@Test
+	void el_limite_llega_al_usuario_tambien_en_la_respuesta_armada_por_codigo_y_sin_filas() {
+		ModeloGrabado conFilas = new ModeloGrabado(pide("caja", "{}"), final_("Inventado 777."), final_("Inventado 777."));
+		ModeloGrabado sinFilas = new ModeloGrabado(pide("caja", "{}"), final_("No hubo nada."));
+
+		var armada = agenteCon(conFilas, cajaConTope(List.of(Map.of("medio", "EFECTIVO", "monto", "1500"))))
+				.responder(ACTOR, CTX, "¿cuánto entró en los últimos 60 días?", List.of(), null);
+		var vacia = agenteCon(sinFilas, cajaConTope(List.of()))
+				.responder(ACTOR, CTX, "¿cuánto entró en los últimos 60 días?", List.of(), null);
+
+		assertThat(armada.texto()).contains("1.500", limiteDeSesenta()).doesNotContain("777");
+		assertThat(vacia.texto()).contains(limiteDeSesenta()).doesNotContain("No encontré datos para el período");
+	}
+
+	@Test
+	void un_tope_que_no_explica_el_recorte_sigue_pidiendo_reconsulta() {
+		// El rango pedido entra en el tope: reconsultar si trae lo que falta.
+		LocalDate desde = CTX.hoy().minusDays(19);
+		LocalDate fin = desde.plusDays(9);
+		HerramientaDelAgente caja = herramienta("caja", new ResultadoDeHerramienta(List.of(Map.of("monto", "1500")),
+				List.of("Período consultado: del " + desde + " al " + fin + ".",
+						"Movimientos limitados a 31 días, hasta el " + fin + "."), null, false));
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), final_("x"), final_("x"));
+
+		var r = agenteCon(modelo, caja).responder(ACTOR, CTX, "¿cuánto entró en los últimos 20 días?", List.of(), null);
+
+		assertThat(modelo.pedidos.getLast().mensajes().toString()).contains("no cubre");
+		assertThat(r.texto()).contains("No encontré datos").doesNotContain("1500");
+	}
 }
