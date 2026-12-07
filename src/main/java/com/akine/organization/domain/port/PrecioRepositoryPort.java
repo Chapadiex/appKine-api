@@ -39,7 +39,7 @@ public interface PrecioRepositoryPort {
 	Optional<TipoDeCambio> tipoDeCambioVigente(Instant instante);
 
 	/** Inserta un tipo de cambio, en la transaccion en curso. */
-	void insertarTipoDeCambio(TipoDeCambio tipoDeCambio, long cargadoPor);
+	void insertarTipoDeCambio(TipoDeCambio tipoDeCambio);
 
 	/** Toma el lock de cargas de tipo de cambio (de transaccion): una sola carga a la vez. */
 	void bloquearCargasDeTipoDeCambio();

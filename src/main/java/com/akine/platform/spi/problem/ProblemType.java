@@ -165,6 +165,12 @@ public enum ProblemType {
 	 * coordenadas, o fijando la ubicacion a mano.
 	 */
 	GEOCODIFICADOR_NO_DISPONIBLE("geocodificador-no-disponible"),
+	/**
+	 * La fuente del tipo de cambio (dolar oficial del Banco Nacion, via dolarapi.com) no respondio o
+	 * la consulta esta apagada en este despliegue (503, con {@code Retry-After}). El tipo de cambio
+	 * se puede cargar a mano.
+	 */
+	TIPO_DE_CAMBIO_NO_DISPONIBLE("tipo-de-cambio-no-disponible"),
 
 	// --- Espacios (M04) -------------------------------------------------------------------
 	/** Ya hay un espacio vigente con ese nombre en esa sede. */

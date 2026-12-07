@@ -1,6 +1,8 @@
 package com.akine.person.infrastructure;
 
 import com.akine.assistant.spi.ActorDelAsistente;
+import com.akine.organization.spi.PermissionEvaluator;
+import com.akine.organization.spi.PermissionQuery;
 import com.akine.assistant.spi.ContextoDeConsulta;
 import com.akine.assistant.spi.EntradaDeHerramienta;
 import com.akine.assistant.spi.HerramientaDelAgente;
@@ -24,10 +26,12 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 
 	static final int MAXIMO = 10;
 
+	private final PermissionEvaluator evaluador;
 	private final PersonaService personas;
 
-	PersonasParaElAgente(PersonaService personas) {
+	PersonasParaElAgente(PersonaService personas, PermissionEvaluator evaluador) {
 		this.personas = personas;
+		this.evaluador = evaluador;
 	}
 
 	@Override
@@ -53,6 +57,9 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 	@Override
 	public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada,
 			ContextoDeConsulta ctx) {
+		if (actor.organizationId() == null || !evaluador.evaluate(new PermissionQuery(actor.accountId(), "paciente:read",
+				actor.organizationId(), actor.consultorioId(), null, java.time.Instant.now())).granted())
+			return ResultadoDeHerramienta.denegado();
 		String texto = EntradaDeHerramienta.texto(entrada, "texto");
 		if (texto == null) {
 			throw new IllegalArgumentException("Falta 'texto': el nombre o documento a buscar");
@@ -69,12 +76,15 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 			// quedan las personas cuyo nombre completo contiene todas las palabras.
 			String ancla = java.util.Arrays.stream(palabras).max(java.util.Comparator.comparingInt(String::length))
 					.orElseThrow();
-			encontradas = personas.buscar(operador, new PersonaBusqueda(ancla, PersonaEstadoFiltro.ACTIVO, null), 0,
-					MAXIMO * 5).contenido().stream()
-					.filter(p -> contieneTodas(p, palabras))
-					.limit(MAXIMO)
-					.toList();
-			total = encontradas.size();
+			List<PersonaView> coincidencias = new java.util.ArrayList<>();
+			int paginaAncla = 0;
+			PersonaPagina candidatos;
+			do {
+				candidatos = personas.buscar(operador, new PersonaBusqueda(ancla, PersonaEstadoFiltro.ACTIVO, null), paginaAncla++, MAXIMO * 5);
+				candidatos.contenido().stream().filter(p -> contieneTodas(p, palabras)).forEach(coincidencias::add);
+			} while (!candidatos.contenido().isEmpty() && (long) paginaAncla * MAXIMO * 5 < candidatos.total());
+			total = coincidencias.size();
+			encontradas = coincidencias.stream().limit(MAXIMO).toList();
 		}
 		List<Map<String, Object>> filas = encontradas.stream().map(PersonasParaElAgente::fila).toList();
 		List<String> advertencias = total > filas.size()

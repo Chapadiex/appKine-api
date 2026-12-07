@@ -87,9 +87,9 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 	@Override
 	public String descripcion() {
 		return "Prepara una tarjeta para registrar algo que el usuario CUENTA QUE PASÓ o PIDE CARGAR: un pago "
-				+ "(\"Juan pagó 15.000 en efectivo\"), la asistencia a una clase de hoy (\"vinieron todos menos "
-				+ "María\"), la atención de hoy de un paciente con sus tratamientos, el alta de un paciente nuevo o "
-				+ "un cambio de sus datos de contacto. Nunca para una pregunta (\"¿pagó Juan?\", \"¿vino María?\"): "
+				+ "(\"Néstor pagó 9.500 en efectivo\"), la asistencia a una clase de hoy (\"vinieron todos menos "
+				+ "Silvina\"), la atención de hoy de un paciente con sus tratamientos, el alta de un paciente nuevo o "
+				+ "un cambio de sus datos de contacto. Nunca para una pregunta (\"¿pagó Néstor?\", \"¿vino Silvina?\"): "
 				+ "eso se responde con las otras herramientas. No graba nada: el usuario revisa la tarjeta y "
 				+ "confirma, y recién ahí se registra. Termina el turno. Para pago, atención y cambio de datos "
 				+ "necesita la persona: pasá persona_id si ya lo tenés (de buscar_persona) o, si no, persona con "
@@ -149,6 +149,11 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 		TipoDeAccion tipo = tipo(EntradaDeHerramienta.texto(entrada, "tipo"));
 		Long personaId = EntradaDeHerramienta.id(entrada, "persona_id");
 		String personaTexto = EntradaDeHerramienta.texto(entrada, "persona");
+		if (tipo == TipoDeAccion.PACIENTE_ALTA && personaTexto != null && !(entrada.get("datos") instanceof Map<?, ?>)) {
+			// Una persona nueva no está en el padrón: lo dicho va en 'datos', separado, para armar la tarjeta.
+			throw new IllegalArgumentException("Para PACIENTE_ALTA pasá lo que dijo el usuario en 'datos' "
+					+ "(nombre, apellido y documento por separado), no en 'persona'.");
+		}
 		if (personaId == null && personaTexto != null && AccionesDelAsistente.usaPersona(tipo)) {
 			ResultadoDeHerramienta encontradas = buscarPersona(actor, personaTexto, ctx);
 			if (encontradas != null) {

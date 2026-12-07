@@ -1,6 +1,8 @@
 package com.akine.person.infrastructure;
 
 import com.akine.assistant.spi.ActorDelAsistente;
+import com.akine.organization.spi.PermissionEvaluator;
+import com.akine.organization.spi.PermissionQuery;
 import com.akine.assistant.spi.ContextoDeConsulta;
 import com.akine.assistant.spi.EntradaDeHerramienta;
 import com.akine.assistant.spi.HerramientaDelAgente;
@@ -27,11 +29,13 @@ import java.util.Map;
 @Component
 class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 
+	private final PermissionEvaluator evaluador;
 	private final PersonaService personas;
 	private final CoberturaPacienteService coberturas;
 
-	DatosDePersonaParaElAgente(PersonaService personas, CoberturaPacienteService coberturas) {
+	DatosDePersonaParaElAgente(PersonaService personas, CoberturaPacienteService coberturas, PermissionEvaluator evaluador) {
 		this.personas = personas;
+		this.evaluador = evaluador;
 		this.coberturas = coberturas;
 	}
 
@@ -59,6 +63,9 @@ class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 	@Override
 	public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada,
 			ContextoDeConsulta ctx) {
+		if (actor.organizationId() == null || !evaluador.evaluate(new PermissionQuery(actor.accountId(), "paciente:read",
+				actor.organizationId(), actor.consultorioId(), null, java.time.Instant.now())).granted())
+			return ResultadoDeHerramienta.denegado();
 		Long personaId = EntradaDeHerramienta.id(entrada, "persona_id");
 		if (personaId == null) {
 			throw new IllegalArgumentException("Falta 'persona_id'");
@@ -76,25 +83,31 @@ class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 		fila.put("persona_id", persona.id());
 		fila.put("nombre", persona.apellido() + ", " + persona.nombre());
 		fila.put("documento", PersonasParaElAgente.enmascarado(persona.tipoDocumento(), persona.numeroDocumento()));
-		fila.put("fecha_nacimiento", persona.fechaNacimiento());
+		fila.put("fecha_nacimiento", persona.fechaNacimiento() == null ? null : persona.fechaNacimiento().toString());
+		if (persona.fechaNacimiento() != null) fila.put("dia_nacimiento", com.akine.assistant.spi.Periodo.dia(persona.fechaNacimiento()));
 		fila.put("es_paciente", persona.esPaciente());
 		fila.put("estado", persona.estado());
 		List<Map<String, Object>> vigentes = new ArrayList<>();
-		for (CoberturaView c : coberturas.listar(operador, personaId, CoberturaEstadoFiltro.ACTIVA, null)) {
+		List<CoberturaView> existentes = coberturas.listar(operador, personaId, CoberturaEstadoFiltro.ACTIVA, ctx.hoy());
+		for (CoberturaView c : existentes) {
 			if (!c.vigente()) {
 				continue;
 			}
 			Map<String, Object> cobertura = new LinkedHashMap<>();
+			cobertura.put("cobertura_id", c.id());
 			cobertura.put("tipo", c.tipo());
 			cobertura.put("financiador", c.financiadorNombre());
 			cobertura.put("plan", c.planNombre());
 			cobertura.put("afiliado", MascaraDeAfiliado.enmascarar(c.numeroAfiliado()));
 			cobertura.put("principal", c.principal());
-			cobertura.put("vigencia_hasta", c.vigenciaHasta());
+			cobertura.put("vigencia_hasta", c.vigenciaHasta() == null ? null : c.vigenciaHasta().toString());
+			if (c.vigenciaHasta() != null) cobertura.put("dia_vigencia_hasta", com.akine.assistant.spi.Periodo.dia(c.vigenciaHasta()));
 			cobertura.put("credencial_vencida", c.credencialVencida());
 			vigentes.add(cobertura);
 		}
 		fila.put("coberturas_vigentes", vigentes);
-		return new ResultadoDeHerramienta(List.of(fila), List.of(), null, false);
+		return new ResultadoDeHerramienta(List.of(fila), vigentes.isEmpty() && !existentes.isEmpty()
+				&& existentes.stream().allMatch(c -> c.vigenciaHasta() != null && c.vigenciaHasta().isBefore(ctx.hoy()))
+				? List.of("La persona solo tiene coberturas vencidas.") : List.of(), null, false);
 	}
 }

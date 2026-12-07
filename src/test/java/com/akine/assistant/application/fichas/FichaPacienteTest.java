@@ -70,7 +70,7 @@ class FichaPacienteTest {
 		assertThat(r.sinPermiso()).isFalse();
 		assertThat(r.filas()).extracting(f -> f.get("seccion"))
 				.containsExactly("datos_persona", "turnos", "practicas_aplicadas", "deudas_persona");
-		assertThat(r.advertencias()).containsExactly("omitida_por_permiso: casos_persona");
+		assertThat(r.advertencias()).containsExactly("omitida_por_permiso: casos_persona", "Parte de la ficha no se muestra: no tenés permiso para verla.");
 		assertThat(llamadas).containsExactly("datos_persona", "turnos", "casos_persona", "practicas_aplicadas",
 				"deudas_persona");
 	}

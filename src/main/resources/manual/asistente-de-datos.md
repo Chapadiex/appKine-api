@@ -11,7 +11,7 @@ palabras: [preguntar datos, chat, quién viene hoy, cuánto se facturó, vino el
 
 ## Para qué sirve
 
-Es una charla para preguntar en tus palabras sobre **todo el centro**, mirado desde la sede en la que
+Es una charla para preguntar en tus palabras sobre los datos disponibles en la sede en la que
 estás: si una persona vino o tiene la sesión cargada, quiénes vienen un día, qué cobertura tiene un
 paciente, cuánto se facturó, cómo se usa una pantalla, o una pregunta abierta que cruce varios datos.
 También podés contarle algo que pasó, como «Juan pagó 15.000 en efectivo», y te prepara el registro.
@@ -20,6 +20,10 @@ También podés contarle algo que pasó, como «Juan pagó 15.000 en efectivo»,
 > Responde con tus permisos: lo que no ves en pantalla, no lo ves acá. **No graba nada sin que
 > confirmes**: antes te muestra una tarjeta con lo que entendió. La charla no se guarda: se pierde al
 > salir o al cambiar de sede.
+
+Para consultar otra sede, primero elegila en el selector de contexto y hacé la pregunta allí.
+El sistema verifica tus permisos en esa sede. Pedir otra sede en el texto del chat no cambia
+el contexto ni amplía el acceso.
 
 Para responderte, el asistente le manda los datos que lee a un servicio de inteligencia artificial
 externo, el que eligió tu centro.

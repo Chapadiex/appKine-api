@@ -21,6 +21,6 @@ class CompatibleOpenAiConfig {
 		AgenteProperties.Compatible compatible = properties.compatible();
 		HttpClient cliente = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 		return new CompatibleOpenAiProveedor(cliente, compatible.url(), compatible.modelo(), compatible.apiKey(),
-				Duration.ofSeconds(properties.plazoTotalSegundos()));
+				Duration.ofSeconds(properties.plazoTotalSegundos()), compatible);
 	}
 }

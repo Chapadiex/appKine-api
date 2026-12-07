@@ -4,6 +4,7 @@ import com.akine.platform.spi.problem.ProblemType;
 import com.akine.organization.application.CampoInvalidoException;
 import com.akine.organization.application.ConsultorioAltaEnCursoException;
 import com.akine.organization.application.GeocodificadorNoDisponibleException;
+import com.akine.organization.application.TipoDeCambioNoDisponibleException;
 import com.akine.organization.application.IdempotencyKeyConflictException;
 import com.akine.organization.application.PlanNotFoundException;
 import com.akine.organization.domain.exception.ConsultorioHasActiveReferencesException;
@@ -141,6 +142,8 @@ public class OrganizationProblemHandler {
 			ProblemType.MISSING_TENANT_CONTEXT.uri();
 	private static final URI GEOCODIFICADOR_NO_DISPONIBLE =
 			ProblemType.GEOCODIFICADOR_NO_DISPONIBLE.uri();
+	private static final URI TIPO_DE_CAMBIO_NO_DISPONIBLE =
+			ProblemType.TIPO_DE_CAMBIO_NO_DISPONIBLE.uri();
 
 	/**
 	 * Organizacion inexistente, dada de baja, o de otro tenant.
@@ -949,6 +952,26 @@ public class OrganizationProblemHandler {
 		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
 				.header(HttpHeaders.RETRY_AFTER,
 						Integer.toString(GeocodificadorNoDisponibleException.SEGUNDOS_PARA_REINTENTAR))
+				.body(problem);
+	}
+
+	/**
+	 * La fuente del tipo de cambio no respondio o la consulta esta apagada (06/12/2026). 503 como el
+	 * geocodificador: es un servicio de terceros que hoy no esta. Sigue rigiendo el ultimo tipo de
+	 * cambio y se puede cargar a mano. La causa va al log y nunca a la respuesta.
+	 */
+	@ExceptionHandler(TipoDeCambioNoDisponibleException.class)
+	public ResponseEntity<ProblemDetail> handleTipoDeCambioNoDisponible(TipoDeCambioNoDisponibleException exception) {
+		log.warn("Tipo de cambio no disponible: {}", exception.getMessage());
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+				HttpStatus.SERVICE_UNAVAILABLE,
+				"No se pudo traer el dolar oficial de internet en este momento. Sigue rigiendo el ultimo tipo "
+						+ "de cambio; podes cargarlo a mano.");
+		problem.setTitle("Tipo de cambio no disponible");
+		problem.setType(TIPO_DE_CAMBIO_NO_DISPONIBLE);
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+				.header(HttpHeaders.RETRY_AFTER,
+						Integer.toString(TipoDeCambioNoDisponibleException.SEGUNDOS_PARA_REINTENTAR))
 				.body(problem);
 	}
 

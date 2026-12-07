@@ -48,6 +48,9 @@ public interface HistoriaClinicaDirectory {
 	 */
 	Map<Long, Long> personasDe(long organizationId, Collection<Long> historiaClinicaIds);
 
+	/** IDs de todas las historias de una persona, incluso históricas, sin contenido clínico. */
+	java.util.List<Long> idsDePersona(long organizationId, long personaId);
+
 	/**
 	 * La historia vigente de esa persona, abriendola si todavia no existe.
 	 *

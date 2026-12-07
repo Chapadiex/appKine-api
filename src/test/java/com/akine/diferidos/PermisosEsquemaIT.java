@@ -134,7 +134,7 @@ class PermisosEsquemaIT extends BaseEscenarioDiferido {
 	// =================================================================================
 
 	@Test
-	@DisplayName("audit_event es append-only: la base rechaza UPDATE y DELETE (RN-M24-001)")
+	@DisplayName("audit_event es append-only: la base rechaza UPDATE, DELETE y TRUNCATE (RN-M24-001)")
 	void la_auditoria_es_inmutable() {
 		// Hasta AKINE-01.03 la garantia dependia de que AuditEventRepository no heredara los
 		// metodos de borrado: eso protege del descuido y no de un UPDATE por SQL directo, de un
@@ -152,6 +152,11 @@ class PermisosEsquemaIT extends BaseEscenarioDiferido {
 				.hasMessageContaining("append-only");
 
 		assertThatThrownBy(() -> jdbc.update("DELETE FROM audit_event WHERE id = ?", evento))
+				.isInstanceOf(UncategorizedSQLException.class)
+				.hasMessageContaining("append-only");
+
+		// TRUNCATE no dispara los triggers de fila: V79 lo rechaza con uno por sentencia (#255).
+		assertThatThrownBy(() -> jdbc.execute("TRUNCATE audit_event"))
 				.isInstanceOf(UncategorizedSQLException.class)
 				.hasMessageContaining("append-only");
 

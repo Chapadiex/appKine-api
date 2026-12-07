@@ -32,6 +32,9 @@ import java.util.Optional;
  */
 public interface CoberturaCatalogoDirectory {
 
+	/** Planes del tenant, activos e históricos, para búsqueda por nombre. */
+	List<PlanCoberturaSnapshot> planes(long organizationId);
+
 	/** El financiador de ese tenant, operable o no. {@code empty} si no existe o es ajeno. */
 	Optional<FinanciadorSnapshot> findFinanciador(long organizationId, long financiadorId);
 

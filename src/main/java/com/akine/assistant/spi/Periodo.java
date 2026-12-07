@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Locale;
 import java.util.Objects;
@@ -23,6 +24,14 @@ public record Periodo(LocalDate desde, LocalDate hasta) {
 		if (hasta.isBefore(desde)) {
 			throw new IllegalArgumentException("El periodo termina antes de empezar");
 		}
+	}
+
+	public static String horaLocal(Instant instante, ZoneId zona) {
+		return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(instante.atZone(zona));
+	}
+
+	public static String dia(LocalDate fecha) {
+		return DateTimeFormatter.ofPattern("EEEE dd/MM", Locale.forLanguageTag("es")).format(fecha);
 	}
 
 	public static Periodo delDia(LocalDate dia) {

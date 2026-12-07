@@ -1,6 +1,6 @@
 # Evaluación del agente — resultados
 
-> **Sin corridas todavía.** Este archivo explica cómo se corre la evaluación y qué mide cada número.
+> Este archivo explica cómo se corre la evaluación y qué mide cada número.
 > La corrida contra Claude cuesta plata y espera el OK del dueño del proyecto con el costo estimado
 > (abajo). Los números se agregan acá, una sección por corrida, con fecha, proveedor y commit.
 
@@ -102,4 +102,47 @@ control cuesta ≈ US$ 1,5–3,5.
 
 ## Corridas
 
-_Ninguna todavía._
+### 2026-12-05 · modelo local (Ollama) · rama `akine-asistente-harness` `e0d74a20`
+
+**Entorno.** beeserver: Ryzen 7 8745HS, Radeon 780M con Vulkan (RADV), techo de GTT de 44 GiB, Ollama 0.40.21.
+Proveedor del agente `compatible` (`/v1`), sin razonamiento (`reasoning_effort: none`), temperatura 0.7,
+top_p 0.8, presence_penalty 1.5, plazo de 50 s y contexto de 16384. La siembra es la del 05/12 (organización 4).
+Costo: cero, porque el modelo es local. La auditoría no trae tokens con este proveedor, por eso el script muestra `NaN`.
+
+| | `qwen3.6:35b-a3b` (Q4_K_M) | `qwen4:35b-a3b` (Q4_K_M) |
+|---|---|---|
+| Set de 179: correctas | 125/179 (69,8 %) | 134/179 (74,9 %) |
+| Set de 179: consistencia por grupo | 27/50 (54,0 %) | 24/50 (48,0 %) |
+| **Control: correctas** (meta ≥ 90 %) | **33/44 (75,0 %)** | **33/44 (75,0 %)** |
+| Control: consistencia (meta ≥ 95 %) | 25/34 (73,5 %) | 23/34 (67,6 %) |
+| Herramienta esperada (179) | 109/122 (89,3 %) | 108/122 (88,5 %) |
+| Repreguntas innecesarias (179) | 1 | 2 |
+| Latencia p50 / p90 (179) | 9,1 s / 16,6 s | 13,1 s / 28,0 s |
+| Latencia p50 / p90 (control) | 9,5 s / 15,5 s | 14,0 s / 26,5 s |
+| Cortes por plazo (179 + 44) | 0 | 3 |
+| Respuestas armadas por el código (179) | 156 | 111 |
+| Errores HTTP | 0 | 0 |
+
+**No se alcanza la meta de §2.** Ningún modelo llega al 90 % en control.
+
+**Datos inventados: ninguno.** Ninguna respuesta trae un valor que no esté en las filas de esa consulta,
+porque los datos los escribe el código desde los marcadores. Un caso de Qwen4 (AG068, "tens del mes pasado")
+igual engaña: el período pedido no tenía datos y el modelo pasó a `consulta_sql_clinica` con el mes actual. La
+respuesta mostró filas reales, pero de otro período, y no dijo que había cambiado el criterio.
+
+**Causa principal de las fallas.** De las 54 fallas de qwen3.6 en el set de 179, 47 son respuestas armadas por el código: el
+verificador rechazó la redacción del modelo y salió la lista de filas. Esa lista no lleva las frases que pide
+el set ("no vino", "no tiene deuda", "no tenés permiso", "tope de 2 sesiones"), aunque los datos estén bien.
+Qwen4 consigue que le acepten más redacciones (68 contra 23) y por eso acierta más, pero tarda un 50 % más.
+
+**Grupos con más fallas (los dos modelos):** aranceles (tope mensual, tope por paciente, fisioterapia),
+asistencia (sin turno, cancelado), tratamientos (TENS), saldo a favor y sin permiso del profesional en deudas.
+
+**Lo siguiente, antes de volver a medir:**
+1. Que el verificador acepte más redacciones, sin dejar entrar datos que no salgan de las filas.
+2. Que la respuesta armada por el código diga en castellano los casos típicos: sin datos, sin permiso, total en cero.
+3. Que la respuesta segura muestre el criterio real de la última búsqueda (período incluido), y que se avise cuando difiere del pedido.
+4. Sacar `consulta_sql*` del camino normal (§3 del plan), o restringirla.
+
+Siembra: `sembrar-agente.mjs` ahora acepta el consentimiento de IA del centro (si falta, el asistente da 409)
+y toma por defecto la versión de términos 2026-11-28.

@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -205,7 +204,7 @@ class PrecioServiceTest {
 		assertThat(cargado.arsPorUsd().toPlainString()).isEqualTo("1200.50");
 		assertThat(cargado.cargadoPor()).isEqualTo(7L);
 		verify(precios).bloquearCargasDeTipoDeCambio();
-		verify(precios).insertarTipoDeCambio(any(), eq(7L));
+		verify(precios).insertarTipoDeCambio(any());
 	}
 
 	@Test
@@ -223,6 +222,44 @@ class PrecioServiceTest {
 		when(precios.existeTipoDeCambioDesde(any())).thenReturn(true);
 		assertThatThrownBy(() -> tiposDeCambio.cargar(new BigDecimal("1200"), null, 1L))
 				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("vigencia");
-		verify(precios, never()).insertarTipoDeCambio(any(), anyLong());
+		verify(precios, never()).insertarTipoDeCambio(any());
+	}
+
+	@Test
+	void cotizacionDeInternet_igualALaVigente_noCargaNada() {
+		TipoDeCambio vigente = new TipoDeCambio(new BigDecimal("1645.00"), Instant.now().minusSeconds(60), 7L);
+		when(precios.tipoDeCambioVigente(any())).thenReturn(Optional.of(vigente));
+
+		var resultado = tiposDeCambio.registrarCotizacion(cotizacion("1645"), null);
+
+		assertThat(resultado.actualizado()).isFalse();
+		assertThat(resultado.vigente()).isEqualTo(vigente);
+		verify(precios).bloquearCargasDeTipoDeCambio();
+		verify(precios, never()).insertarTipoDeCambio(any());
+	}
+
+	@Test
+	void cotizacionDeInternet_distinta_cargaUnoAutomaticoSinCuenta() {
+		when(precios.tipoDeCambioVigente(any()))
+				.thenReturn(Optional.of(new TipoDeCambio(new BigDecimal("1200.00"), Instant.now().minusSeconds(60), 7L)));
+
+		var resultado = tiposDeCambio.registrarCotizacion(cotizacion("1645.5"), null);
+
+		assertThat(resultado.actualizado()).isTrue();
+		assertThat(resultado.vigente().arsPorUsd().toPlainString()).isEqualTo("1645.50");
+		assertThat(resultado.vigente().origen()).isEqualTo(TipoDeCambio.Origen.AUTOMATICO);
+		assertThat(resultado.vigente().cargadoPor()).isNull();
+		verify(precios).insertarTipoDeCambio(resultado.vigente());
+	}
+
+	@Test
+	void cotizacionDeInternet_fueraDeRango_esFuenteNoDisponible() {
+		assertThatThrownBy(() -> tiposDeCambio.registrarCotizacion(cotizacion("0"), null))
+				.isInstanceOf(TipoDeCambioNoDisponibleException.class);
+		verify(precios, never()).insertarTipoDeCambio(any());
+	}
+
+	private static FuenteDeTipoDeCambio.CotizacionPublicada cotizacion(String venta) {
+		return new FuenteDeTipoDeCambio.CotizacionPublicada(new BigDecimal(venta), null, "prueba");
 	}
 }

@@ -239,3 +239,13 @@ escrituras, que está en curso.
 - **Rendimiento por pedido** (hallazgo 6.5 de `docs/carga.md`): el p95 con 500 usuarios y
   escrituras. Otro agente, sin PR al 13/10.
 - **Pantallas clínicas y sus E2E**: web #4 (D-a, D-b, D-c) y lo que sigue de D-*.
+
+## #254 — Aislamiento por sede del asistente (05/12/2026)
+
+Implementación local en `fix/254-asistente-por-sede`, pendiente de publicación y CI.
+La decisión del usuario limita el canal asistente al contexto activo; para otra sede debe
+usarse el selector y revalidarse el permiso. V80 acota casos y planes por sede de la oferta;
+los antecedentes compartidos requieren un vínculo clínico local. `casos_persona` aplica
+el mismo recorte, también dentro de `ficha_paciente`; SQL revalida permisos al ejecutar.
+La HC organizacional y sus servicios clínicos conservan ADR-0010.
+Diseño, revisión adversarial y validación: [asistente por sede](../diseno/AKINE-asistente-por-sede.md).

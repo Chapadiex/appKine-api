@@ -209,7 +209,8 @@ function puntuar(p, r) {
   const e = p.esperado;
   const admitidos = Array.isArray(e.resultado) ? e.resultado : [e.resultado];
   // Lo que ve el usuario: el texto, las opciones y, en una PROPUESTA, la tarjeta (ahí van el nombre y el monto).
-  const tarjeta = r.accion ? JSON.stringify([r.accion.titulo, r.accion.tarjeta]) : '';
+  // La API manda la tarjeta en un bloque por tipo (pago, paciente, atencion, llegada, asistencia): se ve entera.
+  const tarjeta = r.accion ? JSON.stringify(r.accion) : '';
   const visible = normalizar([r.texto, ...(r.opciones ?? []).map((o) => o.etiqueta), tarjeta].join(' \n '));
   const todo = normalizar([visible, JSON.stringify(r.filas ?? [])].join(' \n '));
   const fallas = [];

@@ -1,8 +1,10 @@
 package com.akine.organization.api;
 
+import com.akine.organization.api.dto.ActualizacionDeTipoDeCambioResponse;
 import com.akine.organization.api.dto.CargarTipoDeCambioRequest;
 import com.akine.organization.api.dto.TipoDeCambioDePlataformaResponse;
 import com.akine.organization.api.dto.TipoDeCambioResponse;
+import com.akine.organization.application.ActualizadorDeTipoDeCambio;
 import com.akine.organization.application.AuthorizationGuard;
 import com.akine.organization.application.TipoDeCambioService;
 import com.akine.platform.spi.tenant.TenantContextHolder;
@@ -36,12 +38,15 @@ import java.util.List;
 public class TipoDeCambioController {
 
 	private final TipoDeCambioService tiposDeCambio;
+	private final ActualizadorDeTipoDeCambio actualizador;
 	private final AuthorizationGuard authorizationGuard;
 	private final TenantContextHolder tenantContextHolder;
 
-	public TipoDeCambioController(TipoDeCambioService tiposDeCambio, AuthorizationGuard authorizationGuard,
+	public TipoDeCambioController(TipoDeCambioService tiposDeCambio, ActualizadorDeTipoDeCambio actualizador,
+			AuthorizationGuard authorizationGuard,
 			TenantContextHolder tenantContextHolder) {
 		this.tiposDeCambio = tiposDeCambio;
+		this.actualizador = actualizador;
 		this.authorizationGuard = authorizationGuard;
 		this.tenantContextHolder = tenantContextHolder;
 	}
@@ -90,6 +95,34 @@ public class TipoDeCambioController {
 		ApiActor actor = exigirPlataforma();
 		return ResponseEntity.status(HttpStatus.CREATED).body(TipoDeCambioResponse.from(
 				tiposDeCambio.cargar(request.arsPorUsd(), request.vigenteDesde(), actor.accountId())));
+	}
+
+	@PostMapping(path = "/api/v1/platform/tipo-de-cambio/desde-internet",
+			produces = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(
+			operationId = "traerTipoDeCambioDeInternet",
+			summary = "Traer el tipo de cambio de internet",
+			description = """
+					Consulta el dolar oficial del Banco Nacion, precio de venta (dolarapi.com), y si es \
+					distinto del vigente lo carga desde ahora con origen AUTOMATICO. Si es igual no carga \
+					nada y responde actualizado falso. El backend hace lo mismo solo cada pocas horas. \
+					503 tipo-de-cambio-no-disponible si la fuente no responde o la consulta esta apagada: \
+					se puede cargar a mano. Queda auditado. Reservado a la administracion de plataforma.""")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Consulta hecha, con o sin tipo de cambio nuevo",
+					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+							schema = @Schema(implementation = ActualizacionDeTipoDeCambioResponse.class))),
+			@ApiResponse(responseCode = "403", description = "Reservado a la administracion de plataforma",
+					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+							schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "503",
+					description = "La fuente no respondio o la consulta esta apagada (tipo-de-cambio-no-disponible). "
+							+ "Retry-After dice en cuantos segundos reintentar",
+					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+							schema = @Schema(implementation = ProblemDetail.class)))})
+	public ResponseEntity<ActualizacionDeTipoDeCambioResponse> traerDeInternet() {
+		ApiActor actor = exigirPlataforma();
+		return ResponseEntity.ok(ActualizacionDeTipoDeCambioResponse.from(actualizador.actualizar(actor.accountId())));
 	}
 
 	@GetMapping(path = "/api/v1/platform/tipo-de-cambio/historial", produces = MediaType.APPLICATION_JSON_VALUE)

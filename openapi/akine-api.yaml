@@ -3198,6 +3198,8 @@ paths:
         Si el modelo necesita saber de que persona se habla, `resultado` es ACLARACION y `opciones` trae hasta cinco: el cliente reenvia la misma pregunta con el `personaId` elegido. El servidor no guarda la conversacion: `historial` lleva cada pregunta anterior con el texto que se respondio y los ids de las personas nombradas; `interpretacion` esta deprecada y se ignora.
 
         Con `akine.asistente.acciones.enabled` y `asistente:acciones`, una frase que cuenta o pide algo ("vinieron todos menos Maria", "Juan pago 15.000 en efectivo") no se responde: `resultado` es PROPUESTA y `accion` trae una tarjeta para revisar. **Nada se graba** hasta `confirmarAccionDelAsistente`.
+
+        Con `consultaId`, lo que el asistente va haciendo se puede seguir con `getProgresoDeConsultaAsistente` mientras se espera la respuesta.
       operationId: consultarAsistente
       parameters:
       - in: path
@@ -3270,6 +3272,38 @@ paths:
           description: "`asistente-no-disponible`: no responde ni el proveedor principal\
             \ ni el alternativo"
       summary: Preguntarle al asistente de datos
+      tags:
+      - Asistente
+  /api/v1/consultorios/{consultorioId}/asistente/consultas/{consultaId}/progreso:
+    get:
+      description: |-
+        Los pasos de una consulta en curso, para mostrarlos mientras se espera la respuesta: "Buscando a Juan Pérez entre las personas de la sede", "Revisando la agenda", "Controlando que cada dato coincida con lo registrado". Cada paso se avisa cuando ocurre.
+
+        Solo ve los pasos la cuenta que hizo la consulta, en la misma sede. Una consulta que no existe, que todavia no empezo o que es de otra cuenta vuelve sin pasos, con 200. Se conservan unos minutos y solo en la instancia que respondio.
+      operationId: getProgresoDeConsultaAsistente
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: consultaId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgresoDeConsultaResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProgresoDeConsultaResponse"
+          description: Los pasos hasta ahora
+      summary: Ver qué está haciendo el asistente
       tags:
       - Asistente
   /api/v1/consultorios/{consultorioId}/caja/jornadas:
@@ -33034,6 +33068,38 @@ paths:
       summary: Cargar un tipo de cambio
       tags:
       - Pagos
+  /api/v1/platform/tipo-de-cambio/desde-internet:
+    post:
+      description: "Consulta el dolar oficial del Banco Nacion, precio de venta (dolarapi.com),\
+        \ y si es distinto del vigente lo carga desde ahora con origen AUTOMATICO.\
+        \ Si es igual no carga nada y responde actualizado falso. El backend hace\
+        \ lo mismo solo cada pocas horas. 503 tipo-de-cambio-no-disponible si la fuente\
+        \ no responde o la consulta esta apagada: se puede cargar a mano. Queda auditado.\
+        \ Reservado a la administracion de plataforma."
+      operationId: traerTipoDeCambioDeInternet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActualizacionDeTipoDeCambioResponse"
+          description: "Consulta hecha, con o sin tipo de cambio nuevo"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La fuente no respondio o la consulta esta apagada (tipo-de-cambio-no-disponible).
+            Retry-After dice en cuantos segundos reintentar
+      summary: Traer el tipo de cambio de internet
+      tags:
+      - Pagos
   /api/v1/platform/tipo-de-cambio/historial:
     get:
       description: "Todos los tipos de cambio cargados, el de vigenteDesde mas nuevo\
@@ -34340,6 +34406,31 @@ components:
           type: string
           description: Nombre del rol para mostrar
           example: Administrador de la organizacion
+    ActualizacionDeTipoDeCambioResponse:
+      type: object
+      description: Resultado de traer el tipo de cambio de internet
+      properties:
+        actualizado:
+          type: boolean
+          description: Si se cargo uno nuevo; falso si la cotizacion era igual a la
+            vigente
+        fuente:
+          type: string
+          description: De donde salio
+          example: "Banco Nación, dólar oficial (venta), vía dolarapi.com"
+        publicado:
+          type: number
+          description: Pesos por dolar que publico la fuente
+          example: 1645.0
+        publicadoEn:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Cuando la actualizo la fuente; nulo si no lo dice
+        vigente:
+          $ref: "#/components/schemas/TipoDeCambioResponse"
+          description: El tipo de cambio que rige despues de la consulta
     ActualizarObservacionesDeTurno:
       type: object
       description: "Observaciones administrativas del turno. Vacias o ausentes las\
@@ -39529,6 +39620,13 @@ components:
       description: "Una pregunta al asistente de datos. El servidor no guarda la conversacion:\
         \ el historial lo manda el cliente en cada pregunta."
       properties:
+        consultaId:
+          type: string
+          description: Id que el cliente elige para seguir el progreso de esta consulta
+            con `getProgresoDeConsultaAsistente` mientras espera la respuesta. Opcional
+          example: 3f6c1a52-8d0e-4b7a-9f51-2c7e0d3a9b14
+          maxLength: 64
+          pattern: "^[A-Za-z0-9-]{8,64}$"
         historial:
           type: array
           description: "Turnos previos, del mas viejo al mas nuevo; el servidor usa\
@@ -52842,6 +52940,7 @@ components:
       - https://akine.app/problems/consultorio-has-active-references
       - https://akine.app/problems/consultorio-sin-agenda
       - https://akine.app/problems/geocodificador-no-disponible
+      - https://akine.app/problems/tipo-de-cambio-no-disponible
       - https://akine.app/problems/espacio-name-taken
       - https://akine.app/problems/espacio-inactive
       - https://akine.app/problems/espacio-already-inactive
@@ -53358,6 +53457,23 @@ components:
       - hasta
       - horaFin
       - horaInicio
+    ProgresoDeConsultaResponse:
+      type: object
+      description: "Los pasos que el asistente fue haciendo en una consulta en curso,\
+        \ en orden. El ultimo es el que esta haciendo, salvo que `terminada` sea true."
+      properties:
+        pasos:
+          type: array
+          description: "Textos para mostrar a quien espera, del primero al ultimo"
+          items:
+            type: string
+            example: Revisando la agenda
+        terminada:
+          type: boolean
+          description: La respuesta ya salio
+      required:
+      - pasos
+      - terminada
     ProponerEvaluacionDictada:
       type: object
       properties:
@@ -58084,18 +58200,29 @@ components:
             se cotiza en pesos)
     TipoDeCambioResponse:
       type: object
-      description: "Un tipo de cambio cargado por la plataforma: pesos por dolar con\
-        \ que se cobran los precios"
+      description: "Un tipo de cambio de la plataforma: pesos por dolar con que se\
+        \ cobran los precios"
       properties:
         arsPorUsd:
           type: number
           description: Pesos argentinos por dolar
           example: 1200.0
         cargadoPor:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
-          description: Cuenta de plataforma que lo cargo
+          description: Cuenta de plataforma que lo cargo o lo pidio; nulo si lo trajo
+            el job
           example: 1
+        origen:
+          type: string
+          description: "MANUAL si lo cargo la plataforma; AUTOMATICO si se trajo de\
+            \ internet (dolar oficial del Banco Nacion, venta)"
+          enum:
+          - MANUAL
+          - AUTOMATICO
+          example: MANUAL
         vigenteDesde:
           type: string
           format: date-time

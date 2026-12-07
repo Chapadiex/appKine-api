@@ -4,6 +4,11 @@
 //   AKINE_EVAL_PASSWORD=... AKINE_PLATAFORMA_EMAIL=... AKINE_PLATAFORMA_PASSWORD=... \
 //     node sembrar-agente.mjs [--base-url URL] [--dry-run] [--forzar-remoto]
 //
+// Ampliar una siembra existente (desde la raíz del repo):
+//   AKINE_EVAL_PASSWORD=... node docs/asistente/evaluacion/sembrar-agente.mjs --ampliar --base-url http://localhost:8080
+// Usa el sufijo, IDs y cuentas del archivo --estado (por defecto .estado/agente-siembra.json).
+// La URL debe coincidir con la guardada; AKINE_TERMINOS_VERSION por defecto es 2026-11-28.
+// En --ampliar no se necesitan Mailpit ni credenciales de plataforma; --forzar-remoto sigue vigente.
 // Sólo corre contra un backend local (localhost, 127.0.0.1, [::1], *.localhost, *.test) salvo --forzar-remoto.
 //
 // Lo que deja (los nombres y montos son los que espera agente-preguntas.json):
@@ -41,7 +46,7 @@
 // proveedor del agente configurado), Mailpit (las cuentas se activan por correo) y la cuenta de plataforma
 // (DP-14, AKINE_BOOTSTRAP_ADMIN_EMAIL) para subir el plan. --dry-run imprime el plan y no llama a nada.
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -86,11 +91,13 @@ exigirBackendLocal(BASE, flag('forzar-remoto'));
 const MAILPIT = (process.env.AKINE_MAILPIT ?? 'http://localhost:8025').replace(/\/+$/, '');
 // Contraseña de las cuentas sintéticas de la siembra: sólo por entorno (exigida antes de llamar a nada).
 const PASSWORD = process.env.AKINE_EVAL_PASSWORD;
-const TERMINOS = process.env.AKINE_TERMINOS_VERSION ?? '2026-11-19';
+const TERMINOS = process.env.AKINE_TERMINOS_VERSION ?? '2026-11-28';
 const PLATAFORMA_EMAIL = process.env.AKINE_PLATAFORMA_EMAIL;
 const PLATAFORMA_PASSWORD = process.env.AKINE_PLATAFORMA_PASSWORD;
-const SUFIJO = process.env.AKINE_EVAL_SUFIJO ?? new Date().toISOString().replace(/\D/g, '').slice(2, 12);
 const ESTADO = valor('estado', join(dir, '.estado', 'agente-siembra.json'));
+const previo = flag('ampliar') && !flag('dry-run') ? JSON.parse(readFileSync(ESTADO, 'utf8')) : null;
+if (previo && previo.base !== BASE) throw new Error(`La URL ${BASE} no coincide con la del estado ${previo.base}`);
+const SUFIJO = previo?.sufijo ?? process.env.AKINE_EVAL_SUFIJO ?? new Date().toISOString().replace(/\D/g, '').slice(2, 12);
 
 const correo = (quien) => `agente.${quien}.${SUFIJO}@evaluacion.test`;
 
@@ -156,13 +163,15 @@ const PLAN = [
 
 if (flag('dry-run')) {
   console.log('Plan de la siembra (--dry-run: no se llama a nada)\n');
-  PLAN.forEach((l) => console.log(l));
-  console.log('\nTurnos de hoy:');
-  TURNOS.forEach((t) => console.log(`  ${t.prof.padEnd(5)} ${t.sede.padEnd(6)} ${t.oferta.padEnd(9)} ${t.paciente.padEnd(15)} ${t.resultado} ${(t.practicas ?? []).join('+')}`));
+  (flag('ampliar') ? [`Ampliar la organización guardada en ${ESTADO} con orden, autorización, atenciones y aranceles`] : PLAN).forEach((l) => console.log(l));
+  if (!flag('ampliar')) {
+    console.log('\nTurnos de hoy:');
+    TURNOS.forEach((t) => console.log(`  ${t.prof.padEnd(5)} ${t.sede.padEnd(6)} ${t.oferta.padEnd(9)} ${t.paciente.padEnd(15)} ${t.resultado} ${(t.practicas ?? []).join('+')}`));
+  }
   process.exit(0);
 }
 
-exigirEnv('AKINE_EVAL_PASSWORD', 'AKINE_PLATAFORMA_EMAIL', 'AKINE_PLATAFORMA_PASSWORD');
+exigirEnv(...(flag('ampliar') ? ['AKINE_EVAL_PASSWORD'] : ['AKINE_EVAL_PASSWORD', 'AKINE_PLATAFORMA_EMAIL', 'AKINE_PLATAFORMA_PASSWORD']));
 
 // ---------------------------------------------------------------------------------------------
 // HTTP
@@ -296,6 +305,76 @@ function sumarDias(fecha, n) {
   return d.toISOString().slice(0, 10);
 }
 
+// Completa la organización por API. Las claves de sesión sobreviven a un reintento interrumpido.
+async function ampliar(datos) {
+  const sede = datos.sedes.centro.id;
+  const api = await new Sesion(datos.cuentas.ADMIN.email).ingresar({ organizationId: datos.organizationId, consultorioId: sede });
+  const prof = await new Sesion(datos.cuentas.PROFESIONAL_PROPIO.email).ingresar({ organizationId: datos.organizationId, consultorioId: sede });
+  const hoy = fechaLocal((await api.exigir('GET', `/api/v1/organizations/${datos.organizationId}/consultorios/${sede}`)).timezone);
+  const practicas = {};
+  for (const codigo of ['KIN_SESION', 'FIS_TENS', 'FIS_MAGNETO']) {
+    const lista = await api.exigir('GET', `/api/v1/catalogos/practicas?q=${codigo}&size=100`);
+    const practica = (Array.isArray(lista) ? lista : lista.content).find((p) => p.codigo === codigo);
+    if (!practica) throw new Error(`No existe la práctica ${codigo}`);
+    practicas[codigo] = practica.id;
+  }
+  const aranceles = await api.exigir('GET', '/api/v1/coberturas/practicas');
+  for (const codigo of ['FIS_TENS', 'FIS_MAGNETO']) {
+    if (!aranceles.some((a) => a.practicaId === practicas[codigo])) {
+      await api.exigir('PUT', `/api/v1/coberturas/practicas/${practicas[codigo]}/arancel`, { arancel: 15000 });
+    }
+  }
+  const fin = datos.obraSocial.financiadorId, plan = datos.obraSocial.planId;
+  const reglas = await api.exigir('GET', `/api/v1/financiadores/${fin}/reglas-de-cobertura`);
+  for (const codigo of ['FIS_TENS', 'FIS_MAGNETO']) {
+    if (!reglas.some((r) => r.planId === plan && r.practicaId === practicas[codigo] && r.servicioId == null && r.consultorioId == null && r.vigenciaDesde <= hoy && (!r.vigenciaHasta || r.vigenciaHasta >= hoy))) {
+      await api.exigir('POST', `/api/v1/financiadores/${fin}/reglas-de-cobertura`, { planId: plan, practicaId: practicas[codigo], tipo: 'MONTO', valor: 12000, vigenciaDesde: hoy });
+    }
+  }
+  const paciente = datos.personas.juanPerez;
+  const ruta = `/api/v1/personas/${paciente.id}`;
+  const ordenes = await api.exigir('GET', `${ruta}/ordenes`);
+  const orden = ordenes.find((o) => o.numero === 'OM-EVAL-AGENTE') ?? await api.exigir('POST', `${ruta}/ordenes`, {
+    coberturaId: paciente.coberturaId, numero: 'OM-EVAL-AGENTE', profesionalEmisor: 'Dra. Sintética Prueba', fechaEmision: hoy, sesionesPrescriptas: 10,
+  });
+  const autorizaciones = await api.exigir('GET', `${ruta}/autorizaciones`);
+  const autorizacion = autorizaciones.find((a) => a.numero === 'AUT-EVAL-AGENTE') ?? await api.exigir('POST', `${ruta}/autorizaciones`, {
+    coberturaId: paciente.coberturaId, practicaId: practicas.FIS_TENS, ordenMedicaId: orden.id, numero: 'AUT-EVAL-AGENTE', estadoInicial: 'APROBADA', cantidadAutorizada: 10, vigenciaDesde: hoy,
+  });
+  async function sesion(persona, clave, cerrar) {
+    const base = `/api/v1/consultorios/${sede}/sesiones`;
+    let s = await prof.exigir('POST', base, { personaId: persona.id, ofertaId: datos.ofertas.kine, motivo: 'Atención de la evaluación del agente', idempotencyKey: `eval-${clave}-${datos.sufijo}` });
+    if (cerrar && s.estado !== 'CERRADA') {
+      s = await prof.exigir('POST', `${base}/${s.id}/cierre`, { version: s.version, asistencia: 'PRESENTE', tolerancia: 'BUENA', proximaConducta: 'CONTINUA', notaDeCierre: 'Evaluación del agente.' });
+    }
+    return s;
+  }
+  // El cierre consume la autorización y devenga; imputar sólo las obligaciones de estas sesiones
+  // conserva las deudas que espera el set. La clave permite reintentar un cobro interrumpido.
+  async function pagarSesion(persona, sesionCreada, clave) {
+    const obligaciones = await api.exigir('GET', `/api/v1/consultorios/${sede}/obligaciones?personaId=${persona.id}`);
+    const pendientes = obligaciones.filter((o) => o.sesionId === sesionCreada.id && o.responsable !== 'FINANCIADOR' && Number(o.saldo) > 0 && o.estado !== 'ANULADA');
+    const total = pendientes.reduce((s, o) => s + Number(o.saldo), 0);
+    if (total > 0) await api.exigir('POST', `/api/v1/consultorios/${sede}/cobros`, {
+      personaId: persona.id, total, moneda: 'ARS', medios: [{ medio: 'TRANSFERENCIA', importe: total }],
+      imputaciones: pendientes.map((o) => ({ obligacionId: o.id, importe: Number(o.saldo) })), idempotencyKey: `eval-pago-${clave}-${datos.sufijo}`,
+    });
+  }
+  const sergio = await sesion(datos.personas.sergioMolina, `sergio-${hoy}`, true);
+  await pagarSesion(datos.personas.sergioMolina, sergio, `sergio-${hoy}`);
+  // A Juan no se le cierra ninguna sesión: el set espera que su última atención tenga TENS (AG137).
+  // La autorización queda con 10 autorizadas y 0 consumidas.
+  datos.ampliacion = { fecha: hoy, ordenId: orden.id, autorizacionId: autorizacion.id, sesionSergioId: sergio.id };
+  mkdirSync(dirname(ESTADO), { recursive: true });
+  writeFileSync(ESTADO, JSON.stringify(datos, null, 1), { mode: 0o600 });
+  log('ampliación terminada');
+}
+
+if (flag('ampliar')) {
+  await ampliar(previo);
+  process.exit(0);
+}
+
 // ---------------------------------------------------------------------------------------------
 // La siembra
 // ---------------------------------------------------------------------------------------------
@@ -335,6 +414,12 @@ if (plataforma) {
 // Asistente prendido en el centro (el despliegue también tiene que tenerlo).
 const ia = await admin.exigir('GET', `/api/v1/organizations/${org}/ia`);
 await admin.exigir('PUT', `/api/v1/organizations/${org}/ia`, { asistente: true, biblioteca: false, evolucion: false, sugerencias: false, version: ia.version });
+// Sin el consentimiento de IA vigente del centro (Ley 25.326) ninguna funcion de IA corre: el asistente da 409.
+const consentimiento = await admin.exigir('GET', `/api/v1/organizations/${org}/ia/consentimiento`);
+if (consentimiento?.version) {
+  await admin.exigir('POST', `/api/v1/organizations/${org}/ia/consentimiento`, { version: consentimiento.version });
+  log(`consentimiento de IA ${consentimiento.version} aceptado`);
+}
 
 const norteCreada = (await admin.pedir('POST', `/api/v1/organizations/${org}/consultorios`, { name: 'Sede Norte', timezone: zona }, { cabeceras: { 'Idempotency-Key': randomUUID() } })).json;
 const norte = norteCreada.id;
@@ -568,4 +653,5 @@ estado.turnos = reservados.map((r) => ({ paciente: r.paciente, prof: r.prof, sed
 
 mkdirSync(dirname(ESTADO), { recursive: true });
 writeFileSync(ESTADO, JSON.stringify(estado, null, 1), { mode: 0o600 });
+await ampliar(estado);
 log(`listo: ${ESTADO}${estado.avisos.length ? ` (${estado.avisos.length} avisos)` : ''}`);
