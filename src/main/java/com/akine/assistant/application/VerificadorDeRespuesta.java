@@ -13,6 +13,7 @@ import java.util.regex.Pattern;
 
 /** Registro aislado por consulta: los datos que ve el usuario solo salen de valores registrados. */
 final class VerificadorDeRespuesta {
+	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(VerificadorDeRespuesta.class);
 	private static final Pattern MARCADOR = Pattern.compile("\\{\\{(r[0-9]+\\.(?:f[0-9]+(?:\\.[A-Za-z_][A-Za-z_0-9]*)?|[A-Za-z_][A-Za-z_0-9]*))}}",
 			Pattern.CASE_INSENSITIVE);
 	private static final Pattern PALABRA = Pattern.compile("[\\p{L}]+", Pattern.UNICODE_CHARACTER_CLASS);
@@ -43,6 +44,17 @@ final class VerificadorDeRespuesta {
 
 	/** Partículas de apellidos compuestos ("De la Fuente", "Del Valle"): son palabras comunes, no nombres. */
 	private static final Set<String> PARTICULAS = Set.of("de", "del", "la", "las", "los", "el", "y", "e", "da", "di", "do", "van", "von");
+
+	private final Set<String> titulos;
+
+	VerificadorDeRespuesta() {
+		this(TITULOS_DEL_MANUAL);
+	}
+
+	/** Para tests: con otros titulos de pantalla. */
+	VerificadorDeRespuesta(Set<String> titulos) {
+		this.titulos = titulos;
+	}
 
 	/**
 	 * Solo cuentan como nombres las palabras con mayúscula inicial fuera de paréntesis: un nombre cargado con texto
@@ -538,12 +550,14 @@ final class VerificadorDeRespuesta {
 	/** Los nombres de pantallas del manual y de la sede activa no son datos ni personas. */
 	private String sinNombresDePantalla(String oracion) {
 		String limpia = oracion;
-		for (Set<String> frases : List.of(sedes, TITULOS_DEL_MANUAL)) {
-			for (String frase : frases) {
-				limpia = limpia.replaceAll("(?<![\\p{L}\\d])" + Pattern.quote(frase) + "(?![\\p{L}\\d])", " ");
-			}
-		}
+		for (String sede : sedes) limpia = sinFrase(limpia, sede);
+		// Un titulo con digitos no se quita: se llevaria cifras antes del control de digitos.
+		for (String titulo : titulos) if (titulo.chars().noneMatch(Character::isDigit)) limpia = sinFrase(limpia, titulo);
 		return limpia;
+	}
+
+	private static String sinFrase(String oracion, String frase) {
+		return oracion.replaceAll("(?<![\\p{L}\\d])" + Pattern.quote(frase) + "(?![\\p{L}\\d])", " ");
 	}
 
 	/** Solo con una única fila en toda la consulta: con varias, "hubo 4 atenciones" no dice de cuál es el 4. */
@@ -625,13 +639,17 @@ final class VerificadorDeRespuesta {
 	private static final Set<String> DOMINIO = Set.of("agenda", "atencion", "atenciones", "caja", "clase", "clases",
 			"cobertura", "coberturas", "egresos", "practica", "practicas", "recepcion", "reportes", "sede", "servicio",
 			"servicios", "turno", "turnos");
-	private static final Set<String> TITULOS_DEL_MANUAL = cargarTitulos();
+	private static final Set<String> TITULOS_DEL_MANUAL = cargarTitulos(
+			new org.springframework.core.io.support.PathMatchingResourcePatternResolver());
 
-	private static Set<String> cargarTitulos() {
+	/**
+	 * Si no se pueden leer, queda vacio: el verificador es mas estricto. Lanzar en un inicializador estatico
+	 * dejaria la clase, y con ella el asistente, sin poder usarse hasta reiniciar.
+	 */
+	static Set<String> cargarTitulos(org.springframework.core.io.support.ResourcePatternResolver recursos) {
 		try {
 			Set<String> titulos = new java.util.HashSet<>();
-			for (var ficha : new org.springframework.core.io.support.PathMatchingResourcePatternResolver()
-					.getResources("classpath:manual/*.md")) {
+			for (var ficha : recursos.getResources("classpath:manual/*.md")) {
 				try (var entrada = ficha.getInputStream()) {
 					new String(entrada.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines()
 							.filter(l -> l.startsWith("titulo:")).findFirst()
@@ -640,8 +658,10 @@ final class VerificadorDeRespuesta {
 			}
 			return Set.copyOf(titulos);
 		}
-		catch (java.io.IOException e) {
-			throw new IllegalStateException("No se pudieron leer los titulos del manual", e);
+		catch (java.io.IOException | RuntimeException e) {
+			log.warn("No se pudieron leer los titulos del manual ({}): el verificador queda mas estricto",
+					e.getClass().getSimpleName());
+			return Set.of();
 		}
 	}
 

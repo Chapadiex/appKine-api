@@ -339,4 +339,29 @@ class VerificadorDeRespuestaTest {
 		// El nombre de la sede vale entero; suelto sigue siendo el apellido de alguien.
 		assertThat(verificador.verificar("Centro debe plata.").categoria()).isEqualTo("nombre");
 	}
+
+	@Test
+	void si_no_se_pueden_leer_los_titulos_del_manual_es_mas_estricto_y_no_explota() throws Exception {
+		var roto = org.mockito.Mockito.mock(org.springframework.core.io.support.ResourcePatternResolver.class);
+		org.mockito.Mockito.when(roto.getResources(org.mockito.ArgumentMatchers.anyString()))
+				.thenThrow(new java.io.IOException("sin recursos"));
+		var titulos = VerificadorDeRespuesta.cargarTitulos(roto);
+		assertThat(titulos).isEmpty();
+		for (var v : List.of(new VerificadorDeRespuesta(titulos), new VerificadorDeRespuesta())) {
+			v.agregarNombres(List.of("Rosa Diaria"));
+			v.registrar(List.of(Map.of("importe", "18000.00")), 1);
+			assertThat(v.verificar("Cuesta $18.000.").error()).isNull();
+		}
+		var sinTitulos = new VerificadorDeRespuesta(titulos);
+		var conTitulos = new VerificadorDeRespuesta();
+		for (var v : List.of(sinTitulos, conTitulos)) v.agregarNombres(List.of("Rosa Diaria"));
+		assertThat(sinTitulos.verificar("Podés verlo en Caja diaria.").categoria()).isEqualTo("nombre");
+		assertThat(conTitulos.verificar("Podés verlo en Caja diaria.").error()).isNull();
+	}
+
+	@Test
+	void un_titulo_con_digitos_no_se_quita() {
+		var v = new VerificadorDeRespuesta(java.util.Set.of("plan 300"));
+		assertThat(v.verificar("Mirá Plan 300.").categoria()).isEqualTo("digitos");
+	}
 }
