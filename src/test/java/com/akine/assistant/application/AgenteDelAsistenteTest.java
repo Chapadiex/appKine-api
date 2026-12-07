@@ -1366,4 +1366,20 @@ class AgenteDelAsistenteTest {
 		assertThat(conPeriodoLargo("Inventado 777.", "Inventado 777.").texto())
 				.contains("Busqué del 2000-01-01 al 2099-12-31.").doesNotContain("Período consultado", "777");
 	}
+
+	@Test
+	void un_estado_a_una_fecha_no_se_descarta_ante_una_pregunta_por_un_rango() {
+		String aviso = "Datos vigentes al " + CTX.hoy() + ".";
+		HerramientaDelAgente arancel = herramienta("arancel_vigente", new ResultadoDeHerramienta(
+				List.of(Map.of("practica", "Magnetoterapia", "importe", "18000.00")), List.of(aviso), null, false));
+		ModeloGrabado modelo = new ModeloGrabado(pide("arancel_vigente", "{\"fecha\":\"" + CTX.hoy() + "\"}"),
+				final_("- {{r1.f1}}"));
+
+		var r = agenteCon(modelo, arancel).responder(ACTOR, CTX, "¿cuánto sale este mes?", List.of(), null);
+
+		assertThat(r.texto()).contains("18000").doesNotContain("No encontré", "no se pueden filtrar");
+		assertThat(r.advertencias()).contains(aviso);
+		assertThat(modelo.pedidos).hasSize(2);
+		assertThat(modelo.pedidos.getLast().mensajes().toString()).doesNotContain("no cubre");
+	}
 }

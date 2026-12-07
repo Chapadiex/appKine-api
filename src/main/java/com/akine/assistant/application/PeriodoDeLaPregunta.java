@@ -58,6 +58,8 @@ record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
 			PeriodoDeLaPregunta delAviso = delAviso(aviso);
 			if (delAviso != null) return delAviso;
 		}
+		// Un estado a una fecha no es un rango que se pueda ampliar: tampoco se deduce de la entrada.
+		if (avisos.stream().anyMatch(a -> vigencia(a) != null)) return null;
 		try {
 			Object fecha = entrada.get("fecha");
 			if (fecha != null) {
@@ -81,5 +83,16 @@ record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
 		LocalDate desde = LocalDate.parse(m.group(1));
 		return m.find() ? new PeriodoDeLaPregunta(desde, LocalDate.parse(m.group(1))) : null;
 	}
+	private static final Pattern VIGENCIA = Pattern.compile("Datos vigentes al (\\d{4}-\\d{2}-\\d{2})\\.");
+	/**
+	 * La fecha de "Datos vigentes al AAAA-MM-DD.", o {@code null}. Es la forma de las herramientas que informan un
+	 * estado a una fecha, frente a "Período consultado", de las que consultan un rango.
+	 */
+	static LocalDate vigencia(String aviso) {
+		Matcher m = VIGENCIA.matcher(aviso);
+		return m.matches() ? LocalDate.parse(m.group(1)) : null;
+	}
+	/** Si la fecha cae dentro de este periodo. */
+	boolean incluye(LocalDate fecha) { return !fecha.isBefore(desde) && !fecha.isAfter(hasta); }
 	String descripcion() { return "el período del " + desde + " al " + hasta; }
 }

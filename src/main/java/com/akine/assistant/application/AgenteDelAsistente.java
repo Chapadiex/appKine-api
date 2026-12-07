@@ -784,7 +784,7 @@ public class AgenteDelAsistente {
 					// También sin filas: "no registra turnos" es cierto solo para la sede activa (otra sede puede tenerlos).
 					if (DE_LA_SEDE.contains(llamada.nombre())) datosDeLaSede = true;
 					if (!BUSCAR_PERSONA.equals(llamada.nombre()) && !filas.isEmpty()) {
-						if (resultado.advertencias().stream().noneMatch(a -> PeriodoDeLaPregunta.delAviso(a) != null))
+						if (resultado.advertencias().stream().noneMatch(a -> PeriodoDeLaPregunta.delAviso(a) != null || vigenteEnLoPedido(a)))
 							huboFilasSinPeriodo = true;
 						if (ultimaPersona == null) huboFilasSinPersona = true;
 						else personasConFilas.add(ultimaPersona);
@@ -1009,6 +1009,12 @@ public class AgenteDelAsistente {
 					|| java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
 							.toLowerCase(Locale.ROOT).matches("(?s).*\\b(permiso|acceso|autoriza)\\w*.*")) return texto;
 			return texto + "\nParte de lo pedido no se muestra: no tenés permiso para verlo.";
+		}
+
+		/** Un estado a una fecha del periodo pedido responde por ese periodo: no se aclara que no se pudo filtrar. */
+		private boolean vigenteEnLoPedido(String aviso) {
+			java.time.LocalDate fecha = PeriodoDeLaPregunta.vigencia(aviso);
+			return fecha != null && periodoPedido != null && periodoPedido.incluye(fecha);
 		}
 
 		private String conAvisoDePeriodo(String texto) {

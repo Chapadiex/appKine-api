@@ -364,4 +364,18 @@ class VerificadorDeRespuestaTest {
 		var v = new VerificadorDeRespuesta(java.util.Set.of("plan 300"));
 		assertThat(v.verificar("Mirá Plan 300.").categoria()).isEqualTo("digitos");
 	}
+
+	@Test
+	void la_vigencia_acompana_filas_de_su_consulta_y_no_de_otra() {
+		verificador.agregarContexto(null, HOY);
+		var refs = verificador.registrar(List.of(Map.of("practica", "TENS", "importe", "18000.00"),
+				Map.of("practica", "Magneto", "importe", "9000.00")), 2, null,
+				List.of("Datos vigentes al 2026-12-07."), null, Map.of());
+		verificador.registrar(List.of(Map.of("practica", "Ondas", "importe", "5000.00")), 1);
+
+		assertThat(refs).containsEntry("r1.vigencia", "el 07/12").doesNotContainKey("r1.periodo");
+		assertThat(verificador.verificar("Vigente {{r1.vigencia}}, TENS sale {{r1.f1.importe}}.").error()).isNull();
+		assertThat(verificador.verificar("Vigente {{r1.vigencia}}, sale {{r2.f1.importe}}.").categoria())
+				.isEqualTo("filas_distintas");
+	}
 }

@@ -200,7 +200,8 @@ final class VerificadorDeRespuesta {
 	 * muestra al modelo y el prompt lo deja sugerirlo; sin esto, el marcador no existía y la ruta copiada
 	 * ("/pacientes/74/cuenta-corriente") se rechazaba por sus dígitos.
 	 *
-	 * @param advertencias las de la herramienta; si traen "Periodo consultado:" hay {@code rN.periodo}
+	 * @param advertencias las de la herramienta; si traen "Periodo consultado:" hay {@code rN.periodo}, y si traen
+	 *                     "Datos vigentes al", {@code rN.vigencia}
 	 * @param sede         el nombre de la sede activa, o {@code null}
 	 * @param resumen      cifras de toda la consulta ({@code deuda_abierta}, {@code precio_particular}), que no son
 	 *                     de ninguna fila: valores escalares, nunca datos de un item del detalle. Se citan solas o
@@ -222,6 +223,12 @@ final class VerificadorDeRespuesta {
 		if (periodo != null && !periodo.hasta().isBefore(periodo.desde())) {
 			nuevas.put(corrida + ".periodo", enPalabras(periodo.desde(), periodo.hasta()));
 		}
+		// Es de la consulta, como el resumen: puede acompanar una fila de esta consulta y no de otra.
+		advertencias.stream().map(PeriodoDeLaPregunta::vigencia).filter(java.util.Objects::nonNull).findFirst()
+				.ifPresent(fecha -> {
+					nuevas.put(corrida + ".vigencia", enPalabras(fecha, fecha));
+					deResumen.add(corrida + ".vigencia");
+				});
 		if (sede != null && !sede.isBlank()) sedes.add(normalizar(sede).strip());
 		registrarDistintos(corrida, filas, nuevas);
 		// Con una sola moneda en la consulta, la moneda es de la consulta y no de una fila.
