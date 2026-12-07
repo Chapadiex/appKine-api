@@ -70,9 +70,9 @@ class DeudasEnElAsistenteTest {
 
 		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of(), CTX);
 
-		assertThat(r.filas()).extracting(f -> f.get("persona_id")).containsExactly(20L, 21L, null);
-		assertThat(r.filas().getLast()).containsEntry("fila", "TOTAL_DEUDORES").containsEntry("deudores", 2L)
-				.containsEntry("total_adeudado", new BigDecimal("35000.00"));
+		assertThat(r.filas()).extracting(f -> f.get("persona_id")).containsExactly(20L, 21L);
+		assertThat(r.resumen()).containsExactly(Map.entry("deudores_ars", 2L),
+				Map.entry("total_adeudado_ars", new BigDecimal("35000.00")));
 		assertThat(r.filas().getFirst()).containsEntry("nombre", "Quiroga, Pedro")
 				.containsEntry("total_adeudado", new BigDecimal("30000.00"))
 				.containsEntry("deudas_abiertas", 2L);
@@ -96,16 +96,12 @@ class DeudasEnElAsistenteTest {
 
 		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of("persona_id", 20), CTX);
 
-		List<Map<String, Object>> totales = r.filas().stream().filter(f -> "TOTAL".equals(f.get("fila"))).toList();
-		assertThat(totales).hasSize(2);
-		assertThat(totales.get(0)).containsEntry("moneda", "ARS")
-				.containsEntry("deuda_abierta", new BigDecimal("1500.00"))
-				.containsEntry("deudas_abiertas", 2)
-				.containsEntry("saldo_a_favor", BigDecimal.ZERO);
-		assertThat(totales.get(1)).containsEntry("moneda", "USD")
-				.containsEntry("deuda_abierta", new BigDecimal("40.00"))
-				.containsEntry("saldo_a_favor", new BigDecimal("10.00"))
-				.containsEntry("neto_a_pagar", new BigDecimal("30.00"));
+		assertThat(r.resumen()).containsOnly(
+				Map.entry("deuda_abierta_ars", new BigDecimal("1500.00")), Map.entry("deudas_abiertas_ars", 2),
+				Map.entry("saldo_a_favor_ars", BigDecimal.ZERO), Map.entry("neto_a_pagar_ars", new BigDecimal("1500.00")),
+				Map.entry("deuda_abierta_usd", new BigDecimal("40.00")), Map.entry("deudas_abiertas_usd", 1),
+				Map.entry("saldo_a_favor_usd", new BigDecimal("10.00")), Map.entry("neto_a_pagar_usd", new BigDecimal("30.00")));
+		assertThat(r.filas()).extracting(f -> f.get("fila")).containsExactly("DEUDA", "DEUDA", "DEUDA");
 		assertThat(r.advertencias()).anyMatch(a -> a.contains("más de una moneda"));
 	}
 
@@ -129,7 +125,7 @@ class DeudasEnElAsistenteTest {
 				mock(PacienteDirectory.class), mock(PermissionGuard.class), evaluador);
 		var resultado = herramienta.ejecutar(ACTOR, Map.of("alcance", "organizacion"), CTX);
 		assertThat(resultado.filas().getFirst()).containsEntry("sede_id", 9L);
-		assertThat(resultado.filas().getLast()).containsEntry("total_adeudado", new BigDecimal("40"));
+		assertThat(resultado.resumen()).containsEntry("total_adeudado_ars", new BigDecimal("40"));
 	}
 
 	@Test
@@ -141,9 +137,9 @@ class DeudasEnElAsistenteTest {
 		var herramienta = new DeudasEnElAsistente(obligaciones, mock(CobroService.class),
 				mock(PacienteDirectory.class), mock(PermissionGuard.class), concedido());
 		var resultado = herramienta.ejecutar(ACTOR, Map.of(), CTX);
-		assertThat(resultado.filas()).hasSize(31);
+		assertThat(resultado.filas()).hasSize(DeudasEnElAsistente.TOPE);
 		assertThat(resultado.filas().getFirst()).containsEntry("sede_id", 3L);
-		assertThat(resultado.filas().getLast()).containsEntry("deudores", 35L).containsEntry("total_adeudado", new BigDecimal("35"));
+		assertThat(resultado.resumen()).containsEntry("deudores_ars", 35L).containsEntry("total_adeudado_ars", new BigDecimal("35"));
 		assertThat(resultado.advertencias()).anyMatch(a -> a.contains("35 resultados"));
 	}
 
@@ -154,6 +150,37 @@ class DeudasEnElAsistenteTest {
 		var resultado = herramienta.ejecutar(ACTOR, Map.of(), CTX);
 		assertThat(resultado.filas()).isEmpty();
 		assertThat(resultado.advertencias()).contains("Nadie tiene deudas abiertas como paciente.");
+	}
+
+	@Test
+	void con_una_moneda_las_cifras_van_sin_sufijo_y_sin_nombre_y_el_detalle_queda_en_filas() {
+		ObligacionService obligaciones = mock(ObligacionService.class);
+		when(obligaciones.deLaPersona(any(), eq(3L), eq(20L))).thenReturn(List.of(obligacion(1L, "1000.00", "ARS")));
+
+		ResultadoDeHerramienta r = deLaPersona(obligaciones);
+
+		assertThat(r.resumen()).containsOnlyKeys("deuda_abierta", "deudas_abiertas", "saldo_a_favor",
+				"neto_a_pagar", "moneda").containsEntry("deuda_abierta", new BigDecimal("1000.00"));
+		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("fila", "DEUDA")
+				.containsKey("dia").doesNotContainKeys("persona", "persona_id", "dia_devengada"));
+	}
+
+	@Test
+	void sin_deudas_no_hay_filas_pero_el_resumen_dice_cero() {
+		ResultadoDeHerramienta r = deLaPersona(mock(ObligacionService.class));
+
+		assertThat(r.filas()).isEmpty();
+		assertThat(r.resumen()).containsEntry("deuda_abierta", BigDecimal.ZERO).containsEntry("deudas_abiertas", 0)
+				.doesNotContainKeys("persona", "persona_id");
+		assertThat(r.filasConResumen()).hasSize(1);
+	}
+
+	private static ResultadoDeHerramienta deLaPersona(ObligacionService obligaciones) {
+		PacienteDirectory pacientes = mock(PacienteDirectory.class);
+		when(pacientes.find(7L, 20L)).thenReturn(Optional.of(
+				new PacienteSnapshot(20L, 7L, "Quiroga", "Pedro", null, null, null, true, true, 1L, null)));
+		return new DeudasEnElAsistente(obligaciones, mock(CobroService.class), pacientes,
+				mock(PermissionGuard.class), concedido()).ejecutar(ACTOR, Map.of("persona_id", 20), CTX);
 	}
 
 	private static ObligacionView obligacion(long id, String saldo, String moneda) {

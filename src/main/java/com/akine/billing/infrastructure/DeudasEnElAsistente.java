@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -39,9 +40,9 @@ import java.util.TreeSet;
  * {@code cobro:register} en la sede; sin el, la {@link AccessDeniedException} sigue hasta el
  * catalogo del agente.
  *
- * <p>Las primeras filas son el resumen, una por moneda (deuda abierta, saldo a favor y neto: nunca se
- * suman importes de monedas distintas); despues una fila por deuda
- * abierta, la mas vieja primero. La parte del financiador no aparece: {@code findDeLaPersona} ya la
+ * <p>Las cifras de toda la consulta (deuda abierta, saldo a favor y neto; o deudores y total adeudado) van
+ * en el {@code resumen} del resultado, nunca como fila, y nunca se suman importes de monedas distintas. Las
+ * filas son solo el detalle: una por deuda abierta, la mas vieja primero. La parte del financiador no aparece: {@code findDeLaPersona} ya la
  * excluye, porque no la debe el paciente. Mismo criterio de suma que el resumen de la persona
  * ({@link EconomiaEnElResumenDePersona}): una anulada no suma.
  */
@@ -145,23 +146,22 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			monedas.add(MONEDA_POR_DEFECTO);
 		}
 
-		List<Map<String, Object>> filas = new ArrayList<>();
+		// Con una sola moneda las claves van sin sufijo; con varias, una por moneda. Sin nombre ni id de la
+		// persona: el resumen no los admite y el nombre lo pone el agente.
+		Map<String, Object> resumen = new LinkedHashMap<>();
 		for (String moneda : monedas) {
+			String sufijo = monedas.size() == 1 ? "" : sufijo(moneda);
 			BigDecimal deuda = deudaPorMoneda.getOrDefault(moneda, BigDecimal.ZERO);
 			BigDecimal saldoAFavor = saldoAFavorPorMoneda.getOrDefault(moneda, BigDecimal.ZERO);
-			Map<String, Object> resumen = new LinkedHashMap<>();
-			resumen.put("fila", "TOTAL");
-			resumen.put("persona_id", personaId);
-			resumen.put("persona", paciente.get().apellido() + ", " + paciente.get().nombre());
-			resumen.put("deuda_abierta", deuda);
-			resumen.put("deudas_abiertas", deudasPorMoneda.getOrDefault(moneda, 0));
-			resumen.put("saldo_a_favor", saldoAFavor);
-			resumen.put("neto_a_pagar", deuda.subtract(saldoAFavor).max(BigDecimal.ZERO));
-			resumen.put("moneda", moneda);
-			filas.add(resumen);
+			resumen.put("deuda_abierta" + sufijo, deuda);
+			resumen.put("deudas_abiertas" + sufijo, deudasPorMoneda.getOrDefault(moneda, 0));
+			resumen.put("saldo_a_favor" + sufijo, saldoAFavor);
+			resumen.put("neto_a_pagar" + sufijo, deuda.subtract(saldoAFavor).max(BigDecimal.ZERO));
 		}
+		if (monedas.size() == 1) resumen.put("moneda", monedas.iterator().next());
 
-		for (ObligacionView o : abiertas.stream().limit(Math.max(0, TOPE - filas.size())).toList()) {
+		List<Map<String, Object>> filas = new ArrayList<>();
+		for (ObligacionView o : abiertas.stream().limit(TOPE).toList()) {
 			Map<String, Object> fila = new LinkedHashMap<>();
 			fila.put("fila", "DEUDA");
 			fila.put("obligacion_id", o.id());
@@ -171,7 +171,7 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			fila.put("detalle", o.snapshotNombre());
 			fila.put("devengada_el", o.devengadaEn() == null ? null
 					: LocalDate.ofInstant(o.devengadaEn(), ctx.zona()).toString());
-			if (o.devengadaEn() != null) fila.put("dia_devengada", com.akine.assistant.spi.Periodo.dia(LocalDate.ofInstant(o.devengadaEn(), ctx.zona())));
+			if (o.devengadaEn() != null) fila.put("dia", com.akine.assistant.spi.Periodo.dia(LocalDate.ofInstant(o.devengadaEn(), ctx.zona())));
 			fila.put("importe", o.importeOriginal());
 			fila.put("saldo", o.saldo());
 			fila.put("moneda", o.moneda());
@@ -183,14 +183,14 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 		if (monedas.size() > 1) {
 			advertencias.add("Hay importes en más de una moneda: los totales van por moneda y no se suman entre sí.");
 		}
-		if (abiertas.size() > Math.max(0, TOPE - monedas.size())) {
-			advertencias.add("Hay " + abiertas.size() + " deudas; muestro las primeras " + Math.max(0, TOPE - monedas.size()));
+		if (abiertas.size() > TOPE) {
+			advertencias.add("Hay " + abiertas.size() + " deudas; muestro las primeras " + TOPE);
 		}
 		if (abiertas.stream().anyMatch(o -> o.consultorioId() != actor.consultorioId())) {
 			advertencias.add("Incluye deudas de otra sede: se cobran desde esa sede.");
 		}
 		return new ResultadoDeHerramienta(filas, advertencias,
-				"/pacientes/" + personaId + "/cuenta-corriente", false);
+				"/pacientes/" + personaId + "/cuenta-corriente", false, resumen);
 	}
 
 	/**
@@ -219,15 +219,11 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 		List<String> advertencias = new ArrayList<>();
 		Map<String, BigDecimal> totales = new TreeMap<>();
 		deudores.forEach(d -> totales.merge(d.moneda(), d.totalAdeudado(), BigDecimal::add));
-		// El total va tambien como fila: el verificador solo deja citar valores que esten en filas.
+		Map<String, Object> resumen = new LinkedHashMap<>();
 		totales.forEach((moneda, total) -> {
-			Map<String, Object> fila = new LinkedHashMap<>();
-			fila.put("fila", "TOTAL_DEUDORES");
-			fila.put("alcance", organizacion ? "organizacion" : "sede");
-			fila.put("deudores", deudores.stream().filter(d -> d.moneda().equals(moneda)).map(DeudorDelPaciente::personaId).distinct().count());
-			fila.put("total_adeudado", total);
-			fila.put("moneda", moneda);
-			filas.add(fila);
+			resumen.put("deudores" + sufijo(moneda), deudores.stream().filter(d -> d.moneda().equals(moneda))
+					.map(DeudorDelPaciente::personaId).distinct().count());
+			resumen.put("total_adeudado" + sufijo(moneda), total);
 		});
 		if (deudores.isEmpty()) {
 			advertencias.add("Nadie tiene deudas abiertas como paciente.");
@@ -238,7 +234,11 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 		if (deudores.stream().map(DeudorDelPaciente::moneda).distinct().count() > 1) {
 			advertencias.add("Hay deudas en más de una moneda: una fila por persona y moneda, sin sumar entre monedas.");
 		}
-		return new ResultadoDeHerramienta(filas, advertencias, null, false);
+		return new ResultadoDeHerramienta(filas, advertencias, null, false, resumen);
+	}
+
+	private static String sufijo(String moneda) {
+		return "_" + moneda.toLowerCase(Locale.ROOT);
 	}
 
 	private static String monedaDe(String moneda) {

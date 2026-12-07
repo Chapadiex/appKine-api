@@ -111,16 +111,19 @@ class ArancelEnElAsistenteTest {
 
 		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of("oferta", "kinesiologia"), CTX);
 
-		assertThat(r.filas()).extracting(f -> f.get("fila")).containsExactly("PARTICULAR", "PLAN");
-		assertThat(r.filas().get(1)).containsEntry("plan", "OSDE 210").containsEntry("alcance_convenio", "SEDE")
+		assertThat(r.filas()).extracting(f -> f.get("fila")).containsExactly("PLAN");
+		assertThat(r.resumen()).containsExactly(Map.entry("precio_particular", new BigDecimal("10000")),
+				Map.entry("moneda", "ARS"), Map.entry("admite_obra_social", true));
+		assertThat(r.filas().getFirst()).containsEntry("plan", "OSDE 210").containsEntry("alcance_convenio", "SEDE")
 				.containsEntry("coseguro", new BigDecimal("3000"))
 				.containsEntry("arancel_total", new BigDecimal("10000"));
-		assertThat(r.advertencias()).singleElement().asString().startsWith("1 plan(es)");
+		assertThat(r.advertencias()).hasSize(2).last().isEqualTo("Datos vigentes al 2026-11-23.");
+		assertThat(r.advertencias().getFirst()).startsWith("1 plan(es)");
 		assertThat(r.enlace()).isEqualTo("/servicios/ofertas/42/precios");
 	}
 
 	@Test
-	void corta_en_el_tope_contando_la_fila_particular() {
+	void corta_en_el_tope_sin_contar_el_resumen() {
 		conKinesiologia(new BigDecimal("10000"), true);
 		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
 		List<ConvenioDeLaSede> convenios = new ArrayList<>();
@@ -135,7 +138,7 @@ class ArancelEnElAsistenteTest {
 		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of("oferta_id", 42), CTX);
 
 		assertThat(r.filas()).hasSize(ArancelEnElAsistente.TOPE);
-		assertThat(r.advertencias()).contains("Hay 56 resultados; muestro los primeros 30");
+		assertThat(r.advertencias()).contains("Hay 55 resultados; muestro los primeros 30");
 	}
 
 	@Test
@@ -144,8 +147,9 @@ class ArancelEnElAsistenteTest {
 
 		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of("oferta", "Kinesiología"), CTX);
 
-		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("precio_particular", null));
-		assertThat(r.advertencias()).hasSize(2);
+		assertThat(r.filas()).isEmpty();
+		assertThat(r.resumen()).containsOnlyKeys("moneda", "admite_obra_social");
+		assertThat(r.advertencias()).hasSize(3);
 	}
 
 	@Test
@@ -155,7 +159,7 @@ class ArancelEnElAsistenteTest {
 
 		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of("oferta", "Kinesiología"), CTX);
 
-		assertThat(r.advertencias()).singleElement().asString().contains("práctica principal");
+		assertThat(r.advertencias()).hasSize(2).first().asString().contains("práctica principal");
 	}
 
 	@Test
@@ -293,7 +297,10 @@ class ArancelEnElAsistenteTest {
 		when(practicas.practicasHabilitadas(ORG, SEDE, 43L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
 		when(ofertas.precioVigenteEl(ORG, SEDE, 43L, HOY)).thenReturn(Optional.of(new PrecioDeOferta(43L, BigDecimal.TEN, "ARS", false)));
 		var r = herramienta.ejecutar(ACTOR, Map.of("practica", "tens"), CTX);
+		// Con varias actividades cada particular es un item: queda como fila y no hay resumen.
 		assertThat(r.filas()).extracting(f -> f.get("oferta")).containsExactly("Kinesiología", "Kinesiología deportiva");
+		assertThat(r.filas()).allSatisfy(f -> assertThat(f).containsEntry("fila", "PARTICULAR").containsKey("precio_particular"));
+		assertThat(r.resumen()).isEmpty();
 		when(pacientes.find(ORG, 20L)).thenReturn(Optional.of(mock(PacienteSnapshot.class)));
 		var c = new Cotizacion(42L, "Kinesiología", BigDecimal.TEN, "ARS", Cotizacion.COBERTURA, null, 5L, "F", "P", "C", "PLAN", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, 8, 2, HOY, null, List.of());
 		when(cotizador.cotizarPractica(ORG, SEDE, 20L, 42L, 5L, HOY, java.util.Set.of(900L))).thenReturn(c);
@@ -325,8 +332,8 @@ class ArancelEnElAsistenteTest {
 		when(aranceles.conveniosActivos(ORG, SEDE)).thenReturn(List.of(new ConvenioDeLaSede(1L, "C", "C", 50L, 60L, false, 2)));
 		when(aranceles.resolver(ORG, SEDE, 50L, 60L, 900L, 42L, HOY)).thenReturn(ResolucionDeArancel.resuelta(arancel(1L, 60L, "12000")));
 		var r = herramienta.ejecutar(ACTOR, Map.of("oferta", "kinesiologia", "plan", "ambar"), CTX);
-		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("fila", "PARTICULAR")
-				.containsEntry("precio_particular", new BigDecimal("15000")));
+		assertThat(r.filas()).isEmpty();
+		assertThat(r.resumen()).containsEntry("precio_particular", new BigDecimal("15000"));
 		assertThat(r.advertencias()).contains("La actividad no admite obra social: se cobra siempre como particular.");
 	}
 
@@ -347,8 +354,10 @@ class ArancelEnElAsistenteTest {
 	void un_periodo_que_incluye_hoy_cotiza_hoy() {
 		conKinesiologia(new BigDecimal("18000"), false);
 		var r = herramienta.ejecutar(ACTOR, Map.of("oferta", "kinesiologia", "fecha", "este_mes"), CTX);
-		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("fecha", HOY.toString())
-				.containsEntry("precio_particular", new BigDecimal("18000")));
+		assertThat(r.resumen()).containsEntry("precio_particular", new BigDecimal("18000"));
+		// Se pidio el mes (desde el 01) y se cotizo hoy: se declara el dia efectivo, y no como periodo.
+		assertThat(r.advertencias()).contains("Datos vigentes al 2026-11-23.")
+				.noneMatch(a -> a.startsWith("Período consultado:"));
 	}
 
 	@Test
