@@ -55,14 +55,18 @@ class EgresosParaElAgente implements HerramientaDelAgente {
 			}
 			if (pagina.size() < 200) break;
 		}
+		// Los totales son de toda la consulta: van al resumen, no mezclados con el detalle.
+		Map<String, Object> resumen = new LinkedHashMap<>();
 		totales.forEach((clave, suma) -> {
 			String[] partes = clave.split("\\|");
-			filas.add(Map.of("tipo", "TOTAL", "moneda", partes[0], "estado", partes[1], "importe", suma[0], "saldo_pendiente", suma[1]));
+			String sufijo = "_" + (partes[1] + "_" + partes[0]).toLowerCase(Locale.ROOT);
+			resumen.put("importe" + sufijo, suma[0]);
+			resumen.put("saldo_pendiente" + sufijo, suma[1]);
 		});
 		List<String> avisos = new ArrayList<>();
 		avisos.add("Período consultado: del " + p.desde() + " al " + p.hasta() + ".");
 		avisos.add("Los totales se separan por moneda y estado; no representan pagos de caja.");
 		if (cantidad > 30) avisos.add("Hay " + cantidad + " resultados; muestro los primeros 30.");
-		return new ResultadoDeHerramienta(filas, avisos, "/egresos", false);
+		return new ResultadoDeHerramienta(filas, avisos, "/egresos", false, resumen);
 	}
 }
