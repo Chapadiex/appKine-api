@@ -51,11 +51,24 @@ public record PrepagoDeRecepcionResponse(
 		@Schema(description = "El centro exige el cobro y todavia falta: pasar a la sala de espera "
 				+ "responde 409 `cobro-previo-pendiente`.", example = "false",
 				requiredMode = Schema.RequiredMode.REQUIRED)
-		boolean obligatorio) {
+		boolean obligatorio,
+
+		@Schema(description = "La cuenta de la atencion, para mostrarla: lo que vale (lo que paga "
+				+ "la cobertura mas lo que paga el paciente). Particular: el precio del centro. "
+				+ "Viaja aunque la cobertura pague todo. Nulo si no se puede cotizar.",
+				example = "24000.00")
+		BigDecimal importeTotal,
+
+		@Schema(description = "Lo que paga la obra social o prepaga, cotizado con la cobertura "
+				+ "validada en la recepcion y la misma regla que el cierre devenga como obligacion "
+				+ "del financiador (lo que despues se presenta). Viaja tambien cuando paga todo, con "
+				+ "importeSugerido nulo. Nulo si se atiende como particular.", example = "18000.00")
+		BigDecimal importeCobertura) {
 
 	public static PrepagoDeRecepcionResponse de(PrepagoView vista) {
 		return vista == null ? null : new PrepagoDeRecepcionResponse(
 				vista.estado(), vista.importeSugerido(), vista.moneda(), vista.cobroId(),
-				vista.importe(), vista.saldoAFavor(), vista.concepto(), vista.obligatorio());
+				vista.importe(), vista.saldoAFavor(), vista.concepto(), vista.obligatorio(),
+				vista.importeTotal(), vista.importeCobertura());
 	}
 }

@@ -33,7 +33,17 @@ public interface ImporteDeRecepcionProbe {
 	 *                  si termina como particular y la oferta no tiene precio ese dia
 	 * @param particular {@code true} si la regla termina cobrando el precio particular (tope
 	 *                  mensual alcanzado, sin convenio): el importe ya no es un coseguro
+	 * @param importeTotal     lo que vale la atencion: lo que paga la cobertura mas lo que paga el
+	 *                         paciente; {@code null} si no se puede saber
+	 * @param importeCobertura lo que paga la obra social o prepaga; {@code null} si termina como
+	 *                         particular
 	 */
-	record ImporteDeRecepcion(BigDecimal importe, String moneda, boolean particular) {
+	record ImporteDeRecepcion(
+			BigDecimal importe, String moneda, boolean particular,
+			BigDecimal importeTotal, BigDecimal importeCobertura) {
+
+		public ImporteDeRecepcion(BigDecimal importe, String moneda, boolean particular) {
+			this(importe, moneda, particular, null, null);
+		}
 	}
 }

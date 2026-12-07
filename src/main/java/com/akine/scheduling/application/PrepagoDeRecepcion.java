@@ -138,10 +138,13 @@ public class PrepagoDeRecepcion {
 		}
 		ImporteDeRecepcion importe = cotizado.get();
 		if (importe.importe() != null && importe.importe().signum() <= 0) {
-			return PrepagoView.noExigido();
+			// La cobertura paga todo: nada que cobrar, pero la cuenta viaja igual para mostrarla.
+			return new PrepagoView(PrepagoView.NO_EXIGIDO, null, importe.moneda(), null, null, null,
+					PrepagoView.COSEGURO, false, importe.importeTotal(), importe.importeCobertura());
 		}
-		return pendiente(modo, importe.importe(), importe.moneda(),
+		PrepagoView pendiente = pendiente(modo, importe.importe(), importe.moneda(),
 				importe.particular() ? PrepagoView.PARTICULAR : PrepagoView.COSEGURO);
+		return conCuenta(pendiente, importe.importeTotal(), importe.importeCobertura());
 	}
 
 	/**
@@ -158,10 +161,19 @@ public class PrepagoDeRecepcion {
 
 	static PrepagoView particular(ModoCobroPrevio modo, Optional<PrecioDeOferta> precio) {
 		boolean tarifada = precio.map(PrecioDeOferta::estaTarifada).orElse(false);
-		return pendiente(modo,
-				tarifada ? precio.get().precioBase() : null,
-				precio.map(PrecioDeOferta::moneda).orElse(null),
-				PrepagoView.PARTICULAR);
+		java.math.BigDecimal importe = tarifada ? precio.get().precioBase() : null;
+		return conCuenta(
+				pendiente(modo, importe, precio.map(PrecioDeOferta::moneda).orElse(null),
+						PrepagoView.PARTICULAR),
+				importe, null);
+	}
+
+	/** La misma vista con el desglose de la cuenta: total y lo que paga la cobertura. */
+	private static PrepagoView conCuenta(
+			PrepagoView vista, java.math.BigDecimal total, java.math.BigDecimal cobertura) {
+		return new PrepagoView(vista.estado(), vista.importeSugerido(), vista.moneda(),
+				vista.cobroId(), vista.importe(), vista.saldoAFavor(), vista.concepto(),
+				vista.obligatorio(), total, cobertura);
 	}
 
 	/** Con el cobro previo apagado, lo mismo pero informativo: NO_EXIGIDO con el importe. */
