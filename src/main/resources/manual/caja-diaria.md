@@ -4,7 +4,7 @@ titulo: Caja diaria
 grupo: Economía
 rutas: ["/caja"]
 permisos: [caja:operate]
-relacionadas: []
+relacionadas: [movimientos]
 palabras: [abrir caja, cerrar caja, arqueo, arquear, efectivo, cajón, jornada, movimiento manual, diferencia de caja]
 ---
 
@@ -29,15 +29,15 @@ que entra y sale a mano, y lo contás (arqueo) al cerrar.
 
 La fecha de la jornada la pone el sistema, con el horario de la sede.
 
-### Registrar un movimiento manual
+### Registrar un ingreso o un gasto suelto
 
-![El formulario Registrar un movimiento manual, con el tipo, el importe y el botón marcados](captura:caja-diaria/registrar-movimiento)
+1. Tocá **Registrar en Movimientos**.
+2. En **Movimientos**, elegí **Otro ingreso** o **Gasto pagado en el acto** y completá el
+   **Importe**, el **Medio** y el **Concepto** (por ejemplo, «cambio para el día» o «compra de
+   insumos»).
 
-1. Con la caja abierta, tocá :icono[agregar]: **Registrar movimiento**.
-2. En **Tipo**, elegí **Ingreso** o **Egreso**.
-3. Completá el **Importe**, el **Medio** y el **Concepto** (por ejemplo, «cambio para el día» o
-   «compra de insumos»).
-4. Tocá **Registrar el movimiento**.
+Si es en efectivo, necesita la caja abierta. Todo lo que entra y sale de la sede se ve junto en
+**Movimientos**.
 
 > [!consejo]
 > Los cobros a pacientes no se cargan acá: se registran desde Pagos y saldos y aparecen solos
