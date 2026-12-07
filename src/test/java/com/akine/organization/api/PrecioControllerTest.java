@@ -8,6 +8,8 @@ import com.akine.organization.application.PrecioService;
 import com.akine.organization.application.PrecioService.PreciosVigentes;
 import com.akine.organization.application.ActualizadorDeTipoDeCambio;
 import com.akine.organization.application.TipoDeCambioService;
+import com.akine.organization.application.FuenteDeTipoDeCambio;
+import com.akine.organization.application.TipoDeCambioNoDisponibleException;
 import com.akine.organization.domain.CombinacionDeServicios;
 import com.akine.organization.domain.ConceptoDePrecio;
 import com.akine.organization.domain.DescuentoPorMeses;
@@ -172,6 +174,32 @@ class PrecioControllerTest {
 		mockMvc.perform(get(ruta + "/historial").with(ApiActors.platformAdmin(1L)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].arsPorUsd").value(1200.00));
+	}
+
+	@Test
+	@DisplayName("Traer de internet: 200 con lo publicado; fuente caida 503 con Retry-After; sin rol 403")
+	void traerDeInternet() throws Exception {
+		TipoDeCambio tc = new TipoDeCambio(new BigDecimal("1645.00"), DESDE, null, TipoDeCambio.Origen.AUTOMATICO);
+		FuenteDeTipoDeCambio.CotizacionPublicada cotizacion = new FuenteDeTipoDeCambio.CotizacionPublicada(
+				new BigDecimal("1645"), DESDE, "Banco Nación");
+		given(actualizador.actualizar(1L))
+				.willReturn(new TipoDeCambioService.ActualizacionDeTipoDeCambio(tc, true, cotizacion))
+				.willThrow(new TipoDeCambioNoDisponibleException("caida"));
+		String ruta = "/api/v1/platform/tipo-de-cambio/desde-internet";
+
+		mockMvc.perform(post(ruta).with(ApiActors.platformAdmin(1L)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.actualizado").value(true))
+				.andExpect(jsonPath("$.vigente.origen").value("AUTOMATICO"))
+				.andExpect(jsonPath("$.publicado").value(1645))
+				.andExpect(jsonPath("$.fuente").value("Banco Nación"));
+		mockMvc.perform(post(ruta).with(ApiActors.platformAdmin(1L)))
+				.andExpect(status().isServiceUnavailable())
+				.andExpect(header().exists("Retry-After"))
+				.andExpect(jsonPath("$.type", endsWith("tipo-de-cambio-no-disponible")));
+
+		willThrow(new AccessDeniedException("no")).given(authorizationGuard).requirePlatformAdmin(false);
+		mockMvc.perform(post(ruta).with(ApiActors.miembro(2L))).andExpect(status().isForbidden());
 	}
 
 	@Test
