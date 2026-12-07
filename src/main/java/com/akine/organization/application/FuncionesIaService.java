@@ -158,7 +158,7 @@ public class FuncionesIaService implements FuncionesIaDelCentro {
 
 	/** Si el centro contrato el adicional de IA. */
 	public boolean iaContratada(long organizationId) {
-		return contratacion.adicionalesDe(organizationId).contains(Adicional.IA);
+		return Adicional.conIa(contratacion.adicionalesDe(organizationId));
 	}
 
 	private FuncionesIaView vista(long organizationId, Optional<OrganizationIa> ia) {

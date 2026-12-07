@@ -141,6 +141,7 @@ class SolicitudDePruebaControllerTest {
 	private static SolicitudDePruebaView vista() {
 		return new SolicitudDePruebaView(9L, "Ana", "Gomez", "ana@centro.test", null, "Centro Movimiento",
 				"Cordoba", true, false, SolicitudDePrueba.Sedes.HASTA_TRES, true, null,
-				SolicitudDePrueba.Estado.PENDIENTE, null, null, Instant.parse("2026-11-18T12:00:00Z"), null, 0L);
+				SolicitudDePrueba.Estado.PENDIENTE, null, null, Instant.parse("2026-11-18T12:00:00Z"), null, 0L,
+				com.akine.organization.spi.NivelIa.INTEGRADA);
 	}
 }

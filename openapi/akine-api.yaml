@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.219.0
+  version: 0.220.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -31242,6 +31242,44 @@ paths:
       summary: Dar de alta un centro
       tags:
       - Contratacion
+  /api/v1/platform/organizations/{orgId}/administradores:
+    get:
+      description: "Memberships activas con rol ORG_ADMIN, con nombre y correo de\
+        \ la cuenta. Las invitaciones pendientes van por su propia ruta."
+      operationId: listAdministradoresDeCentroEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MembershipResponse"
+          description: Administradores del centro
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El centro no existe
+      summary: "Administradores vigentes de un centro, para la plataforma"
+      tags:
+      - Plataforma
   /api/v1/platform/organizations/{orgId}/cargos/{cargoId}/resolucion:
     post:
       description: "Solo un cargo PENDIENTE. Pagado no extiende el periodo: eso lo\
@@ -31619,6 +31657,98 @@ paths:
       summary: Cancelar el cambio de contratacion programado
       tags:
       - Contratacion
+  /api/v1/platform/organizations/{orgId}/datos:
+    get:
+      description: "Nombre, slug, datos fiscales, zona horaria y version del centro.\
+        \ Reservado a la administracion de plataforma."
+      operationId: getDatosDeCentroEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationResponse"
+          description: Datos del centro
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El centro no existe o esta dado de baja
+      summary: "Datos de un centro, para la plataforma"
+      tags:
+      - Plataforma
+    patch:
+      description: "Nombre, razon social, identificacion fiscal (un CUIT se valida\
+        \ con su digito verificador), domicilio fiscal y zona horaria IANA. El slug\
+        \ no se cambia. Los campos omitidos quedan como estan; la cadena vacia borra\
+        \ un dato fiscal. Version vieja: 409 concurrent-modification. Auditado con\
+        \ la cuenta de plataforma."
+      operationId: editarDatosDeCentroEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrganizationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationResponse"
+          description: "Centro actualizado, con la version nueva"
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Campos invalidos, CUIT mal formado o zona no IANA"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El centro no existe o esta dado de baja
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La version enviada quedo vieja
+      summary: Editar los datos de un centro desde la plataforma
+      tags:
+      - Plataforma
   /api/v1/platform/organizations/{orgId}/debito-automatico:
     get:
       description: "El debito vivo del centro, como lo ve el centro. Sin debito, 404.\
@@ -31693,6 +31823,359 @@ paths:
       summary: Cancelar el debito automatico de un centro (plataforma)
       tags:
       - Pagos
+  /api/v1/platform/organizations/{orgId}/invitaciones-de-administrador:
+    get:
+      description: Las mas nuevas primero. Reservado a la administracion de plataforma.
+      operationId: listInvitacionesDeAdministradorEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvitacionResponse"
+          description: Invitaciones pendientes
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+      summary: Invitaciones de administrador pendientes de un centro
+      tags:
+      - Plataforma
+    post:
+      description: "Manda la invitacion como ORG_ADMIN de toda la organizacion. Ya\
+        \ es miembro o ya tiene una invitacion pendiente: 409."
+      operationId: invitarAdministradorEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CorreoDeInvitacionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitacionResponse"
+          description: Invitacion enviada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Correo invalido
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Ya es miembro o ya tiene una invitacion pendiente
+      summary: Invitar a un administrador del centro
+      tags:
+      - Plataforma
+  /api/v1/platform/organizations/{orgId}/invitaciones-de-administrador/{invitacionId}/cancelacion:
+    post:
+      description: Motivo obligatorio. El enlace deja de servir.
+      operationId: cancelarInvitacionDeAdministradorEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Identificador de la invitacion
+        example: 5
+        in: path
+        name: invitacionId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelInvitacionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitacionResponse"
+          description: Invitacion cancelada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta el motivo
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No es una invitacion de administrador de ese centro
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La invitacion ya no esta pendiente
+      summary: Cancelar una invitacion de administrador
+      tags:
+      - Plataforma
+  /api/v1/platform/organizations/{orgId}/invitaciones-de-administrador/{invitacionId}/correo:
+    put:
+      description: "Cancela la invitacion pendiente y emite una nueva al correo correcto,\
+        \ todo o nada. Devuelve la invitacion nueva."
+      operationId: cambiarCorreoDeInvitacionDeAdministradorEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Identificador de la invitacion
+        example: 5
+        in: path
+        name: invitacionId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CorreoDeInvitacionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitacionResponse"
+          description: Invitacion nueva enviada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Correo invalido
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No es una invitacion de administrador de ese centro
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Ya no esta pendiente, o el correo nuevo ya es miembro o ya\
+            \ esta invitado"
+      summary: Corregir el correo de una invitacion de administrador
+      tags:
+      - Plataforma
+  /api/v1/platform/organizations/{orgId}/invitaciones-de-administrador/{invitacionId}/reenvio:
+    post:
+      description: Rota el enlace y vuelve a mandar el correo; el enlace anterior
+        deja de servir.
+      operationId: reenviarInvitacionDeAdministradorEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Identificador de la invitacion
+        example: 5
+        in: path
+        name: invitacionId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitacionResponse"
+          description: Invitacion reenviada
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No es una invitacion de administrador de ese centro
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La invitacion ya no esta pendiente
+      summary: Reenviar una invitacion de administrador
+      tags:
+      - Plataforma
+  /api/v1/platform/organizations/{orgId}/sedes:
+    get:
+      description: "Todas las sedes del centro, vigentes y dadas de baja, ordenadas\
+        \ por nombre."
+      operationId: listSedesDeCentroEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConsultorioResponse"
+          description: Sedes del centro
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El centro no existe o esta dado de baja
+      summary: "Sedes de un centro, para la plataforma"
+      tags:
+      - Plataforma
+  /api/v1/platform/organizations/{orgId}/sedes/{consultorioId}:
+    patch:
+      description: "Version vieja: 409 concurrent-modification. Nombre repetido entre\
+        \ las sedes vigentes: 409. Sede dada de baja: 409. Auditado con la cuenta\
+        \ de plataforma."
+      operationId: editarSedeDeCentroEnPlataforma
+      parameters:
+      - description: Identificador del centro
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Identificador de la sede
+        example: 2
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EdicionDeSedeDesdePlataformaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsultorioResponse"
+          description: Sede actualizada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Campos invalidos o zona no IANA
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no es de ese centro
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Version vieja, nombre repetido o sede dada de baja"
+      summary: Corregir nombre y zona horaria de una sede desde la plataforma
+      tags:
+      - Plataforma
   /api/v1/platform/organizations/{orgId}/subscription:
     get:
       description: |-
@@ -34756,6 +35239,7 @@ components:
             type: string
             enum:
             - IA
+            - IA_PROPIA
         emailDuenio:
           type: string
           format: email
@@ -36861,6 +37345,7 @@ components:
             type: string
             enum:
             - IA
+            - IA_PROPIA
         costo:
           type: number
           description: "Costo que se cargara al aplicarse, en dolares. Ausente = sin\
@@ -38929,6 +39414,7 @@ components:
             type: string
             enum:
             - IA
+            - IA_PROPIA
         apellido:
           type: string
           description: Apellido
@@ -39722,6 +40208,7 @@ components:
             type: string
             enum:
             - IA
+            - IA_PROPIA
         altaPorPlataforma:
           type: boolean
           description: "El centro nacio del alta de la plataforma (en prueba gratis),\
@@ -40020,6 +40507,19 @@ components:
           type: boolean
           description: Si la fecha consultada cae dentro de la vigencia. DISTINTO
             de estado
+    CorreoDeInvitacionRequest:
+      type: object
+      description: Correo al que se invita a administrar el centro
+      properties:
+        email:
+          type: string
+          format: email
+          description: Correo del administrador
+          example: ana@centro.com
+          maxLength: 254
+          minLength: 0
+      required:
+      - email
     CotizacionResponse:
       type: object
       description: "Cuanto cuesta la contratacion del centro por una cantidad de meses.\
@@ -43018,6 +43518,31 @@ components:
       required:
       - duracionMinutos
       - membershipId
+    EdicionDeSedeDesdePlataformaRequest:
+      type: object
+      description: "Nombre y zona horaria de una sede, con la version para bloqueo\
+        \ optimista"
+      properties:
+        name:
+          type: string
+          description: Nuevo nombre. Omitirlo o enviarlo vacio lo deja como esta
+          example: Sede Centro
+          maxLength: 160
+          minLength: 0
+        timezone:
+          type: string
+          description: Nueva zona horaria IANA. Omitirla o enviarla vacia la deja
+            como esta
+          example: America/Argentina/Cordoba
+          maxLength: 64
+          minLength: 0
+        version:
+          type: integer
+          format: int64
+          description: Version leida de la sede
+          example: 3
+      required:
+      - version
     EditarCasoClinicoRequest:
       type: object
       description: Edicion del diagnostico y el objetivo de un Caso Clinico
@@ -46889,6 +47414,7 @@ components:
             type: string
             enum:
             - IA
+            - IA_PROPIA
           uniqueItems: true
         arsPorUsd:
           type: number
@@ -50351,6 +50877,7 @@ components:
             type: string
             enum:
             - IA
+            - IA_PROPIA
         comentario:
           type: string
           description: Comentario para la plataforma
@@ -50386,12 +50913,14 @@ components:
             type: string
             enum:
             - IA
+            - IA_PROPIA
         adicionalesAnteriores:
           type: array
           items:
             type: string
             enum:
             - IA
+            - IA_PROPIA
         comentario:
           type: string
         estado:
@@ -51308,7 +51837,12 @@ components:
             trabada
         ia:
           type: boolean
-          description: Tiene el adicional de IA contratado
+          description: "Tiene IA contratada, integrada o con su propia key"
+          example: false
+        iaPropia:
+          type: boolean
+          description: "La IA del centro es con su propia key (IA_PROPIA, 06/12/2026);\
+            \ ia tambien es true"
           example: false
         id:
           type: integer
@@ -52823,6 +53357,7 @@ components:
       - https://akine.app/problems/portal-tope-de-turnos
       - https://akine.app/problems/portal-cancelacion-fuera-de-plazo
       - https://akine.app/problems/portal-plan-sin-sesiones
+      - https://akine.app/problems/ia-niveles-excluyentes
     Producto:
       type: object
       description: Producto de pack del catalogo de una sede (RF-M29-001).
@@ -57160,6 +57695,14 @@ components:
         kinesiologia:
           type: boolean
           description: Le interesa el servicio de kinesiologia
+        nivelIa:
+          type: string
+          description: "Nivel de IA que le interesa: NINGUNA, PROPIA (con su key)\
+            \ o INTEGRADA. Opcional; si viene, manda sobre interesaIa"
+          enum:
+          - NINGUNA
+          - PROPIA
+          - INTEGRADA
         nombre:
           type: string
           description: Nombre de quien pide
@@ -57234,6 +57777,13 @@ components:
         motivoDescarte:
           type: string
           description: "Motivo, si se descarto"
+        nivelIa:
+          type: string
+          description: Nivel de IA que le interesa; nulo en pedidos anteriores a 0.220.0
+          enum:
+          - NINGUNA
+          - PROPIA
+          - INTEGRADA
         nombre:
           type: string
         nombreCentro:
@@ -59304,6 +59854,7 @@ components:
             type: string
             enum:
             - IA
+            - IA_PROPIA
         contratar:
           type: boolean
           description: "Si la suscripcion esta en PRUEBA, pasarla a ACTIVA. Fuera\

@@ -1573,7 +1573,9 @@ public enum ProblemType {
 	/** 409: ya paso el plazo para cancelar desde el portal. */
 	PORTAL_CANCELACION_FUERA_DE_PLAZO("portal-cancelacion-fuera-de-plazo"),
 	/** 409: el plan de tratamiento no tiene sesiones disponibles para ese servicio. */
-	PORTAL_PLAN_SIN_SESIONES("portal-plan-sin-sesiones");
+	PORTAL_PLAN_SIN_SESIONES("portal-plan-sin-sesiones"),
+	/** 400: se pidieron a la vez la IA integrada y la IA con key propia; son niveles excluyentes. */
+	IA_NIVELES_EXCLUYENTES("ia-niveles-excluyentes");
 
 	/** Prefijo unico de los {@code type} del proyecto (ADR-0005). */
 	public static final String BASE = "https://akine.app/problems/";

@@ -48,6 +48,10 @@ public class PedidoDeCambioDePlan extends TimestampedEntity {
 	@Column(name = "ia", nullable = false, updatable = false)
 	private boolean ia;
 
+	/** IA con la key del centro (V82); excluyente con {@link #ia}. */
+	@Column(name = "ia_propia", nullable = false, updatable = false)
+	private boolean iaPropia;
+
 	@Column(name = "plan_code_anterior", nullable = false, length = 40, updatable = false)
 	private String planCodeAnterior;
 
@@ -59,6 +63,9 @@ public class PedidoDeCambioDePlan extends TimestampedEntity {
 
 	@Column(name = "ia_anterior", nullable = false, updatable = false)
 	private boolean iaAnterior;
+
+	@Column(name = "ia_propia_anterior", nullable = false, updatable = false)
+	private boolean iaPropiaAnterior;
 
 	@Column(name = "comentario", length = 500, updatable = false)
 	private String comentario;
@@ -97,11 +104,14 @@ public class PedidoDeCambioDePlan extends TimestampedEntity {
 		this.planCode = planCode;
 		this.kinesiologia = servicios.contains(Servicio.KINESIOLOGIA);
 		this.actividades = servicios.contains(Servicio.ACTIVIDADES);
+		Adicional.exigirExcluyentes(adicionales);
 		this.ia = adicionales.contains(Adicional.IA);
+		this.iaPropia = adicionales.contains(Adicional.IA_PROPIA);
 		this.planCodeAnterior = planCodeAnterior;
 		this.kinesiologiaAnterior = serviciosAnteriores.contains(Servicio.KINESIOLOGIA);
 		this.actividadesAnterior = serviciosAnteriores.contains(Servicio.ACTIVIDADES);
 		this.iaAnterior = adicionalesAnteriores.contains(Adicional.IA);
+		this.iaPropiaAnterior = adicionalesAnteriores.contains(Adicional.IA_PROPIA);
 		this.comentario = comentario;
 		this.pedidoPor = pedidoPor;
 		this.estado = Estado.PENDIENTE;
@@ -137,7 +147,7 @@ public class PedidoDeCambioDePlan extends TimestampedEntity {
 	}
 
 	public Set<Adicional> getAdicionales() {
-		return ia ? EnumSet.of(Adicional.IA) : EnumSet.noneOf(Adicional.class);
+		return adicionales(ia, iaPropia);
 	}
 
 	public Set<Servicio> getServiciosAnteriores() {
@@ -145,7 +155,7 @@ public class PedidoDeCambioDePlan extends TimestampedEntity {
 	}
 
 	public Set<Adicional> getAdicionalesAnteriores() {
-		return iaAnterior ? EnumSet.of(Adicional.IA) : EnumSet.noneOf(Adicional.class);
+		return adicionales(iaAnterior, iaPropiaAnterior);
 	}
 
 	private static Set<Servicio> servicios(boolean kinesiologia, boolean actividades) {
@@ -170,4 +180,15 @@ public class PedidoDeCambioDePlan extends TimestampedEntity {
 	public Long getResueltoPor() { return resueltoPor; }
 	public Instant getResueltoEn() { return resueltoEn; }
 	public long getVersion() { return version; }
+
+	private static Set<Adicional> adicionales(boolean integrada, boolean propia) {
+		Set<Adicional> adicionales = EnumSet.noneOf(Adicional.class);
+		if (integrada) {
+			adicionales.add(Adicional.IA);
+		}
+		if (propia) {
+			adicionales.add(Adicional.IA_PROPIA);
+		}
+		return adicionales;
+	}
 }

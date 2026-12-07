@@ -406,6 +406,14 @@ public class OrganizationProblemHandler {
 	 * El centro no contrato el servicio o el adicional (18/11/2026). Mismo {@code type} que una
 	 * funcionalidad fuera del plan, con la propiedad {@code servicio}.
 	 */
+	@ExceptionHandler(com.akine.organization.spi.NivelesDeIaExcluyentesException.class)
+	public ProblemDetail handleNivelesDeIaExcluyentes(com.akine.organization.spi.NivelesDeIaExcluyentesException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+		problem.setTitle("Niveles de IA excluyentes");
+		problem.setType(ProblemType.IA_NIVELES_EXCLUYENTES.uri());
+		return problem;
+	}
+
 	@ExceptionHandler(ServicioNoContratadoException.class)
 	public ProblemDetail handleServicioNoContratado(ServicioNoContratadoException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(

@@ -431,4 +431,39 @@ class ConsultorioServiceTest {
 		return new ConsultorioEdicionCommand(
 				null, null, slotMinutes, null, null, null, null, null, version);
 	}
+	// =================================================================================
+	// Edicion desde la consola de plataforma (06/12/2026)
+	// =================================================================================
+
+	@Test
+	@DisplayName("La plataforma corrige nombre y zona de una sede y queda auditado con origen PLATAFORMA")
+	void la_plataforma_edita_una_sede() {
+		given(consultorios.findByIdAndOrganizationId(CONSULTORIO_ID, ORG_ID))
+				.willReturn(Optional.of(consultorio(CONSULTORIO_ID, "Sede Centro")));
+
+		ConsultorioView vista = service.updateDesdePlataforma(
+				ORG_ID, CONSULTORIO_ID, "Sede Norte", "America/Argentina/Buenos_Aires", 0L, 99L);
+
+		assertThat(vista.name()).isEqualTo("Sede Norte");
+		ArgumentCaptor<AuditEntry> auditoria = ArgumentCaptor.forClass(AuditEntry.class);
+		verify(auditTrail).record(auditoria.capture());
+		assertThat(auditoria.getValue().toString()).contains("PLATAFORMA");
+	}
+
+	@Test
+	@DisplayName("Desde la plataforma, una version vieja choca y un nombre repetido da 409")
+	void la_plataforma_choca_por_version_y_por_nombre() {
+		given(consultorios.findByIdAndOrganizationId(CONSULTORIO_ID, ORG_ID))
+				.willReturn(Optional.of(consultorio(CONSULTORIO_ID, "Sede Centro")));
+
+		assertThatThrownBy(() -> service.updateDesdePlataforma(
+				ORG_ID, CONSULTORIO_ID, "Sede Norte", null, 5L, 99L))
+				.isInstanceOf(OptimisticLockingFailureException.class);
+
+		willThrow(new DataIntegrityViolationException("uk")).given(consultorios).saveAndFlush(any());
+		assertThatThrownBy(() -> service.updateDesdePlataforma(
+				ORG_ID, CONSULTORIO_ID, "Sede Sur", " ", 0L, 99L))
+				.isInstanceOf(ConsultorioNameTakenException.class);
+	}
 }
+

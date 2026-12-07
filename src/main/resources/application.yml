@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.219.0
+    version: 0.220.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -235,18 +235,6 @@ akine:
   # Evolucion del caso clinico (M31). Apagada por defecto: responde 404. Los umbrales de las
   # alertas (akine.evolucion.minimo-sesiones, dolor-ventana, ...) arrancan en los valores del
   # diseno y esperan aprobacion clinica (RN-M31-004): ver EvolucionProperties.
-  modelos:
-    ollama:
-      # Debe coincidir con OLLAMA_CONTEXT_LENGTH del servidor para /v1.
-      num-ctx: ${AKINE_OLLAMA_NUM_CTX:16384}
-      # auto: desactiva razonamiento para qwen3.6; true, false u omit para otros modelos.
-      think: ${AKINE_OLLAMA_THINK:auto}
-      biblioteca:
-        think: ${AKINE_BIBLIOTECA_OLLAMA_THINK:${AKINE_OLLAMA_THINK:auto}}
-      sugerencias:
-        think: ${AKINE_EVOLUCION_SUGERENCIAS_OLLAMA_THINK:${AKINE_OLLAMA_THINK:auto}}
-      asistente:
-        think: ${AKINE_ASISTENTE_OLLAMA_THINK:${AKINE_OLLAMA_THINK:auto}}
   evolucion:
     enabled: ${AKINE_EVOLUCION_ENABLED:false}
     # Sugerencias de revision con respaldo de la biblioteca (M31 fase 2). Apagadas por defecto;
@@ -304,8 +292,6 @@ akine:
       effort: ${AKINE_ASISTENTE_AGENTE_EFFORT:medium}
       max-vueltas: ${AKINE_ASISTENTE_AGENTE_MAX_VUELTAS:8}
       plazo-total-segundos: ${AKINE_ASISTENTE_AGENTE_PLAZO_SEGUNDOS:30}
-      # Cubiertas por turnos (estado AUSENTE, un dia); siguen disponibles para las fichas.
-      herramientas-ocultas: ${AKINE_ASISTENTE_AGENTE_HERRAMIENTAS_OCULTAS:agenda_del_dia,ausentes}
       claude:
         api-key: ${AKINE_ANTHROPIC_API_KEY:}
         modelo: ${AKINE_ASISTENTE_AGENTE_CLAUDE_MODELO:claude-opus-5-5}
@@ -314,13 +300,6 @@ akine:
         url: ${AKINE_ASISTENTE_AGENTE_COMPATIBLE_URL:}
         modelo: ${AKINE_ASISTENTE_AGENTE_COMPATIBLE_MODELO:}
         api-key: ${AKINE_ASISTENTE_AGENTE_COMPATIBLE_API_KEY:}
-        # Qwen3.6 modo instruct (sin razonamiento): https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-        temperature: ${AKINE_ASISTENTE_AGENTE_TEMPERATURE:0.7}
-        top-p: ${AKINE_ASISTENTE_AGENTE_TOP_P:0.8}
-        # Ollama /v1 ignora top_k; solo lo aplican proveedores compatibles que lo implementen.
-        top-k: ${AKINE_ASISTENTE_AGENTE_TOP_K:20}
-        presence-penalty: ${AKINE_ASISTENTE_AGENTE_PRESENCE_PENALTY:1.5}
-        reasoning-effort: ${AKINE_ASISTENTE_AGENTE_REASONING_EFFORT:none}
 
   # Dictado por voz (docs/diseno/AKINE-dictado-por-voz.md). Apagado por defecto: toda llamada
   # responde 409 dictado-deshabilitado. Transcribe con un Whisper local (servicio whisper del
@@ -453,19 +432,6 @@ akine:
       # Identificacion de la aplicacion con un contacto. Nominatim bloquea a los User-Agent
       # genericos; en produccion poner el contacto real del despliegue.
       user-agent: ${AKINE_GEO_NOMINATIM_USER_AGENT:AKINE/0.1 (akine-tesis; contacto@akine.app)}
-
-  tipo-de-cambio:
-    # Tipo de cambio traido de internet (06/12/2026, V81): dolar oficial del Banco Nacion, precio de
-    # venta, desde dolarapi.com (gratis, sin clave). El job lo consulta cada intervalo-ms y solo carga
-    # uno nuevo si cambio; la consola de plataforma tiene un boton para traerlo en el momento.
-    # Apagado, el boton responde 503 tipo-de-cambio-no-disponible y se carga a mano como antes.
-    enabled: ${AKINE_TIPO_DE_CAMBIO_ENABLED:true}
-    job: ${AKINE_TIPO_DE_CAMBIO_JOB:true}
-    base-url: ${AKINE_TIPO_DE_CAMBIO_BASE_URL:https://dolarapi.com}
-    casa: oficial
-    timeout: 5s
-    intervalo-ms: ${AKINE_TIPO_DE_CAMBIO_INTERVALO_MS:21600000}
-    demora-inicial-ms: 60000
 
   pago:
     mercadopago:

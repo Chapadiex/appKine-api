@@ -25,7 +25,9 @@ public record SolicitudDePruebaResponse(
 		@Schema(description = "Centro creado, si se aprobo") Long organizationId,
 		@Schema(description = "Cuando llego") Instant recibidaEn,
 		@Schema(description = "Cuando se resolvio") Instant resueltaEn,
-		long version) {
+		long version,
+		@io.swagger.v3.oas.annotations.media.Schema(description = "Nivel de IA que le interesa; nulo en pedidos anteriores a 0.220.0")
+		com.akine.organization.spi.NivelIa nivelIa) {
 
 	public static SolicitudDePruebaResponse from(SolicitudDePruebaView s) {
 		return new SolicitudDePruebaResponse(
@@ -33,6 +35,6 @@ public record SolicitudDePruebaResponse(
 				s.nombreCentro(), s.ciudad(), s.kinesiologia(), s.actividades(),
 				s.sedes(), s.interesaIa(), s.comentario(), s.estado(),
 				s.motivoDescarte(), s.organizationId(), s.recibidaEn(), s.resueltaEn(),
-				s.version());
+				s.version(), s.nivelIa());
 	}
 }

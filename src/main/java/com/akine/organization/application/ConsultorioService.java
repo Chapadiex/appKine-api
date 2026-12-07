@@ -394,6 +394,54 @@ public class ConsultorioService {
 		return vistaDe(guardado);
 	}
 
+	/**
+	 * Edicion de nombre y zona horaria de una sede desde la consola de plataforma (06/12/2026,
+	 * decision del usuario: la plataforma corrige los datos de un centro desde Gestionar).
+	 *
+	 * <p>Sin chequeo de permiso: el controller ya exigio el rol de plataforma, que no es miembro
+	 * del centro. Se audita igual que la edicion del centro, con la cuenta de plataforma como
+	 * actor y {@code origen=PLATAFORMA} en los detalles.
+	 */
+	@Transactional
+	public ConsultorioView updateDesdePlataforma(
+			long organizationId, long consultorioId, String name, String timezone,
+			long expectedVersion, long actorAccountId) {
+
+		Consultorio consultorio = cargar(organizationId, consultorioId);
+		if (!consultorio.isOperable()) {
+			throw new ConsultorioInactiveException(
+					consultorioId, ConsultorioInactiveException.Operacion.EDICION);
+		}
+		if (consultorio.getVersion() != expectedVersion) {
+			throw new OptimisticLockingFailureException(
+					"La sede fue modificada por otra operacion");
+		}
+		String nombre = name == null || name.isBlank() ? null : exigirNombre(name);
+		String zona = timezone == null || timezone.isBlank()
+				? null
+				: ZonasHorarias.exigirValida(timezone);
+
+		Map<String, String> detalles = new LinkedHashMap<>();
+		if (nombre != null && !nombre.equals(consultorio.getName())) {
+			detalles.put("name", consultorio.getName() + " -> " + nombre);
+		}
+		if (zona != null && !zona.equals(consultorio.getTimezone())) {
+			detalles.put("timezone", consultorio.getTimezone() + " -> " + zona);
+		}
+		detalles.put("origen", "PLATAFORMA");
+		consultorio.updateDatos(nombre, zona, null, null, null, null, null, null);
+
+		Consultorio guardado;
+		try {
+			guardado = consultorioRepository.saveAndFlush(consultorio);
+		} catch (DataIntegrityViolationException nombreRepetido) {
+			throw new ConsultorioNameTakenException(nombre);
+		}
+		auditar(AuditEvents.CONSULTORIO_UPDATED, guardado, actorAccountId,
+				null, null, null, detalles, Instant.now());
+		return vistaDe(guardado);
+	}
+
 	// =================================================================================
 	// Baja logica (RF-M03-004)
 	// =================================================================================

@@ -28,7 +28,8 @@ public record OrganizationListing(
 		Instant periodoDesde,
 		Integer mesesDelPeriodo,
 		String debitoAutomatico,
-		boolean debitoConProblema) {
+		boolean debitoConProblema,
+		boolean iaPropia) {
 
 	/** Sin debito automatico vivo (01/12/2026). */
 	public static final String SIN_DEBITO = "NINGUNO";
@@ -38,7 +39,7 @@ public record OrganizationListing(
 			String planName, Instant createdAt, Instant pruebaHasta, Instant pagadoHasta, boolean ia,
 			Set<Servicio> servicios) {
 		this(id, name, slug, status, planCode, planName, createdAt, pruebaHasta, pagadoHasta, ia, servicios,
-				null, null, SIN_DEBITO, false);
+				null, null, SIN_DEBITO, false, false);
 	}
 
 	/** La que arma la consulta; la IA, los servicios y el debito se completan despues, para toda la pagina junta. */
@@ -47,9 +48,15 @@ public record OrganizationListing(
 		this(id, name, slug, status, planCode, planName, createdAt, pruebaHasta, pagadoHasta, false, Set.of());
 	}
 
+	/** El nivel de IA es la key del centro (06/12/2026); {@code ia} sigue en true. */
+	public OrganizationListing conIaPropia(boolean propia) {
+		return new OrganizationListing(id, name, slug, status, planCode, planName, createdAt, pruebaHasta,
+				pagadoHasta, ia, servicios, periodoDesde, mesesDelPeriodo, debitoAutomatico, debitoConProblema, propia);
+	}
+
 	public OrganizationListing conDebito(String estado, boolean conProblema) {
 		return new OrganizationListing(id, name, slug, status, planCode, planName, createdAt, pruebaHasta,
-				pagadoHasta, ia, servicios, periodoDesde, mesesDelPeriodo, estado, conProblema);
+				pagadoHasta, ia, servicios, periodoDesde, mesesDelPeriodo, estado, conProblema, iaPropia);
 	}
 
 	/** Sin control de cobro. */
@@ -60,12 +67,12 @@ public record OrganizationListing(
 
 	public OrganizationListing conContratacion(boolean tieneIa, Set<Servicio> contratados) {
 		return new OrganizationListing(id, name, slug, status, planCode, planName, createdAt, pruebaHasta,
-				pagadoHasta, tieneIa, contratados, periodoDesde, mesesDelPeriodo, debitoAutomatico, debitoConProblema);
+				pagadoHasta, tieneIa, contratados, periodoDesde, mesesDelPeriodo, debitoAutomatico, debitoConProblema, iaPropia);
 	}
 
 	/** El periodo pagado vigente: desde cuando y por cuantos meses (el del ultimo cobro). */
 	public OrganizationListing conPeriodo(Instant desde, Integer meses) {
 		return new OrganizationListing(id, name, slug, status, planCode, planName, createdAt, pruebaHasta,
-				pagadoHasta, ia, servicios, desde, meses, debitoAutomatico, debitoConProblema);
+				pagadoHasta, ia, servicios, desde, meses, debitoAutomatico, debitoConProblema, iaPropia);
 	}
 }
