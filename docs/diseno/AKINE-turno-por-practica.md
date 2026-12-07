@@ -114,8 +114,18 @@ Cada centro puede sumar prácticas y técnicas propias (ya existe).
 - Las ofertas grupales siguen con `servicio_id` como hoy, pero **se cobran sólo como particular, pack
   o abono, nunca a la obra social** (decisión del usuario del 07/12): `admite_obra_social = false`
   obligatorio en grupales, y la atención clínica de un participante (08.05) devenga particular.
-- Lo que la oferta ya tiene (duración, habilitaciones de profesionales y
-  boxes, prepago, caso obligatorio, reservable en portal, honorarios) sigue igual.
+- **La práctica de la sede es sólo práctica + duración** (decisión del usuario del 07/12, "bien
+  simple"). En individuales:
+  - **Sin habilitaciones de profesionales ni de boxes:** cualquier profesional de la sede atiende
+    cualquier práctica de la sede. El motor de agenda toma a todos los profesionales con
+    disponibilidad en la sede en lugar de las habilitaciones de la oferta. `requiere_profesional =
+    true`, `requiere_espacio = false`: el turno no ocupa box.
+  - **Sin prepago por práctica:** rige el cobro previo del centro (Organización → Recepción, V60).
+    `exige_prepago` queda `false` y no se edita en individuales.
+  - **Portal:** todas las prácticas de la sede son reservables por el paciente.
+  - Caso obligatorio y registro clínico toman los valores por defecto (sin caso obligatorio, genera
+    registro clínico); no se editan en pantalla.
+- Las ofertas grupales (clases) conservan profesionales, box, cupo, prepago y honorarios como hoy.
 - **Precio particular** = arancel de la práctica (`practica_arancel`). Para individuales, `precio_base`
   y los precios particulares por vigencia (B-3) dejan de usarse y salen de pantalla.
 
@@ -124,7 +134,7 @@ Cada centro puede sumar prácticas y técnicas propias (ya existe).
 - `turno.practica_id` (nuevo, no nulo en turnos de oferta individual), copiado de la oferta al
   reservar. Igual en `turno_serie` y `lista_espera_turno`.
 - **Recepción puede cambiar la práctica que se cobra** (p. ej. se reservó sesión y resultó
-  evaluación), eligiendo entre las prácticas de la sede del mismo profesional. Queda auditado.
+  evaluación), eligiendo entre las prácticas de la misma sede. Queda auditado.
   **Sólo antes del cierre de la sesión** (decisión del usuario del 07/12): cerrada, la práctica queda
   fija; para corregir se anula la deuda y se rehace con el circuito de anulación que ya existe.
 - `obligacion.practica_id` = la del turno. `CotizadorDeAtencion` recibe la práctica; se borra
@@ -133,8 +143,7 @@ Cada centro puede sumar prácticas y técnicas propias (ya existe).
 - La cuenta de la atención en recepción (api #269) y el cobro previo leen la práctica del turno.
 - *Llamada del diseño:* **cambiar la práctica en recepción es cambiar la práctica de la sede**
   (`turno.oferta_id` y `turno.practica_id` juntos), para que el invariante oferta ↔ práctica no se
-  rompa. El horario del turno no se revalida (el paciente ya está ahí); honorarios, caso y prepago
-  pasan a ser los de la nueva.
+  rompa. El horario del turno no se revalida (el paciente ya está ahí).
 - *Llamada del diseño:* **una sede tiene a lo sumo una práctica de la sede por práctica del
   catálogo** (unique `organization_id, consultorio_id, practica_id` en individuales vigentes), con
   **una sola duración igual para todos los profesionales** (decisión del usuario del 07/12): la
@@ -164,7 +173,7 @@ Cada centro puede sumar prácticas y técnicas propias (ya existe).
 | Nuevo turno | "Práctica" en vez de "Prestación"; lista `Sesión de kinesiología · 45 min`; sin grupales |
 | Detalle de turno, agenda, recepción | Muestran la práctica; recepción permite cambiarla (§5.3) |
 | Cierre de la atención | Bloque **Se hizo** (técnicas) y bloque **Se cobra** (práctica, arancel, obra social, coseguro) |
-| Menú Servicios | Se parte en **Prácticas de la sede** (individuales: alta eligiendo práctica del catálogo, duración, profesionales, box) y **Actividades** (grupales, como hoy) |
+| Menú Servicios | Se parte en **Prácticas de la sede** (individuales: sólo práctica del catálogo y duración) y **Actividades** (grupales, como hoy) |
 | Catálogo clínico | Pestañas Prácticas / Técnicas |
 | Coberturas | Sin servicio; lista sólo `tipo = PRACTICA` |
 | Portal del paciente | Reserva prácticas de la sede |

@@ -130,6 +130,12 @@ cobro y al consumo de autorizaciones. El arancel sale sólo de `practica_arancel
   obligatorio, sin `practicaId`, `admiteObraSocial` forzado a `false` (400 si viene `true`).
 - Violación del unique `uk_oferta_practica_sede` → 409 `practica-ya-habilitada-en-sede` (traducir
   la `DataIntegrityViolationException` por nombre de constraint, no por lectura previa).
+- **Individual = práctica + duración, nada más** (spec §5.2, decisión del 07/12). El alta y la
+  edición individual sólo aceptan `practicaId`, `duracionMinutos` y vigencia; el servidor fija
+  `requiereProfesional = true`, `requiereEspacio = false`, `exigePrepago = false`,
+  `requiereCasoClinico = false`, `generaRegistroClinico = true`, `capacidad = 1`,
+  `admiteObraSocial = true`. `OfertaHabilitacionService` y la política de prepago responden 400
+  para una oferta individual (sólo grupales).
 
 **Produce:** `OfertaSnapshot.practicaId()` (nulo en grupales).
 
@@ -138,6 +144,7 @@ cobro y al consumo de autorizaciones. El arancel sale sólo de `practica_arancel
   - `alta_individual_con_tecnica_es_400`
   - `alta_grupal_con_obra_social_es_400`
   - `alta_individual_toma_el_nombre_de_la_practica` (`nombreComercial` = `"Sesión de kinesiología"`)
+  - `alta_individual_no_requiere_box_ni_prepago` (`requiereEspacio = false`, `exigePrepago = false`)
 - [ ] **Paso 2:** implementar y borrar lo de arriba; arreglar los llamadores que no compilen
   (los de otros módulos los toman las tareas 4 a 8: dejar el método del `spi` borrado y que el
   compilador marque el camino).
@@ -159,8 +166,13 @@ cobro y al consumo de autorizaciones. El arancel sale sólo de `practica_arancel
   atención): usar `turno.practicaId` en lugar de `practicasDeOferta.practicaPrincipal(...)`.
 - Crear: operación `cambiarPracticaDeTurno`, `PUT /consultorios/{consultorioId}/turnos/{turnoId}/practica`,
   cuerpo `{ ofertaId: long, expectedVersion: long }`, permiso `turno:manage`. Cambia `ofertaId` y
-  `practicaId` juntos; la oferta nueva tiene que ser individual, de la misma sede y habilitar al
-  profesional del turno (400 si no). Evento `PRACTICA_CAMBIADA` en `turno_evento` y auditoría.
+  `practicaId` juntos; la oferta nueva tiene que ser individual, vigente y de la misma sede (400 si
+  no). Evento `PRACTICA_CAMBIADA` en `turno_evento` y auditoría.
+- **Motor de agenda sin habilitaciones en individuales** (spec §5.2): para una oferta individual,
+  los profesionales candidatos son **todos** los profesionales con disponibilidad en la sede (la
+  misma fuente que ya usa `resource.spi.DisponibilidadDirectory`), no `OfertaProfesionalHabilitado`;
+  y no se elige box. Ubicar el punto donde el motor (y `RevalidadorDeSlot`) pide las habilitaciones
+  de la oferta y ramificar por `OfertaSnapshot.grupal()`.
 - Modificar: `ProblemType`: `TURNO_CON_ATENCION_CERRADA("turno-con-atencion-cerrada")`, usando
   `AtencionProbe` para saber si la sesión del turno está cerrada.
 - Test: `scheduling/application/CambioDePracticaDelTurnoTest.java`.
@@ -171,7 +183,8 @@ cobro y al consumo de autorizaciones. El arancel sale sólo de `practica_arancel
   - `reservar_copia_la_practica_de_la_oferta`
   - `cambiar_practica_cambia_oferta_y_practica_juntas`
   - `cambiar_practica_con_sesion_cerrada_es_409` (`turno-con-atencion-cerrada`)
-  - `cambiar_a_una_oferta_que_no_habilita_al_profesional_es_400`
+  - `cambiar_a_una_oferta_de_otra_sede_es_400`
+  - en el test del motor de slots: `practica_individual_ofrece_a_todos_los_profesionales_de_la_sede_sin_box`
 - [ ] **Paso 2:** implementar.
 - [ ] **Paso 3:** correr `./mvnw -o test -Dtest="com.akine.scheduling.**.CambioDePracticaDelTurnoTest" -Djacoco.skip=true`. Esperado: PASS.
 - [ ] **Paso 4:** commit `El turno guarda la práctica y recepción la puede cambiar antes del cierre`.
@@ -277,17 +290,18 @@ cobro y al consumo de autorizaciones. El arancel sale sólo de `practica_arancel
 ### Tarea 9: Cliente 0.222.0
 
 - [ ] **Paso 1:** regenerar el cliente desde el contrato de la rama del backend (`npm run api:generate` o el script del repo) y fijar `0.222.0`.
-- [ ] **Paso 2:** `npm run build` y arreglar lo que no compile borrando: `features/offering/pages/practicas-de-la-oferta/`, `precios-particulares-de-la-oferta/` (para individuales: si la página sólo sirve a individuales, borrarla), las duraciones por profesional de `habilitaciones-de-la-oferta`, y en `features/contracting/pages/` las carpetas `aranceles-del-convenio/`, `carga-de-aranceles/`, `importar-aranceles/` con sus rutas y entradas de menú.
+- [ ] **Paso 2:** `npm run build` y arreglar lo que no compile borrando: `features/offering/pages/practicas-de-la-oferta/`, `precios-particulares-de-la-oferta/` (para individuales: si la página sólo sirve a individuales, borrarla), las duraciones por profesional de `habilitaciones-de-la-oferta` (que queda sólo para clases), y en `features/contracting/pages/` las carpetas `aranceles-del-convenio/`, `carga-de-aranceles/`, `importar-aranceles/` con sus rutas y entradas de menú.
 - [ ] **Paso 3:** commit `Cliente 0.222.0 y pantallas que dejan de existir`.
 
 ### Tarea 10: Prácticas de la sede y actividades
 
 **Archivos:** `features/offering/pages/ofertas-de-la-sede/*`, `offering.routes.ts`, menú lateral.
 
-- Nueva página **Prácticas de la sede** (`/servicios/practicas`): tabla de ofertas individuales
-  (práctica, duración, profesionales, reservable en portal, prepago) y alta en panel lateral:
-  práctica del catálogo (sólo `tipoPractica=PRACTICA`), duración, y después "Configurar" para
-  profesionales y box. 409 `practica-ya-habilitada-en-sede` → "Esta práctica ya está en la sede".
+- Nueva página **Prácticas de la sede** (`/servicios/practicas`): tabla con **práctica y
+  duración, nada más**; alta y edición en panel lateral con dos campos: práctica del catálogo
+  (sólo `tipoPractica=PRACTICA`) y duración en minutos. Acciones de fila: Editar y Dar de baja.
+  Sin "Configurar", sin profesionales, box, portal ni prepago. 409
+  `practica-ya-habilitada-en-sede` → "Esta práctica ya está en la sede".
 - **Actividades de la sede** queda sólo con grupales; el alta no ofrece obra social.
 - [ ] **Paso 1:** implementar; spec del alta: `muestra_el_aviso_si_la_practica_ya_esta_en_la_sede`.
 - [ ] **Paso 2:** `npm run build`. Esperado: sin errores.
@@ -302,7 +316,7 @@ cobro y al consumo de autorizaciones. El arancel sale sólo de `practica_arancel
 - "Prestación" → **"Práctica"** en todos (rótulos y textos de error); opciones
   `Sesión de kinesiología · 45 min`, sin grupales.
 - Detalle del turno y recepción muestran la práctica; recepción ofrece **Cambiar práctica**
-  (selector de prácticas de la sede que habilitan al profesional) mientras la atención no esté
+  (selector de las prácticas de la misma sede) mientras la atención no esté
   cerrada; 409 `turno-con-atencion-cerrada` → "La atención ya se cerró: anulá la deuda para
   corregirla".
 - [ ] **Paso 1:** implementar; spec: `recepcion_cambia_la_practica_y_refresca_la_cuenta`.
