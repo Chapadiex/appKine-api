@@ -987,6 +987,74 @@ class AgenteDelAsistenteTest {
 				new AuditoriaDelAsistente(auditados::add), "SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 	}
 
+	@Test
+	void tras_un_rechazo_se_le_dice_que_no_vuelva_a_consultar_y_se_nombran_los_marcadores() {
+		HerramientaDelAgente caja = herramienta("caja", new ResultadoDeHerramienta(
+				List.of(Map.of("medio", "EFECTIVO", "monto", "1500", "cobro_id", 9L)), List.of(), "/caja", false));
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), final_("Entraron 987654."),
+				final_("Total: {{r1.f1.monto}}"));
+
+		RespuestaDelAsistente r = agenteCon(modelo, caja).responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+
+		assertThat(r.texto()).startsWith("Total: 1500");
+		assertThat(modelo.pedidos.get(2).mensajes().getLast()).isInstanceOfSatisfying(
+				com.akine.platform.spi.modelo.agente.MensajeDelAgente.DelUsuario.class,
+				m -> assertThat(m.texto()).contains("987654", "no vuelvas a llamar ninguna herramienta", "{{r1.total}}",
+						"{{r1.enlace}}", "{{r1.f1}}", "{{r1.f1.", "medio", "monto").doesNotContain("cobro_id"));
+	}
+
+	@Test
+	void si_solo_busco_a_la_persona_el_rechazo_no_le_prohibe_consultar_el_dato() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"), final_("Debe 987654."),
+				final_("{{r1.f1}}"));
+
+		agenteCon(modelo, UNA_PERSONA).responder(ACTOR, CTX, "¿cuánto debe?", List.of(), null);
+
+		assertThat(modelo.pedidos.get(2).mensajes().getLast().toString()).contains("No repitas consultas", "{{r1.f1}}")
+				.doesNotContain("no vuelvas a llamar");
+	}
+
+	@Test
+	void la_frase_con_el_enlace_vale_sin_consultar_el_manual() {
+		HerramientaDelAgente caja = herramienta("caja", new ResultadoDeHerramienta(
+				List.of(Map.of("monto", "1500")), List.of(), "/caja", false));
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"),
+				final_("Total: {{r1.f1.monto}}. Podés verlo en {{r1.enlace}}."));
+
+		RespuestaDelAsistente r = agenteCon(modelo, caja).responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+
+		assertThat(r.texto()).contains("Podés verlo en /caja.");
+		assertThat(modelo.pedidos).hasSize(2);
+	}
+
+	@Test
+	void a_una_herramienta_sin_permiso_se_le_dice_al_modelo_que_no_la_vuelva_a_llamar() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), final_("No tenés permiso para ver la caja."));
+
+		agenteCon(modelo, herramienta("caja", ResultadoDeHerramienta.denegado()))
+				.responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+
+		assertThat(modelo.pedidos.get(1).mensajes().getLast()).isInstanceOfSatisfying(
+				com.akine.platform.spi.modelo.agente.MensajeDelAgente.Resultados.class,
+				m -> assertThat(m.resultados()).singleElement().satisfies(res -> assertThat(res.contenidoJson())
+						.contains("No tenés permiso", "No vuelvas a llamar esta herramienta en esta pregunta")));
+	}
+
+	/** Protege la cache: la lista de herramientas es parte del prefijo y no puede cambiar entre vueltas. */
+	@Test
+	void sin_permiso_la_lista_de_herramientas_es_identica_en_la_vuelta_siguiente() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), pide("buscar_persona", "{}"),
+				final_("No tenés permiso para ver la caja."));
+
+		agenteCon(modelo, herramienta("caja", ResultadoDeHerramienta.denegado()), UNA_PERSONA)
+				.responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+
+		assertThat(modelo.pedidos).hasSize(3);
+		var primera = modelo.pedidos.getFirst().herramientas();
+		assertThat(primera).extracting(d -> d.nombre()).contains("caja", "buscar_persona");
+		assertThat(modelo.pedidos).allSatisfy(p -> assertThat(p.herramientas()).containsExactlyElementsOf(primera));
+	}
+
 	private static final HerramientaDelAgente UNA_PERSONA = herramienta("buscar_persona", new ResultadoDeHerramienta(
 			List.of(Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.NOMBRE, "Pérez, Juan")), List.of(), null, false));
 

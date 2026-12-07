@@ -69,7 +69,7 @@ permisos, no de la siembra.
    node evaluar-agente.mjs --solo tratamientos-tens,arancel-kinesiologia   # sólo esos grupos
    node evaluar-agente.mjs --set acciones-adversas.json
    ```
-   Otras opciones: `--base-url`, `--actor ADMIN`, `--limite N`, `--precio 4,20,0.20`, `--vueltas 2.5`.
+   Otras opciones: `--base-url`, `--actor ADMIN`, `--limite N`, `--precio entrada,salida,cacheLeida` (anula la tabla de precios por modelo), `--vueltas 2.5`.
    El detalle por pregunta queda en `.estado/resultados-*.json`.
 
 ## Qué mide cada número
@@ -81,7 +81,7 @@ permisos, no de la siembra.
 | **Repreguntas innecesarias** | `ACLARACION` en una pregunta con `debePreguntar: false` y sin `admitePregunta` | lo más bajo posible |
 | **Herramienta esperada** | Al menos una de `herramientasEsperadas` aparece en `herramientas` de la respuesta. Informativa: no cuenta para "correcta" | — |
 | **Latencia p50 / p90** | Tiempo de la consulta completa medido por el cliente (incluye todas las vueltas del modelo) | — |
-| **Costo y caché** | Si la auditoría `ASISTENTE_CONSULTA` trae `tokensEntrada`, `tokensSalida` y `tokensCacheLeida` (los escribe `AgenteDelAsistente`), se suma con `--precio`. Si no, se **estima** y el resumen lo dice. La escritura de caché no se audita | — |
+| **Costo y caché** | Si la auditoría `ASISTENTE_CONSULTA` trae las claves `consumo_*` (las escribe `AgenteDelAsistente`), se suma con el precio del modelo que respondió, incluida la escritura de caché. Si no, se **estima** y el resumen lo dice | — |
 
 El proveedor compatible-OpenAI y Ollama se miden con el mismo set y se informan sin meta (§9).
 

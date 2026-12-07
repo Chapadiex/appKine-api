@@ -341,6 +341,11 @@ public class AgenteDelAsistente {
 		private List<Long> candidatas = List.of();
 		/** Alguna herramienta de datos volvio sin permiso. */
 		private boolean huboSinPermiso;
+		/**
+		 * Las que volvieron sin permiso: no se redirige hacia ellas. Siguen en la lista de herramientas, que es
+		 * parte del prefijo cacheado; que no las vuelva a llamar se le dice en su resultado.
+		 */
+		private final Set<String> denegadas = new java.util.HashSet<>();
 		/** Nombres de las cuentas de la organización (profesionales y equipo), para reconocerlos en buscar_persona. */
 		private final List<String> equipo = new ArrayList<>();
 		/** Apellido, nombre de cada persona del padrón, cargado solo si el rol puede ver personas de la organización. */
@@ -349,6 +354,10 @@ public class AgenteDelAsistente {
 		private final Set<String> categoriasRechazo = new LinkedHashSet<>();
 		private final Map<String, Set<String>> idsRespaldados = new LinkedHashMap<>();
 		private boolean reintento;
+		/** Los marcadores de cada resultado, resumidos, para nombrarlos al pedir una correccion. */
+		private final List<String> marcadores = new ArrayList<>();
+		/** Alguna herramienta de datos (no buscar_persona ni el manual) respondio, con o sin filas. */
+		private boolean datosConsultados;
 		private final PeriodoDeLaPregunta periodoPedido;
 		private boolean periodoIncorrecto;
 		private boolean periodoCubierto;
@@ -585,11 +594,7 @@ public class AgenteDelAsistente {
 									: pasosSinManual
 											? "Respuesta rechazada: explicaste pasos de pantalla sin consultar el manual. Para cómo se usa AKINE, "
 													+ "consultá como_se_hace y citá el pasaje; si la pregunta pide datos, respondé solo con los datos."
-									: "Respuesta rechazada: " + verificacion.error() + ". Usá solo marcadores válidos y texto de enlace sencillo."
-											+ (!buscoDatos && filasDelManual != null
-													? " El manual no trae datos de la sede (montos, personas, fechas): si la pregunta los pide, "
-															+ "consultá la herramienta de datos que corresponda; si es de uso del sistema, citá el pasaje textual."
-													: "")));
+									: pedidoDeCorreccion(verificacion.error())));
 							continue;
 						}
 						if ("repetida".equals(verificacion.categoria())) {
@@ -650,6 +655,51 @@ public class AgenteDelAsistente {
 			advertencias.add(AVISO_TOPE);
 			return respuesta(conAvisoDePeriodo(TOPE + segura()), Resultado.RESPONDIDA,
 					List.of());
+		}
+
+		/**
+		 * El rechazo de un borrador. Con los datos ya consultados se dice que no vuelva a consultar: sin eso el
+		 * modelo lo leia como "falta consultar" y repetia la misma herramienta.
+		 */
+		private String pedidoDeCorreccion(String error) {
+			String rechazado = "Respuesta rechazada: " + error + ". ";
+			if (!buscoDatos && filasDelManual != null) {
+				return rechazado + "Usá solo marcadores válidos y texto de enlace sencillo. El manual no trae datos de "
+						+ "la sede (montos, personas, fechas): si la pregunta los pide, consultá la herramienta de datos que "
+						+ "corresponda; si es de uso del sistema, citá el pasaje textual.";
+			}
+			// Con una redireccion pendiente o solo la busqueda de la persona, todavia puede faltar el dato.
+			String consultas = datosConsultados && redirigeA == null
+					? "Los datos ya están en los resultados de arriba: no vuelvas a llamar ninguna herramienta."
+					: "No repitas consultas ya hechas.";
+			return rechazado + consultas + " Solo reescribí la respuesta: cada nombre, número, fecha o estado va con su "
+					+ "marcador o no va."
+					+ (marcadores.isEmpty() ? "" : " Marcadores disponibles: " + String.join(". ", marcadores) + ".");
+		}
+
+		/** "{{r1.total}}, {{r1.f1}} a {{r1.f8}}, campos como {{r1.f1.paciente}}: paciente, dia": sin repetir cada fila. */
+		private void recordarMarcadores(Map<String, String> referencias) {
+			List<String> sueltos = new ArrayList<>();
+			List<String> filas = new ArrayList<>();
+			Map<String, String> campos = new LinkedHashMap<>();
+			for (String clave : referencias.keySet()) {
+				String[] partes = clave.split("\\.");
+				if (partes.length == 2) {
+					if (partes[1].matches("f[0-9]+")) filas.add(clave);
+					else sueltos.add("{{" + clave + "}}");
+				}
+				else if (!esClaveId(partes[2]) && !partes[2].equalsIgnoreCase("id")) {
+					campos.putIfAbsent(partes[2], clave);
+				}
+			}
+			if (!filas.isEmpty()) {
+				sueltos.add("{{" + filas.getFirst() + "}}" + (filas.size() > 1 ? " a {{" + filas.getLast() + "}}" : ""));
+			}
+			if (!campos.isEmpty()) {
+				sueltos.add("campos de una fila, como {{" + campos.values().iterator().next() + "}}: "
+						+ String.join(", ", campos.keySet()));
+			}
+			if (!sueltos.isEmpty()) marcadores.add(String.join(", ", sueltos));
 		}
 
 		/** Si todas las herramientas que llamo fueron rechazadas, la consulta termino sin permiso. */
@@ -754,17 +804,18 @@ public class AgenteDelAsistente {
 			if (resultado.enlace() != null) {
 				enlace = resultado.enlace();
 			}
+			if (resultado.sinPermiso()) denegadas.add(llamada.nombre());
 			recordarPersonas(resultado.filas());
 			if (!resultado.sinPermiso()) registrarIds(resultado.filas());
 			if (llamada.nombre().equals(redirigeA)) redirigeA = null;
 			if (ARANCEL.equals(llamada.nombre())) consultoArancel = true;
 			// Tope o cobro particular: lo explica arancel_vigente, empiece el modelo por donde empiece.
-			if (redirigeA == null && !consultoArancel && PIDE_TOPE_O_PARTICULAR.matcher(TextoDeBusqueda.plegar(pregunta == null ? "" : pregunta)).find()
+			if (redirigeA == null && !consultoArancel && !denegadas.contains(ARANCEL) && PIDE_TOPE_O_PARTICULAR.matcher(TextoDeBusqueda.plegar(pregunta == null ? "" : pregunta)).find()
 					&& catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(ARANCEL)))
 				redirigeA = ARANCEL;
 			resultado.advertencias().stream().filter(a -> a.startsWith(ResultadoDeHerramienta.REDIRIGE))
 					.map(a -> a.substring(ResultadoDeHerramienta.REDIRIGE.length()).split("[.\\s]")[0])
-					.filter(n -> !n.equals(llamada.nombre()) && catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(n))).findFirst()
+					.filter(n -> !n.equals(llamada.nombre()) && !denegadas.contains(n) && catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(n))).findFirst()
 					.ifPresent(n -> redirigeA = n);
 			if (!resultado.sinPermiso()) {
 				List<Map<String, Object>> conResumen = resultado.filasConResumen();
@@ -809,6 +860,10 @@ public class AgenteDelAsistente {
 					: verificador.registrar(resultado.filas().size() > MAX_FILAS
 							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size(), resultado.enlace(),
 							resultado.advertencias(), nombreSede, resultado.resumen());
+			recordarMarcadores(referencias);
+			if (!resultado.sinPermiso() && !COMO_SE_HACE.equals(llamada.nombre()) && !BUSCAR_PERSONA.equals(llamada.nombre())) {
+				datosConsultados = true;
+			}
 			String serializado = serializarConReferencias(resultado, referencias);
 			log.info("DIAG herramienta n={} nombre={} sinPermiso={} filas={}", vueltas, llamada.nombre(),
 					resultado.sinPermiso(), resultado.filas().size());
@@ -1277,7 +1332,8 @@ public class AgenteDelAsistente {
 		cuerpo.put("sin_permiso", resultado.sinPermiso());
 		if (resultado.sinPermiso()) {
 			// Un modelo chico lee "filas vacías" como "no hay datos" y lo dice así: el motivo va en palabras.
-			avisos.add("No tenés permiso para ver este dato.");
+			// Va aca y no sacandola de la lista de herramientas: cambiar la lista invalida la cache del prefijo.
+			avisos.add("No tenés permiso para ver este dato. No vuelvas a llamar esta herramienta en esta pregunta.");
 		}
 		return json.writeValueAsString(cuerpo);
 	}
