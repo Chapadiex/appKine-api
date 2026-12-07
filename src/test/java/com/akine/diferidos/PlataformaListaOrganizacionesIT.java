@@ -44,7 +44,7 @@ class PlataformaListaOrganizacionesIT extends BaseEscenarioDiferido {
 				.contains("id", "name", "slug", "status", "planCode", "planName", "createdAt", "ia")
 				.isSubsetOf("id", "name", "slug", "status", "planCode", "planName", "createdAt",
 						"ia", "pruebaHasta", "servicios", "pagadoHasta", "situacionDeCobro", "cierreEl",
-						"debitoAutomatico", "debitoConProblema");
+						"debitoAutomatico", "debitoConProblema", "iaPropia");
 		assertThat(fila.get("servicios").toString()).as("el alta self-service contrata los dos servicios")
 				.isEqualTo("[\"KINESIOLOGIA\",\"ACTIVIDADES\"]");
 		assertThat(fila.get("status").asString()).isEqualTo("ACTIVA");
