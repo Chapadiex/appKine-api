@@ -1157,7 +1157,12 @@ public class AgenteDelAsistente {
 			}
 		}
 
-		/** Sin la pregunta ni las entradas (pueden traer nombres): herramientas, resultado y consumo. */
+		/**
+		 * Sin la pregunta ni las entradas (pueden traer nombres): herramientas, resultado y consumo.
+		 *
+		 * <p>{@code vueltas} es la cantidad de llamadas al modelo que respondieron. Una vuelta puede costar dos
+		 * intentos cuando el principal cae y sigue el alternativo; el intento fallido no informa consumo.
+		 */
 		void auditar(String resultado, String error) {
 			Map<String, String> detalles = new LinkedHashMap<>();
 			detalles.put("resultado", resultado);
@@ -1167,8 +1172,6 @@ public class AgenteDelAsistente {
 					: registradas.stream().map(LlamadaRegistrada::herramienta).collect(Collectors.joining(",")));
 			detalles.put("vueltas", String.valueOf(vueltas));
 			detalles.put("proveedor", conversacion.nombre());
-			// Una llamada por vuelta con respuesta; las que fallaron no informan consumo.
-			detalles.put("llamadas", String.valueOf(vueltas));
 			// "consumo_" y no "tokens": AuditTrailImpl redacta toda clave que contenga "token".
 			detalles.put("consumo_entrada", String.valueOf(tokensEntrada));
 			detalles.put("consumo_salida", String.valueOf(tokensSalida));

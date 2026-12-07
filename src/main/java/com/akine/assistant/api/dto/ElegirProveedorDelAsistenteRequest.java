@@ -9,6 +9,6 @@ import jakarta.validation.constraints.NotNull;
 public record ElegirProveedorDelAsistenteRequest(
 		@Schema(description = "SERVIDOR: el modelo del servidor. CLAUDE: Claude con la clave del centro (exige "
 				+ "haberla cargado)", requiredMode = Schema.RequiredMode.REQUIRED)
-		@NotNull(message = "Elegí un modelo")
+		@NotNull(message = "La elección de modelo es obligatoria")
 		EleccionDeProveedor eleccion) {
 }

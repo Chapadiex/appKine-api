@@ -277,7 +277,7 @@ class AgenteDelAsistenteTest {
 		agente(modelo, null).responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
 
 		assertThat(auditados).singleElement().satisfies(e -> assertThat(e.details())
-				.containsEntry("llamadas", "2").containsEntry("vueltas", "2")
+				.containsEntry("vueltas", "2")
 				.containsEntry("consumo_entrada", "20").containsEntry("consumo_salida", "7")
 				.containsEntry("consumo_cache_leida", "1").containsEntry("consumo_cache_escrita", "7")
 				.containsEntry("consumo_cache_escrita_5m", "4").containsEntry("consumo_cache_escrita_1h", "3")
