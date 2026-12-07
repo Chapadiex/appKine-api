@@ -37,17 +37,19 @@ class PresentacionesParaElAgente implements HerramientaDelAgente {
   OperatingActor op = new OperatingActor(actor.accountId(), actor.platformAdmin(), actor.organizationId(), actor.consultorioId());
   List<Map<String, Object>> filas = new ArrayList<>();
   List<String> avisos = new ArrayList<>();
+  Map<String, Object> resumen = new LinkedHashMap<>();
   if (tipo.equals("estado_cuenta")) {
    if (financiador == null) throw new IllegalArgumentException("Falta financiador_id");
    if (entrada.get("desde") != null || entrada.get("hasta") != null) throw new IllegalArgumentException("El estado de cuenta no admite período");
    var c = liquidaciones.estadoDeCuenta(op, actor.consultorioId(), financiador);
-   Map<String, Object> f = new LinkedHashMap<>();
-   f.put("tipo", "ESTADO_CUENTA"); f.put("financiador_id", c.financiadorId()); f.put("financiador", c.financiadorNombre());
-   f.put("presentado", c.totalPresentado()); f.put("debitado", c.totalDebitado()); f.put("retenido", c.totalRetenido());
-   f.put("cobrado", c.totalCobrado()); f.put("saldo", c.saldo()); f.put("sin_presentar", c.sinPresentar());
-   f.put("prestaciones_sin_presentar", c.prestacionesSinPresentar()); f.put("alcance", "organización"); filas.add(f);
+   // Cifras de toda la consulta: van al resumen. El financiador queda en los tramos, que son el detalle.
+   resumen.put("presentado", c.totalPresentado()); resumen.put("debitado", c.totalDebitado()); resumen.put("retenido", c.totalRetenido());
+   resumen.put("cobrado", c.totalCobrado()); resumen.put("saldo", c.saldo()); resumen.put("sin_presentar", c.sinPresentar());
+   resumen.put("prestaciones_sin_presentar", c.prestacionesSinPresentar());
    for (var t : c.antiguedad()) filas.add(Map.of("tipo", "ANTIGUEDAD", "financiador_id", c.financiadorId(), "financiador", c.financiadorNombre(), "tramo", t.tramo(), "saldo", t.saldo(), "liquidaciones", t.liquidaciones()));
    avisos.add("El estado de cuenta comprende toda la organización, al " + ctx.hoy() + ".");
+   // El servicio suma los lotes y las prestaciones de todas las monedas y no informa cual: no se puede declarar.
+   avisos.add("El estado de cuenta no distingue moneda: si el financiador opera en más de una, las cifras las suman juntas.");
   } else {
    Periodo p = Periodo.resolver(entrada.get("desde"), entrada.get("hasta"), ctx, null);
    if (p != null) avisos.add("Período consultado: del " + p.desde() + " al " + p.hasta() + ".");
@@ -62,6 +64,6 @@ class PresentacionesParaElAgente implements HerramientaDelAgente {
    }
    if (lotes.size() > 30) avisos.add("Hay más de 30 lotes; muestro los primeros 30.");
   }
-  return new ResultadoDeHerramienta(filas, avisos, "/presentaciones", false);
+  return new ResultadoDeHerramienta(filas, avisos, "/presentaciones", false, resumen);
  }
 }

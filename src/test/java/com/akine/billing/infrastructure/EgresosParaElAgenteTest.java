@@ -34,7 +34,11 @@ class EgresosParaElAgenteTest {
 		when(egresos.buscar(any(), eq(3L), eq("CONFIRMADO"), eq("INSUMOS"), isNull(), any(), any(), eq(200), eq(0))).thenReturn(Collections.nCopies(200, e));
 		when(egresos.buscar(any(), eq(3L), eq("CONFIRMADO"), eq("INSUMOS"), isNull(), any(), any(), eq(200), eq(200))).thenReturn(List.of(e));
 		var r = herramienta.ejecutar(actor, Map.of("desde", "2026-04-01", "hasta", "2026-04-12", "estado", "CONFIRMADO", "categoria", "INSUMOS"), ctx);
-		assertThat(r.filas()).hasSize(31).anySatisfy(f -> { assertThat(f.get("tipo")).isEqualTo("TOTAL"); assertThat(f.get("importe")).isEqualTo(new BigDecimal("2010")); });
+		// El detalle sigue en filas; los totales van al resumen y no como fila.
+		assertThat(r.filas()).hasSize(30).allSatisfy(f -> assertThat(f).containsKey("egreso_id")
+				.containsEntry("dia", Periodo.dia(LocalDate.of(2026, 4, 10))).doesNotContainKey("tipo"));
+		assertThat(r.resumen()).isEqualTo(Map.of("importe_confirmado_ars", new BigDecimal("2010"),
+				"saldo_pendiente_confirmado_ars", new BigDecimal("201")));
 		assertThat(r.advertencias()).anyMatch(a -> a.contains("201 resultados"));
 		verify(egresos).buscar(any(), eq(3L), eq("CONFIRMADO"), eq("INSUMOS"), isNull(), eq(LocalDate.of(2026, 4, 1)), eq(ctx.hoy()), eq(200), eq(0));
 	}
