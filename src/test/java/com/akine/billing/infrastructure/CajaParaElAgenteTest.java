@@ -38,7 +38,9 @@ class CajaParaElAgenteTest {
 		assertThat(r.filas()).hasSize(31).allSatisfy(f -> assertThat(f.get("medio")).isEqualTo("EFECTIVO"));
 		assertThat(r.filas().get(0)).containsEntry("tipo", "TOTAL").containsEntry("total", new BigDecimal("350"))
 				.containsEntry("cantidad", 35L);
-		assertThat(r.advertencias()).anyMatch(a -> a.contains("35 resultados")).anyMatch(a -> a.contains("2026-03-03"));
+		assertThat(r.advertencias()).anyMatch(a -> a.contains("35 resultados")).contains("Período consultado: del 2026-03-03 al 2026-03-03.");
+		assertThat(r.resumen()).isEqualTo(Map.of("ingresos", new BigDecimal("350"), "egresos", BigDecimal.ZERO,
+				"total", new BigDecimal("350"), "cantidad", 35L, "moneda", "ARS"));
 		assertThat(r.filas().get(1).get("fecha")).isEqualTo("2026-03-03 12:00");
 	}
 	@Test void vacio_y_cobros_de_otra_sede() {
@@ -63,6 +65,9 @@ class CajaParaElAgenteTest {
 		var r = herramienta.ejecutar(actor, Map.of("tipo", "resumen"), ctx);
 		assertThat(r.filas()).anySatisfy(f -> { assertThat(f.get("ingresos")).isEqualTo(BigDecimal.TEN); assertThat(f.get("estado")).isEqualTo("ABIERTA"); });
 		assertThat(r.advertencias()).anyMatch(a -> a.contains("pueden cambiar"));
+		// Con una sola jornada no hay filas TOTAL, pero el total de la consulta va al resumen.
+		assertThat(r.filas()).noneMatch(f -> "TOTAL".equals(f.get("tipo")));
+		assertThat(r.resumen()).containsEntry("total", BigDecimal.TEN).containsEntry("cantidad", 2L);
 		verifyNoInteractions(movimientos);
 	}
 	@Test void resumen_suma_varias_jornadas_incluso_del_mismo_dia() {
@@ -71,6 +76,26 @@ class CajaParaElAgenteTest {
 		when(caja.ver(any(), eq(3L), eq(1L))).thenReturn(a); when(caja.ver(any(), eq(3L), eq(2L))).thenReturn(b);
 		var r = herramienta.ejecutar(actor, Map.of("tipo", "resumen"), ctx);
 		assertThat(r.filas()).hasSize(5).anySatisfy(f -> { assertThat(f.get("tipo")).isEqualTo("TOTAL"); assertThat(f.get("total")).isEqualTo(new BigDecimal("17")); });
+	}
+	@Test void varios_medios_y_monedas_van_separados_en_el_resumen() {
+		conceder(); var a = jornada(1, "CERRADA", "10"); var b = jornada(2, "CERRADA", "7"); when(b.moneda()).thenReturn("USD");
+		when(caja.historico(any(), eq(3L), isNull(), eq(ctx.hoy()), eq(ctx.hoy()), eq(200), eq(0))).thenReturn(List.of(a, b));
+		when(caja.ver(any(), eq(3L), eq(1L))).thenReturn(a); when(caja.ver(any(), eq(3L), eq(2L))).thenReturn(b);
+		var r = herramienta.ejecutar(actor, Map.of("tipo", "resumen"), ctx);
+		assertThat(r.resumen()).containsEntry("total_ars", BigDecimal.TEN).containsEntry("total_usd", new BigDecimal("7"))
+				.containsEntry("cantidad_usd", 2L).doesNotContainKeys("total", "moneda");
+		// El desglose por medio y el arqueo siguen como filas.
+		assertThat(r.filas()).filteredOn(f -> "TOTAL".equals(f.get("tipo"))).hasSize(2);
+		assertThat(r.filas()).filteredOn(f -> "ARQUEO".equals(f.get("tipo"))).hasSize(2);
+	}
+	@Test void sin_jornadas_y_mas_de_31_dias_declara_el_periodo_de_los_movimientos() {
+		conceder();
+		when(movimientos.buscar(any(), eq(3L), isNull(), eq(LocalDate.of(2026, 1, 1)), isNull(), eq(200), eq(0)))
+				.thenReturn(List.of(movimiento(1, "TRANSFERENCIA")));
+		var r = herramienta.ejecutar(actor, Map.of("tipo", "resumen", "desde", "2026-01-01"), ctx);
+		assertThat(r.advertencias()).contains("Período consultado: del 2026-01-01 al 2026-01-31.",
+				"Movimientos limitados a 31 días, hasta el 2026-01-31.").noneMatch(a -> a.contains("2026-03-03"));
+		assertThat(r.resumen()).containsEntry("total", BigDecimal.TEN);
 	}
 	@Test void resumen_sin_permiso_no_lee_caja() {
 		when(permisos.evaluate(any())).thenReturn(PermissionDecision.rechazada(DenialKind.NO_PERMISSION));
@@ -90,7 +115,9 @@ class CajaParaElAgenteTest {
 	@Test void desde_solo_termina_hoy_y_limita_dias() {
 		conceder();
 		var r = herramienta.ejecutar(actor, Map.of("tipo", "movimientos", "desde", "2026-01-01"), ctx);
-		assertThat(r.advertencias()).anyMatch(a -> a.contains("2026-03-03")).anyMatch(a -> a.contains("31 días"));
+		// El periodo declarado es el leido, no el pedido.
+		assertThat(r.advertencias()).contains("Período consultado: del 2026-01-01 al 2026-01-31.",
+				"Movimientos limitados a 31 días, hasta el 2026-01-31.").noneMatch(a -> a.contains("2026-03-03"));
 		verify(movimientos, times(31)).buscar(any(), eq(3L), isNull(), any(), isNull(), eq(200), eq(0));
 	}
 	@Test void arqueos_y_totales_no_se_pierden_al_limitar() {
