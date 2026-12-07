@@ -12,3 +12,6 @@ akine:
       # Igual que los terminos: ~150 ITs usan IA sin pasar por el consentimiento. Los ITs del
       # consentimiento la prenden con @TestPropertySource.
       version: ""
+  tipo-de-cambio:
+    # Los tests no salen a internet: ni el job ni el boton consultan dolarapi.com.
+    enabled: false

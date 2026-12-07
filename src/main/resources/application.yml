@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.218.0
+    version: 0.219.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -453,6 +453,19 @@ akine:
       # Identificacion de la aplicacion con un contacto. Nominatim bloquea a los User-Agent
       # genericos; en produccion poner el contacto real del despliegue.
       user-agent: ${AKINE_GEO_NOMINATIM_USER_AGENT:AKINE/0.1 (akine-tesis; contacto@akine.app)}
+
+  tipo-de-cambio:
+    # Tipo de cambio traido de internet (06/12/2026, V81): dolar oficial del Banco Nacion, precio de
+    # venta, desde dolarapi.com (gratis, sin clave). El job lo consulta cada intervalo-ms y solo carga
+    # uno nuevo si cambio; la consola de plataforma tiene un boton para traerlo en el momento.
+    # Apagado, el boton responde 503 tipo-de-cambio-no-disponible y se carga a mano como antes.
+    enabled: ${AKINE_TIPO_DE_CAMBIO_ENABLED:true}
+    job: ${AKINE_TIPO_DE_CAMBIO_JOB:true}
+    base-url: ${AKINE_TIPO_DE_CAMBIO_BASE_URL:https://dolarapi.com}
+    casa: oficial
+    timeout: 5s
+    intervalo-ms: ${AKINE_TIPO_DE_CAMBIO_INTERVALO_MS:21600000}
+    demora-inicial-ms: 60000
 
   pago:
     mercadopago:
