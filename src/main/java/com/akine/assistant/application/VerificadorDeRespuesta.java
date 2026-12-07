@@ -45,6 +45,15 @@ final class VerificadorDeRespuesta {
 	/** Partículas de apellidos compuestos ("De la Fuente", "Del Valle"): son palabras comunes, no nombres. */
 	private static final Set<String> PARTICULAS = Set.of("de", "del", "la", "las", "los", "el", "y", "e", "da", "di", "do", "van", "von");
 
+	/**
+	 * Artículos, preposiciones y conjunciones: no dicen nada de ninguna fila. Sin esto, un servicio "Técnicas de
+	 * drenaje" o una persona "De la Fuente" convertían "de" en un dato y se rechazaba casi cualquier respuesta.
+	 * Lista cerrada: no incluye negaciones ("no", "sin"), que cambian lo que se afirma.
+	 */
+	private static final Set<String> PALABRAS_VACIAS = java.util.stream.Stream.concat(PARTICULAS.stream(),
+			java.util.stream.Stream.of("a", "al", "con", "en", "o", "para", "por", "un", "una"))
+			.collect(java.util.stream.Collectors.toUnmodifiableSet());
+
 	private final Set<String> titulos;
 
 	VerificadorDeRespuesta() {
@@ -361,7 +370,7 @@ final class VerificadorDeRespuesta {
 		if (objeto instanceof Map<?, ?> mapa) mapa.forEach((clave, valor) -> {
 			if (valor instanceof String texto && String.valueOf(clave).toLowerCase(Locale.ROOT).matches(".*(servicio|oferta|profesional|paciente|persona|nombre|apellido).*")) {
 				Matcher palabras = PALABRA.matcher(normalizar(texto));
-				while (palabras.find()) datosDeFilas.add(palabras.group());
+				while (palabras.find()) if (!PALABRAS_VACIAS.contains(palabras.group())) datosDeFilas.add(palabras.group());
 			} else registrarDatos(valor);
 		});
 		else if (objeto instanceof Iterable<?> lista) lista.forEach(this::registrarDatos);
@@ -575,7 +584,9 @@ final class VerificadorDeRespuesta {
 			String palabra = palabras.group();
 			if ((NOMBRES.contains(palabra) || nombresOrganizacion.contains(palabra)) && !palabrasDeLaPregunta.contains(palabra))
 				return new Resultado(null, "nombre que no está en las filas de esta consulta: «" + palabra + "»", "nombre");
-			if (DATOS.contains(palabra) || datosDeFilas.contains(palabra) && !DOMINIO.contains(palabra))
+			// Dos reglas a propósito: un día, mes o estado (DATOS) siempre es un dato; la excepción de DOMINIO vale
+			// solo para las palabras que son dato porque las trae una fila.
+			if (DATOS.contains(palabra) || (datosDeFilas.contains(palabra) && !DOMINIO.contains(palabra)))
 				return new Resultado(null, "dato fuera de marcadores: «" + palabra + "»", "fuera_de_vocabulario");
 		}
 		String diaRelativo = diaRelativoIncoherente(renderizado.toString());

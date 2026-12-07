@@ -459,4 +459,22 @@ class VerificadorDeRespuestaTest {
 		v.registrar(List.of(Map.of("persona", "Li, Qwerty")), 1);
 		assertThat(v.verificar("Li tiene turno.").categoria()).isEqualTo("fuera_de_vocabulario");
 	}
+
+	@Test
+	void las_preposiciones_de_un_servicio_o_un_apellido_no_son_datos() {
+		var v = new VerificadorDeRespuesta();
+		v.registrar(List.of(Map.of("persona", "De la Fuente, Ana", "servicio", "Drenaje y masaje en camilla")), 1);
+		assertThat(v.verificar("Podés verlo en la pantalla de la persona y en la agenda.").error()).isNull();
+		// Las palabras con contenido siguen protegidas.
+		for (String texto : List.of("Es de drenaje.", "Pasó por la camilla."))
+			assertThat(v.verificar(texto).error()).as(texto).isNotNull();
+	}
+
+	@Test
+	void la_excepcion_de_dominio_vale_para_las_filas_y_no_para_dias_ni_estados() {
+		var v = new VerificadorDeRespuesta();
+		v.registrar(List.of(Map.of("servicio", "Turno pendiente de caja")), 1);
+		assertThat(v.verificar("Revisá el turno en la caja.").error()).isNull();
+		assertThat(v.verificar("Está pendiente.").categoria()).isEqualTo("fuera_de_vocabulario");
+	}
 }
