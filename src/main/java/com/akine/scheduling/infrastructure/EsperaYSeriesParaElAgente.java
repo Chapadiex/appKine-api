@@ -77,7 +77,7 @@ class EsperaYSeriesParaElAgente implements HerramientaDelAgente {
                     var lote = espera.listar(operador, actor.consultorioId(), EstadoListaDeEspera.ACTIVA, oferta, persona, pagina++, 100);
                     entradas.addAll(lote.entradas()); total = lote.total();
                     if (lote.entradas().isEmpty()) break;
-                } while (entradas.size() < total);
+                } while ((long) entradas.size() < total);
             }
             var seleccion = entradas.stream().filter(e -> (persona == null || e.personaId() == persona) && (oferta == null || e.ofertaId() == oferta) && (prioridad == null || prioridad.equals(e.prioridad()))).toList();
             for (var e : seleccion.stream().limit(TOPE).toList()) {
