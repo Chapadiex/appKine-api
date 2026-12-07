@@ -188,6 +188,7 @@ public class CatalogoService {
 					.toList();
 			case PRACTICA -> practicas
 					.buscar(owners, patron, activo, filtros.especialidadFiltro()).stream()
+					.filter(p -> filtros.tipoPractica() == null || p.getTipo() == filtros.tipoPractica())
 					.map(p -> CatalogoConceptoView.dePractica(p, ahora))
 					.toList();
 			case NOMENCLADOR -> nomencladores.buscar(owners, patron, activo).stream()
@@ -265,7 +266,8 @@ public class CatalogoService {
 			case PRACTICA -> persistir(
 					practicas::saveAndFlush,
 					new Practica(duenio, especialidadDeLaPractica(actor, alcance, command),
-							codigo, nombre, command.descripcion(), desde, command.validUntil()),
+							codigo, nombre, command.descripcion(), desde, command.validUntil(),
+							command.tipoPractica()),
 					codigo, nombre, alcance);
 		};
 

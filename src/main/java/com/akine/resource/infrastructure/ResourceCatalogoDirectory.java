@@ -1,6 +1,8 @@
 package com.akine.resource.infrastructure;
 
 import com.akine.resource.domain.CatalogoConcepto;
+import com.akine.resource.domain.Practica;
+import com.akine.resource.domain.TipoPractica;
 import com.akine.resource.spi.CatalogoDirectory;
 import com.akine.resource.spi.CatalogoSnapshot;
 import org.springframework.stereotype.Component;
@@ -120,6 +122,7 @@ public class ResourceCatalogoDirectory implements CatalogoDirectory {
 				concepto.estaVigente(at),
 				especialidadId,
 				valorReferencia,
-				concepto.getVersion());
+				concepto.getVersion(),
+				concepto instanceof Practica practica && practica.getTipo() == TipoPractica.TECNICA);
 	}
 }

@@ -50,7 +50,19 @@ public record CatalogoSnapshot(
 		/** Solo en vigencias de nomenclador: el valor publicado para esa ventana. */
 		BigDecimal valorReferencia,
 
-		long version) {
+		long version,
+
+		/** Solo en practicas: {@code true} si es una tecnica (se aplica, no se cobra). V83. */
+		boolean tecnica) {
+
+	/** Sin el dato de tecnica: especialidades, vigencias y practicas que se cobran. */
+	public CatalogoSnapshot(
+			long id, Long organizationId, String codigo, String name, Instant validFrom,
+			Instant validUntil, boolean activo, boolean vigente, Long especialidadId,
+			BigDecimal valorReferencia, long version) {
+		this(id, organizationId, codigo, name, validFrom, validUntil, activo, vigente,
+				especialidadId, valorReferencia, version, false);
+	}
 
 	/** {@code true} si el concepto es del catalogo comun y lo ve todo el SaaS. */
 	public boolean esGlobal() {
