@@ -25,6 +25,12 @@ public record ResultadoDeHerramienta(
 		advertencias = advertencias == null ? List.of() : List.copyOf(advertencias);
 	}
 
+	/**
+	 * Aviso para el modelo: por la pregunta, lo pedido lo responde otra herramienta. El agente le da una
+	 * oportunidad de consultarla si respondió sin hacerlo. Uso: {@code REDIRIGE + nombre + "."}.
+	 */
+	public static final String REDIRIGE = "Lo que pide la pregunta lo responde otra herramienta: consultá ";
+
 	/** El servicio dueño del dato rechazo al actor. Se responde con 200 y un texto, no con 403. */
 	public static ResultadoDeHerramienta denegado() {
 		return new ResultadoDeHerramienta(List.of(), List.of(), null, true);

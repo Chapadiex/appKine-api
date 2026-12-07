@@ -1,6 +1,8 @@
 package com.akine.clinical.infrastructure;
 
 import com.akine.assistant.spi.ActorDelAsistente;
+import com.akine.organization.spi.PermissionEvaluator;
+import com.akine.organization.spi.PermissionDecision;
 import com.akine.assistant.spi.ContextoDeConsulta;
 import com.akine.assistant.spi.ResultadoDeHerramienta;
 import com.akine.clinical.application.CasoClinicoService;
@@ -28,12 +30,18 @@ import static org.mockito.Mockito.when;
 
 class CasosEnElAsistenteTest {
 
+	private static PermissionEvaluator concedido() {
+		PermissionEvaluator evaluador = mock(PermissionEvaluator.class);
+		when(evaluador.evaluate(any())).thenReturn(PermissionDecision.concedida("CONSULTORIO", false));
+		return evaluador;
+	}
+
 	private static final ActorDelAsistente ACTOR = new ActorDelAsistente(11L, false, 7L, 3L, "PROFESIONAL");
 	private static final ContextoDeConsulta CTX = new ContextoDeConsulta(LocalDate.of(2026, 11, 23),
 			ZoneId.of("America/Argentina/Cordoba"), null);
 
 	private final CasoClinicoService casos = mock(CasoClinicoService.class);
-	private final CasosEnElAsistente herramienta = new CasosEnElAsistente(casos);
+	private final CasosEnElAsistente herramienta = new CasosEnElAsistente(casos, concedido());
 
 	private static CasoClinicoView caso(long id) {
 		return new CasoClinicoView(id, 70L, (int) id, 42L, 3L, "Kinesiologia", "dx", "obj", "ABIERTO",
@@ -55,7 +63,7 @@ class CasosEnElAsistenteTest {
 
 		assertThat(r.filas()).singleElement().satisfies(f -> {
 			assertThat(f).containsEntry("caso_id", 1L).containsEntry("oferta", "Kinesiologia")
-					.containsEntry("estado", "ABIERTO").containsEntry("abierto_en", "2026-11-01T12:00:00Z");
+					.containsEntry("estado", "ABIERTO").containsEntry("abierto_en", "2026-11-01 09:00");
 			assertThat(f).doesNotContainKeys("diagnostico", "diagnosticoPresuntivo");
 		});
 		assertThat(r.advertencias()).isEmpty();

@@ -783,6 +783,13 @@ class AsistenteAccionesIT {
 	}
 
 	/**
+	 * Medianoche de hoy en la sede. Sin este piso, pasada la medianoche de Argentina un turno de
+	 * "hace 45 minutos" cae en el día anterior y el asistente no lo encuentra como turno de hoy.
+	 */
+	private static final String INICIO_DEL_DIA_EN_LA_SEDE =
+			"(date_trunc('day', CURRENT_TIMESTAMP AT TIME ZONE 'America/Argentina/Cordoba') AT TIME ZONE 'America/Argentina/Cordoba')";
+
+	/**
 	 * Un turno de hoy con el profesional, que empezo hace {@code haceMinutos}. Las horas salen del
 	 * motor; cada caso usa un tramo distinto para que la grilla sea posible.
 	 */
@@ -792,11 +799,11 @@ class AsistenteAccionesIT {
 				                   profesional_membership_id, inicio, fin, estado,
 				                   reservado_por_cuenta_id, reservado_en, version,
 				                   created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, (CURRENT_TIMESTAMP - make_interval(mins => ?)),
-				        (CURRENT_TIMESTAMP - make_interval(mins => ?) + INTERVAL '30 minutes'), 'RESERVADO', ?,
+				VALUES (?, ?, ?, ?, ?, GREATEST(CURRENT_TIMESTAMP - make_interval(mins => ?), %1$s),
+				        GREATEST(CURRENT_TIMESTAMP - make_interval(mins => ?), %1$s) + INTERVAL '30 minutes', 'RESERVADO', ?,
 				        CURRENT_TIMESTAMP, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", admin.organizationId(), admin.consultorioId(), ofertaId, personaId, profesionalMembershipId,
-				haceMinutos, haceMinutos, admin.cuentaId());
+				""".formatted(INICIO_DEL_DIA_EN_LA_SEDE), admin.organizationId(), admin.consultorioId(), ofertaId,
+				personaId, profesionalMembershipId, haceMinutos, haceMinutos, admin.cuentaId());
 	}
 
 	/**

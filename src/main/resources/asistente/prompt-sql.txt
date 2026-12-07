@@ -18,10 +18,12 @@ coberturas(cobertura_id, persona_id, tipo, financiador, financiador_tipo, plan, 
   -- obra social o prepaga de cada persona. tipo: FINANCIADA (obra social o prepaga) o PARTICULAR.
 profesionales(profesional_id, apellido, nombre, rol, sede_id, activo)
   -- rol: ORG_ADMIN, CONSULTORIO_ADMIN, PROFESIONAL, ADMINISTRATIVO.
-servicios(servicio_id, nombre, modalidad, duracion_minutos, capacidad, precio_base, moneda, admite_obra_social, activo)
+servicios(servicio_id, nombre, modalidad, duracion_minutos, capacidad, precio_base, moneda, admite_obra_social, activo, vigencia_desde, vigencia_hasta, precio_oferta_vigente_hoy, moneda_oferta_vigente_hoy)
+  -- precio de oferta vigente hoy con respaldo en precio_base; la cotización final depende de persona, fecha, práctica y cobertura.
 turnos(turno_id, persona_id, servicio_id, profesional_id, inicio, fin, fecha, estado, sobreturno, origen, cancelado_en, llegada_en)
   -- estado: RESERVADO, CONFIRMADO, PRESENTE, EN_ATENCION, ATENDIDO, AUSENTE, RETIRADO, CANCELADO.
-sesiones(sesion_id, persona_id, turno_id, caso_id, servicio_id, profesional_id, estado, modo, asistencia, numero_sesion, iniciada_en, cerrada_en, fecha)
+sesiones(sesion_id, persona_id, turno_id, caso_id, servicio_id, profesional_id, estado, modo, asistencia, numero_sesion, iniciada_en, cerrada_en, fecha, numero_en_caso)
+  -- numero_sesion es correlativo por historia clínica; numero_en_caso, por caso.
   -- atenciones registradas. estado: BORRADOR, CERRADA.
 casos(caso_id, persona_id, numero_caso, servicio_id, estado, abierto_en, cerrado_en)
   -- casos clínicos. estado: ACTIVO o CERRADO.
@@ -53,10 +55,12 @@ pagos_egreso(pago_id, egreso_id, fecha, importe, moneda, medio, estado, anulado,
 liquidaciones_honorarios(liquidacion_id, profesional_id, egreso_id, periodo_desde, periodo_hasta, importe_total, moneda, estado, confirmada_en, liberada_en)
   -- honorarios de profesionales. estado: VIGENTE o LIBERADA.
 liquidaciones_honorarios_clase(detalle_id, liquidacion_id, clase_id, profesional_id, fecha, titulo, servicio_id, servicio, presentes, instructores, importe_por_participante, importe_clase, importe_colaborador, moneda)
-practicas(practica_id, codigo, nombre, global, activa)
-convenios(convenio_id, financiador_id, financiador, plan, codigo, nombre, modalidad, moneda, vigencia_desde, vigencia_hasta, requiere_orden, requiere_autorizacion, requiere_credencial, limite_sesiones_mensual, activo)
-aranceles(arancel_id, convenio_id, convenio, financiador, plan, practica_id, practica_codigo, practica, servicio_id, importe_total, importe_financiador, coseguro, moneda, vigencia_desde, vigencia_hasta, activo)
-  -- importe_total = importe_financiador + coseguro (el coseguro lo paga el paciente).
+practicas(practica_id, codigo, nombre, global, activa, vigente_desde, vigente_hasta, vigente)
+  -- vigente combina activa y ventana temporal [vigente_desde, vigente_hasta).
+convenios(convenio_id, financiador_id, financiador, plan, codigo, nombre, modalidad, moneda, vigencia_desde, vigencia_hasta, requiere_orden, requiere_autorizacion, requiere_credencial, limite_sesiones_mensual, activo, alcance_organizacional)
+  -- alcance_organizacional indica que aplica a todas las sedes.
+aranceles(arancel_id, convenio_id, convenio, financiador, plan, practica_id, practica_codigo, practica, servicio_id, importe_total, importe_financiador, coseguro, moneda, vigencia_desde, vigencia_hasta, activo, convenio_activo, alcance_organizacional)
+  -- importe_total y coseguro son históricos; el precio real se resuelve con arancel_vigente.
 ordenes_medicas(orden_id, persona_id, cobertura_id, financiador, medico, fecha_emision, sesiones_prescriptas, vigencia_desde, vigencia_hasta, activa)
 autorizaciones(autorizacion_id, persona_id, orden_id, financiador, practica_id, practica, convenio, estado, cantidad_autorizada, cantidad_consumida, saldo, vigencia_desde, vigencia_hasta, activa)
   -- estado: PENDIENTE, APROBADA, OBSERVADA, RECHAZADA. saldo = autorizadas - consumidas.

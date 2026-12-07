@@ -79,6 +79,12 @@ public class AsistenteService {
 	 */
 	public RespuestaDelAsistente consultar(ActorDelAsistente actor, long consultorioId, String pregunta,
 			List<TurnoPrevio> historial, Long personaId, String rutaActual) {
+		return consultar(actor, consultorioId, pregunta, historial, personaId, rutaActual, PasosDeLaConsulta.NINGUNO);
+	}
+
+	/** @param pasos a quién avisar lo que el asistente va haciendo, para mostrarlo mientras se espera */
+	public RespuestaDelAsistente consultar(ActorDelAsistente actor, long consultorioId, String pregunta,
+			List<TurnoPrevio> historial, Long personaId, String rutaActual, PasosDeLaConsulta pasos) {
 		if (!ajustes.enabled()) {
 			throw new AsistenteDeshabilitadoException();
 		}
@@ -99,6 +105,6 @@ public class AsistenteService {
 
 		ContextoDeConsulta ctx = new ContextoDeConsulta(LocalDate.now(clock.withZone(zona)), zona, rutaActual);
 		return agente.responder(enLaSede, ctx, sede.name(), pregunta, historial == null ? List.of() : historial,
-				personaId);
+				personaId, pasos);
 	}
 }

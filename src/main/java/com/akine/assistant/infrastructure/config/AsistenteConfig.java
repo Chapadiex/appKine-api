@@ -78,7 +78,7 @@ public class AsistenteConfig {
 			+ " and ('${akine.asistente.modelo.tipo:ollama}' == 'ollama'"
 			+ " or '${akine.asistente.modelo.tipo:ollama}' == 'prueba')")
 	public ModeloDeLenguaje modeloAsistente(FabricaDeModelos fabrica, AsistenteProperties properties) {
-		return fabrica.crear(configuracionDelModelo(properties.modelo()));
+		return fabrica.crear(configuracionDelModelo(properties.modelo()), "asistente");
 	}
 
 	static ConfiguracionDeModelo configuracionDelModelo(AsistenteProperties.Modelo modelo) {

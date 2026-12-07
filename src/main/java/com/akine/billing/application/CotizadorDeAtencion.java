@@ -317,12 +317,21 @@ public class CotizadorDeAtencion {
 			long organizationId, long consultorioId, long personaId, long ofertaId,
 			Long coberturaId, LocalDate fecha) {
 
+		return cotizarPractica(organizationId, consultorioId, personaId, ofertaId, coberturaId, fecha, Set.of());
+	}
+
+	/** Cotización de lectura para una práctica explícita, sin cambiar el cierre. */
+	@Transactional(readOnly = true)
+	@SuppressWarnings("java:S107")
+	public Cotizacion cotizarPractica(long organizationId, long consultorioId, long personaId, long ofertaId,
+			Long coberturaId, LocalDate fecha, Set<Long> practicas) {
+
 		OfertaSnapshot oferta = ofertas.find(organizationId, consultorioId, ofertaId)
 				.orElseThrow(() -> new IllegalArgumentException("No encontré esa oferta en la sede"));
 		Optional<PrecioDeOferta> precioDeOferta =
 				ofertas.precioVigenteEl(organizationId, consultorioId, ofertaId, fecha);
 		// V66: si la practica principal tiene arancel propio, ese es el precio particular.
-		BigDecimal precio = arancelParticular(organizationId, consultorioId, ofertaId, Set.of(), fecha)
+		BigDecimal precio = arancelParticular(organizationId, consultorioId, ofertaId, practicas, fecha)
 				.orElse(precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null));
 		String moneda = precioDeOferta.map(PrecioDeOferta::moneda).orElse(MONEDA_POR_DEFECTO);
 		boolean admiteObraSocial = precioDeOferta.map(PrecioDeOferta::admiteObraSocial).orElse(false);
@@ -342,7 +351,7 @@ public class CotizadorDeAtencion {
 			return particular(oferta, precio, moneda, Cotizacion.NO_ADMITE_OS, null, e);
 		}
 
-		Resolucion resolucion = resolver(organizationId, consultorioId, personaId, ofertaId, Set.of(),
+		Resolucion resolucion = resolver(organizationId, consultorioId, personaId, ofertaId, practicas,
 				coberturaId, fecha, (cobertura, practicaId) -> aranceles.congelar(
 						organizationId, consultorioId, cobertura.referencia().financiadorId(),
 						cobertura.referencia().planId(), practicaId, ofertaId, fecha));

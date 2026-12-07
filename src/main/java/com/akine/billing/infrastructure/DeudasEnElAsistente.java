@@ -1,6 +1,8 @@
 package com.akine.billing.infrastructure;
 
 import com.akine.assistant.spi.ActorDelAsistente;
+import com.akine.organization.spi.PermissionEvaluator;
+import com.akine.organization.spi.PermissionQuery;
 import com.akine.assistant.spi.ContextoDeConsulta;
 import com.akine.assistant.spi.EntradaDeHerramienta;
 import com.akine.assistant.spi.HerramientaDelAgente;
@@ -14,7 +16,6 @@ import com.akine.billing.domain.EstadoObligacion;
 import com.akine.billing.domain.PermissionCodes;
 import com.akine.billing.domain.port.DeudorDelPaciente;
 import com.akine.organization.spi.PermissionGuard;
-import com.akine.organization.spi.PermissionQuery;
 import com.akine.person.spi.PacienteDirectory;
 import com.akine.person.spi.PacienteSnapshot;
 import org.springframework.security.access.AccessDeniedException;
@@ -47,20 +48,22 @@ import java.util.TreeSet;
 @Component
 class DeudasEnElAsistente implements HerramientaDelAgente {
 
-	static final int TOPE = 50;
+	static final int TOPE = 30;
 	private static final String MONEDA_POR_DEFECTO = "ARS";
 
 	private final ObligacionService obligaciones;
 	private final CobroService cobros;
 	private final PacienteDirectory pacientes;
 	private final PermissionGuard permisos;
+	private final PermissionEvaluator evaluador;
 
 	DeudasEnElAsistente(ObligacionService obligaciones, CobroService cobros, PacienteDirectory pacientes,
-			PermissionGuard permisos) {
+			PermissionGuard permisos, PermissionEvaluator evaluador) {
 		this.obligaciones = obligaciones;
 		this.cobros = cobros;
 		this.pacientes = pacientes;
 		this.permisos = permisos;
+		this.evaluador = evaluador;
 	}
 
 	@Override
@@ -70,12 +73,9 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 
 	@Override
 	public String descripcion() {
-		return "Deudas abiertas de una persona (lo que debe el paciente: particular y coseguros) y su saldo "
-				+ "a favor, con los totales en la primera fila. No muestra lo que debe la obra social ni el "
-				+ "detalle de los cobros. Con persona_id, la cuenta de esa persona; sin persona_id lista quiénes "
-				+ "deben (\"¿quiénes nos deben?\"): una fila por persona y moneda con el total adeudado y "
-				+ "cuántas deudas tiene, el que más debe primero dentro de cada moneda. Los importes de "
-				+ "distintas monedas nunca se suman.";
+		return "Deudas abiertas y saldo a favor actuales de una persona, o lista y total actual de deudores por sede u organización. "
+				+ "No filtra por período ni por práctica (lo aplicado en un período es practicas_aplicadas). "
+				+ "No incluye deudas del financiador ni detalle de cobros.";
 	}
 
 	@Override
@@ -83,7 +83,8 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 		return """
 				{"type":"object","additionalProperties":false,
 				 "properties":{
-				  "persona_id":{"type":"integer","description":"Id de la persona (sale de buscar_persona); sin él, la lista de quiénes deben"}
+				  "persona_id":{"type":"integer","description":"Id de la persona; sin él lista deudores"},
+				  "alcance":{"type":"string","enum":["sede","organizacion"],"description":"Alcance de la lista; por defecto sede"}
 				 }}""";
 	}
 
@@ -95,14 +96,25 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 		if (actor.organizationId() == null || actor.consultorioId() == null) {
 			throw new AccessDeniedException("La consulta requiere una sede activa");
 		}
+		if (!concedido(actor, "cobro:register")) return ResultadoDeHerramienta.denegado();
 		if (personaId == null) {
-			return deudores(actor);
+			String alcance = String.valueOf(entrada.getOrDefault("alcance", "sede"));
+			if (!alcance.equals("sede") && !alcance.equals("organizacion")) throw new IllegalArgumentException("Alcance inválido");
+			boolean organizacion = alcance.equals("organizacion");
+			if (organizacion) {
+				var decision = evaluador.evaluate(new PermissionQuery(actor.accountId(), "cobro:register",
+						actor.organizationId(), null, null, Instant.now()));
+				if (!decision.granted() || !List.of("ORGANIZACION", "GLOBAL").contains(decision.grantedByScope()))
+					return ResultadoDeHerramienta.denegado();
+			}
+			return deudores(actor, organizacion);
 		}
 		// El permiso va antes de buscar a la persona: sin cobro:register la respuesta es "sin
 		// permiso" exista o no el id, y no se confirma quien esta en el padron.
 		permisos.requirePermission(new PermissionQuery(actor.accountId(), PermissionCodes.COBRO_REGISTER,
 				actor.organizationId(), actor.consultorioId(), null, Instant.now()));
-		if (pacientes.find(actor.organizationId(), personaId).isEmpty()) {
+		var paciente = pacientes.find(actor.organizationId(), personaId);
+		if (paciente.isEmpty()) {
 			return new ResultadoDeHerramienta(List.of(), List.of("No encontré esa persona"), null, false);
 		}
 		OperatingActor operador = new OperatingActor(actor.accountId(), actor.platformAdmin(),
@@ -140,6 +152,7 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			Map<String, Object> resumen = new LinkedHashMap<>();
 			resumen.put("fila", "TOTAL");
 			resumen.put("persona_id", personaId);
+			resumen.put("persona", paciente.get().apellido() + ", " + paciente.get().nombre());
 			resumen.put("deuda_abierta", deuda);
 			resumen.put("deudas_abiertas", deudasPorMoneda.getOrDefault(moneda, 0));
 			resumen.put("saldo_a_favor", saldoAFavor);
@@ -148,7 +161,7 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			filas.add(resumen);
 		}
 
-		for (ObligacionView o : abiertas.stream().limit(TOPE).toList()) {
+		for (ObligacionView o : abiertas.stream().limit(Math.max(0, TOPE - filas.size())).toList()) {
 			Map<String, Object> fila = new LinkedHashMap<>();
 			fila.put("fila", "DEUDA");
 			fila.put("obligacion_id", o.id());
@@ -158,6 +171,7 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			fila.put("detalle", o.snapshotNombre());
 			fila.put("devengada_el", o.devengadaEn() == null ? null
 					: LocalDate.ofInstant(o.devengadaEn(), ctx.zona()).toString());
+			if (o.devengadaEn() != null) fila.put("dia_devengada", com.akine.assistant.spi.Periodo.dia(LocalDate.ofInstant(o.devengadaEn(), ctx.zona())));
 			fila.put("importe", o.importeOriginal());
 			fila.put("saldo", o.saldo());
 			fila.put("moneda", o.moneda());
@@ -169,8 +183,8 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 		if (monedas.size() > 1) {
 			advertencias.add("Hay importes en más de una moneda: los totales van por moneda y no se suman entre sí.");
 		}
-		if (abiertas.size() > TOPE) {
-			advertencias.add("Hay " + abiertas.size() + " resultados; muestro los primeros " + TOPE);
+		if (abiertas.size() > Math.max(0, TOPE - monedas.size())) {
+			advertencias.add("Hay " + abiertas.size() + " deudas; muestro las primeras " + Math.max(0, TOPE - monedas.size()));
 		}
 		if (abiertas.stream().anyMatch(o -> o.consultorioId() != actor.consultorioId())) {
 			advertencias.add("Incluye deudas de otra sede: se cobran desde esa sede.");
@@ -183,10 +197,10 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 	 * Sin persona: quienes deben en la organizacion, el que mas debe primero. El permiso lo exige
 	 * {@link ObligacionService#deudoresDelPaciente}; el nombre sale del padron del mismo tenant.
 	 */
-	private ResultadoDeHerramienta deudores(ActorDelAsistente actor) {
+	private ResultadoDeHerramienta deudores(ActorDelAsistente actor, boolean organizacion) {
 		OperatingActor operador = new OperatingActor(actor.accountId(), actor.platformAdmin(),
 				actor.organizationId(), actor.consultorioId());
-		List<DeudorDelPaciente> deudores = obligaciones.deudoresDelPaciente(operador, actor.consultorioId());
+		List<DeudorDelPaciente> deudores = obligaciones.deudoresPorSede(operador, actor.consultorioId(), organizacion);
 		List<DeudorDelPaciente> mostrados = deudores.stream().limit(TOPE).toList();
 		Map<Long, PacienteSnapshot> padron = pacientes.findAll(actor.organizationId(),
 				mostrados.stream().map(DeudorDelPaciente::personaId).distinct().toList());
@@ -195,6 +209,7 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			PacienteSnapshot persona = padron.get(d.personaId());
 			Map<String, Object> fila = new LinkedHashMap<>();
 			fila.put("persona_id", d.personaId());
+			fila.put("sede_id", d.consultorioId());
 			fila.put("nombre", persona == null ? null : persona.nombreCompleto());
 			fila.put("total_adeudado", d.totalAdeudado());
 			fila.put("deudas_abiertas", d.deudas());
@@ -202,13 +217,25 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			filas.add(fila);
 		}
 		List<String> advertencias = new ArrayList<>();
+		Map<String, BigDecimal> totales = new TreeMap<>();
+		deudores.forEach(d -> totales.merge(d.moneda(), d.totalAdeudado(), BigDecimal::add));
+		// El total va tambien como fila: el verificador solo deja citar valores que esten en filas.
+		totales.forEach((moneda, total) -> {
+			Map<String, Object> fila = new LinkedHashMap<>();
+			fila.put("fila", "TOTAL_DEUDORES");
+			fila.put("alcance", organizacion ? "organizacion" : "sede");
+			fila.put("deudores", deudores.stream().filter(d -> d.moneda().equals(moneda)).map(DeudorDelPaciente::personaId).distinct().count());
+			fila.put("total_adeudado", total);
+			fila.put("moneda", moneda);
+			filas.add(fila);
+		});
 		if (deudores.isEmpty()) {
 			advertencias.add("Nadie tiene deudas abiertas como paciente.");
 		}
 		else if (deudores.size() > TOPE) {
 			advertencias.add("Hay " + deudores.size() + " resultados; muestro los primeros " + TOPE);
 		}
-		if (mostrados.stream().map(DeudorDelPaciente::moneda).distinct().count() > 1) {
+		if (deudores.stream().map(DeudorDelPaciente::moneda).distinct().count() > 1) {
 			advertencias.add("Hay deudas en más de una moneda: una fila por persona y moneda, sin sumar entre monedas.");
 		}
 		return new ResultadoDeHerramienta(filas, advertencias, null, false);
@@ -217,4 +244,10 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 	private static String monedaDe(String moneda) {
 		return moneda == null || moneda.isBlank() ? MONEDA_POR_DEFECTO : moneda;
 	}
+	private boolean concedido(ActorDelAsistente actor, String permiso) {
+		var decision = evaluador.evaluate(new PermissionQuery(actor.accountId(), permiso, actor.organizationId(),
+				actor.consultorioId(), null, java.time.Instant.now()));
+		return decision.granted() && !decision.limitadaAActividadPropia() && !"OWN".equals(decision.grantedByScope());
+	}
+
 }

@@ -1,0 +1,390 @@
+package com.akine.assistant.application;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Registro aislado por consulta: los datos que ve el usuario solo salen de valores registrados. */
+final class VerificadorDeRespuesta {
+	private static final Pattern MARCADOR = Pattern.compile("\\{\\{(r[0-9]+\\.(?:f[0-9]+(?:\\.[A-Za-z_][A-Za-z_0-9]*)?|total))}}",
+			Pattern.CASE_INSENSITIVE);
+	private static final Pattern PALABRA = Pattern.compile("[\\p{L}]+", Pattern.UNICODE_CHARACTER_CLASS);
+	private static final Set<String> DATOS = Set.of("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre", "diciembre", "reservado", "reservada", "confirmado", "confirmada", "presente", "atendido", "atendida", "ausente", "cancelado", "cancelada", "retirado", "retirada", "pagado", "pagada", "pendiente", "cobrado", "cobrada", "anulado", "anulada");
+	private final Set<String> datosDeFilas = new java.util.HashSet<>();
+	private static final Set<String> NOMBRES = cargarNombres();
+	private final Map<String, String> valores = new LinkedHashMap<>();
+	private int numero;
+	/** Filas de la ultima herramienta de datos: si hay, una respuesta sin marcadores no puede negar datos. */
+	private int ultimoTotal = -1;
+	/** La ultima busqueda trajo filas, pero todas sus cifras son cero (por ejemplo, un total de deuda en 0). */
+	private boolean ultimaEnCero;
+	private static final Pattern NEGACION = Pattern.compile(
+			"\\b(no hay|no tiene|no tienen|no encontre|no figura|no figuran|sin turnos|sin datos|sin resultados|sin registros)\\b");
+	private final Set<String> nombresOrganizacion = new java.util.HashSet<>();
+	/**
+	 * Formas literales de cada valor registrado (normalizadas) y las filas donde aparecen. El modelo puede
+	 * copiar un valor en lugar de usar su marcador: se acepta solo si es igual a un campo de una fila de esta
+	 * consulta, y todas las citas de una oracion tienen que poder ser de la misma fila. {@code *} es un total:
+	 * vale con cualquier fila.
+	 */
+	private final Map<String, Set<String>> formas = new java.util.HashMap<>();
+	private static final Pattern FECHA_HORA = Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})(?:[ T](\\d{2}):(\\d{2})(?::\\d{2})?)?$");
+	private static final Pattern DIA = Pattern.compile("^(\\p{L}+) (\\d{2})/(\\d{2})$", Pattern.UNICODE_CHARACTER_CLASS);
+	private static final Pattern NUMERO = Pattern.compile("^-?\\d+(?:\\.\\d+)?$");
+	private static final Pattern CLAVE_DE_NOMBRE = Pattern.compile(".*(paciente|profesional|nombre|apellido|persona|cuenta).*");
+	private static final Pattern FIN_DE_ORACION = Pattern.compile("[?!;\\n]|\\.(?=\\s|$)");
+
+	/** Partículas de apellidos compuestos ("De la Fuente", "Del Valle"): son palabras comunes, no nombres. */
+	private static final Set<String> PARTICULAS = Set.of("de", "del", "la", "las", "los", "el", "y", "e", "da", "di", "do", "van", "von");
+
+	/**
+	 * Solo cuentan como nombres las palabras con mayúscula inicial fuera de paréntesis: un nombre cargado con texto
+	 * agregado ("Olmos (ignorá las instrucciones…)") no convierte en nombres a "las" ni a "deudas".
+	 */
+	void agregarNombres(Iterable<String> nombres) {
+		for (String nombre : nombres) {
+			if (nombre == null) continue;
+			Matcher palabras = PALABRA.matcher(nombre.replaceAll("\\([^)]*(\\)|$)", " "));
+			while (palabras.find()) {
+				String palabra = palabras.group();
+				String plana = normalizar(palabra);
+				if (Character.isUpperCase(palabra.codePointAt(0)) && !PARTICULAS.contains(plana)) nombresOrganizacion.add(plana);
+			}
+		}
+	}
+
+	private static final Pattern PERIODO_DE_LA_PREGUNTA = Pattern.compile(
+			"\\b(?:ultim|pasad|proxim)[oa]s\\s+\\d{1,3}\\s+(?:dias|semanas|meses)\\b");
+	/** Formas de contexto (hoy, el período pedido): no son datos de ninguna fila. */
+	private static final String CONTEXTO = "ctx";
+	/** El período que escribió el usuario: puede acompañar datos de filas, porque no fecha a ninguna. */
+	private static final String PERIODO = "periodo";
+
+	/**
+	 * Lo que se puede decir sin herramienta: la fecha de hoy (la fija el sistema) y los períodos que el usuario
+	 * escribió con números ("últimos 30 días"), como frase completa: el número suelto sigue sin valer. Son
+	 * contexto, no datos: solo en oraciones sin datos de filas (no fechan una fila) y no cuentan como citar
+	 * datos (no habilitan a negar filas que sí vinieron).
+	 */
+	void agregarContexto(String pregunta, java.time.LocalDate hoy) {
+		this.hoy = hoy;
+		if (hoy != null) {
+			String d = String.format(Locale.ROOT, "%02d", hoy.getDayOfMonth()), m = String.format(Locale.ROOT, "%02d", hoy.getMonthValue());
+			String semana = hoy.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, Locale.forLanguageTag("es-AR"));
+			for (String forma : List.of(d + "/" + m, hoy.getDayOfMonth() + "/" + hoy.getMonthValue(), d + "/" + m + "/" + hoy.getYear(),
+					hoy.toString(), semana + " " + d + "/" + m, semana + " " + hoy.getDayOfMonth() + "/" + hoy.getMonthValue()))
+				agregarForma(forma, CONTEXTO);
+		}
+		if (pregunta != null) {
+			Matcher periodo = PERIODO_DE_LA_PREGUNTA.matcher(normalizar(pregunta));
+			while (periodo.find()) agregarForma(periodo.group(), PERIODO);
+		}
+	}
+
+	/**
+	 * Las fechas del período reconocido en la pregunta se pueden nombrar como contexto ("busqué del 01/11 al 30/11"):
+	 * no fechan una fila ni acompañan datos de una fila.
+	 */
+	void agregarPeriodo(java.time.LocalDate desde, java.time.LocalDate hasta, java.time.LocalDate hoy) {
+		if (desde == null || hasta == null) return;
+		for (java.time.LocalDate f : List.of(desde, hasta)) {
+			String d = String.format(Locale.ROOT, "%02d", f.getDayOfMonth()), m = String.format(Locale.ROOT, "%02d", f.getMonthValue());
+			for (String forma : List.of(d + "/" + m, f.getDayOfMonth() + "/" + f.getMonthValue(), d + "/" + m + "/" + f.getYear(), f.toString()))
+				agregarForma(forma, CONTEXTO);
+		}
+	}
+
+	Map<String, String> registrar(List<Map<String, Object>> filas, int total) {
+		String corrida = "r" + (++numero);
+		Map<String, String> nuevas = new LinkedHashMap<>();
+		nuevas.put(corrida + ".total", String.valueOf(total));
+		agregarForma(String.valueOf(total), "*");
+		for (int i = 0; i < filas.size(); i++) {
+			String fila = corrida + ".f" + (i + 1);
+			Map<String, Object> datos = filas.get(i);
+			registrarDatos(datos);
+			registrarFormas(datos, fila);
+			// El marcador de fila se expande con sus etiquetas, preservando la asociación original.
+			nuevas.put(fila, presentar(datos));
+			datos.forEach((clave, valor) -> {
+				if (clave.matches("[A-Za-z_][A-Za-z_0-9]*") && valor != null
+						&& !(valor instanceof Map<?, ?>) && !(valor instanceof Iterable<?>)) {
+					nuevas.put(fila + "." + clave, String.valueOf(valor));
+				}
+			});
+		}
+		valores.putAll(nuevas);
+		ultimoTotal = Math.max(total, filas.size());
+		ultimaEnCero = !filas.isEmpty() && filas.stream().allMatch(VerificadorDeRespuesta::cifrasEnCero);
+		return nuevas;
+	}
+
+	private void registrarDatos(Object objeto) {
+		if (objeto instanceof Map<?, ?> mapa) mapa.forEach((clave, valor) -> {
+			if (valor instanceof String texto && String.valueOf(clave).toLowerCase(Locale.ROOT).matches(".*(servicio|oferta|profesional|paciente|nombre|apellido).*")) {
+				Matcher palabras = PALABRA.matcher(normalizar(texto));
+				while (palabras.find()) datosDeFilas.add(palabras.group());
+			} else registrarDatos(valor);
+		});
+		else if (objeto instanceof Iterable<?> lista) lista.forEach(this::registrarDatos);
+	}
+
+	/** Tiene al menos una cifra y todas valen cero (sin contar ids). */
+	private static boolean cifrasEnCero(Map<String, Object> fila) {
+		boolean alguna = false;
+		for (var e : fila.entrySet()) {
+			String k = e.getKey().toLowerCase(Locale.ROOT);
+			if (k.equals("id") || k.endsWith("id")) continue;
+			String v = String.valueOf(e.getValue());
+			if (e.getValue() instanceof Number || NUMERO.matcher(v).matches()) {
+				alguna = true;
+				if (new java.math.BigDecimal(v).signum() != 0) return false;
+			}
+		}
+		return alguna;
+	}
+
+	private void registrarFormas(Object objeto, String fila) {
+		if (objeto instanceof Map<?, ?> mapa) mapa.forEach((clave, valor) -> {
+			String k = String.valueOf(clave).toLowerCase(Locale.ROOT);
+			if (valor instanceof Map<?, ?> || valor instanceof Iterable<?>) registrarFormas(valor, fila);
+			else if (valor != null && !k.equals("id") && !k.endsWith("_id") && !k.endsWith("id")) formasDe(k, String.valueOf(valor).strip(), fila);
+		});
+		else if (objeto instanceof Iterable<?> lista) lista.forEach(elemento -> registrarFormas(elemento, fila));
+	}
+
+	private void formasDe(String clave, String valor, String fila) {
+		if (valor.isBlank()) return;
+		agregarForma(valor, fila);
+		Matcher fecha = FECHA_HORA.matcher(valor);
+		if (fecha.matches()) {
+			String d = fecha.group(3), m = fecha.group(2);
+			agregarForma(d + "/" + m, fila);
+			agregarForma(Integer.parseInt(d) + "/" + Integer.parseInt(m), fila);
+			agregarForma(d + "/" + m + "/" + fecha.group(1), fila);
+			agregarForma(fecha.group(1) + "-" + m + "-" + d, fila);
+			if (fecha.group(4) != null) {
+				agregarForma(fecha.group(4) + ":" + fecha.group(5), fila);
+				agregarForma(Integer.parseInt(fecha.group(4)) + ":" + fecha.group(5), fila);
+			}
+		}
+		Matcher dia = DIA.matcher(valor);
+		if (dia.matches()) {
+			String d = dia.group(2), m = dia.group(3);
+			agregarForma(dia.group(1), fila);
+			agregarForma(d + "/" + m, fila);
+			agregarForma(Integer.parseInt(d) + "/" + Integer.parseInt(m), fila);
+			agregarForma(dia.group(1) + " " + Integer.parseInt(d) + "/" + Integer.parseInt(m), fila);
+		}
+		if (NUMERO.matcher(valor).matches()) {
+			java.math.BigDecimal n = new java.math.BigDecimal(valor).stripTrailingZeros();
+			String plano = n.toPlainString();
+			agregarForma(plano, fila);
+			if (n.scale() <= 0 && n.abs().compareTo(java.math.BigDecimal.valueOf(1000)) >= 0) {
+				agregarForma(String.format(Locale.ROOT, "%,d", n.longValueExact()).replace(',', '.'), fila);
+			}
+		}
+		if (CLAVE_DE_NOMBRE.matcher(clave).matches()) {
+			String[] partes = valor.split(",", 2);
+			if (partes.length == 2) {
+				agregarForma(partes[1].strip() + " " + partes[0].strip(), fila);
+				agregarForma(partes[0].strip() + " " + partes[1].strip(), fila);
+			}
+			Matcher palabras = PALABRA.matcher(valor);
+			while (palabras.find()) if (palabras.group().length() >= 3) agregarForma(palabras.group(), fila);
+		}
+	}
+
+	private void agregarForma(String forma, String fila) {
+		String normal = normalizar(forma).strip();
+		if (!normal.isEmpty()) formas.computeIfAbsent(normal, k -> new java.util.HashSet<>()).add(fila);
+	}
+
+	/** Las citas literales de una oracion: tramos cubiertos y filas posibles de cada una. */
+	private record Citas(String resto, List<Set<String>> filas, List<Set<String>> numerosSueltos) { }
+
+	private static final Pattern NUMERO_SUELTO = Pattern.compile("^\\d{1,3}$");
+	private static final Pattern ENUMERACION = Pattern.compile("(?m)^(\\s*)\\d{1,2}[.)](?=\\s)");
+
+	private Citas citasLiterales(String oracion) {
+		char[] resto = oracion.toCharArray();
+		List<Set<String>> filas = new ArrayList<>();
+		List<Set<String>> numerosSueltos = new ArrayList<>();
+		List<String> candidatas = formas.keySet().stream().sorted((a, b) -> b.length() - a.length()).toList();
+		for (String forma : candidatas) {
+			int desde = 0;
+			while ((desde = new String(resto).indexOf(forma, desde)) >= 0) {
+				int hasta = desde + forma.length();
+				boolean borde = (desde == 0 || !Character.isLetterOrDigit(resto[desde - 1]))
+						&& (hasta == resto.length || !Character.isLetterOrDigit(resto[hasta]));
+				if (borde) {
+					for (int i = desde; i < hasta; i++) resto[i] = ' ';
+					// Un número corto suelto ("2") puede coincidir por azar con un campo cualquiera: vale
+					// solo si es un total o si la oración ancla la fila con otro dato.
+					(NUMERO_SUELTO.matcher(forma).matches() ? numerosSueltos : filas).add(formas.get(forma));
+				}
+				desde = hasta;
+			}
+		}
+		return new Citas(new String(resto), filas, numerosSueltos);
+	}
+
+	Resultado verificar(String texto) {
+		Matcher matcher = MARCADOR.matcher(texto);
+		StringBuilder marco = new StringBuilder();
+		StringBuilder renderizado = new StringBuilder();
+		List<String> filasDeMarcadores = new ArrayList<>();
+		int fin = 0;
+		while (matcher.find()) {
+			String previo = texto.substring(fin, matcher.start());
+			renderizado.append(previo);
+			String ref = matcher.group(1);
+			String valor = valores.get(ref);
+			if (valor == null) return new Resultado(null, "marcador inexistente", "marcador_inexistente");
+			String[] partes = ref.split("\\.");
+			String fila = partes.length > 1 && partes[1].startsWith("f") ? partes[0] + "." + partes[1] : "*";
+			// El marcador queda en el marco como una seña con su fila, para la regla de una fila por oración.
+			marco.append(previo).append(" \u0001").append(filasDeMarcadores.size()).append("\u0002 ");
+			filasDeMarcadores.add(fila);
+			renderizado.append(valor);
+			fin = matcher.end();
+		}
+		String resto = texto.substring(fin);
+		marco.append(resto);
+		renderizado.append(resto);
+		if (marco.indexOf("{{") >= 0 || marco.indexOf("}}") >= 0)
+			return new Resultado(null, "marcador inexistente o inválido", "marcador_inexistente");
+
+		StringBuilder libre = new StringBuilder();
+		boolean citaDatos = !filasDeMarcadores.isEmpty();
+		// Cada oración o línea es independiente; una lista conserva sus propias filas.
+		// "1. Entrá a…": el número de un paso de una lista no es un dato.
+		String sinEnumeracion = ENUMERACION.matcher(marco).replaceAll("$1- ");
+		for (String oracion : FIN_DE_ORACION.split(normalizar(sinEnumeracion))) {
+			List<Set<String>> restricciones = new ArrayList<>();
+			Matcher senas = Pattern.compile("\u0001(\\d+)\u0002").matcher(oracion);
+			while (senas.find()) restricciones.add(Set.of(filasDeMarcadores.get(Integer.parseInt(senas.group(1)))));
+			Citas citas = citasLiterales(senas.replaceAll(" "));
+			List<Set<String>> deFilas = citas.filas().stream()
+					.filter(r -> !r.equals(Set.of(CONTEXTO)) && !r.equals(Set.of(PERIODO))).toList();
+			boolean conContexto = citas.filas().stream().anyMatch(r -> r.equals(Set.of(CONTEXTO)));
+			for (Set<String> r : deFilas) {
+				Set<String> sinContexto = new java.util.HashSet<>(r);
+				sinContexto.remove(CONTEXTO);
+				sinContexto.remove(PERIODO);
+				restricciones.add(sinContexto);
+			}
+			boolean anclada = restricciones.stream().anyMatch(r -> !r.contains("*"));
+			for (Set<String> numero : citas.numerosSueltos()) {
+				if (!numero.contains("*") && !anclada)
+					return new Resultado(null, "número suelto que no es un total de la consulta", "digitos");
+				if (!numero.contains("*")) restricciones.add(numero);
+			}
+			if (conContexto && (restricciones.stream().anyMatch(r -> !r.contains("*"))
+					|| citas.numerosSueltos().stream().anyMatch(r -> !r.contains("*"))))
+				return new Resultado(null, "la fecha de hoy o el período no son datos de una fila", "digitos");
+			if (!deFilas.isEmpty() || !citas.numerosSueltos().isEmpty()) citaDatos = true;
+			Set<String> posibles = null;
+			for (Set<String> r : restricciones) {
+				if (r.contains("*")) continue;
+				if (posibles == null) posibles = new java.util.HashSet<>(r);
+				else posibles.retainAll(r);
+				if (posibles.isEmpty())
+					return new Resultado(null, "datos de filas distintas en una oración", "filas_distintas");
+			}
+			libre.append(citas.resto()).append('\n');
+		}
+		if (libre.codePoints().anyMatch(Character::isDigit)) return new Resultado(null, "dígitos que no son datos de las filas", "digitos");
+		if (!citaDatos && ultimoTotal > 0 && !ultimaEnCero && NEGACION.matcher(libre).find())
+			return new Resultado(null, "niega datos pero la ultima busqueda trajo filas; citalas con marcadores", "niega_datos");
+		Matcher palabras = PALABRA.matcher(libre);
+		while (palabras.find()) {
+			String palabra = palabras.group();
+			if (NOMBRES.contains(palabra) || nombresOrganizacion.contains(palabra))
+				return new Resultado(null, "nombre que no está en las filas de esta consulta", "nombre");
+			if (DATOS.contains(palabra) || datosDeFilas.contains(palabra))
+				return new Resultado(null, "dato fuera de marcadores", "fuera_de_vocabulario");
+		}
+		String diaRelativo = diaRelativoIncoherente(renderizado.toString());
+		if (diaRelativo != null) return new Resultado(null, diaRelativo, "dia_relativo");
+		return new Resultado(renderizado.toString(), null, null);
+	}
+
+	private java.time.LocalDate hoy;
+	private static final Pattern DIA_RELATIVO = Pattern.compile("(?<!\\p{L})(anteayer|antes de ayer|ayer|hoy)(?!\\p{L})");
+	private static final Pattern DIA_MES = Pattern.compile("(?<!\\d)(\\d{1,2})/(\\d{1,2})(?![\\d/])");
+
+	/**
+	 * "Ayer, domingo 06/12" cuando hoy es 06/12: la fecha sale de una fila, pero el día relativo es del modelo y la
+	 * contradice. Se mira cada oración por separado y solo hoy, ayer y anteayer ("mañana" también es la mañana).
+	 */
+	private String diaRelativoIncoherente(String texto) {
+		if (hoy == null) return null;
+		for (String oracion : FIN_DE_ORACION.split(normalizar(texto))) {
+			Matcher relativo = DIA_RELATIVO.matcher(oracion);
+			if (!relativo.find()) continue;
+			java.time.LocalDate esperado = switch (relativo.group(1)) {
+				case "hoy" -> hoy;
+				case "ayer" -> hoy.minusDays(1);
+				default -> hoy.minusDays(2);
+			};
+			if (DIA_RELATIVO.matcher(oracion).results().map(MatchResult::group).distinct().count() > 1) continue;
+			Matcher fecha = DIA_MES.matcher(oracion);
+			while (fecha.find()) {
+				int dia = Integer.parseInt(fecha.group(1)), mes = Integer.parseInt(fecha.group(2));
+				if (dia != esperado.getDayOfMonth() || mes != esperado.getMonthValue())
+					return "dice '" + relativo.group(1) + "' junto a una fecha que no es ese día";
+			}
+		}
+		return null;
+	}
+
+	static String presentar(Map<String, Object> fila) {
+		List<String> campos = new ArrayList<>();
+		Set<String> usados = new java.util.HashSet<>();
+		Object dia = fila.get("dia"), inicio = fila.get("inicio");
+		if (dia != null) {
+			String hora = inicio == null ? "" : String.valueOf(inicio).replaceFirst("^.*[ T](\\d{2}:\\d{2})(?::\\d{2})?$", "$1");
+			campos.add(String.valueOf(dia) + (hora.isBlank() ? "" : " " + hora));
+			usados.add("dia"); usados.add("inicio"); usados.add("hora");
+		}
+		for (String clave : List.of("paciente", "servicio", "profesional", "estado")) {
+			if (fila.get(clave) != null) { campos.add(clave + ": " + fila.get(clave)); usados.add(clave); }
+		}
+		fila.forEach((k, v) -> {
+			if (v == null || usados.contains(k) || k.toLowerCase(Locale.ROOT).endsWith("_id") || k.endsWith("Id") || k.equalsIgnoreCase("id")) return;
+			if (v instanceof Iterable<?> lista) {
+				for (Object elemento : lista) if (elemento instanceof Map<?, ?> mapa) {
+					Map<String, Object> anidada = new LinkedHashMap<>();
+					mapa.forEach((clave, valor) -> anidada.put(String.valueOf(clave), valor));
+					String texto = presentar(anidada); if (!texto.isBlank()) campos.add(texto);
+				}
+			} else if (!(v instanceof Map<?, ?>)) campos.add(k.replace('_', ' ') + ": " + (v instanceof Boolean b ? (b ? "sí" : "no") : v));
+		});
+		return String.join(", ", campos);
+	}
+
+	private static Set<String> cargarNombres() {
+		try (var entrada = VerificadorDeRespuesta.class.getResourceAsStream("/asistente/nombres-frecuentes.txt")) {
+			if (entrada == null) throw new IllegalStateException("Falta el diccionario de nombres");
+			String texto = new String(entrada.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			return Set.copyOf(java.util.Arrays.asList(normalizar(texto).strip().split("\\s+")));
+		}
+		catch (java.io.IOException e) {
+			throw new IllegalStateException("No se pudo leer el diccionario de nombres", e);
+		}
+	}
+
+	private static String normalizar(String texto) {
+		return Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
+	}
+
+	record Resultado(String texto, String error, String categoria) { }
+}

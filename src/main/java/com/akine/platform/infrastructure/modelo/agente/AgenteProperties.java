@@ -36,7 +36,7 @@ public record AgenteProperties(
 		}
 		alternativo = alternativo == null ? "" : alternativo;
 		claude = claude == null ? new Claude(null, null, 16000) : claude;
-		compatible = compatible == null ? new Compatible(null, null, null) : compatible;
+		compatible = compatible == null ? new Compatible(null, null, null, 0.7, 0.8, 20, 1.5, "none") : compatible;
 	}
 
 	/** API de Anthropic. La key sale de {@code AKINE_ANTHROPIC_API_KEY}; vacia, el proveedor no responde. */
@@ -62,12 +62,18 @@ public record AgenteProperties(
 	public record Compatible(
 			@DefaultValue("") String url,
 			@DefaultValue("") String modelo,
-			@DefaultValue("") String apiKey) {
+			@DefaultValue("") String apiKey,
+			@DefaultValue("0.7") double temperature,
+			@DefaultValue("0.8") double topP,
+			@DefaultValue("20") int topK,
+			@DefaultValue("1.5") double presencePenalty,
+			@DefaultValue("none") String reasoningEffort) {
 
 		public Compatible {
 			url = url == null ? "" : url;
 			modelo = modelo == null ? "" : modelo;
 			apiKey = apiKey == null ? "" : apiKey.strip();
+			reasoningEffort = reasoningEffort == null ? "" : reasoningEffort.strip();
 		}
 
 		@Override

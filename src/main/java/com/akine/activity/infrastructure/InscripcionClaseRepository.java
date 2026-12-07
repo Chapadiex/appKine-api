@@ -24,6 +24,22 @@ import java.util.Optional;
 public interface InscripcionClaseRepository
 		extends JpaRepository<InscripcionClase, Long>, InscripcionClaseRepositoryPort {
 
+	interface AsistenciaDePersona {
+		Long getClaseId();
+		com.akine.activity.domain.ResultadoAsistencia getResultado();
+	}
+
+	@Query("""
+			SELECT i.claseId AS claseId, a.resultado AS resultado FROM InscripcionClase i
+			LEFT JOIN AsistenciaActividad a ON a.organizationId = i.organizationId
+			  AND a.consultorioId = i.consultorioId AND a.inscripcionId = i.id
+			WHERE i.organizationId = :organizationId AND i.consultorioId = :consultorioId
+			  AND i.personaId = :personaId AND i.deletedAt IS NULL AND i.claseId IN :claseIds
+			""")
+	List<AsistenciaDePersona> asistenciasDePersona(@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId, @Param("personaId") long personaId,
+			@Param("claseIds") List<Long> claseIds);
+
 	@Override
 	@Query("""
 			SELECT i FROM InscripcionClase i

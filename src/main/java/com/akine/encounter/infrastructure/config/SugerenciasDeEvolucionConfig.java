@@ -42,7 +42,7 @@ public class SugerenciasDeEvolucionConfig {
 	@Bean(MODELO)
 	@ConditionalOnProperty(name = "akine.evolucion.sugerencias.enabled", havingValue = "true")
 	public ModeloDeLenguaje modeloEvolucion(FabricaDeModelos fabrica, SugerenciasProperties properties) {
-		return fabrica.crear(configuracionDelModelo(properties.modelo()));
+		return fabrica.crear(configuracionDelModelo(properties.modelo()), "sugerencias");
 	}
 
 	static ConfiguracionDeModelo configuracionDelModelo(SugerenciasProperties.Modelo modelo) {
