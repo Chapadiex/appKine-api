@@ -62,7 +62,7 @@ public class SolicitudDePrueba extends TimestampedEntity {
 	@Column(name = "interesa_ia", nullable = false)
 	private boolean interesaIa;
 
-	/** Nivel de IA que le interesa (V78); nulo en los pedidos anteriores. */
+	/** Nivel de IA que le interesa (V82); nulo en los pedidos anteriores. */
 	@Enumerated(EnumType.STRING)
 	@Column(name = "nivel_ia", length = 12)
 	private com.akine.organization.spi.NivelIa nivelIa;

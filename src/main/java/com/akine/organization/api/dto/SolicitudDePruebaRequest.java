@@ -47,7 +47,7 @@ public record SolicitudDePruebaRequest(
 				+ "viene, manda sobre interesaIa")
 		NivelIa nivelIa) {
 
-	/** Sin nivel de IA (clientes anteriores a 0.218.0). */
+	/** Sin nivel de IA (clientes anteriores a 0.220.0). */
 	public SolicitudDePruebaRequest(String nombre, String apellido, String email, String telefono, String nombreCentro,
 			String ciudad, boolean kinesiologia, boolean actividades, SolicitudDePrueba.Sedes sedes, boolean interesaIa,
 			String comentario, String sitioWeb, Boolean aceptaTerminos, String versionTerminos) {

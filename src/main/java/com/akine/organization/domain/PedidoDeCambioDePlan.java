@@ -48,7 +48,7 @@ public class PedidoDeCambioDePlan extends TimestampedEntity {
 	@Column(name = "ia", nullable = false, updatable = false)
 	private boolean ia;
 
-	/** IA con la key del centro (V78); excluyente con {@link #ia}. */
+	/** IA con la key del centro (V82); excluyente con {@link #ia}. */
 	@Column(name = "ia_propia", nullable = false, updatable = false)
 	private boolean iaPropia;
 

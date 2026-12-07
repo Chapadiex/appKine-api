@@ -24,7 +24,7 @@ public record SolicitudDePruebaView(
 		Instant recibidaEn,
 		Instant resueltaEn,
 		long version,
-		@io.swagger.v3.oas.annotations.media.Schema(description = "Nivel de IA que le interesa; nulo en pedidos anteriores a 0.218.0")
+		@io.swagger.v3.oas.annotations.media.Schema(description = "Nivel de IA que le interesa; nulo en pedidos anteriores a 0.220.0")
 		com.akine.organization.spi.NivelIa nivelIa) {
 
 	static SolicitudDePruebaView de(SolicitudDePrueba s) {

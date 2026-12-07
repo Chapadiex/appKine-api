@@ -202,7 +202,7 @@ public class PrecioService {
 
 	/**
 	 * Precios que la tanda puede traer o no (06/12/2026): la IA con key propia. Los vigentes son por
-	 * clave, asi que una tanda sin ella deja vigente el ultimo cargado (V78 siembra el primero).
+	 * clave, asi que una tanda sin ella deja vigente el ultimo cargado (V82 siembra el primero).
 	 */
 	private static Set<String> opcionales() {
 		return Set.of(clave(ConceptoDePrecio.ADICIONAL, Adicional.IA_PROPIA.name(), null));

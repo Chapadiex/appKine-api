@@ -1569,13 +1569,7 @@ public enum ProblemType {
 	/** 409: el plan de tratamiento no tiene sesiones disponibles para ese servicio. */
 	PORTAL_PLAN_SIN_SESIONES("portal-plan-sin-sesiones"),
 	/** 400: se pidieron a la vez la IA integrada y la IA con key propia; son niveles excluyentes. */
-	IA_NIVELES_EXCLUYENTES("ia-niveles-excluyentes"),
-	/** 409: el centro tiene la IA con key propia y todavia no cargo su key. */
-	IA_SIN_CLAVE("ia-sin-clave"),
-	/** 503: el proveedor de IA del centro rechazo la key, limito el uso o no respondio. */
-	IA_PROVEEDOR_DEL_CENTRO("ia-proveedor-del-centro"),
-	/** 409: el despliegue no tiene clave de cifrado configurada; no se puede guardar un secreto. */
-	CIFRADO_NO_CONFIGURADO("cifrado-no-configurado");
+	IA_NIVELES_EXCLUYENTES("ia-niveles-excluyentes");
 
 	/** Prefijo unico de los {@code type} del proyecto (ADR-0005). */
 	public static final String BASE = "https://akine.app/problems/";

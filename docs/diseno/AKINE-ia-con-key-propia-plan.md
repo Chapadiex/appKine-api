@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Migración **`V78__ia_con_key_propia.sql`** y contrato **0.218.0** (`openapi/akine-api.yaml`, `pom.xml` `akine.contract.version`).
+- Migración **`V82__ia_con_key_propia.sql`** y contrato **0.220.0** (`openapi/akine-api.yaml`, `pom.xml` `akine.contract.version`).
 - La key jamás sale completa: ni en una respuesta, ni en `toString`, logs, auditoría o un mensaje de error.
 - Con `IA_PROPIA` no hay respaldo a la IA de AKINE.
 - Problem types nuevos: `ia-sin-clave` (409), `ia-proveedor-del-centro` (503), `cifrado-no-configurado` (409) y `ia-niveles-excluyentes` (400).
@@ -41,7 +41,7 @@
 - Modify: `IntentoDePago` y `PedidoDeCambioDePlan`: columnas nuevas `ia_propia` / `ia_propia_anterior`, que mapean a `IA_PROPIA`.
 - Modify: `SolicitudDePruebaRequest/Response` + dominio: `nivelIa` opcional (`NivelIaSolicitado` enum `NINGUNA|PROPIA|INTEGRADA`). Si sólo viene `nivelIa`, `interesaIa` se deriva de él.
 - Llamar a `exigirExcluyentes` en: `UpdateContratacionRequest`, `CompraDirectaRequest` y `PedidoDeCambioDePlanRequest` (en el servicio).
-- Create: `src/main/resources/db/migration/V78__ia_con_key_propia.sql`:
+- Create: `src/main/resources/db/migration/V82__ia_con_key_propia.sql`:
   - `ck_subscription_adicional IN ('IA','IA_PROPIA')`;
   - unique parcial `uq_subscription_adicional_ia` sobre `(organization_id) WHERE adicional IN ('IA','IA_PROPIA')`;
   - `intento_de_pago.ia_propia boolean NOT NULL DEFAULT false`;
@@ -57,7 +57,7 @@
   - `AdicionalTest.ia_e_ia_propia_juntos_es_400`;
   - `ContratacionServiceTest.sin_contratacion_definida_tiene_ia_integrada_y_no_la_propia`.
 - [ ] Implementar y correr `./mvnw -o test -Dtest="com.akine.organization.**.*Test" -Djacoco.skip=true`.
-- [ ] Commit `Nivel de IA propia en la contratación y los precios (V78)`.
+- [ ] Commit `Nivel de IA propia en la contratación y los precios (V82)`.
 
 ### Task 2: La key del centro, cifrada
 
@@ -115,16 +115,16 @@
 - [ ] ArchUnit: `./mvnw -o test -Dtest="*Arquitectura*" -Djacoco.skip=true`.
 - [ ] Commit `La IA del centro genera con su propia key`.
 
-### Task 4: Contrato 0.218.0 y manual
+### Task 4: Contrato 0.220.0 y manual
 
-- [ ] `./mvnw verify -Dakine.contract.update=true -Dit.test=OpenApiContractIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false`, y subir `info.version` a 0.218.0.
+- [ ] `./mvnw verify -Dakine.contract.update=true -Dit.test=OpenApiContractIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false`, y subir `info.version` a 0.220.0.
 - [ ] Fichas del manual: Inteligencia artificial (tarjeta "Tu proveedor de IA") y Suscripción (tres niveles).
 - [ ] Push, PR api y lectura del CI.
 
 ### Task 5: Web
 
 **Files** (`appKine-web`):
-- Cliente: `npm run api:generate` (o el script del repo) contra el contrato 0.218.0.
+- Cliente: `npm run api:generate` (o el script del repo) contra el contrato 0.220.0.
 - `features/landing/models/armador-de-plan.ts`: `ConIa = 'no' | 'propia' | 'integrada'`, y los textos de "Qué incluye".
 - `precios-del-armador.ts`: `cotizar` y `matrizDePrecios` leen `IA` o `IA_PROPIA`, y `MatrizDePrecios` gana `iaPropia`.
 - `compra-directa.ts`: `ia` acepta los tres valores; `si` se lee como `integrada`. Los adicionales salen `[IA]` o `[IA_PROPIA]`.

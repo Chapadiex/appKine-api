@@ -1,6 +1,14 @@
 # IA en tres niveles: sin IA, con tu key, integrada
 
-Fecha: 06/12/2026. Migración **V78**, contrato **0.218.0**. Repos: `appKine-api` y `appKine-web`.
+Fecha: 06/12/2026. Migración **V82**, contrato **0.220.0**. Repos: `appKine-api` y `appKine-web`.
+
+> **Alcance recortado el 06/12/2026, por pedido del usuario: sólo la venta.** Entra el nivel en la
+> contratación, el precio, la landing, `/prueba`, `/comprar` y la consola de plataforma (precios,
+> alta de centro, suscripción, pedidos de prueba y de cambio de plan, listado con `iaPropia`, reporte).
+> **No entra** guardar la key del centro ni que la IA la use (§5 y §6 de abajo, la tabla
+> `organization_ia_clave` y los problem types `ia-sin-clave`, `ia-proveedor-del-centro` y
+> `cifrado-no-configurado`): un centro con `IA_PROPIA` hoy usa la IA integrada. Queda como etapa
+> siguiente, con este diseño como punto de partida.
 
 ## 1. Intención
 
@@ -62,7 +70,7 @@ de `IA` (que pasa a significar "integrada"). El cambio en el contrato es aditivo
 - `SolicitudDePruebaRequest`: se agrega `nivelIa` opcional (`NINGUNA | PROPIA | INTEGRADA`).
   `interesaIa` queda, deprecado, y se deriva (`nivelIa != NINGUNA`) si viene sólo el nivel.
 
-**V78:**
+**V82:**
 1. `ck_subscription_adicional` pasa a `IN ('IA', 'IA_PROPIA')`. Un unique parcial impide las dos
    en un mismo centro (o un trigger, si el unique no alcanza: lo decide quien implementa).
 2. Si hay precio vigente de `IA`, inserta `ADICIONAL / IA_PROPIA` en **5,00** con el mismo
@@ -172,7 +180,7 @@ listado de centros, la IA se ve como "Tu key" o "Integrada".
    función falla con 503 `ia-proveedor-del-centro`.
 5. **`nivelIa` del pedido de prueba es informativo**, como `interesaIa`: la plataforma lo ve al
    dar de alta el centro y no configura nada solo.
-6. **V78 también toca las columnas booleanas:** `intento_de_pago.ia`, `pedido_cambio_plan.ia` e
+6. **V82 también toca las columnas booleanas:** `intento_de_pago.ia`, `pedido_cambio_plan.ia` e
    `ia_anterior` pasan a guardar el nivel (`NINGUNA | PROPIA | INTEGRADA`, o una columna nueva al
    lado), y `solicitud_de_prueba` suma `nivel_ia`. Los datos existentes se migran: `true` →
    `INTEGRADA`. La API sigue hablando en `adicionales`.

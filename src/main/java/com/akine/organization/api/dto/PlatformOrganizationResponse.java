@@ -44,7 +44,7 @@ public record PlatformOrganizationResponse(
 		@Schema(description = "Fin de la prueba gratis, instante UTC. Solo en PRUEBA; vencido = solo lectura",
 				example = "2026-12-18T03:00:00Z")
 		Instant pruebaHasta,
-		@Schema(description = "Tiene el adicional de IA contratado", example = "false")
+		@Schema(description = "Tiene IA contratada, integrada o con su propia key", example = "false")
 		boolean ia,
 		@Schema(description = "Servicios contratados, en orden fijo", example = "[\"KINESIOLOGIA\", \"ACTIVIDADES\"]")
 		List<Servicio> servicios,
@@ -68,7 +68,9 @@ public record PlatformOrganizationResponse(
 				allowableValues = {"NINGUNO", "PENDIENTE", "AUTORIZADO", "PAUSADO"}, example = "NINGUNO")
 		String debitoAutomatico,
 		@Schema(description = "El debito tiene un monto sin fijar hace mas de 24 h o una cancelacion trabada")
-		boolean debitoConProblema) {
+		boolean debitoConProblema,
+		@Schema(description = "La IA del centro es con su propia key (IA_PROPIA, 06/12/2026); ia tambien es true", example = "false")
+		boolean iaPropia) {
 
 	public static PlatformOrganizationResponse from(OrganizationListing listing) {
 		return from(listing, Instant.now());
@@ -92,6 +94,7 @@ public record PlatformOrganizationResponse(
 				listing.periodoDesde(),
 				listing.mesesDelPeriodo(),
 				listing.debitoAutomatico(),
-				listing.debitoConProblema());
+				listing.debitoConProblema(),
+				listing.iaPropia());
 	}
 }
