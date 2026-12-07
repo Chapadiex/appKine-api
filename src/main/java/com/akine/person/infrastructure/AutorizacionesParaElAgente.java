@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
  * {@code autorizaciones}: ordenes y sesiones autorizadas de una persona, con su estado actual.
  *
  * <p>No declara "Periodo consultado" a proposito: informa el estado de hoy y no un rango, y el agente descarta
- * un resultado cuyo periodo declarado no cubra el de la pregunta ("viene manana, tiene autorizacion?").
+ * un resultado cuyo periodo declarado no cubra el de la pregunta ("viene manana, tiene autorizacion?"). Declara en
+ * cambio "Datos vigentes al", con la fecha contra la que se evalua la vigencia.
  */
 @Component
 class AutorizacionesParaElAgente implements HerramientaDelAgente {
@@ -101,6 +102,7 @@ class AutorizacionesParaElAgente implements HerramientaDelAgente {
 			if (ctx.pregunta() != null && PIDE_TOPE.matcher(com.akine.platform.spi.listado.TextoDeBusqueda.plegar(ctx.pregunta())).find())
 				avisos.add(ResultadoDeHerramienta.REDIRIGE + "arancel_vigente.");
 			if (ocultos > 0) { avisos.add("Hay " + ocultos + " documentos no vigentes o inactivos que no se muestran."); avisos.add("Para verlos, consultá autorizaciones con vigentes=false."); }
+			avisos.add("Datos vigentes al " + ctx.hoy() + ".");
 			return new ResultadoDeHerramienta(filas.subList(0, Math.min(total, MAXIMO)), avisos,
 					"/pacientes/" + personaId + "/autorizaciones", false);
 		} catch (AccessDeniedException e) {
