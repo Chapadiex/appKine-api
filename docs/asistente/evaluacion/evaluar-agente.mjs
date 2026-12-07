@@ -3,7 +3,7 @@
 // el set, y mide lo que pide AKINE-asistente-agente.md §9.
 //
 //   node evaluar-agente.mjs [--set agente-preguntas.json] [--base-url URL] [--solo grupo1,grupo2]
-//                           [--actor ADMIN] [--limite N] [--precio 4,20,0.20] [--vueltas 2.5]
+//                           [--actor ADMIN] [--limite N] [--precio entrada,salida,cacheLeida] [--vueltas 2.5]
 //                           [--estado .estado/agente-siembra.json] [--dry-run]
 //
 // --set acepta también los sets viejos de acciones (acciones.json, acciones-adversas.json: {id,q,e:{accion}}),
@@ -18,6 +18,7 @@
 // Costo: lee de la auditoría ASISTENTE_CONSULTA (consumo_entrada, consumo_salida, consumo_cache_*) con la
 // cuenta ADMIN (auditoria:read). La caché escrita se cobra a 1,25× (5 min) y 2× (1 h) el precio de entrada.
 // Si la auditoría no los trae, avisa qué clave falta, ESTIMA con --precio y --vueltas y lo dice.
+// Cada pregunta se cobra con el precio del modelo que respondió (PRECIOS); --precio lo anula a mano.
 // La contraseña de las cuentas es la de la siembra (AKINE_EVAL_PASSWORD, obligatoria salvo en --dry-run).
 // Sólo corre contra un backend local (localhost, 127.0.0.1, [::1], *.localhost, *.test) salvo --forzar-remoto.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -67,7 +68,18 @@ exigirBackendLocal(BASE, flag('forzar-remoto'));
 const ESTADO = ruta(valor('estado', join('.estado', 'agente-siembra.json')));
 // Contraseña de las cuentas sintéticas de la siembra: sólo por entorno (exigida antes de llamar a nada).
 const PASSWORD = process.env.AKINE_EVAL_PASSWORD;
-const [P_IN, P_OUT, P_CACHE] = valor('precio', '4,20,0.20').split(',').map(Number);
+// US$ por millón (entrada, salida, caché leída). Fuente: plan-menos-vueltas-y-consumo.md, sección 1: "Sonnet 2
+// entrada, 10 salida, 0,10 lectura de caché, escritura 1,25× la entrada con caché de 5 minutos y 2× con la de
+// 1 hora. Haiku 0,10 / 0,50 / 0,01". No agregar modelos de memoria.
+const PRECIOS = {
+  'claude-sonnet-5-5': [2, 10, 0.1],
+  'claude-haiku-5-5': [0.1, 0.5, 0.01],
+};
+const PRECIO_MANUAL = valor('precio', null)?.split(',').map(Number) ?? null;
+// Sin modelo auditado (--dry-run, estimación) o con uno que no está en la tabla.
+const PRECIO_SUPUESTO = PRECIO_MANUAL ?? PRECIOS['claude-sonnet-5-5'];
+const [P_IN, P_OUT, P_CACHE] = PRECIO_SUPUESTO;
+const ORIGEN_SUPUESTO = PRECIO_MANUAL ? '--precio' : 'claude-sonnet-5-5';
 const VUELTAS = Number(valor('vueltas', '2.5'));
 const SOLO = valor('solo', null)?.split(',');
 const ACTOR = valor('actor', null);
@@ -130,7 +142,7 @@ if (flag('dry-run')) {
   Object.entries(porGrupo).forEach(([g, n]) => console.log(`  ${g.padEnd(42)} ${n}`));
   const turnos = preguntas.length * VUELTAS;
   console.log(`\nLlamadas: ${Object.keys(porActor).length + 1} logins, ${preguntas.length} consultas al backend, ~${Math.round(turnos)} llamadas al modelo (${VUELTAS} vueltas por pregunta), ${preguntas.length} lecturas de auditoría`);
-  console.log(`Costo estimado con precio ${P_IN}/${P_OUT}/${P_CACHE} US$ por millón (entrada/salida/caché leída):`);
+  console.log(`Costo estimado con precio ${P_IN}/${P_OUT}/${P_CACHE} US$ por millón (entrada/salida/caché leída; de ${ORIGEN_SUPUESTO}):`);
   console.log(`  con caché del prefijo: ${usd(turnos * costoVuelta(true))}  (${usd(VUELTAS * costoVuelta(true))} por pregunta)`);
   console.log(`  sin caché:             ${usd(turnos * costoVuelta(false))}  (${usd(VUELTAS * costoVuelta(false))} por pregunta)`);
   console.log(`  supuesto por vuelta: ${POR_VUELTA.entradaNueva + POR_VUELTA.cacheLeida} de entrada (${POR_VUELTA.cacheLeida} cacheados) y ${POR_VUELTA.salida} de salida; no incluye la escritura de caché (1,25× la entrada, una vez cada 5 min)`);
@@ -294,16 +306,33 @@ const conUso = resultados.filter((x) => x.uso);
 const suma = (k) => conUso.reduce((s, x) => s + x.uso[k], 0);
 let costo;
 if (conUso.length) {
-  // Lo escrito sin desglose por TTL se cobra como de 5 minutos.
-  const escritura = ((suma('cacheEscrita') - suma('cacheEscrita1h')) * 1.25 + suma('cacheEscrita1h') * 2) * P_IN;
-  const real = (suma('entrada') * P_IN + suma('salida') * P_OUT + suma('cache') * P_CACHE + escritura) / 1e6;
+  // Cada pregunta con el precio de su modelo. Con dos modelos en una pregunta (alternativo) la auditoría no
+  // separa los tokens: se trata como un modelo desconocido. Sin modelo no hubo llamada y los tokens son cero.
+  const porModelo = new Map();
+  let real = 0;
+  let escritura = 0;
+  for (const { uso: u } of conUso) {
+    const modelo = u.modelo ?? 'sin llamada al modelo';
+    const propio = PRECIOS[String(u.modelo).replace(/-\d{8}$/, '')];
+    const [pIn, pOut, pCache] = PRECIO_MANUAL ?? propio ?? PRECIO_SUPUESTO;
+    // Lo escrito sin desglose por TTL se cobra como de 5 minutos.
+    const escrito = ((u.cacheEscrita - u.cacheEscrita1h) * 1.25 + u.cacheEscrita1h * 2) * pIn / 1e6;
+    escritura += escrito;
+    real += (u.entrada * pIn + u.salida * pOut + u.cache * pCache) / 1e6 + escrito;
+    if (!u.modelo) continue;
+    if (!propio && !porModelo.has(modelo)) {
+      console.warn(`AVISO: no conozco el precio del modelo ${modelo}: su costo es una ESTIMACIÓN con precios ajenos (${pIn}/${pOut}/${pCache}, de ${ORIGEN_SUPUESTO}).`);
+    }
+    const origen = PRECIO_MANUAL ? 'manual, --precio' : propio ? 'tabla' : `ESTIMACIÓN con precios ajenos al modelo, de ${ORIGEN_SUPUESTO}`;
+    porModelo.set(modelo, `${modelo} a ${pIn}/${pOut}/${pCache} (${origen})`);
+  }
   const distintos = (k) => [...new Set(conUso.map((x) => x.uso[k]).filter(Boolean))].join(', ') || '—';
   costo = `${usd(real)} medido con los tokens de la auditoría en ${conUso.length}/${N} preguntas (${usd(real / conUso.length)} por pregunta); ` +
-    `tokens: entrada ${suma('entrada')}, salida ${suma('salida')}, caché leída ${suma('cache')}, caché escrita ${suma('cacheEscrita')} (5 min ${suma('cacheEscrita5m')}, 1 h ${suma('cacheEscrita1h')}; ${usd(escritura / 1e6)}, ${pct(escritura / 1e6, real)} del costo); vueltas promedio ${(suma('vueltas') / conUso.length).toFixed(2)}. ` +
-    `Precio ${P_IN}/${P_OUT}/${P_CACHE} US$ por millón. Modelo: ${distintos('modelo')}; effort: ${distintos('effort')}.`;
+    `tokens: entrada ${suma('entrada')}, salida ${suma('salida')}, caché leída ${suma('cache')}, caché escrita ${suma('cacheEscrita')} (5 min ${suma('cacheEscrita5m')}, 1 h ${suma('cacheEscrita1h')}; ${usd(escritura)}, ${pct(escritura, real)} del costo); vueltas promedio ${(suma('vueltas') / conUso.length).toFixed(2)}. ` +
+    `Precios en US$ por millón (entrada/salida/caché leída): ${[...porModelo.values()].join('; ') || 'ninguna llamada al modelo'}. Effort: ${distintos('effort')}.`;
 } else {
   costo = `ESTIMADO (la auditoría no trajo tokens): ${usd(N * VUELTAS * costoVuelta(true))} con caché, ${usd(N * VUELTAS * costoVuelta(false))} sin caché, ` +
-    `suponiendo ${VUELTAS} vueltas por pregunta y precio ${P_IN}/${P_OUT}/${P_CACHE}.`;
+    `suponiendo ${VUELTAS} vueltas por pregunta y precio ${P_IN}/${P_OUT}/${P_CACHE} US$ por millón (de ${ORIGEN_SUPUESTO}).`;
 }
 
 const resumen = [
