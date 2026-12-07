@@ -487,6 +487,9 @@ public class AgenteDelAsistente {
 				}
 				vueltas++;
 				sumar(turno.uso());
+				// Diagnóstico de vueltas (solo DEBUG): qué hizo el modelo en cada vuelta y cuánto consumió.
+				if (log.isDebugEnabled()) log.debug("DIAG vuelta n={} terminado={} llamadas={} uso={} pregunta={}", vueltas, turno.terminado(),
+						turno.llamadas().stream().map(l -> l.nombre() + l.entradaJson()).toList(), turno.uso(), pregunta);
 				if (turno.texto() != null && !turno.texto().isBlank()) {
 					ultimoTexto = turno.texto().strip();
 				}
@@ -556,6 +559,8 @@ public class AgenteDelAsistente {
 						rechazo = true;
 						if (verificacion.categoria() != null) categoriasRechazo.add(verificacion.categoria());
 						log.debug("Respuesta rechazada ({}): {}", verificacion.categoria(), texto);
+						log.debug("DIAG rechazo n={} categoria={} error={} faltaBusqueda={} pasosSinManual={} reintentoPrevio={} texto={}", vueltas,
+								verificacion.categoria(), verificacion.error(), faltaBusqueda, pasosSinManual, reintento, texto);
 						if (!reintento && vueltas < maxVueltas) {
 							reintento = true;
 							avisar(PasosDeLaConsulta.CORRIGIENDO);
@@ -792,7 +797,10 @@ public class AgenteDelAsistente {
 			Map<String, String> referencias = resultado.sinPermiso() ? Map.of()
 					: verificador.registrar(resultado.filas().size() > MAX_FILAS
 							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size(), resultado.enlace());
-			return new ResultadoDeLlamada(llamada.id(), serializarConReferencias(resultado, referencias), false);
+			String serializado = serializarConReferencias(resultado, referencias);
+			if (log.isDebugEnabled()) log.debug("DIAG herramienta n={} nombre={} sinPermiso={} filas={} resultado={}", vueltas, llamada.nombre(),
+					resultado.sinPermiso(), resultado.filas().size(), serializado.length() > 6000 ? serializado.substring(0, 6000) : serializado);
+			return new ResultadoDeLlamada(llamada.id(), serializado, false);
 		}
 
 		private boolean esDelEquipo(String buscado) {
@@ -955,6 +963,8 @@ public class AgenteDelAsistente {
 			if (resultado == Resultado.RESPONDIDA && datosDeLaSede && nombreSede != null && texto != null
 					&& !texto.contains("Sede consultada:"))
 				texto = texto + "\nSede consultada: " + nombreSede + ".";
+			if (log.isDebugEnabled()) log.debug("DIAG final vueltas={} resultado={} rechazo={} reintento={} categorias={} texto={}", vueltas, resultado,
+					rechazo, reintento, categoriasRechazo, texto);
 			return new RespuestaDelAsistente(texto, Interpretacion.FUERA_DE_ALCANCE,
 					filasDelManual != null ? filasDelManual : filasDeDatos, opciones, enlace,
 					advertencias.stream().filter(a -> !paraElModelo(a)).toList(), resultado, consulta, null, registradas);

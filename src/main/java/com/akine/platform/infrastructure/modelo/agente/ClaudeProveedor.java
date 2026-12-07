@@ -218,6 +218,9 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	}
 
 	private static UsoDelModelo uso(BetaUsage usage) {
+		// Diagnóstico de costo (solo DEBUG): la escritura de caché no viaja en UsoDelModelo.
+		log.debug("DIAG uso claude entrada={} salida={} cacheLeida={} cacheEscrita={}", usage.inputTokens(), usage.outputTokens(),
+				usage.cacheReadInputTokens().orElse(0L), usage.cacheCreationInputTokens().orElse(0L));
 		return new UsoDelModelo(usage.inputTokens(), usage.outputTokens(), usage.cacheReadInputTokens().orElse(0L));
 	}
 
