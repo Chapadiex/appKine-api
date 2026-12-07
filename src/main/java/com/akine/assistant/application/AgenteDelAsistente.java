@@ -143,6 +143,14 @@ public class AgenteDelAsistente {
 	private final Clock clock;
 	private final JsonMapper json = JsonMapper.builder().build();
 
+	/** {@code akine.asistente.resultado.filas-al-modelo}: en {@code false} el modelo solo ve las referencias. */
+	private boolean filasAlModelo = true;
+
+	/** Solo cambia el JSON que lee el modelo: verificador, redaccion, auditoria y acciones ven las filas. */
+	public void filasAlModelo(boolean enviar) {
+		this.filasAlModelo = enviar;
+	}
+
 	/** Con los mismos proveedores para todos los centros. */
 	public AgenteDelAsistente(ProveedoresDelAgente proveedores, CatalogoDeHerramientas catalogo,
 			AuditoriaDelAsistente auditoria, String system, int maxVueltas, Duration plazoTotal, Clock clock) {
@@ -1350,6 +1358,9 @@ public class AgenteDelAsistente {
 
 	String serializarConReferencias(ResultadoDeHerramienta resultado, Map<String, String> referencias) {
 		Map<String, Object> cuerpo = json.readValue(serializar(resultado), MAPA);
+		if (!filasAlModelo) {
+			cuerpo.remove("filas");
+		}
 		cuerpo.put("referencias", referencias);
 		return json.writeValueAsString(cuerpo);
 	}

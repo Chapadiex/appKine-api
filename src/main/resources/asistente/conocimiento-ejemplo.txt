@@ -1,0 +1,4 @@
+<!-- Archivo de EJEMPLO para akine.asistente.prompt.conocimiento. Este comentario no viaja al modelo. -->
+Conocimiento del centro:
+- "Sesión" es la atención registrada; "turno" es la reserva de la agenda.
+- La deuda, el cobro y la caja son cosas distintas.

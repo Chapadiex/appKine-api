@@ -20,8 +20,17 @@ class FabricaDeClaudeAnthropic implements FabricaDeClaude {
 
 	private final AgenteProperties properties;
 
+	private final String ttlDelCache;
+
 	FabricaDeClaudeAnthropic(AgenteProperties properties) {
+		this(properties, ClaudeProveedor.TTL_5M);
+	}
+
+	FabricaDeClaudeAnthropic(AgenteProperties properties, String ttlDelCache) {
+		// Se valida al arrancar y no con la primera pregunta de un centro con clave propia.
+		ClaudeProveedor.controlDeCache(ttlDelCache);
 		this.properties = properties;
+		this.ttlDelCache = ttlDelCache;
 	}
 
 	@Override
@@ -31,7 +40,7 @@ class FabricaDeClaudeAnthropic implements FabricaDeClaude {
 
 	@Override
 	public ProveedorDeAgenteConCierre conClave(String claveDeApi) {
-		return new ClaudeProveedor(claveDeApi, properties);
+		return new ClaudeProveedor(claveDeApi, properties, ttlDelCache);
 	}
 
 	@Override

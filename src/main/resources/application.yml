@@ -298,6 +298,18 @@ akine:
     # Clave del despliegue para cifrar las claves de Anthropic que carga cada centro
     # (docs/diseno/AKINE-asistente-clave-anthropic.md). Vacia, se deriva de AKINE_JWT_SECRET.
     clave-cifrado: ${AKINE_IA_CLAVE:}
+    # Palancas de costo, para comparar corridas sin recompilar. Con los valores por defecto el pedido
+    # al modelo no cambia.
+    cache:
+      # TTL del cache de prompts de Claude: 5m | 1h. La escritura de 1h cuesta mas: conviene a partir
+      # de unas 2 preguntas por hora.
+      ttl: ${AKINE_ASISTENTE_CACHE_TTL:5m}
+    resultado:
+      # false: el resultado de cada herramienta va al modelo sin "filas", solo con "referencias".
+      filas-al-modelo: ${AKINE_ASISTENTE_RESULTADO_FILAS_AL_MODELO:true}
+    prompt:
+      # Texto que se agrega al final del system: classpath:... o un archivo en disco. Vacio, ninguno.
+      conocimiento: ${AKINE_ASISTENTE_PROMPT_CONOCIMIENTO:}
     # Agente con herramientas (docs/diseno/AKINE-asistente-agente.md). Sin key de Anthropic el
     # proveedor claude no responde y se usa el alternativo, si hay.
     agente:

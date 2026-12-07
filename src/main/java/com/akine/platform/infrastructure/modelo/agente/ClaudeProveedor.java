@@ -67,11 +67,16 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	static final String SIN_TEXTO = "(sin texto)";
 	static final String ADVERTENCIA_CORTADA = TurnoDelAgente.CORTADA;
 
+	static final String TTL_5M = "5m";
+	static final String TTL_1H = "1h";
+
 	private static final Logger log = LoggerFactory.getLogger(ClaudeProveedor.class);
 	private static final TypeReference<Map<String, Object>> OBJETO = new TypeReference<>() {
 	};
 
 	private final AgenteProperties properties;
+	/** El mismo en los tres puntos de cache: system, ultima herramienta fija e historial. */
+	private final BetaCacheControlEphemeral cache;
 	private final AnthropicClient client;
 	private final MessageService mensajes;
 
@@ -85,7 +90,13 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	 * primero para no confundirse con el constructor de tests.
 	 */
 	ClaudeProveedor(String key, AgenteProperties properties) {
+		this(key, properties, TTL_5M);
+	}
+
+	/** @param ttl {@code akine.asistente.cache.ttl}: {@code 5m} o {@code 1h} */
+	ClaudeProveedor(String key, AgenteProperties properties, String ttl) {
 		this.properties = properties;
+		this.cache = controlDeCache(ttl);
 		// Sin reintentos del SDK: el plazo de cada pedido ya es el que le queda a la pregunta, y el
 		// agente tiene su propio alternativo.
 		this.client = key == null || key.isBlank() ? null
@@ -95,9 +106,28 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 
 	/** Para tests: un servicio de mensajes armado a mano, sin red. */
 	ClaudeProveedor(AgenteProperties properties, MessageService mensajes) {
+		this(properties, mensajes, TTL_5M);
+	}
+
+	ClaudeProveedor(AgenteProperties properties, MessageService mensajes, String ttl) {
 		this.properties = properties;
+		this.cache = controlDeCache(ttl);
 		this.client = null;
 		this.mensajes = mensajes;
+	}
+
+	/**
+	 * {@code 5m} (o vacio) no manda {@code ttl}: es el valor por defecto de la API y asi el pedido no
+	 * cambia. Cualquier otro valor que no sea {@code 1h} falla al arrancar.
+	 */
+	static BetaCacheControlEphemeral controlDeCache(String ttl) {
+		String valor = ttl == null || ttl.isBlank() ? TTL_5M : ttl.strip().toLowerCase(java.util.Locale.ROOT);
+		return switch (valor) {
+			case TTL_5M -> BetaCacheControlEphemeral.builder().build();
+			case TTL_1H -> BetaCacheControlEphemeral.builder().ttl(BetaCacheControlEphemeral.Ttl.TTL_1H).build();
+			default -> throw new IllegalArgumentException(
+					"akine.asistente.cache.ttl invalido: '" + ttl + "'. Valores: 5m, 1h.");
+		};
 	}
 
 	@Override
@@ -169,17 +199,17 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 				.fallbacks(BetaFallbacksParam.ofDefault())
 				// Cacheo automatico: el ultimo bloque cacheable de los mensajes, para que el historial
 				// del bucle tambien se lea de cache. Con system y la ultima herramienta son 3 de 4.
-				.cacheControl(BetaCacheControlEphemeral.builder().build());
+				.cacheControl(cache);
 		if (pedido.system() != null && !pedido.system().isBlank()) {
 			b.system(MessageCreateParams.System.ofBetaTextBlockParams(List.of(BetaTextBlockParam.builder()
 					.text(pedido.system())
-					.cacheControl(BetaCacheControlEphemeral.builder().build())
+					.cacheControl(cache)
 					.build())));
 		}
 		List<DefinicionDeHerramienta> herramientas = new ArrayList<>(
 				pedido.herramientas() == null ? List.of() : pedido.herramientas());
 		herramientas.sort(Comparator.comparing(DefinicionDeHerramienta::nombre));
-		agregarHerramientas(b, herramientas);
+		agregarHerramientas(b, herramientas, cache);
 		for (MensajeDelAgente m : pedido.mensajes()) {
 			b.addMessage(mensaje(m));
 		}
@@ -191,7 +221,8 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	 * una fija y que una diferida no lleve {@code cache_control}: sin ninguna fija se mandan todas fijas,
 	 * y sin ninguna diferida no se agrega la busqueda.
 	 */
-	private static void agregarHerramientas(MessageCreateParams.Builder b, List<DefinicionDeHerramienta> herramientas) {
+	private static void agregarHerramientas(MessageCreateParams.Builder b, List<DefinicionDeHerramienta> herramientas,
+			BetaCacheControlEphemeral cache) {
 		int ultimaFija = -1;
 		for (int i = 0; i < herramientas.size(); i++) {
 			if (!herramientas.get(i).diferida()) {
@@ -209,7 +240,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 		}
 		for (int i = 0; i < herramientas.size(); i++) {
 			DefinicionDeHerramienta d = herramientas.get(i);
-			b.addTool(herramienta(d, hayFijas && d.diferida(), i == ultimaFija));
+			b.addTool(herramienta(d, hayFijas && d.diferida(), i == ultimaFija ? cache : null));
 		}
 	}
 
@@ -258,7 +289,8 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 		return uso;
 	}
 
-	private static BetaTool herramienta(DefinicionDeHerramienta d, boolean diferida, boolean cacheada) {
+	/** @param cache el punto de cache si la herramienta es la ultima fija, o {@code null} */
+	private static BetaTool herramienta(DefinicionDeHerramienta d, boolean diferida, BetaCacheControlEphemeral cache) {
 		Map<String, Object> esquema = objeto(d.esquemaJson());
 		BetaTool.InputSchema.Builder schema = BetaTool.InputSchema.builder();
 		for (Map.Entry<String, Object> e : esquema.entrySet()) {
@@ -291,8 +323,8 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 		if (diferida) {
 			tool.deferLoading(true);
 		}
-		if (cacheada) {
-			tool.cacheControl(BetaCacheControlEphemeral.builder().build());
+		if (cache != null) {
+			tool.cacheControl(cache);
 		}
 		return tool.build();
 	}

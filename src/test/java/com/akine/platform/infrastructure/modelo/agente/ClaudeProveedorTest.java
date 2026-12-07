@@ -266,6 +266,35 @@ class ClaudeProveedorTest {
 	}
 
 	@Test
+	void elSystemConConocimientoEsIdenticoEntreDosVueltas() throws Exception {
+		var proveedor = new ClaudeProveedor(PROPS, null);
+		String system = "Sos el asistente.\n\nConocimiento del centro:\n- uno\n";
+		var primera = new PedidoAlAgente(system, List.of(), List.of(new MensajeDelAgente.DelUsuario("hola")),
+				Duration.ofSeconds(5));
+		var segunda = new PedidoAlAgente(system, List.of(),
+				List.of(new MensajeDelAgente.DelUsuario("hola"),
+						new MensajeDelAgente.DelModelo(ClaudeProveedor.turnoDe(mensaje(RESPUESTA_CON_LLAMADA), "medium")),
+						new MensajeDelAgente.Resultados(List.of(new ResultadoDeLlamada("toolu_1", "{}", false)))),
+				Duration.ofSeconds(5));
+
+		assertThat(cuerpo(proveedor.parametros(segunda)).path("system").toString())
+				.isEqualTo(cuerpo(proveedor.parametros(primera)).path("system").toString());
+	}
+
+	@Test
+	void elTtlDeUnaHoraVaEnLosTresPuntosDeCache() throws Exception {
+		var pedido = pedidoCon(new DefinicionDeHerramienta("turnos", "t", ESQUEMA));
+
+		JsonNode cuerpo = cuerpo(new ClaudeProveedor(PROPS, null, "1h").parametros(pedido));
+		assertThat(cuerpo.path("cache_control").path("ttl").asText()).isEqualTo("1h");
+		assertThat(cuerpo.path("system").get(0).path("cache_control").path("ttl").asText()).isEqualTo("1h");
+		assertThat(cuerpo.path("tools").get(0).path("cache_control").path("ttl").asText()).isEqualTo("1h");
+
+		assertThat(cuerpo(new ClaudeProveedor(PROPS, null, "5m").parametros(pedido)).toString()).doesNotContain("ttl");
+		assertThatThrownBy(() -> new ClaudeProveedor(PROPS, null, "2h")).hasMessageContaining("5m, 1h");
+	}
+
+	@Test
 	void elTurnoConBusquedaSeReenviaEnteroYLaBusquedaNoEsUnaLlamada() throws Exception {
 		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA.replace(
 				"{\"type\":\"text\",\"text\":\"Miro la agenda.\"},",
