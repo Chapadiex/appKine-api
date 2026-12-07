@@ -94,6 +94,16 @@ public class ObligacionService {
 	}
 
 	@Transactional(readOnly = true)
+	public List<DeudorDelPaciente> deudoresPorSede(OperatingActor actor, long consultorioId, boolean organizacion) {
+		long organizationId = exigirContexto(actor);
+		exigirSedeDelTenant(organizationId, consultorioId);
+		exigirGestion(actor, organizationId, consultorioId);
+		if (organizacion) permissionGuard.requirePermission(new PermissionQuery(actor.accountId(),
+				PermissionCodes.COBRO_REGISTER, organizationId, null, null, Instant.now()));
+		return obligaciones.findDeudoresPorSede(organizationId, organizacion ? null : consultorioId);
+	}
+
+	@Transactional(readOnly = true)
 	public ObligacionView ver(OperatingActor actor, long consultorioId, long obligacionId) {
 		long organizationId = exigirContexto(actor);
 		exigirSedeDelTenant(organizationId, consultorioId);

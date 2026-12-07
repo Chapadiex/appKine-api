@@ -61,8 +61,7 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 	static final String BETA_FALLBACK = "server-side-fallback-2026-07-01";
 	static final String TEXTO_RECHAZO = "No puedo responder eso.";
 	static final String SIN_TEXTO = "(sin texto)";
-	static final String ADVERTENCIA_CORTADA =
-			"(La respuesta quedo incompleta: se alcanzo el largo maximo de la respuesta.)";
+	static final String ADVERTENCIA_CORTADA = TurnoDelAgente.CORTADA;
 
 	private static final Logger log = LoggerFactory.getLogger(ClaudeProveedor.class);
 	private static final TypeReference<Map<String, Object>> OBJETO = new TypeReference<>() {

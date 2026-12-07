@@ -40,11 +40,7 @@ import java.util.stream.Stream;
  * de 2xx, respuesta ilegible o plazo vencido terminan en {@link ModeloNoDisponibleException}. No
  * registra el contenido de los mensajes ni de las respuestas.
  *
- * <p>Une los dos adaptadores que tenian {@code knowledge} ({@code completar} y {@code generar}) y
- * {@code assistant} ({@code completarJson}) (D-3). {@code num_ctx} es 8192 en todas las llamadas
- * ({@link OpcionesGeneracion#NUM_CTX_POR_DEFECTO}), para que Ollama no recargue el modelo al alternar entre
- * consumidores: las sugerencias de evolucion lo necesitan para 3 hallazgos con 12 pasajes, y la consulta libre
- * del asistente para el esquema de las vistas (con las clinicas no entra en 4096 y Ollama responde 400).
+ * <p>La ventana de contexto se comparte entre llamadas y precarga.
  *
  * <p>{@code completarJson} usa los parametros que midio el asistente el 15/11
  * ({@code docs/asistente/evaluacion/}): temperatura 0 y 300 tokens: 120 cortaba los SELECT de la consulta libre con dos JOIN.
@@ -65,13 +61,34 @@ public class OllamaModeloDeLenguaje implements ModeloDeLenguaje {
 	private final URI endpoint;
 	private final String modelo;
 	private final String keepAlive;
+	private final int numCtx;
+	private final Boolean think;
 
 	/** Con un cliente HTTP propio que corta la conexion a los 5 s. */
 	public OllamaModeloDeLenguaje(String url, String modelo, String keepAlive) {
-		this(url, modelo, keepAlive, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+		this(url, modelo, keepAlive, NUM_CTX, "auto");
+	}
+
+	public OllamaModeloDeLenguaje(String url, String modelo, String keepAlive, int numCtx, String think) {
+		this(url, modelo, keepAlive, numCtx, think, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
 	}
 
 	public OllamaModeloDeLenguaje(String url, String modelo, String keepAlive, HttpClient http) {
+		this(url, modelo, keepAlive, NUM_CTX, "auto", http);
+	}
+
+	public OllamaModeloDeLenguaje(String url, String modelo, String keepAlive, int numCtx, String think, HttpClient http) {
+		if (numCtx <= 0) {
+			throw new IllegalArgumentException("num_ctx tiene que ser positivo");
+		}
+		this.numCtx = numCtx;
+		this.think = switch (think.toLowerCase(java.util.Locale.ROOT)) {
+			case "auto" -> modelo.toLowerCase(java.util.Locale.ROOT).startsWith("qwen3.6") ? Boolean.FALSE : null;
+			case "true" -> Boolean.TRUE;
+			case "false" -> Boolean.FALSE;
+			case "omit" -> null;
+			default -> throw new IllegalArgumentException("think debe ser auto, true, false u omit");
+		};
 		this.endpoint = URI.create(url.replaceAll("/+$", "") + "/api/chat");
 		this.modelo = modelo;
 		this.keepAlive = keepAlive;
@@ -87,7 +104,7 @@ public class OllamaModeloDeLenguaje implements ModeloDeLenguaje {
 	public String completarJson(List<MensajeChat> mensajes, String esquemaJson, Duration plazo) {
 		Map<String, Object> cuerpo = cuerpo(mensajes, false);
 		cuerpo.put("format", esquemaJson == null ? "json" : esquema(esquemaJson));
-		cuerpo.put("options", Map.of("temperature", 0, "num_predict", MAX_TOKENS_JSON, "num_ctx", NUM_CTX));
+		cuerpo.put("options", Map.of("temperature", 0, "num_predict", MAX_TOKENS_JSON, "num_ctx", numCtx));
 		return enviar(pedido(cuerpo, plazo));
 	}
 
@@ -97,7 +114,7 @@ public class OllamaModeloDeLenguaje implements ModeloDeLenguaje {
 		Map<String, Object> cuerpo = cuerpo(mensajes, false);
 		cuerpo.put("format", esquemaJson == null ? "json" : esquema(esquemaJson));
 		cuerpo.put("options", Map.of("temperature", opciones.temperatura(), "num_predict", opciones.maxTokens(),
-				"num_ctx", opciones.numCtx()));
+				"num_ctx", numCtx));
 		return enviar(pedido(cuerpo, plazo));
 	}
 
@@ -200,14 +217,14 @@ public class OllamaModeloDeLenguaje implements ModeloDeLenguaje {
 	 * Asincrono: el futuro termina con el status HTTP, o con la excepcion si no responde.
 	 *
 	 * <p>Con el mismo {@code num_ctx} que las llamadas: sin el, Ollama lo carga con 4096 y la primera
-	 * pregunta real (8192) lo vuelve a cargar, que es justo la espera que la precarga quiere evitar.
+	 * pregunta real lo vuelve a cargar, que es justo la espera que la precarga quiere evitar.
 	 */
 	public CompletableFuture<Integer> precargar(Duration plazo) {
 		Map<String, Object> cuerpo = new LinkedHashMap<>();
 		cuerpo.put("model", modelo);
 		cuerpo.put("messages", List.of());
 		cuerpo.put("keep_alive", keepAlive);
-		cuerpo.put("options", Map.of("num_ctx", NUM_CTX));
+		cuerpo.put("options", Map.of("num_ctx", numCtx));
 		HttpRequest request = HttpRequest.newBuilder(endpoint)
 				.timeout(plazo)
 				.header("Content-Type", "application/json")
@@ -287,7 +304,7 @@ public class OllamaModeloDeLenguaje implements ModeloDeLenguaje {
 		cuerpo.put("options", Map.of(
 				"temperature", opciones.temperatura().doubleValue(),
 				"num_predict", opciones.maxTokens(),
-				"num_ctx", NUM_CTX));
+				"num_ctx", numCtx));
 		return pedido(cuerpo, plazo);
 	}
 
@@ -298,6 +315,9 @@ public class OllamaModeloDeLenguaje implements ModeloDeLenguaje {
 				.map(m -> Map.of("role", rol(m.rol()), "content", m.texto()))
 				.toList());
 		cuerpo.put("stream", stream);
+		if (think != null) {
+			cuerpo.put("think", think);
+		}
 		cuerpo.put("keep_alive", keepAlive);
 		return cuerpo;
 	}

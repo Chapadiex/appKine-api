@@ -55,6 +55,7 @@ abstract class FichaCompuesta implements HerramientaDelAgente {
 			if (r.sinPermiso()) {
 				denegadas++;
 				advertencias.add(OMITIDA + herramienta);
+				if (denegadas == 1) advertencias.add("Parte de la ficha no se muestra: no tenés permiso para verla.");
 				return null;
 			}
 			agregar(herramienta, r.filas(), r.advertencias());

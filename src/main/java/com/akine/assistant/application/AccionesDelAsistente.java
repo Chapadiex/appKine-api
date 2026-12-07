@@ -56,6 +56,14 @@ public class AccionesDelAsistente {
 	private static final Logger log = LoggerFactory.getLogger(AccionesDelAsistente.class);
 
 	static final String SESION_REGISTER = "sesion:register";
+	/** Permiso del servicio que ejecuta cada acción y cómo se dice lo que no se puede. */
+	private static final Map<TipoDeAccion, String[]> PERMISO_DE = Map.of(
+			TipoDeAccion.PAGO, new String[] { "cobro:register", "registrar cobros" },
+			TipoDeAccion.ATENCION, new String[] { SESION_REGISTER, "registrar atenciones" },
+			TipoDeAccion.LLEGADA, new String[] { "turno:manage", "registrar llegadas" },
+			TipoDeAccion.ASISTENCIA_CLASE, new String[] { "asistencia:manage", "registrar asistencia" },
+			TipoDeAccion.PACIENTE_ALTA, new String[] { "paciente:manage", "dar de alta pacientes" },
+			TipoDeAccion.PACIENTE_EDICION, new String[] { "paciente:manage", "modificar datos de pacientes" });
 
 	/**
 	 * Las que confirmadas dos veces no graban dos veces: el cobro lleva la clave de la accion, la
@@ -125,6 +133,13 @@ public class AccionesDelAsistente {
 		if (accion == null) {
 			return simple(NO_DISPONIBLE, Resultado.RESPONDIDA);
 		}
+		// El servicio de cada acción revalida su permiso, pero su rechazo (PermissionDeniedException de organization)
+		// no es una AccessDeniedException: se escapaba como error y el usuario leía "No tenés permiso para usar el
+		// asistente". Se mira antes, con el permiso que pide cada acción (AKINE-asistente-acciones.md §6).
+		String[] requerido = PERMISO_DE.get(tipo);
+		if (requerido != null && !puede(actor, requerido[0])) {
+			return simple("No tenés permiso para " + requerido[1] + ".", Resultado.SIN_PERMISO);
+		}
 		ZoneId enLaSede = zona != null ? zona : pedido.zona();
 		LocalDate hoy = pedido.hoy() != null ? pedido.hoy() : LocalDate.now(clock.withZone(enLaSede));
 		PedidoDeAccion completo = new PedidoDeAccion(tipo, pedido.personaId(), pedido.personaNombre(),
@@ -145,7 +160,9 @@ public class AccionesDelAsistente {
 		long id = propuestas.guardar(AccionPropuesta.nueva(actor.organizationId(), actor.consultorioId(),
 				actor.accountId(), tipo, propuesta.referencias(), ahora, venceEn));
 		auditar("ASISTENTE_ACCION_PROPUESTA", actor, id, tipo, propuesta.referencias());
-		return new RespuestaDelAsistente(TEXTO_PROPUESTA, Interpretacion.FUERA_DE_ALCANCE, List.of(),
+		String texto = propuesta.titulo() == null || propuesta.titulo().isBlank() ? TEXTO_PROPUESTA
+				: "Entendí esto: " + propuesta.titulo() + ". Revisalo y confirmá.";
+		return new RespuestaDelAsistente(texto, Interpretacion.FUERA_DE_ALCANCE, List.of(),
 				List.of(), null, List.of(), Resultado.PROPUESTA, null, new AccionParaConfirmar(id, tipo,
 						propuesta.titulo(), venceEn, propuesta.tarjeta(), propuesta.avisos(), propuesta.bloqueos()));
 	}

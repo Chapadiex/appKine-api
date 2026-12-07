@@ -1,6 +1,8 @@
 package com.akine.encounter.infrastructure;
 
 import com.akine.assistant.spi.ActorDelAsistente;
+import com.akine.organization.spi.PermissionEvaluator;
+import com.akine.organization.spi.PermissionQuery;
 import com.akine.assistant.spi.ContextoDeConsulta;
 import com.akine.assistant.spi.EntradaDeHerramienta;
 import com.akine.assistant.spi.HerramientaDelAgente;
@@ -10,12 +12,13 @@ import com.akine.encounter.application.OperatingActor;
 import com.akine.encounter.application.TratamientoService;
 import com.akine.encounter.domain.port.TratamientoRepositoryPorts.TratamientoAplicadoEnSede;
 import com.akine.person.spi.PacienteDirectory;
+import com.akine.organization.spi.ConsultorioMembershipDirectory;
+import com.akine.identity.spi.AccountDirectory;
 import com.akine.platform.spi.listado.TextoDeBusqueda;
 import com.akine.resource.spi.CatalogoDirectory;
 import com.akine.resource.spi.CatalogoSnapshot;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,12 +47,18 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 	private final TratamientoService tratamientos;
 	private final CatalogoDirectory catalogo;
 	private final PacienteDirectory personas;
+	private final PermissionEvaluator evaluador;
+	private final ConsultorioMembershipDirectory memberships;
+	private final AccountDirectory cuentas;
 
 	PracticasAplicadasEnElAsistente(TratamientoService tratamientos, CatalogoDirectory catalogo,
-			PacienteDirectory personas) {
+			PacienteDirectory personas, PermissionEvaluator evaluador, ConsultorioMembershipDirectory memberships, AccountDirectory cuentas) {
 		this.tratamientos = tratamientos;
 		this.catalogo = catalogo;
 		this.personas = personas;
+		this.evaluador = evaluador;
+		this.memberships = memberships;
+		this.cuentas = cuentas;
 	}
 
 	@Override
@@ -59,10 +68,11 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 
 	@Override
 	public String descripcion() {
-		return "Tratamientos realmente aplicados en sesiones cerradas de la sede: a quién se le aplicó una "
-				+ "práctica (por nombre o código) o qué prácticas recibió una persona, en un período (por "
-				+ "defecto los últimos 30 días). No responde turnos, planes de tratamiento ni sesiones "
-				+ "abiertas. Necesita 'practica' o 'persona_id' (o las dos).";
+		return "A quién se le aplicó o quiénes recibieron una práctica (p. ej. TENS, magneto, ultrasonido), "
+				+ "o qué prácticas o tratamientos recibió una persona, en un período (por defecto los últimos 30 días); "
+				+ "sirve aunque la pregunta sólo nombre la práctica y el período. Son los tratamientos "
+				+ "aplicados en sesiones cerradas de la sede. No responde turnos, deudas, planes de tratamiento "
+				+ "ni sesiones abiertas. Necesita 'practica' o 'persona_id' (o las dos).";
 	}
 
 	@Override
@@ -79,6 +89,8 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 	public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada,
 			ContextoDeConsulta ctx) {
 
+		if (actor.organizationId() == null || actor.consultorioId() == null || !concedido(actor, "hc:read"))
+			return ResultadoDeHerramienta.denegado();
 		String practica = EntradaDeHerramienta.texto(entrada, "practica");
 		Long personaId = EntradaDeHerramienta.id(entrada, "persona_id");
 		if (practica == null && personaId == null) {
@@ -97,10 +109,14 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 
 		List<Long> practicaIds = List.of();
 		if (practica != null) {
-			List<CatalogoSnapshot> candidatas = resolverPractica(actor.organizationId(), practica);
+			List<CatalogoSnapshot> candidatas = resolverPractica(actor.organizationId(), practica, periodo, ctx);
 			if (candidatas.isEmpty()) {
 				return new ResultadoDeHerramienta(List.of(),
 						List.of("No encontré la práctica '" + practica + "'"), null, false);
+			}
+			if (candidatas.stream().noneMatch(c -> TextoDeBusqueda.algunoContiene(practica, c.codigo(), c.name()))) {
+				advertencias.add("No hay una práctica llamada '" + practica + "': se buscó la parecida "
+						+ candidatas.stream().map(CatalogoSnapshot::name).collect(Collectors.joining(", ")) + ".");
 			}
 			if (candidatas.size() > 1) {
 				advertencias.add("'" + practica + "' coincide con varias prácticas; incluyo todas: "
@@ -123,7 +139,7 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 					+ aplicados.filas().size());
 		}
 		List<Map<String, Object>> filas = aplicados.filas().stream()
-				.map(PracticasAplicadasEnElAsistente::fila).toList();
+				.map(t -> fila(t, actor.organizationId())).toList();
 		return new ResultadoDeHerramienta(filas, advertencias, null, false);
 	}
 
@@ -131,9 +147,9 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 	 * Primero las coincidencias exactas de codigo o nombre; si no hay, las que lo contienen. Siempre
 	 * sin tildes ni mayusculas.
 	 */
-	private List<CatalogoSnapshot> resolverPractica(Long organizationId, String texto) {
+	private List<CatalogoSnapshot> resolverPractica(Long organizationId, String texto, Periodo periodo, ContextoDeConsulta ctx) {
 		String buscado = TextoDeBusqueda.plegar(texto.strip());
-		List<CatalogoSnapshot> vigentes = catalogo.practicasVigentes(organizationId, Instant.now());
+		List<CatalogoSnapshot> vigentes = catalogo.practicasEnPeriodo(organizationId, periodo.desdeInstante(ctx.zona()), periodo.hastaInstante(ctx.zona()));
 		List<CatalogoSnapshot> exactas = vigentes.stream()
 				.filter(c -> buscado.equals(TextoDeBusqueda.plegar(c.codigo()))
 						|| buscado.equals(TextoDeBusqueda.plegar(c.name())))
@@ -141,14 +157,34 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 		if (!exactas.isEmpty()) {
 			return exactas;
 		}
-		return vigentes.stream()
+		List<CatalogoSnapshot> contienen = vigentes.stream()
 				.filter(c -> TextoDeBusqueda.algunoContiene(texto, c.codigo(), c.name()))
+				.toList();
+		if (!contienen.isEmpty()) return contienen;
+		// "magnetoterapia" por "Magneto": cada palabra significativa de lo pedido empieza con una del nombre
+		// (o al revés). Las genéricas ("terapia", "sesión") no cuentan.
+		List<String> pedidas = palabras(buscado);
+		if (pedidas.isEmpty()) return List.of();
+		return vigentes.stream()
+				.filter(c -> {
+					List<String> nombre = palabras(TextoDeBusqueda.plegar(c.name()));
+					return pedidas.stream().allMatch(w -> nombre.stream().anyMatch(n -> w.startsWith(n) || n.startsWith(w)));
+				})
 				.toList();
 	}
 
-	private static Map<String, Object> fila(TratamientoAplicadoEnSede t) {
+	private static final java.util.Set<String> GENERICAS = java.util.Set.of("terapia", "terapias", "rehabilitacion",
+			"evaluacion", "kinesiologia", "sesion", "sesiones", "practica", "practicas", "tratamiento", "tratamientos");
+
+	private static List<String> palabras(String plegado) {
+		return java.util.Arrays.stream(plegado.split("[^\\p{L}\\p{N}]+"))
+				.filter(w -> w.length() >= 5 && !GENERICAS.contains(w)).toList();
+	}
+
+	private Map<String, Object> fila(TratamientoAplicadoEnSede t, long organizationId) {
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("fecha", t.fecha().toString());
+		fila.put("dia", Periodo.dia(t.fecha()));
 		fila.put("persona_id", t.personaId());
 		fila.put("persona", t.personaNombre());
 		fila.put("practica_id", t.practicaId());
@@ -157,7 +193,14 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 		fila.put("lateralidad", t.lateralidad());
 		fila.put("sesion_id", t.sesionId());
 		fila.put("profesional_membership_id", t.profesionalMembershipId());
+		memberships.find(organizationId, t.profesionalMembershipId()).flatMap(m -> cuentas.cuenta(m.accountId()))
+				.ifPresent(c -> fila.put("profesional", c.nombreCompleto()));
 		fila.values().removeIf(Objects::isNull);
 		return fila;
 	}
+	private boolean concedido(ActorDelAsistente actor, String permiso) {
+		return evaluador.evaluate(new PermissionQuery(actor.accountId(), permiso, actor.organizationId(),
+				actor.consultorioId(), null, java.time.Instant.now())).granted();
+	}
+
 }

@@ -140,7 +140,7 @@ public class KnowledgeConfig {
 			+ " and ('${akine.biblioteca.consulta.tipo:ollama}' == 'ollama'"
 			+ " or '${akine.biblioteca.consulta.tipo:ollama}' == 'prueba')")
 	public ModeloDeLenguaje modeloBiblioteca(FabricaDeModelos fabrica, BibliotecaProperties properties) {
-		return fabrica.crear(configuracionDelModelo(properties));
+		return fabrica.crear(configuracionDelModelo(properties), "biblioteca");
 	}
 
 	static ConfiguracionDeModelo configuracionDelModelo(BibliotecaProperties properties) {

@@ -37,6 +37,23 @@ class BusquedaEnLasFichasRealesTest {
 
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', value = {
+			"¿Cómo atiendo a un paciente que llegó sin turno?|atender-sin-turno",
+			"¿Qué hago si viene alguien sin reserva?|atender-sin-turno"})
+	void unaFraseClaveDeLaFichaLaPonePrimera(String pregunta, String ficha) {
+		assertThat(INDICE.buscar(pregunta, f -> true, null, 8).getFirst().ficha().id()).isEqualTo(ficha);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+			"¿Cómo hago la conciliación con la obra social?|presentaciones",
+			"¿Cómo concilio lo que pagó la obra social con lo que le presenté?|presentaciones"})
+	void unaPalabraRaraPesaMasQueLasComunes(String pregunta, String ficha) {
+		// "obra social" está en decenas de pasajes y "conciliación" solo en una ficha: tiene que ganar la rara.
+		assertThat(INDICE.buscar(pregunta, f -> true, null, 3)).extracting(p -> p.ficha().id()).contains(ficha);
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
 			"¿dónde cargo una prepaga nueva?|financiadores#dar-de-alta-una-obra-social-o-prepaga-a-mano",
 			"¿cómo cierro la atención de la sesión?|atencion#cerrar-la-atencion"})
 	@SuppressWarnings("unchecked")

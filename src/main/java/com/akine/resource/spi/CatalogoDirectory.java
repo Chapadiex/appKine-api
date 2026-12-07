@@ -43,6 +43,9 @@ public interface CatalogoDirectory {
 	 */
 	List<CatalogoSnapshot> practicasVigentes(Long organizationId, Instant at);
 
+	/** Practicas cuya ventana se solapa con el intervalo historico semiabierto. */
+	List<CatalogoSnapshot> practicasEnPeriodo(Long organizationId, Instant desde, Instant hasta);
+
 	/**
 	 * Que decia un codigo de un nomenclador el dia {@code at} (RN-M06-003).
 	 *

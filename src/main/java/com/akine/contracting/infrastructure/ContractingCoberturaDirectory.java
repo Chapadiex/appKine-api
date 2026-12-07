@@ -46,6 +46,14 @@ public class ContractingCoberturaDirectory implements CoberturaCatalogoDirectory
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<PlanCoberturaSnapshot> planes(long organizationId) {
+		return java.util.stream.Stream.of(true, false)
+				.flatMap(activo -> planes.findAllByOrganizationIdAndActiveOrderByNombreAsc(organizationId, activo).stream())
+				.flatMap(plan -> conFinanciador(organizationId, plan).stream()).toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<FinanciadorSnapshot> findFinanciador(long organizationId, long financiadorId) {
 		return financiadores.findByIdAndOrganizationId(financiadorId, organizationId)
 				.map(ContractingCoberturaDirectory::proyectar);

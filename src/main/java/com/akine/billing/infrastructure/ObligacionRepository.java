@@ -166,6 +166,45 @@ public interface ObligacionRepository
 	List<com.akine.billing.domain.port.DeudorDelPaciente> findDeudoresDelPaciente(
 			@Param("organizationId") long organizationId);
 
+	// Dos consultas en vez de ":consultorioId IS NULL OR ...": PostgreSQL no infiere el tipo de un parametro nulo.
+	@Query("""
+			SELECT new com.akine.billing.domain.port.DeudorDelPaciente(
+			       o.personaId, SUM(o.saldo), COUNT(o), o.moneda, o.consultorioId)
+			  FROM Obligacion o
+			 WHERE o.organizationId = :organizationId
+			   AND o.consultorioId = :consultorioId
+			   AND o.personaId IS NOT NULL
+			   AND o.responsable = com.akine.billing.domain.Responsable.PACIENTE
+			   AND o.deletedAt IS NULL
+			   AND o.estado <> com.akine.billing.domain.EstadoObligacion.ANULADA
+			   AND o.saldo > 0
+			 GROUP BY o.personaId, o.consultorioId, o.moneda
+			 ORDER BY o.moneda, SUM(o.saldo) DESC, o.personaId, o.consultorioId
+			""")
+	List<com.akine.billing.domain.port.DeudorDelPaciente> findDeudoresDeLaSede(
+			@Param("organizationId") long organizationId, @Param("consultorioId") long consultorioId);
+
+	@Query("""
+			SELECT new com.akine.billing.domain.port.DeudorDelPaciente(
+			       o.personaId, SUM(o.saldo), COUNT(o), o.moneda, o.consultorioId)
+			  FROM Obligacion o
+			 WHERE o.organizationId = :organizationId
+			   AND o.personaId IS NOT NULL
+			   AND o.responsable = com.akine.billing.domain.Responsable.PACIENTE
+			   AND o.deletedAt IS NULL
+			   AND o.estado <> com.akine.billing.domain.EstadoObligacion.ANULADA
+			   AND o.saldo > 0
+			 GROUP BY o.personaId, o.consultorioId, o.moneda
+			 ORDER BY o.moneda, SUM(o.saldo) DESC, o.personaId, o.consultorioId
+			""")
+	List<com.akine.billing.domain.port.DeudorDelPaciente> findDeudoresPorSedeDeLaOrganizacion(
+			@Param("organizationId") long organizationId);
+
+	@Override
+	default List<com.akine.billing.domain.port.DeudorDelPaciente> findDeudoresPorSede(long organizationId, Long consultorioId) {
+		return consultorioId == null ? findDeudoresPorSedeDeLaOrganizacion(organizationId) : findDeudoresDeLaSede(organizationId, consultorioId);
+	}
+
 	/**
 	 * RF-M21-001. Nativo por la paginacion con {@code LIMIT/OFFSET} y por el {@code NOT EXISTS},
 	 * que es lo que deja afuera las que ya estan vivas en otro lote sin volver a consultar fila por
