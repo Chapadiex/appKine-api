@@ -171,7 +171,7 @@ class DeudasEnElAsistente implements HerramientaDelAgente {
 			fila.put("detalle", o.snapshotNombre());
 			fila.put("devengada_el", o.devengadaEn() == null ? null
 					: LocalDate.ofInstant(o.devengadaEn(), ctx.zona()).toString());
-			if (o.devengadaEn() != null) fila.put("dia_devengada", com.akine.assistant.spi.Periodo.dia(LocalDate.ofInstant(o.devengadaEn(), ctx.zona())));
+			if (o.devengadaEn() != null) fila.put("dia", com.akine.assistant.spi.Periodo.dia(LocalDate.ofInstant(o.devengadaEn(), ctx.zona())));
 			fila.put("importe", o.importeOriginal());
 			fila.put("saldo", o.saldo());
 			fila.put("moneda", o.moneda());

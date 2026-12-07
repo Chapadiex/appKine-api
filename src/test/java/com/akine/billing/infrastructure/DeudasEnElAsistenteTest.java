@@ -162,7 +162,7 @@ class DeudasEnElAsistenteTest {
 		assertThat(r.resumen()).containsOnlyKeys("deuda_abierta", "deudas_abiertas", "saldo_a_favor",
 				"neto_a_pagar", "moneda").containsEntry("deuda_abierta", new BigDecimal("1000.00"));
 		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("fila", "DEUDA")
-				.doesNotContainKeys("persona", "persona_id"));
+				.containsKey("dia").doesNotContainKeys("persona", "persona_id", "dia_devengada"));
 	}
 
 	@Test
