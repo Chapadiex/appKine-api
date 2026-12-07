@@ -288,6 +288,10 @@ akine:
       # en tres pares apareados, por 299 tokens. El mas importante es que los datos NO tienen filtro
       # por profesional, y sin saberlo el modelo descartaba filas y escondia pacientes.
       conocimiento: ${AKINE_ASISTENTE_PROMPT_CONOCIMIENTO:classpath:asistente/conocimiento.txt}
+    # Contador de preguntas repetidas (asistente_forma_de_pregunta): clave del HMAC. Vacia, no se
+    # cuenta nada; no se deriva de ninguna otra.
+    huellas:
+      clave: ${AKINE_ASISTENTE_HUELLAS_CLAVE:}
     # Agente con herramientas (docs/diseno/AKINE-asistente-agente.md). Desde la IA por plan el asistente
     # usa Claude con la clave que le corresponde a cada centro, sin respaldo. El despliegue fija
     # los topes y el effort; proveedor=prueba es para los tests de integracion.

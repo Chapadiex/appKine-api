@@ -136,6 +136,7 @@ public class AgenteDelAsistente {
 	private com.akine.platform.spi.identity.AccountIdentityDirectory identidades;
 	private com.akine.assistant.spi.NombresDePersonasDeOrganizacion nombresPersonas;
 	private com.akine.organization.spi.CuentasDeOrganizacionParaVerificacion cuentasOrganizacion;
+	private HuellasDePregunta huellas;
 	private final ProveedoresPorCentro proveedores;
 	private final CatalogoDeHerramientas catalogo;
 	private final AuditoriaDelAsistente auditoria;
@@ -198,6 +199,11 @@ public class AgenteDelAsistente {
 		this.cuentasOrganizacion = cuentas;
 	}
 
+	@org.springframework.beans.factory.annotation.Autowired
+	void huellas(HuellasDePregunta contador) {
+		this.huellas = contador;
+	}
+
 	public RespuestaDelAsistente responder(ActorDelAsistente actor, ContextoDeConsulta ctx, String pregunta,
 			List<TurnoPrevio> historial, Long personaElegida) {
 		return responder(actor, ctx, null, pregunta, historial, personaElegida);
@@ -225,6 +231,7 @@ public class AgenteDelAsistente {
 			RespuestaDelAsistente respuesta = corrida.correr(
 					mensajesIniciales(actor, ctx, nombreSede, pregunta, historial, personaElegida));
 			corrida.auditar(respuesta.resultado().name(), null);
+			corrida.contarForma();
 			return respuesta;
 		}
 		catch (RuntimeException e) {
@@ -1276,6 +1283,18 @@ public class AgenteDelAsistente {
 					modelos.add(uso.modelo());
 				}
 				if (uso.variante() != null) variantes.add(uso.variante());
+			}
+		}
+
+		/**
+		 * Telemetria de preguntas repetidas; no falla ni demora (ver {@link HuellasDePregunta}). El reenvio
+		 * despues de una aclaracion (trae la persona elegida) es la misma pregunta: no se cuenta de nuevo.
+		 */
+		void contarForma() {
+			if (huellas != null && personaElegida == null) {
+				huellas.contar(actor.organizationId(), actor.consultorioId(), pregunta,
+						historial != null && !historial.isEmpty(),
+						registradas.stream().map(LlamadaRegistrada::herramienta).toList());
 			}
 		}
 
