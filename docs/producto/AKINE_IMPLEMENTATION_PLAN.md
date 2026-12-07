@@ -11739,3 +11739,13 @@ Diseño: `docs/diseno/AKINE-biblioteca-rag.md` (sección 12).
 **Revisión y cierre.** Revisión por tarea y de toda la rama en los dos repos; los hallazgos importantes de la revisión final (documentos de cierre, costo de recarga del modelo, prueba HTTP, IT de aislamiento y documentación desalineada) se corrigieron en la última tanda. **La función queda apagada hasta la revisión clínica de U-02.** El QA manual en una pila aislada no se hizo en esta tanda: es parte de U-01.
 
 **Decisiones pendientes del usuario.** (1) **Abstención**: con `multilingual-e5-base` los puntajes de los cuadros que la biblioteca no trata se superponen con los que sí; ningún corte separa, y no se arregla cambiando de modelo (subir el corte para este consumidor, exigir que el pasaje nombre el diagnóstico, búsqueda híbrida o aceptar el límite). (2) **Latencia sin GPU**: extrapolada a más de 100 s de p50, por encima del plazo de 50 s; la salida sería un pedido asíncrono, que cambia el contrato. (3) **Citas fuera de tema** (diseño §13.8): el validador comprueba que la cita sea del propio hallazgo, no que el pasaje trate el cuadro del paciente; en la evaluación pasó una sugerencia de infiltraciones para una ATM desde un pasaje de osteoartritis. (4) **`num_ctx` y la recarga del modelo**: evolución pide 8192 y el asistente 4096 sobre el mismo modelo; alternarlos lo recarga en Ollama (4096 para todos, 8192 para todos o aceptar la recarga; diseño A-17).
+
+## Registro de avance — Asistente limitado a sede activa, #254 (05/12/2026)
+
+Decisión explícita: el asistente consulta el contexto activo; el acceso autorizado a otra sede
+se realiza cambiando el contexto con el selector existente. RN-M01-001/003, RF-M09-002,
+RN-M09-001/002 y ADR-0010. V80 recorta casos, planes y acceso a antecedentes compartidos;
+`casos_persona` y por delegación `ficha_paciente` respetan el mismo alcance. Se revalidan
+los permisos al ejecutar SQL. Prompts y manual explican el cambio de sede.
+No cambia el acceso transversal de las pantallas clínicas. Estado: implementación local,
+sin publicación ni despliegue. Diseño y pruebas en `docs/diseno/AKINE-asistente-por-sede.md`.

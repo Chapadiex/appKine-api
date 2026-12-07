@@ -5,6 +5,9 @@ sobre las seis intenciones del catálogo. Se eligió **intenciones + SQL de resp
 siguen siendo el camino principal (respuestas exactas, con los permisos de cada módulo) y, cuando la
 pregunta no entra en ninguna, el modelo escribe un `SELECT`.
 
+La restricción del canal asistente a la sede activa y el tratamiento de antecedentes compartidos
+se detallan en [#254 — Asistente por sede](AKINE-asistente-por-sede.md).
+
 ## 1. Flujo
 
 1. Hasta el agente, el interpretador clasificaba la pregunta e iba al SQL con `FUERA_DE_ALCANCE` o con un

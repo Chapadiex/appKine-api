@@ -88,6 +88,10 @@ public final class ConsultaSqlHerramienta implements HerramientaDelAgente {
 	@Override
 	public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada,
 			ContextoDeConsulta ctx) {
+		// Revalidar el contexto al ejecutar, tambien si el llamador no pasa por el catalogo.
+		if (!disponiblePara(actor)) {
+			return ResultadoDeHerramienta.denegado();
+		}
 		String sql = EntradaDeHerramienta.texto(entrada, "sql");
 		Optional<String> rechazo = ValidadorDeSql.rechazo(sql, clinica);
 		if (rechazo.isPresent()) {
