@@ -1,5 +1,6 @@
 package com.akine.billing.infrastructure;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -35,14 +36,25 @@ public class ImporteDeRecepcionEnCotizador implements ImporteDeRecepcionProbe {
 		try {
 			Cotizacion cotizacion = cotizador.cotizarEnLaSede(
 					organizationId, consultorioId, personaId, ofertaId, coberturaId, momento);
+			boolean particular = Cotizacion.PARTICULAR.equals(cotizacion.condicion());
+			// El desglose de la cuenta: con cobertura, lo que paga la obra social y el total que
+			// suman las dos partes (lo mismo que el cierre devenga en dos obligaciones).
+			BigDecimal cobertura = particular ? null : cotizacion.importeFinanciador();
+			BigDecimal total = particular
+					? cotizacion.aCobrarAlPaciente()
+					: sumar(cobertura, cotizacion.aCobrarAlPaciente());
 			return Optional.of(new ImporteDeRecepcion(
-					cotizacion.aCobrarAlPaciente(), cotizacion.moneda(),
-					Cotizacion.PARTICULAR.equals(cotizacion.condicion())));
+					cotizacion.aCobrarAlPaciente(), cotizacion.moneda(), particular, total, cobertura));
 		}
 		catch (IllegalArgumentException ex) {
 			// La oferta dejo de ser de la sede: la recepcion sigue, sin importe sugerido.
 			log.warn("No se pudo cotizar la recepcion: ofertaId={} consultorioId={}", ofertaId, consultorioId);
 			return Optional.empty();
 		}
+	}
+
+	/** Nulo si falta una de las partes: un total a medias diria una cuenta que no es. */
+	private static BigDecimal sumar(BigDecimal cobertura, BigDecimal paciente) {
+		return cobertura == null || paciente == null ? null : cobertura.add(paciente);
 	}
 }

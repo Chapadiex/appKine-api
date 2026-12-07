@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.220.0
+  version: 0.221.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -52632,6 +52632,14 @@ components:
           type: number
           description: Lo que se cobro como anticipo
           example: 8500.0
+        importeCobertura:
+          type: number
+          description: "Lo que paga la obra social o prepaga, cotizado con la cobertura\
+            \ validada en la recepcion y la misma regla que el cierre devenga como\
+            \ obligacion del financiador (lo que despues se presenta). Viaja tambien\
+            \ cuando paga todo, con importeSugerido nulo. Nulo si se atiende como\
+            \ particular."
+          example: 18000.0
         importeSugerido:
           type: number
           description: "Lo que le toca pagar al paciente: el precio particular o,\
@@ -52639,6 +52647,13 @@ components:
             \ en NO_EXIGIDO si el centro tiene el cobro previo apagado y el paciente\
             \ ya llego: ahi es informativo. El importe lo decide quien cobra."
           example: 8500.0
+        importeTotal:
+          type: number
+          description: "La cuenta de la atencion, para mostrarla: lo que vale (lo\
+            \ que paga la cobertura mas lo que paga el paciente). Particular: el precio\
+            \ del centro. Viaja aunque la cobertura pague todo. Nulo si no se puede\
+            \ cotizar."
+          example: 24000.0
         moneda:
           type: string
           description: Moneda ISO 4217 del importe sugerido o del anticipo

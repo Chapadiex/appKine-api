@@ -62,12 +62,15 @@ class PrepagoDeRecepcionTest {
 		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.APAGADO);
 		Turno turno = turno(301L);
 		given(importes.conCobertura(ORG, SEDE, 128L, 42L, 412L, turno.getInicio()))
-				.willReturn(Optional.of(new ImporteDeRecepcion(new BigDecimal("6000.00"), "ARS", false)));
+				.willReturn(Optional.of(new ImporteDeRecepcion(new BigDecimal("6000.00"), "ARS", false,
+						new BigDecimal("24000.00"), new BigDecimal("18000.00"))));
 
 		PrepagoView vista = prepago.de(ORG, SEDE, turno, conCobertura(turno));
 
 		assertThat(vista.estado()).isEqualTo(PrepagoView.NO_EXIGIDO);
 		assertThat(vista.importeSugerido()).isEqualByComparingTo("6000.00");
+		assertThat(vista.importeTotal()).isEqualByComparingTo("24000.00");
+		assertThat(vista.importeCobertura()).isEqualByComparingTo("18000.00");
 		assertThat(vista.concepto()).isEqualTo(PrepagoView.COSEGURO);
 		assertThat(vista.obligatorio()).isFalse();
 	}
@@ -95,6 +98,8 @@ class PrepagoDeRecepcionTest {
 
 		assertThat(vista.estado()).isEqualTo(PrepagoView.PENDIENTE);
 		assertThat(vista.importeSugerido()).isEqualByComparingTo("8500.00");
+		assertThat(vista.importeTotal()).isEqualByComparingTo("8500.00");
+		assertThat(vista.importeCobertura()).isNull();
 		assertThat(vista.concepto()).isEqualTo(PrepagoView.PARTICULAR);
 		assertThat(vista.obligatorio()).isFalse();
 	}
@@ -121,10 +126,16 @@ class PrepagoDeRecepcionTest {
 		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.OBLIGATORIO);
 		Turno turno = turno(301L);
 		given(importes.conCobertura(anyLong(), anyLong(), anyLong(), anyLong(), any(), any()))
-				.willReturn(Optional.of(new ImporteDeRecepcion(BigDecimal.ZERO, "ARS", false)));
+				.willReturn(Optional.of(new ImporteDeRecepcion(BigDecimal.ZERO, "ARS", false,
+						new BigDecimal("24000.00"), new BigDecimal("24000.00"))));
 
-		assertThat(prepago.de(ORG, SEDE, turno, conCobertura(turno)).estado())
-				.isEqualTo(PrepagoView.NO_EXIGIDO);
+		PrepagoView vista = prepago.de(ORG, SEDE, turno, conCobertura(turno));
+
+		assertThat(vista.estado()).isEqualTo(PrepagoView.NO_EXIGIDO);
+		// Nada que cobrar, pero la cuenta viaja: la obra social paga los 24.000 enteros.
+		assertThat(vista.importeSugerido()).isNull();
+		assertThat(vista.importeTotal()).isEqualByComparingTo("24000.00");
+		assertThat(vista.importeCobertura()).isEqualByComparingTo("24000.00");
 	}
 
 	@Test
