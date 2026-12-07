@@ -60,12 +60,12 @@ public record MovimientoCajaResponse(
 
 		@Schema(
 				description = "Que produjo el movimiento.",
-				allowableValues = {"COBRO", "MANUAL", "REVERSION"},
+				allowableValues = {"COBRO", "MANUAL", "REVERSION", "PAGO_EGRESO", "PAGO_FINANCIADOR", "REINTEGRO"},
 				example = "COBRO")
 		String tipoOrigen,
 
 		@Schema(
-				description = "Id del hecho dentro de su origen: el cobro, o el movimiento revertido.",
+				description = "Id del hecho dentro de su origen: el cobro, el reintegro, el pago de la obra social, el pago del egreso, o el movimiento revertido.",
 				example = "5001")
 		Long referenciaOrigen,
 
