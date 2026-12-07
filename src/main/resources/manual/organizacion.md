@@ -99,7 +99,8 @@ Al apagar una función, su pantalla desaparece del menú para todo el centro.
 
 La clave se guarda cifrada y no se vuelve a mostrar: después solo se ven sus últimos cuatro
 caracteres, quién la cargó y cuándo. **Probar** la vuelve a verificar y **Borrar la clave** vuelve
-al modelo del servidor. Si Claude no responde, la pregunta la contesta el modelo del servidor.
+al modelo del servidor. Con Claude no hay respaldo: si Claude no responde (clave revocada o sin
+crédito), el asistente no está disponible hasta resolverlo.
 
 > [!consejo]
 > Poné un tope de gasto mensual en Claude Console (**Settings → Limits**). Lo que use el asistente
