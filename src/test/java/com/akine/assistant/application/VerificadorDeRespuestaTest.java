@@ -378,4 +378,70 @@ class VerificadorDeRespuestaTest {
 		assertThat(verificador.verificar("Vigente {{r1.vigencia}}, sale {{r2.f1.importe}}.").categoria())
 				.isEqualTo("filas_distintas");
 	}
+
+	@Test
+	void las_fechas_con_hora_se_publican_legibles() {
+		verificador.agregarContexto(null, HOY);
+		var refs = verificador.registrar(List.of(Map.of("inicio", "2026-11-23 09:00", "fecha", "2026-11-23T10:30:00")), 1);
+		assertThat(refs).containsEntry("r1.f1.inicio", "23/11 09:00").containsEntry("r1.f1.fecha", "23/11 10:30");
+	}
+
+	@Test
+	void las_fechas_sin_hora_se_publican_legibles_y_con_anio_si_es_otro() {
+		verificador.agregarContexto(null, HOY);
+		var refs = verificador.registrar(List.of(Map.of("vigencia_desde", "2026-11-23", "vigencia_hasta", "2027-01-31",
+				"vigente_desde", "2026-11-01", "vigente_hasta", "2026-11-30", "fecha", "2026-11-23", "desde", "2026-11-02",
+				"hasta", "2025-11-03")), 1);
+		assertThat(refs).containsEntry("r1.f1.vigencia_desde", "23/11").containsEntry("r1.f1.vigencia_hasta", "31/01/2027")
+				.containsEntry("r1.f1.vigente_desde", "01/11").containsEntry("r1.f1.vigente_hasta", "30/11")
+				.containsEntry("r1.f1.fecha", "23/11").containsEntry("r1.f1.desde", "02/11")
+				.containsEntry("r1.f1.hasta", "03/11/2025");
+	}
+
+	@Test
+	void los_importes_de_filas_y_resumen_salen_como_plata() {
+		var refs = verificador.registrar(List.of(Map.of("importe", "18000.00", "saldo", new java.math.BigDecimal("1234.50"),
+				"moneda", "ARS"), Map.of("importe", 100, "moneda", "USD")), 2, null, List.of(), null,
+				Map.of("deuda_abierta", "30000.00", "moneda", "ARS", "total_usd", "1500.00",
+						"importe_pendiente_ars", "2000.00", "saldo_pendiente_pagado_usd", "10.00"));
+		assertThat(refs).containsEntry("r1.f1.importe", "$ 18.000").containsEntry("r1.f1.saldo", "$ 1.234,50")
+				.containsEntry("r1.f2.importe", "$ 100 USD").containsEntry("r1.deuda_abierta", "$ 30.000")
+				.containsEntry("r1.total_usd", "$ 1.500 USD").containsEntry("r1.importe_pendiente_ars", "$ 2.000")
+				.containsEntry("r1.saldo_pendiente_pagado_usd", "$ 10 USD");
+		for (String texto : List.of("Debe {{r1.deuda_abierta}}.", "Debe ${{r1.deuda_abierta}}.", "Debe $ {{r1.deuda_abierta}}."))
+			assertThat(verificador.verificar(texto).texto()).as(texto).isEqualTo("Debe $ 30.000.");
+	}
+
+	@Test
+	void la_fila_entera_sale_con_importes_y_fechas_legibles() {
+		verificador.agregarContexto(null, HOY);
+		verificador.registrar(List.of(Map.of("concepto", "Sesión", "importe", "18000.00", "moneda", "ARS",
+				"vigencia_desde", "2026-11-23")), 1);
+		assertThat(verificador.verificar("{{r1.f1}}").texto())
+				.contains("importe: $ 18.000", "vigencia desde: 23/11").doesNotContain("18000.00", "2026-11");
+	}
+
+	@Test
+	void cantidades_ids_y_cifras_sin_moneda_no_son_plata() {
+		var refs = verificador.registrar(List.of(Map.of("persona_id", 1019, "numero", 4500, "cantidad", 1200,
+				"deudas_abiertas", 1000, "moneda", "ARS"), Map.of("saldo", 1500)), 2, null, List.of(), null,
+				Map.of("cantidad_ars", 2500, "deudores_ars", 1300, "sin_presentar", "9000.00", "saldo", "7000.00"));
+		assertThat(refs).containsEntry("r1.f1.persona_id", "1019").containsEntry("r1.f1.numero", "4500")
+				.containsEntry("r1.f1.cantidad", "1200").containsEntry("r1.f1.deudas_abiertas", "1000")
+				.containsEntry("r1.f2.saldo", "1500").containsEntry("r1.cantidad_ars", "2500")
+				.containsEntry("r1.deudores_ars", "1300").containsEntry("r1.saldo", "7000.00");
+		assertThat(refs.get("r1.f1")).doesNotContain("$");
+	}
+
+	@Test
+	void formatear_no_habilita_numeros_que_no_vienen_de_las_filas() {
+		verificador.agregarContexto(null, HOY);
+		verificador.registrar(List.of(Map.of("persona", "López, María", "importe", "18000.00", "moneda", "ARS",
+				"fecha", "2026-11-23")), 1);
+		for (String texto : List.of("María López debe $ 18.000.", "María López debe 18000.00 desde el 23/11."))
+			assertThat(verificador.verificar(texto).error()).as(texto).isNull();
+		for (String texto : List.of("María López debe $ 19.000.", "{{r1.f1.persona}} debe {{r1.f1.importe}} y $ 500.",
+				"{{r1.f1.persona}} vino el 24/11."))
+			assertThat(verificador.verificar(texto).categoria()).as(texto).isEqualTo("digitos");
+	}
 }
