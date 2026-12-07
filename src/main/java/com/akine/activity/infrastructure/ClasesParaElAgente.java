@@ -55,6 +55,11 @@ class ClasesParaElAgente implements HerramientaDelAgente {
 	}
 
 	@Override
+	public boolean diferida() {
+		return true;
+	}
+
+	@Override
 	public String nombre() {
 		return "clases";
 	}

@@ -62,6 +62,11 @@ public final class ConsultaSqlHerramienta implements HerramientaDelAgente {
 	}
 
 	@Override
+	public boolean diferida() {
+		return true;
+	}
+
+	@Override
 	public String nombre() {
 		return clinica ? NOMBRE_CLINICA : NOMBRE;
 	}

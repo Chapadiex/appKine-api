@@ -175,4 +175,29 @@ class CompatibleOpenAiProveedorTest {
 		mock.verify();
 	}
 
+	@Test
+	void ignoraElAtributoDiferidaYMandaLas32Herramientas() {
+		List<String> fijas = List.of("turnos", "atenciones", "arancel_vigente", "practicas_aplicadas",
+				"deudas_persona", "caja", "datos_persona", "buscar_persona", "como_se_hace", "proponer_accion",
+				"pedir_aclaracion", "fuera_de_alcance");
+		List<String> diferidas = List.of("consulta_sql", "consulta_sql_clinica", "autorizaciones", "casos_persona",
+				"ficha_paciente", "ficha_practica", "agenda_del_dia", "disponibilidad", "agenda_espera_y_series",
+				"horarios", "espacios", "clases", "pases", "catalogo", "buscar_oferta", "egresos", "presentaciones",
+				"reporte", "notificaciones", "portal");
+		List<DefinicionDeHerramienta> todas = java.util.stream.Stream.concat(
+				fijas.stream().map(n -> new DefinicionDeHerramienta(n, "d", "{\"type\":\"object\"}", false)),
+				diferidas.stream().map(n -> new DefinicionDeHerramienta(n, "d", "{\"type\":\"object\"}", true)))
+				.toList();
+		servidor.expect(requestTo("http://modelo/v1/chat/completions"))
+				.andExpect(jsonPath("$.tools.length()").value(32))
+				.andExpect(jsonPath("$.tools[?(@.function.name == 'portal')]").exists())
+				.andExpect(jsonPath("$..defer_loading").doesNotExist())
+				.andRespond(withSuccess("{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"}}]}",
+						MediaType.APPLICATION_JSON));
+
+		proveedor.responder(new PedidoAlAgente("s", todas, List.of(new MensajeDelAgente.DelUsuario("hola")),
+				Duration.ofSeconds(5)));
+
+		servidor.verify();
+	}
 }

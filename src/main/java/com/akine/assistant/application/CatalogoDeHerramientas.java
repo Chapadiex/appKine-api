@@ -46,7 +46,8 @@ public class CatalogoDeHerramientas {
 				// SQL al final: es el último recurso y su descripción es la más larga.
 				.sorted(Comparator.comparing((HerramientaDelAgente h) -> h.nombre().startsWith("consulta_sql"))
 						.thenComparing(HerramientaDelAgente::nombre))
-				.map(h -> new DefinicionDeHerramienta(h.nombre(), h.descripcion(), h.esquemaEntrada()))
+				.map(h -> new DefinicionDeHerramienta(h.nombre(), h.descripcion(), h.esquemaEntrada(),
+						h.diferida()))
 				.toList();
 	}
 

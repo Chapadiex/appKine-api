@@ -43,6 +43,11 @@ class ReporteParaElAgente implements HerramientaDelAgente {
 	}
 
 	@Override
+	public boolean diferida() {
+		return true;
+	}
+
+	@Override
 	public String nombre() {
 		return "reporte";
 	}

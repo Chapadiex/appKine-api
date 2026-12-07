@@ -50,7 +50,7 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 	public String esquemaEntrada() {
 		return """
 				{"type":"object","additionalProperties":false,"properties":{
-				"texto":{"type":"string","description":"Nombre, apellido o documento de la persona a buscar"}},
+				"texto":{"type":"string"}},
 				"required":["texto"]}""";
 	}
 

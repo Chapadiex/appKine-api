@@ -48,8 +48,7 @@ class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 	public String descripcion() {
 		return "Devuelve los datos de una persona del padron por persona_id: nombre, documento enmascarado, "
 				+ "fecha de nacimiento, si es paciente, y sus coberturas vigentes (financiador, plan, afiliado "
-				+ "enmascarado, principal). No devuelve contacto ni datos clinicos. Necesita persona_id (usa "
-				+ "buscar_persona antes).";
+				+ "enmascarado, principal). No devuelve contacto ni datos clinicos.";
 	}
 
 	@Override
