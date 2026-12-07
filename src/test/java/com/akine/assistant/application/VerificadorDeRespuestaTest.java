@@ -235,4 +235,108 @@ class VerificadorDeRespuestaTest {
 		assertThat(v.verificar("En los últimos 30 días se le aplicó TENS a:\n- {{r1.f1.persona}}").error()).isNull();
 		assertThat(v.verificar("En los últimos 90 días se le aplicó TENS a:\n- {{r1.f1.persona}}").categoria()).isEqualTo("digitos");
 	}
+
+	private static final java.time.LocalDate HOY = java.time.LocalDate.of(2026, 12, 7);
+
+	@Test
+	void c1_el_periodo_consultado_tiene_marcador_y_acompana_filas() {
+		verificador.agregarContexto(null, HOY);
+		verificador.agregarPeriodoConsultado(java.time.LocalDate.of(2026, 11, 8), HOY);
+		var refs = verificador.registrar(List.of(Map.of("persona", "Olmos, Tomás", "practica", "TENS")), 1, null,
+				List.of("Período consultado: del 2026-11-08 al 2026-12-07."), null, Map.of());
+		assertThat(refs).containsEntry("r1.periodo", "últimos 30 días, del 08/11 al 07/12");
+		for (String texto : List.of("En los {{r1.periodo}} se le aplicó TENS a {{r1.f1.persona}}.",
+				"Del 08/11 al 07/12 se le aplicó TENS a Tomás Olmos.",
+				"Entre el 2026-11-08 y el 2026-12-07 se le aplicó TENS a {{r1.f1.persona}}.")) {
+			assertThat(verificador.verificar(texto).error()).as(texto).isNull();
+		}
+	}
+
+	@Test
+	void c1_el_rango_de_la_pregunta_vale() {
+		verificador.agregarContexto(null, HOY);
+		verificador.agregarPregunta("¿Quién vino del 01/12 al 07/12?");
+		verificador.registrar(List.of(Map.of("persona", "Olmos, Tomás")), 1);
+		assertThat(verificador.verificar("Del 01/12 al 07/12 vino {{r1.f1.persona}}.").error()).isNull();
+	}
+
+	@Test
+	void c1_un_periodo_que_nadie_pidio_ni_devolvio_sigue_rechazado() {
+		verificador.agregarContexto(null, HOY);
+		verificador.agregarPeriodoConsultado(java.time.LocalDate.of(2026, 11, 8), HOY);
+		var refs = verificador.registrar(List.of(Map.of("persona", "Olmos, Tomás", "dia", "lunes 30/11")), 1);
+		assertThat(refs).doesNotContainKey("r1.periodo");
+		assertThat(verificador.verificar("Del 01/10 al 07/12 vino {{r1.f1.persona}}.").categoria()).isEqualTo("digitos");
+		assertThat(verificador.verificar("{{r1.f1.persona}} vino el 08/11.").categoria()).isEqualTo("digitos");
+		assertThat(verificador.verificar("En los {{r1.periodo}} vino.").categoria()).isEqualTo("marcador_inexistente");
+	}
+
+	@Test
+	void c2_los_conteos_derivables_de_las_filas_valen() {
+		var filas = new java.util.ArrayList<Map<String, Object>>();
+		for (String nombre : List.of("Ana", "Bruno", "Carla", "Dario", "Elsa", "Fabio", "Ana", "Bruno"))
+			filas.add(Map.of("paciente", nombre, "obligacion_id", filas.size() + 1));
+		var refs = verificador.registrar(filas, 20);
+		assertThat(refs).containsEntry("r1.filas", "8").containsEntry("r1.paciente_distintos", "6")
+				.doesNotContainKey("r1.obligacion_distintos");
+		for (String texto : List.of("Son 6 pacientes distintos.", "Hay 6 personas.", "La deuda está repartida en 8 obligaciones.",
+				"Son {{r1.paciente_distintos}} pacientes en {{r1.filas}} filas."))
+			assertThat(verificador.verificar(texto).error()).as(texto).isNull();
+		var tres = new VerificadorDeRespuesta();
+		tres.registrar(List.of(Map.of("obligacion_id", 11), Map.of("obligacion_id", 12), Map.of("obligacion_id", 13)), 3);
+		assertThat(tres.verificar("Está repartida en 3 obligaciones.").error()).isNull();
+	}
+
+	@Test
+	void c2_un_numero_que_no_se_deriva_sigue_rechazado() {
+		verificador.registrar(List.of(Map.of("paciente", "Ana", "servicio", "Kinesiología"),
+				Map.of("paciente", "Ana", "servicio", "Pilates"), Map.of("paciente", "Bruno", "servicio", "Pilates"),
+				Map.of("paciente", "Bruno", "servicio", "Pilates"), Map.of("paciente", "Bruno", "servicio", "Pilates")), 5);
+		assertThat(verificador.verificar("Son 4 pacientes.").categoria()).isEqualTo("digitos");
+		// 2 es la cantidad de pacientes distintos, pero no de sesiones ni un dato de Ana.
+		assertThat(verificador.verificar("Le quedan 2 sesiones.").categoria()).isEqualTo("digitos");
+		assertThat(verificador.verificar("Ana tiene 2 servicios.").categoria()).isEqualTo("digitos");
+	}
+
+	@Test
+	void c4_el_resumen_se_combina_con_una_fila_de_su_consulta() {
+		var refs = verificador.registrar(List.of(Map.of("concepto", "Sesión", "importe", "10000.00"),
+				Map.of("concepto", "Pase", "importe", "20000.00")), 2, null, List.of(), null,
+				Map.of("deuda_abierta", "30000.00", "saldo_a_favor", "0.00"));
+		assertThat(refs).containsEntry("r1.deuda_abierta", "30000.00");
+		for (String texto : List.of("Debe {{r1.deuda_abierta}}, de los cuales {{r1.f1.importe}} son de {{r1.f1.concepto}}.",
+				"Debe $30.000 en total; el Pase es de $20.000.", "No tiene saldo a favor: debe {{r1.deuda_abierta}}."))
+			assertThat(verificador.verificar(texto).error()).as(texto).isNull();
+	}
+
+	@Test
+	void c4_dos_filas_de_detalle_o_un_resumen_de_otra_consulta_siguen_rechazados() {
+		verificador.registrar(List.of(Map.of("concepto", "Sesión", "importe", "10000.00"),
+				Map.of("concepto", "Pase", "importe", "20000.00")), 2, null, List.of(), null, Map.of("deuda_abierta", "30000.00"));
+		verificador.registrar(List.of(Map.of("persona", "Gómez, Ana")), 1);
+		assertThat(verificador.verificar("{{r1.f1.concepto}} cuesta {{r1.f2.importe}}.").categoria()).isEqualTo("filas_distintas");
+		assertThat(verificador.verificar("Debe $30.000: la Sesión es de $20.000.").categoria()).isEqualTo("filas_distintas");
+		assertThat(verificador.verificar("{{r2.f1.persona}} debe {{r1.deuda_abierta}}.").categoria()).isEqualTo("filas_distintas");
+		assertThat(verificador.verificar("Debe $35.000.").categoria()).isEqualTo("digitos");
+	}
+
+	@Test
+	void c5_pantallas_sede_moneda_y_dominio_valen() {
+		verificador.agregarNombres(List.of("Rosa Centro"));
+		verificador.registrar(List.of(Map.of("persona", "Gómez, Ana", "nombre", "Turnos de caja", "importe", "100.00",
+				"moneda", "ARS"), Map.of("persona", "Pérez, Juan", "importe", "200.00", "moneda", "ARS")), 2, null, List.of(),
+				"Sede Centro", Map.of());
+		for (String texto : List.of("Podés verlo en Recepción o en Caja.", "En Sede Centro hay turnos.",
+				"{{r1.f2.persona}} debe $200 ARS."))
+			assertThat(verificador.verificar(texto).error()).as(texto).isNull();
+	}
+
+	@Test
+	void c5_un_nombre_que_no_esta_en_filas_ni_pregunta_sigue_rechazado() {
+		verificador.agregarNombres(List.of("Rosa Centro"));
+		verificador.registrar(List.of(Map.of("importe", "100.00")), 1, null, List.of(), "Sede Centro", Map.of());
+		assertThat(verificador.verificar("Lo atiende Rosa en Caja.").categoria()).isEqualTo("nombre");
+		// El nombre de la sede vale entero; suelto sigue siendo el apellido de alguien.
+		assertThat(verificador.verificar("Centro debe plata.").categoria()).isEqualTo("nombre");
+	}
 }

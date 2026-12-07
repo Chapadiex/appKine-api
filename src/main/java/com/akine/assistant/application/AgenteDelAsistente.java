@@ -807,7 +807,8 @@ public class AgenteDelAsistente {
 			}
 			Map<String, String> referencias = resultado.sinPermiso() ? Map.of()
 					: verificador.registrar(resultado.filas().size() > MAX_FILAS
-							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size(), resultado.enlace());
+							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size(), resultado.enlace(),
+							resultado.advertencias(), nombreSede, Map.of());
 			String serializado = serializarConReferencias(resultado, referencias);
 			log.info("DIAG herramienta n={} nombre={} sinPermiso={} filas={}", vueltas, llamada.nombre(),
 					resultado.sinPermiso(), resultado.filas().size());
