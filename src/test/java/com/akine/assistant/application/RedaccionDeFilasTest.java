@@ -37,6 +37,13 @@ class RedaccionDeFilasTest {
 	}
 
 	@Test
+	void cada_deuda_dice_su_fecha() {
+		assertThat(RedaccionDeFilas.redactar(Map.of("fila", "DEUDA", "concepto", "Sesión de kinesiología",
+				"dia", "martes 01/12", "saldo", "15000.00", "estado", "PENDIENTE"), AHORA))
+				.isEqualTo("Sesión de kinesiología del martes 01/12: saldo $ 15.000 (pendiente).");
+	}
+
+	@Test
 	void deuda_total_en_castellano() {
 		assertThat(RedaccionDeFilas.redactar(Map.of("fila", "TOTAL", "deuda_abierta", 0, "deudas_abiertas", 0,
 				"saldo_a_favor", "0", "neto_a_pagar", 0), AHORA)).isEqualTo("No tiene deuda.");
