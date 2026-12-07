@@ -1115,6 +1115,28 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void la_respuesta_segura_solo_pone_un_numero_cuando_sabe_de_que_es() {
+		var atenciones = herramienta("atenciones", new ResultadoDeHerramienta(List.of(
+				atencion(1L, "Pérez, Juan", "09:00"), atencion(1L, "Pérez, Juan", "10:00"), atencion(2L, "Gómez, Ana", "11:00")),
+				List.of(), null, false));
+		var turnos = herramienta("turnos", new ResultadoDeHerramienta(List.of(atencion(3L, "Paz, Rita", "12:00")),
+				List.of(), null, false));
+
+		var solas = agenteCon(new ModeloGrabado(pide("atenciones", "{}"), final_("Fueron 99."), final_("Fueron 99.")), atenciones)
+				.responder(ACTOR, CTX, "¿quiénes vinieron?", List.of(), null);
+		var mezcladas = agenteCon(new ModeloGrabado(pide("turnos", "{}"), pide("atenciones", "{}"), final_("Fueron 99."),
+				final_("Fueron 99.")), atenciones, turnos).responder(ACTOR, CTX, "¿quiénes vinieron?", List.of(), null);
+
+		assertThat(solas.texto()).startsWith("Encontré 3 atenciones de 2 personas:\n");
+		assertThat(mezcladas.texto()).startsWith("Encontré esto:\n").doesNotContain("registros");
+	}
+
+	private static Map<String, Object> atencion(Long personaId, String persona, String hora) {
+		return Map.of("persona_id", personaId, "persona", persona, "estado", "CERRADA", "inicio", "2026-12-07 " + hora,
+				"con_turno", true);
+	}
+
+	@Test
 	void las_herramientas_ocultas_no_se_ofrecen_pero_siguen_existiendo() {
 		CatalogoDeHerramientas catalogo = new CatalogoDeHerramientas(List.of(buscarPersona, agendaDelDia), List.of("agenda_del_dia"));
 		assertThat(catalogo.disponiblesPara(ACTOR)).extracting(DefinicionDeHerramienta::nombre).containsExactly("buscar_persona");

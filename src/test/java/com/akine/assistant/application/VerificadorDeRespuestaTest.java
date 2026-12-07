@@ -186,6 +186,41 @@ class VerificadorDeRespuestaTest {
 				.as("cada oración por separado").isNull();
 	}
 
+	/** Borradores sonnet 33 y haiku 9: las fechas del rango consultado no contradicen el "hoy" de la misma oración. */
+	@Test
+	void el_rango_consultado_que_termina_hoy_no_contradice_un_hoy() {
+		var hoy = java.time.LocalDate.of(2026, 12, 7);
+		verificador.agregarContexto(null, hoy);
+		verificador.agregarPeriodoConsultado(java.time.LocalDate.of(2026, 12, 1), hoy);
+		verificador.agregarPeriodoConsultado(java.time.LocalDate.of(2026, 11, 8), hoy);
+		verificador.registrar(List.of(Map.of("persona", "Pérez, Juan", "dia", "lunes 07/12")), 3);
+
+		assertThat(verificador.verificar(
+				"En lo que va del mes (del 01/12 al 07/12) recibieron magnetoterapia {{r1.total}} personas, todas hoy:").error()).isNull();
+		assertThat(verificador.verificar(
+				"En los últimos 30 días (del 08/11 al 07/12) hubo {{r1.total}} pacientes, todos registrados hoy:").error()).isNull();
+		assertThat(verificador.verificar("Del 01/12 al 07/12, todas ayer.").categoria()).isEqualTo("dia_relativo");
+		assertThat(verificador.verificar("Del 01/12 al 07/12, hoy 01/12 hubo atenciones.").categoria()).isEqualTo("dia_relativo");
+		assertThat(verificador.verificar("Hoy, 01/12, hubo atenciones.").categoria()).isEqualTo("dia_relativo");
+	}
+
+	@Test
+	void un_rango_que_no_termina_hoy_sigue_contradiciendo_un_hoy() {
+		verificador.agregarContexto(null, java.time.LocalDate.of(2026, 12, 7));
+		verificador.agregarPeriodoConsultado(java.time.LocalDate.of(2026, 11, 1), java.time.LocalDate.of(2026, 11, 30));
+
+		assertThat(verificador.verificar("Del 01/11 al 30/11, todas hoy.").categoria()).isEqualTo("dia_relativo");
+	}
+
+	/** Borrador haiku 28: el manual copiado como cita, con sus pasos numerados. */
+	@Test
+	void los_pasos_citados_del_manual_son_una_enumeracion() {
+		assertThat(verificador.verificar("Según el manual:\n\n> 1. Abrí el menú.\n> 2. Elegí la opción.\n> 3) Confirmá.").error())
+				.isNull();
+		assertThat(verificador.verificar("> Son 3. Confirmá.").categoria()).isEqualTo("digitos");
+		assertThat(verificador.verificar("> 1. Tocá la pantalla, por ejemplo 2/4.").categoria()).isEqualTo("digitos");
+	}
+
 	@Test
 	void el_enlace_del_resultado_se_cita_con_marcador_o_copiado_y_sus_numeros_no_son_cifras() {
 		var refs = verificador.registrar(List.of(Map.of("persona", "López, María", "deuda_abierta", "30000.00")), 1,
