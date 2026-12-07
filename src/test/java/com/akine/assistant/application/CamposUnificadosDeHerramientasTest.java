@@ -28,7 +28,7 @@ class CamposUnificadosDeHerramientasTest {
 	private static final Set<String> NOMBRE_ES_PERSONA = Set.of("PersonasParaElAgente.java",
 			"DatosDePersonaParaElAgente.java", "DeudasEnElAsistente.java");
 	/** La fecha del hecho de una fila: obliga a traer "dia". No son vigencias, rangos ni nacimiento. */
-	private static final List<String> FECHAS_DE_HECHO = List.of("fecha", "fecha_registro", "devengada_el", "dia_devengada");
+	private static final List<String> FECHAS_DE_HECHO = List.of("fecha", "fecha_registro", "devengada_el");
 	private static final List<String> IMPORTES = List.of("monto", "importe", "precio", "precio_particular",
 			"total_adeudado", "deuda_abierta", "ingresos", "presentado", "saldo_inicial", "coseguro");
 	/** La pantalla donde ver el detalle de las que hoy no mandan enlace. */

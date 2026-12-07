@@ -131,7 +131,7 @@ class RedaccionDeFilasTest {
 				Map.of("numero_caso", 4, "estado", "ABIERTO", "oferta", "Sesión"),
 				Map.of("seccion", "Caja", "indicador", "Ingresos", "valor", 500),
 				Map.of("nombre", "Ada", "total_adeudado", 1200, "deudas_abiertas", 2),
-				Map.of("fila", "TOTAL_DEUDORES", "total_adeudado", 1200, "deudores", 2),
+				Map.of("total_adeudado_ars", 1200, "deudores_ars", 2),
 				Map.of("clase_id", 9, "clase", "Estiramiento", "estado_clase", "PROGRAMADA"));
 		List<String> comienzos = List.of("Autorización:", "Orden:", "Caja:", "Movimiento de caja:", "Cobro:",
 				"Catálogo:", "Catálogo:", "Práctica:", "Producto:", "Disponibilidad:", "Profesional:",
@@ -156,5 +156,67 @@ class RedaccionDeFilasTest {
 	void un_codigo_con_guiones_bajos_se_lee_en_castellano() {
 		assertThat(RedaccionDeFilas.redactar(java.util.Map.of("persona_id", 66, "fecha", "2026-12-05", "estado", "SIN_INVITAR"), null))
 				.contains("sin invitar").doesNotContain("SIN_INVITAR");
+	}
+
+	@Test
+	void resumen_de_deudores_por_moneda() {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("deudores_ars", 3L);
+		r.put("total_adeudado_ars", "45000.00");
+		assertThat(RedaccionDeFilas.redactar(r, AHORA)).isEqualTo("En total deben $ 45.000 entre 3 personas.");
+		r.put("deudores_usd", 1L);
+		r.put("total_adeudado_usd", "50");
+		assertThat(RedaccionDeFilas.redactar(r, AHORA))
+				.isEqualTo("En total deben $ 45.000 entre 3 personas. En total se deben $ 50 USD, de 1 persona.");
+	}
+
+	@Test
+	void deuda_de_una_persona_en_varias_monedas() {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("deuda_abierta_ars", "30000.00");
+		r.put("deudas_abiertas_ars", 2);
+		r.put("saldo_a_favor_ars", 0);
+		r.put("neto_a_pagar_ars", "30000.00");
+		r.put("deuda_abierta_usd", 0);
+		r.put("deudas_abiertas_usd", 0);
+		r.put("saldo_a_favor_usd", "20");
+		r.put("neto_a_pagar_usd", 0);
+		assertThat(RedaccionDeFilas.redactar(r, AHORA))
+				.isEqualTo("En ARS: debe $ 30.000 (2 deudas abiertas). En USD: no tiene deuda; tiene $ 20 USD a favor.");
+	}
+
+	@Test
+	void resumen_del_precio_particular_sin_repetir_la_actividad() {
+		assertThat(RedaccionDeFilas.redactar(Map.of("precio_particular", "15000.00", "moneda", "ARS",
+				"admite_obra_social", true), AHORA)).isEqualTo("Precio particular $ 15.000; admite obra social.");
+		// Sin precio vigente la clave no viaja: el resumen descarta los nulos.
+		assertThat(RedaccionDeFilas.redactar(Map.of("moneda", "ARS", "admite_obra_social", false), AHORA))
+				.isEqualTo("Sin precio particular cargado.");
+	}
+
+	@Test
+	void resumen_de_egresos_por_estado_y_moneda() {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("importe_confirmado_ars", "20000.00");
+		r.put("saldo_pendiente_confirmado_ars", "5000.00");
+		r.put("importe_pagado_usd", "100");
+		r.put("saldo_pendiente_pagado_usd", 0);
+		assertThat(RedaccionDeFilas.redactar(r, AHORA)).isEqualTo("Total de egresos: en estado confirmado, importe "
+				+ "$ 20.000 y saldo pendiente $ 5.000; en estado pagado, importe $ 100 USD y saldo pendiente $ 0 USD.");
+	}
+
+	@Test
+	void la_cuenta_del_financiador_no_afirma_una_moneda() {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("presentado", "100000.00");
+		r.put("debitado", "2500.50");
+		r.put("retenido", 0);
+		r.put("cobrado", "60000");
+		r.put("saldo", "37499.50");
+		r.put("sin_presentar", "8000");
+		r.put("prestaciones_sin_presentar", 4);
+		assertThat(RedaccionDeFilas.redactar(r, AHORA)).isEqualTo("Estado de cuenta del financiador: presentado 100.000, "
+				+ "debitado 2.500,50, retenido 0, cobrado 60.000, saldo 37.499,50, sin presentar 8.000 "
+				+ "(prestaciones sin presentar: 4).").doesNotContain("$", "ARS");
 	}
 }
