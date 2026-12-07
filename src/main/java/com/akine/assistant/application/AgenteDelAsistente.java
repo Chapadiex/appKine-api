@@ -341,7 +341,10 @@ public class AgenteDelAsistente {
 		private List<Long> candidatas = List.of();
 		/** Alguna herramienta de datos volvio sin permiso. */
 		private boolean huboSinPermiso;
-		/** Las que volvieron sin permiso: no se le vuelven a ofrecer al modelo en esta pregunta. */
+		/**
+		 * Las que volvieron sin permiso: no se redirige hacia ellas. Siguen en la lista de herramientas, que es
+		 * parte del prefijo cacheado; que no las vuelva a llamar se le dice en su resultado.
+		 */
 		private final Set<String> denegadas = new java.util.HashSet<>();
 		/** Nombres de las cuentas de la organización (profesionales y equipo), para reconocerlos en buscar_persona. */
 		private final List<String> equipo = new ArrayList<>();
@@ -477,8 +480,7 @@ public class AgenteDelAsistente {
 				TurnoDelAgente turno;
 				try {
 					turno = conversacion.responder(
-							new PedidoAlAgente(system, definiciones.stream().filter(d -> !denegadas.contains(d.nombre())).toList(),
-									List.copyOf(mensajes), restante),
+							new PedidoAlAgente(system, List.copyOf(definiciones), List.copyOf(mensajes), restante),
 							() -> Duration.between(clock.instant(), limite));
 				}
 				catch (ModeloNoDisponibleException e) {
@@ -1323,7 +1325,8 @@ public class AgenteDelAsistente {
 		cuerpo.put("sin_permiso", resultado.sinPermiso());
 		if (resultado.sinPermiso()) {
 			// Un modelo chico lee "filas vacías" como "no hay datos" y lo dice así: el motivo va en palabras.
-			avisos.add("No tenés permiso para ver este dato.");
+			// Va aca y no sacandola de la lista de herramientas: cambiar la lista invalida la cache del prefijo.
+			avisos.add("No tenés permiso para ver este dato. No vuelvas a llamar esta herramienta en esta pregunta.");
 		}
 		return json.writeValueAsString(cuerpo);
 	}

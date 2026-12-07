@@ -1028,17 +1028,31 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
-	void una_herramienta_que_volvio_sin_permiso_no_se_le_vuelve_a_ofrecer_en_la_misma_pregunta() {
+	void a_una_herramienta_sin_permiso_se_le_dice_al_modelo_que_no_la_vuelva_a_llamar() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), final_("No tenés permiso para ver la caja."));
+
+		agenteCon(modelo, herramienta("caja", ResultadoDeHerramienta.denegado()))
+				.responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+
+		assertThat(modelo.pedidos.get(1).mensajes().getLast()).isInstanceOfSatisfying(
+				com.akine.platform.spi.modelo.agente.MensajeDelAgente.Resultados.class,
+				m -> assertThat(m.resultados()).singleElement().satisfies(res -> assertThat(res.contenidoJson())
+						.contains("No tenés permiso", "No vuelvas a llamar esta herramienta en esta pregunta")));
+	}
+
+	/** Protege la cache: la lista de herramientas es parte del prefijo y no puede cambiar entre vueltas. */
+	@Test
+	void sin_permiso_la_lista_de_herramientas_es_identica_en_la_vuelta_siguiente() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), pide("buscar_persona", "{}"),
 				final_("No tenés permiso para ver la caja."));
-		AgenteDelAsistente a = agenteCon(modelo, herramienta("caja", ResultadoDeHerramienta.denegado()), UNA_PERSONA);
 
-		a.responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+		agenteCon(modelo, herramienta("caja", ResultadoDeHerramienta.denegado()), UNA_PERSONA)
+				.responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
 
-		assertThat(modelo.pedidos.get(0).herramientas()).extracting(d -> d.nombre()).contains("caja");
-		assertThat(modelo.pedidos.get(1).herramientas()).extracting(d -> d.nombre()).doesNotContain("caja")
-				.contains("buscar_persona");
-		assertThat(modelo.pedidos.get(2).herramientas()).extracting(d -> d.nombre()).doesNotContain("caja");
+		assertThat(modelo.pedidos).hasSize(3);
+		var primera = modelo.pedidos.getFirst().herramientas();
+		assertThat(primera).extracting(d -> d.nombre()).contains("caja", "buscar_persona");
+		assertThat(modelo.pedidos).allSatisfy(p -> assertThat(p.herramientas()).containsExactlyElementsOf(primera));
 	}
 
 	private static final HerramientaDelAgente UNA_PERSONA = herramienta("buscar_persona", new ResultadoDeHerramienta(
