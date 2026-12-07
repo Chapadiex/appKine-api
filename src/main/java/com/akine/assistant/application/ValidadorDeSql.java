@@ -149,6 +149,16 @@ public final class ValidadorDeSql {
 		return Optional.empty();
 	}
 
+	/** PostgreSQL 18 admite LIKE con akine_ci; ILIKE no admite collations no deterministas. */
+	public static String preparar(String sql) {
+		Matcher partes = Pattern.compile("'(?:[^']|'')*'|\\bilike\\b", Pattern.CASE_INSENSITIVE).matcher(sql);
+		StringBuffer salida = new StringBuffer();
+		while (partes.find()) partes.appendReplacement(salida,
+				Matcher.quoteReplacement(partes.group().equalsIgnoreCase("ilike") ? "LIKE" : partes.group()));
+		partes.appendTail(salida);
+		return salida.toString();
+	}
+
 	/** Las vistas {@code clinico_*} que nombra una consulta ya validada: si hay alguna, la lectura se audita como clinica. */
 	public static Set<String> vistasClinicas(String sql) {
 		Set<String> encontradas = new java.util.TreeSet<>();

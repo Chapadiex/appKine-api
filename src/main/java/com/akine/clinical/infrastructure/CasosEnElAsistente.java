@@ -1,10 +1,13 @@
 package com.akine.clinical.infrastructure;
 
 import com.akine.assistant.spi.ActorDelAsistente;
+import com.akine.organization.spi.PermissionEvaluator;
+import com.akine.organization.spi.PermissionQuery;
 import com.akine.assistant.spi.ContextoDeConsulta;
 import com.akine.assistant.spi.EntradaDeHerramienta;
 import com.akine.assistant.spi.HerramientaDelAgente;
 import com.akine.assistant.spi.ResultadoDeHerramienta;
+import com.akine.assistant.spi.Periodo;
 import com.akine.clinical.application.CasoClinicoService;
 import com.akine.clinical.application.CasoClinicoView;
 import com.akine.clinical.application.OperatingActor;
@@ -27,9 +30,11 @@ class CasosEnElAsistente implements HerramientaDelAgente {
 	private static final int TOPE = 50;
 
 	private final CasoClinicoService casos;
+	private final PermissionEvaluator evaluador;
 
-	CasosEnElAsistente(CasoClinicoService casos) {
+	CasosEnElAsistente(CasoClinicoService casos, PermissionEvaluator evaluador) {
 		this.casos = casos;
+		this.evaluador = evaluador;
 	}
 
 	@Override
@@ -57,7 +62,7 @@ class CasosEnElAsistente implements HerramientaDelAgente {
 		if (personaId == null) {
 			throw new IllegalArgumentException("Falta 'persona_id'");
 		}
-		if (actor.organizationId() == null || actor.consultorioId() == null) {
+		if (actor.organizationId() == null || actor.consultorioId() == null || !concedido(actor, "hc:read")) {
 			return ResultadoDeHerramienta.denegado();
 		}
 		OperatingActor operador = new OperatingActor(actor.accountId(), actor.platformAdmin(),
@@ -77,18 +82,24 @@ class CasosEnElAsistente implements HerramientaDelAgente {
 		List<String> avisos = vistas.size() > TOPE
 				? List.of("Hay " + vistas.size() + " resultados; muestro los primeros " + TOPE)
 				: List.of();
-		List<Map<String, Object>> filas = vistas.stream().limit(TOPE).map(CasosEnElAsistente::fila).toList();
+		List<Map<String, Object>> filas = vistas.stream().limit(TOPE).map(c -> fila(c, ctx)).toList();
 		return new ResultadoDeHerramienta(filas, avisos, null, false);
 	}
 
-	private static Map<String, Object> fila(CasoClinicoView caso) {
+	private static Map<String, Object> fila(CasoClinicoView caso, ContextoDeConsulta ctx) {
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("caso_id", caso.id());
 		fila.put("numero_caso", caso.numeroCaso());
 		fila.put("oferta_id", caso.ofertaId());
 		fila.put("oferta", caso.ofertaNombre());
 		fila.put("estado", caso.estado());
-		fila.put("abierto_en", caso.abiertoEn() == null ? null : caso.abiertoEn().toString());
+		fila.put("abierto_en", caso.abiertoEn() == null ? null : Periodo.horaLocal(caso.abiertoEn(), ctx.zona()));
+		if (caso.abiertoEn() != null) fila.put("dia", Periodo.dia(caso.abiertoEn().atZone(ctx.zona()).toLocalDate()));
 		return fila;
 	}
+	private boolean concedido(ActorDelAsistente actor, String permiso) {
+		return evaluador.evaluate(new PermissionQuery(actor.accountId(), permiso, actor.organizationId(),
+				actor.consultorioId(), null, java.time.Instant.now())).granted();
+	}
+
 }

@@ -105,7 +105,9 @@ class AltaDePacientePorElAsistente implements AccionDelAsistente {
 		}
 
 		Tarjeta tarjeta = new TarjetaDePaciente(null, null, datos, TIPO_POR_DEFECTO.name(), null, duplicados, false);
-		return new PropuestaDeAccion("Alta de paciente", tarjeta, Map.of(), avisos, bloqueos, null);
+		String titulo = enBlanco(datos.nombre()) || enBlanco(datos.apellido()) ? "Alta de paciente"
+				: "Alta de paciente " + datos.nombre().strip() + " " + datos.apellido().strip();
+		return new PropuestaDeAccion(titulo, tarjeta, Map.of(), avisos, bloqueos, null);
 	}
 
 	@Override

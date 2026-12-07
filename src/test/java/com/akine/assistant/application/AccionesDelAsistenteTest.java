@@ -140,6 +140,17 @@ class AccionesDelAsistenteTest {
 	}
 
 	@Test
+	void sin_el_permiso_de_la_accion_dice_cual_falta_sin_preparar_nada() {
+		negados.add("cobro:register");
+
+		RespuestaDelAsistente respuesta = servicio(true).proponerPedido(ACTOR, ZONA, pagoDeJuan());
+
+		assertThat(respuesta.resultado()).isEqualTo(Resultado.SIN_PERMISO);
+		assertThat(respuesta.texto()).isEqualTo("No tenés permiso para registrar cobros.");
+		assertThat(pedidos).as("no llega al servicio de cobros").isEmpty();
+	}
+
+	@Test
 	void quien_no_puede_registrar_sesiones_y_cuenta_una_atencion_propone_la_llegada() {
 		negados.add("sesion:register");
 

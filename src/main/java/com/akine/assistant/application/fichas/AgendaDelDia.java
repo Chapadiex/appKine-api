@@ -34,8 +34,8 @@ class AgendaDelDia extends FichaCompuesta {
 
 	@Override
 	public String descripcion() {
-		return "La agenda de la sede en un dia: los turnos y cuantos hay en cada estado. "
-				+ "Sin fecha es hoy. No incluye atenciones sin turno ni datos clinicos.";
+		return "La agenda de la sede SOLO para un dia: turnos y cantidad por estado. "
+				+ "Sin fecha es hoy. Para el proximo o ultimo turno usa turnos con orden. No incluye atenciones sin turno ni datos clinicos.";
 	}
 
 	@Override

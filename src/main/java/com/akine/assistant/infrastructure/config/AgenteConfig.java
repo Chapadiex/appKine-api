@@ -33,8 +33,10 @@ public class AgenteConfig {
 	static final String PROMPT = "asistente/prompt-agente.txt";
 
 	@Bean
-	public CatalogoDeHerramientas catalogoDeHerramientasDelAgente(ObjectProvider<HerramientaDelAgente> herramientas) {
-		return new CatalogoDeHerramientas(herramientas.orderedStream().toList());
+	public CatalogoDeHerramientas catalogoDeHerramientasDelAgente(ObjectProvider<HerramientaDelAgente> herramientas,
+			@Value("${akine.asistente.agente.herramientas-ocultas:}") List<String> ocultas) {
+		return new CatalogoDeHerramientas(herramientas.orderedStream().toList(),
+				ocultas.stream().map(String::strip).filter(o -> !o.isEmpty()).toList());
 	}
 
 	@Bean

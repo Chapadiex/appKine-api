@@ -178,6 +178,42 @@ class AgenteDelAsistenteIT {
 		assertThat(r.get("herramientas").get(1).get("filas").asInt()).isEqualTo(1);
 	}
 
+	@Test
+	void el_progreso_de_una_consulta_lo_ve_solo_quien_pregunto() throws Exception {
+		modelo.cargar(pide("buscar_persona", "{\"texto\":\"Zarate\"}"), fin("Listo."));
+		String consultaId = UUID.randomUUID().toString();
+
+		HttpResponse<String> r = post("/api/v1/consultorios/" + centroA.consultorioId() + "/asistente/consultas",
+				centroA.token(), JSON.writeValueAsString(Map.of("pregunta", "hola busca a Zarate", "consultaId", consultaId)));
+		assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+
+		JsonNode propio = JSON.readTree(get("/api/v1/consultorios/" + centroA.consultorioId() + "/asistente/consultas/"
+				+ consultaId + "/progreso", centroA.token()).body());
+		assertThat(propio.get("terminada").asBoolean()).isTrue();
+		assertThat(propio.get("pasos").toString()).contains("Leyendo tu consulta",
+				"Buscando a Zarate entre las personas de la sede");
+
+		HttpResponse<String> ajeno = get("/api/v1/consultorios/" + centroA.consultorioId() + "/asistente/consultas/"
+				+ consultaId + "/progreso", centroB.token());
+		if (ajeno.statusCode() == 200) {
+			assertThat(JSON.readTree(ajeno.body()).get("pasos").size()).isZero();
+		} else {
+			assertThat(ajeno.statusCode()).isIn(403, 404);
+		}
+	}
+
+	@Test
+	void un_id_de_consulta_mal_formado_es_400() throws Exception {
+		HttpResponse<String> r = post("/api/v1/consultorios/" + centroA.consultorioId() + "/asistente/consultas",
+				centroA.token(), JSON.writeValueAsString(Map.of("pregunta", "hola", "consultaId", "../x")));
+		assertThat(r.statusCode()).as(r.body()).isEqualTo(400);
+	}
+
+	private HttpResponse<String> get(String ruta, String token) throws Exception {
+		return http.send(HttpRequest.newBuilder(uri(ruta)).header("Authorization", "Bearer " + token).GET().build(),
+				HttpResponse.BodyHandlers.ofString());
+	}
+
 	private void sembrarTurnosEnDosSedes(long personaId) {
 		long otraSede = InsertarConId.insertar(jdbc, """
 				INSERT INTO consultorio (organization_id, name, timezone, created_at, updated_at)

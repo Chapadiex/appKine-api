@@ -23,8 +23,15 @@ import java.util.TreeMap;
 public class CatalogoDeHerramientas {
 
 	private final Map<String, HerramientaDelAgente> porNombre = new TreeMap<>();
+	/** Siguen ejecutables (las fichas las componen), pero no se le ofrecen al modelo: otra herramienta las cubre. */
+	private final java.util.Set<String> ocultas;
 
 	public CatalogoDeHerramientas(List<HerramientaDelAgente> herramientas) {
+		this(herramientas, java.util.Set.of());
+	}
+
+	public CatalogoDeHerramientas(List<HerramientaDelAgente> herramientas, java.util.Collection<String> ocultas) {
+		this.ocultas = java.util.Set.copyOf(ocultas);
 		for (HerramientaDelAgente herramienta : herramientas) {
 			if (porNombre.put(herramienta.nombre(), herramienta) != null) {
 				throw new IllegalStateException("Dos herramientas del agente con el nombre " + herramienta.nombre());
@@ -35,8 +42,10 @@ public class CatalogoDeHerramientas {
 	/** Las que el actor puede usar; las demas no se le ofrecen al modelo. */
 	public List<DefinicionDeHerramienta> disponiblesPara(ActorDelAsistente actor) {
 		return porNombre.values().stream()
-				.filter(h -> h.disponiblePara(actor))
-				.sorted(Comparator.comparing(HerramientaDelAgente::nombre))
+				.filter(h -> !ocultas.contains(h.nombre()) && h.disponiblePara(actor))
+				// SQL al final: es el último recurso y su descripción es la más larga.
+				.sorted(Comparator.comparing((HerramientaDelAgente h) -> h.nombre().startsWith("consulta_sql"))
+						.thenComparing(HerramientaDelAgente::nombre))
 				.map(h -> new DefinicionDeHerramienta(h.nombre(), h.descripcion(), h.esquemaEntrada()))
 				.toList();
 	}

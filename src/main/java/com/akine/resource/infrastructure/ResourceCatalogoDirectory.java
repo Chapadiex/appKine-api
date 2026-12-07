@@ -73,6 +73,15 @@ public class ResourceCatalogoDirectory implements CatalogoDirectory {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<CatalogoSnapshot> practicasEnPeriodo(Long organizationId, Instant desde, Instant hasta) {
+		return practicas.buscar(owners(organizationId), "%", -1, -1L).stream()
+				.filter(p -> p.getValidFrom().isBefore(hasta) && (p.getValidUntil() == null || p.getValidUntil().isAfter(desde))
+						&& (p.getDeletedAt() == null || p.getDeletedAt().isAfter(desde)))
+				.map(p -> snapshot(p, desde, p.getEspecialidadId(), null)).toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<CatalogoSnapshot> resolverCodigo(
 			Long organizationId, long nomencladorId, String codigo, Instant at) {
 

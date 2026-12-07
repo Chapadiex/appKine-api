@@ -151,7 +151,7 @@ public class IndiceDelManual {
 		}
 		List<PasajeEncontrado> candidatos = pasajes(visible);
 		Map<String, Double> rrf = new HashMap<>();
-		sumarRrf(rrf, rankingPorPalabras(candidatos, pedidos), 1d);
+		sumarRrf(rrf, rankingPorPalabras(candidatos, pedidos, plano(consulta)), 1d);
 		Map<String, float[]> vectoresActuales = vectores;
 		ModeloEmbeddings embeddings = vectoresActuales.isEmpty() || modelo == null ? null : modelo.getIfAvailable();
 		if (embeddings != null) {
@@ -191,17 +191,37 @@ public class IndiceDelManual {
 		return todos;
 	}
 
-	private List<String> rankingPorPalabras(List<PasajeEncontrado> candidatos, List<String> pedidos) {
-		Map<String, Integer> puntajes = new HashMap<>();
+	private static String plano(String texto) {
+		String sinTildes = java.text.Normalizer.normalize(texto == null ? "" : texto, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+		return " " + String.join(" ", sinTildes.toLowerCase(java.util.Locale.ROOT).split("[^a-z0-9]+")) + " ";
+	}
+
+	private List<String> rankingPorPalabras(List<PasajeEncontrado> candidatos, List<String> pedidos, String consulta) {
+		// Cada palabra pesa según lo rara que es en el manual (IDF): "conciliación" está en una ficha y "obra social"
+		// en decenas; sin esto, las palabras comunes que caen en un título le ganaban a la que define la tarea.
+		Map<String, Double> pesos = new HashMap<>();
+		for (String pedido : pedidos) {
+			long conLaPalabra = candidatos.stream().filter(c -> tokensPorPasaje.get(c.pasaje().id()).stream()
+					.anyMatch(t -> TokenizadorDelManual.coinciden(pedido, t))).count();
+			pesos.put(pedido, Math.log((candidatos.size() + 1d) / (conLaPalabra + 1d)));
+		}
+		// La frase clave dicha tal cual tiene que seguir ganándole a cualquier palabra suelta.
+		double bonoDeFrase = 3 * pesos.values().stream().mapToDouble(Double::doubleValue).max().orElse(1d);
+		Map<String, Double> puntajes = new HashMap<>();
 		for (PasajeEncontrado c : candidatos) {
 			String id = c.pasaje().id();
-			int puntaje = 0;
+			double puntaje = 0;
+			// Una frase clave de la ficha ("sin turno") dicha tal cual en la consulta: las palabras sueltas la pierden.
+			for (String frase : c.ficha().palabras()) {
+				String f = plano(frase);
+				if (f.trim().contains(" ") && consulta.contains(f)) puntaje += bonoDeFrase;
+			}
 			for (String pedido : pedidos) {
 				if (tokensDeTitulo.get(id).stream().anyMatch(t -> TokenizadorDelManual.coinciden(pedido, t))) {
-					puntaje += 2;
+					puntaje += 2 * pesos.get(pedido);
 				}
 				if (tokensPorPasaje.get(id).stream().anyMatch(t -> TokenizadorDelManual.coinciden(pedido, t))) {
-					puntaje += 1;
+					puntaje += pesos.get(pedido);
 				}
 			}
 			if (puntaje > 0) {

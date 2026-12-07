@@ -47,7 +47,7 @@ public class JdbcLectorDeVistas implements LectorDeVistas {
 	@Override
 	public List<Map<String, Object>> leer(String sql, long organizationId, long consultorioId, ZoneId zona,
 			int limiteFilas) {
-		String consulta = sql.strip();
+		String consulta = ValidadorDeSql.preparar(sql.strip());
 		if (consulta.endsWith(";")) {
 			consulta = consulta.substring(0, consulta.length() - 1);
 		}
