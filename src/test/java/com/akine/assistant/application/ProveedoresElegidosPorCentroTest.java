@@ -18,7 +18,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Claude del centro de principal y el servidor de alternativo; un cliente por version de la fila. */
+/** Claude del centro sin respaldo; un cliente por version de la fila. */
 class ProveedoresElegidosPorCentroTest {
 
 	private static final long ORG = 5L;
@@ -52,7 +52,7 @@ class ProveedoresElegidosPorCentroTest {
 	}
 
 	@Test
-	void con_claude_elegido_responde_claude_con_la_clave_del_centro_y_cae_al_servidor() {
+	void con_claude_elegido_responde_solo_claude_con_la_clave_del_centro_sin_respaldo() {
 		ProveedorDeAgenteConCierre claude = mock(ProveedorDeAgenteConCierre.class);
 		when(fabrica.conClave("sk-ant-api03-x")).thenReturn(claude);
 		elegido(EleccionDeProveedor.CLAUDE, "sk-ant-api03-x", 1);
@@ -60,7 +60,7 @@ class ProveedoresElegidosPorCentroTest {
 		ProveedoresDelAgente proveedores = porCentro.para(ORG);
 
 		assertThat(proveedores.principal()).isSameAs(claude);
-		assertThat(proveedores.alternativo()).isSameAs(qwen);
+		assertThat(proveedores.alternativo()).isNull();
 	}
 
 	@Test
@@ -82,16 +82,5 @@ class ProveedoresElegidosPorCentroTest {
 		elegido(EleccionDeProveedor.SERVIDOR, null, 3);
 		assertThat(porCentro.para(ORG)).isSameAs(delServidor);
 		verify(segundo).close();
-	}
-
-	@Test
-	void si_el_principal_del_servidor_es_claude_el_alternativo_del_centro_es_el_alternativo_del_servidor() {
-		ProveedorDeAgente claudeDelDespliegue = proveedor("claude");
-		ProveedoresElegidosPorCentro conClaudeEnElServidor = new ProveedoresElegidosPorCentro(
-				new ProveedoresDelAgente(claudeDelDespliegue, qwen), centros, fabrica);
-		when(fabrica.conClave("sk-ant-api03-x")).thenReturn(mock(ProveedorDeAgenteConCierre.class));
-		elegido(EleccionDeProveedor.CLAUDE, "sk-ant-api03-x", 1);
-
-		assertThat(conClaudeEnElServidor.para(ORG).alternativo()).isSameAs(qwen);
 	}
 }

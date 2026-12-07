@@ -26,8 +26,8 @@ credenciales o tokens de sesión de Claude.ai
 | `ProveedorDelAsistenteController` | assistant | `GET/PUT .../ia/asistente/proveedor`, `PUT/DELETE .../clave-anthropic`, `POST .../clave-anthropic/prueba` |
 
 Modelo, effort, topes y plazo de Claude siguen siendo los del despliegue
-(`akine.asistente.agente.claude.*`). Si Claude no responde (clave revocada, sin crédito, 429, 5xx),
-`ProveedoresDelAgente` cae al modelo del servidor, como ya hacía con la key del despliegue.
+(`akine.asistente.agente.claude.*`). Con Claude no hay respaldo (decisión del 06/12/2026): si no
+responde (clave revocada, sin crédito, 429, 5xx), la consulta termina en 503 asistente-no-disponible.
 
 ## 3. Medidas de seguridad sobre la clave
 
