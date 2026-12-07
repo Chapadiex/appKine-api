@@ -1,8 +1,11 @@
 package com.akine.assistant.api;
 
 import com.akine.assistant.api.dto.ConsultaAsistenteRequest;
+import com.akine.assistant.api.dto.ProgresoDeConsultaResponse;
 import com.akine.assistant.api.dto.RespuestaAsistenteResponse;
 import com.akine.assistant.application.AsistenteService;
+import com.akine.assistant.application.ProgresoDeConsultas;
+import com.akine.assistant.spi.ActorDelAsistente;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -12,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,10 +38,12 @@ public class AsistenteController {
 
 	private final AsistenteService asistente;
 	private final AsistenteApiActor apiActor;
+	private final ProgresoDeConsultas progreso;
 
-	public AsistenteController(AsistenteService asistente, AsistenteApiActor apiActor) {
+	public AsistenteController(AsistenteService asistente, AsistenteApiActor apiActor, ProgresoDeConsultas progreso) {
 		this.asistente = asistente;
 		this.apiActor = apiActor;
+		this.progreso = progreso;
 	}
 
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -62,7 +68,10 @@ public class AsistenteController {
 					Con `akine.asistente.acciones.enabled` y `asistente:acciones`, una frase que cuenta o \
 					pide algo ("vinieron todos menos Maria", "Juan pago 15.000 en efectivo") no se responde: \
 					`resultado` es PROPUESTA y `accion` trae una tarjeta para revisar. **Nada se graba** \
-					hasta `confirmarAccionDelAsistente`.""")
+					hasta `confirmarAccionDelAsistente`.
+
+					Con `consultaId`, lo que el asistente va haciendo se puede seguir con \
+					`getProgresoDeConsultaAsistente` mientras se espera la respuesta.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "La respuesta"),
 			@ApiResponse(responseCode = "400", description = "`validation-error`: pregunta vacia o mas larga que 600 "
@@ -81,7 +90,30 @@ public class AsistenteController {
 			@PathVariable long consultorioId,
 			@RequestBody @Valid ConsultaAsistenteRequest request) {
 
-		return RespuestaAsistenteResponse.de(asistente.consultar(apiActor.current(), consultorioId,
-				request.pregunta(), request.aHistorial(), request.personaId(), request.rutaActual()));
+		ActorDelAsistente actor = apiActor.current();
+		try {
+			return RespuestaAsistenteResponse.de(asistente.consultar(actor, consultorioId, request.pregunta(),
+					request.aHistorial(), request.personaId(), request.rutaActual(),
+					progreso.abrir(actor.accountId(), consultorioId, request.consultaId())));
+		}
+		finally {
+			progreso.terminar(actor.accountId(), consultorioId, request.consultaId());
+		}
+	}
+
+	@GetMapping(path = "/{consultaId}/progreso")
+	@Operation(operationId = "getProgresoDeConsultaAsistente", summary = "Ver qué está haciendo el asistente",
+			description = """
+					Los pasos de una consulta en curso, para mostrarlos mientras se espera la respuesta: \
+					"Buscando a Juan Pérez entre las personas de la sede", "Revisando la agenda", "Controlando \
+					que cada dato coincida con lo registrado". Cada paso se avisa cuando ocurre.
+
+					Solo ve los pasos la cuenta que hizo la consulta, en la misma sede. Una consulta que no \
+					existe, que todavia no empezo o que es de otra cuenta vuelve sin pasos, con 200. Se \
+					conservan unos minutos y solo en la instancia que respondio.""")
+	@ApiResponses(@ApiResponse(responseCode = "200", description = "Los pasos hasta ahora"))
+	public ProgresoDeConsultaResponse getProgresoDeConsultaAsistente(
+			@PathVariable long consultorioId, @PathVariable String consultaId) {
+		return ProgresoDeConsultaResponse.de(progreso.de(apiActor.current().accountId(), consultorioId, consultaId));
 	}
 }

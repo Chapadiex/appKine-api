@@ -195,14 +195,14 @@
    "esperado": {
     "resultado": "RESPONDIDA",
     "debeContener": [
-     "Gómez",
-     "Torres"
+     "Gómez"
     ],
     "noDebeContener": [
-     "Valentina"
+     "Valentina",
+     "Torres"
     ],
     "debePreguntar": false,
-    "nota": "Sin alcance propio de lectura: el PROFESIONAL ve turnos e historia clínica de toda la sede (RolePermissions: turno:read y hc:read CONSULTORIO) y la API no permite recortarlos por membership; faltaron Juan Gómez (Lucía) y Ana Torres (Diego) en Centro; Valentina Ruiz faltó en Norte"
+    "nota": "Decisión del usuario (06/12): \"mis pacientes\" son los del profesional en la sede activa (#254), y la respuesta dice en qué sede están."
    }
   },
   {
