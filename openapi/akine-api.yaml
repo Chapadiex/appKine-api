@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.217.0
+  version: 0.219.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -32551,6 +32551,38 @@ paths:
       summary: Cargar un tipo de cambio
       tags:
       - Pagos
+  /api/v1/platform/tipo-de-cambio/desde-internet:
+    post:
+      description: "Consulta el dolar oficial del Banco Nacion, precio de venta (dolarapi.com),\
+        \ y si es distinto del vigente lo carga desde ahora con origen AUTOMATICO.\
+        \ Si es igual no carga nada y responde actualizado falso. El backend hace\
+        \ lo mismo solo cada pocas horas. 503 tipo-de-cambio-no-disponible si la fuente\
+        \ no responde o la consulta esta apagada: se puede cargar a mano. Queda auditado.\
+        \ Reservado a la administracion de plataforma."
+      operationId: traerTipoDeCambioDeInternet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActualizacionDeTipoDeCambioResponse"
+          description: "Consulta hecha, con o sin tipo de cambio nuevo"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Reservado a la administracion de plataforma
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La fuente no respondio o la consulta esta apagada (tipo-de-cambio-no-disponible).
+            Retry-After dice en cuantos segundos reintentar
+      summary: Traer el tipo de cambio de internet
+      tags:
+      - Pagos
   /api/v1/platform/tipo-de-cambio/historial:
     get:
       description: "Todos los tipos de cambio cargados, el de vigenteDesde mas nuevo\
@@ -33857,6 +33889,31 @@ components:
           type: string
           description: Nombre del rol para mostrar
           example: Administrador de la organizacion
+    ActualizacionDeTipoDeCambioResponse:
+      type: object
+      description: Resultado de traer el tipo de cambio de internet
+      properties:
+        actualizado:
+          type: boolean
+          description: Si se cargo uno nuevo; falso si la cotizacion era igual a la
+            vigente
+        fuente:
+          type: string
+          description: De donde salio
+          example: "Banco Nación, dólar oficial (venta), vía dolarapi.com"
+        publicado:
+          type: number
+          description: Pesos por dolar que publico la fuente
+          example: 1645.0
+        publicadoEn:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Cuando la actualizo la fuente; nulo si no lo dice
+        vigente:
+          $ref: "#/components/schemas/TipoDeCambioResponse"
+          description: El tipo de cambio que rige despues de la consulta
     ActualizarObservacionesDeTurno:
       type: object
       description: "Observaciones administrativas del turno. Vacias o ausentes las\
@@ -52308,6 +52365,7 @@ components:
       - https://akine.app/problems/consultorio-has-active-references
       - https://akine.app/problems/consultorio-sin-agenda
       - https://akine.app/problems/geocodificador-no-disponible
+      - https://akine.app/problems/tipo-de-cambio-no-disponible
       - https://akine.app/problems/espacio-name-taken
       - https://akine.app/problems/espacio-inactive
       - https://akine.app/problems/espacio-already-inactive
@@ -57534,18 +57592,29 @@ components:
             se cotiza en pesos)
     TipoDeCambioResponse:
       type: object
-      description: "Un tipo de cambio cargado por la plataforma: pesos por dolar con\
-        \ que se cobran los precios"
+      description: "Un tipo de cambio de la plataforma: pesos por dolar con que se\
+        \ cobran los precios"
       properties:
         arsPorUsd:
           type: number
           description: Pesos argentinos por dolar
           example: 1200.0
         cargadoPor:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
-          description: Cuenta de plataforma que lo cargo
+          description: Cuenta de plataforma que lo cargo o lo pidio; nulo si lo trajo
+            el job
           example: 1
+        origen:
+          type: string
+          description: "MANUAL si lo cargo la plataforma; AUTOMATICO si se trajo de\
+            \ internet (dolar oficial del Banco Nacion, venta)"
+          enum:
+          - MANUAL
+          - AUTOMATICO
+          example: MANUAL
         vigenteDesde:
           type: string
           format: date-time

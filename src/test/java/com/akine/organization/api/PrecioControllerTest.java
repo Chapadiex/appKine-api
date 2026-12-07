@@ -6,6 +6,7 @@ import com.akine.organization.application.LineaDeCotizacion;
 import com.akine.organization.application.PasarelaDePago;
 import com.akine.organization.application.PrecioService;
 import com.akine.organization.application.PrecioService.PreciosVigentes;
+import com.akine.organization.application.ActualizadorDeTipoDeCambio;
 import com.akine.organization.application.TipoDeCambioService;
 import com.akine.organization.domain.CombinacionDeServicios;
 import com.akine.organization.domain.ConceptoDePrecio;
@@ -55,6 +56,7 @@ class PrecioControllerTest {
 	@Autowired private MockMvc mockMvc;
 	@MockitoBean private PrecioService precios;
 	@MockitoBean private TipoDeCambioService tiposDeCambio;
+	@MockitoBean private ActualizadorDeTipoDeCambio actualizador;
 	@MockitoBean private PasarelaDePago pasarela;
 	@MockitoBean private AuthorizationGuard authorizationGuard;
 	@MockitoBean private TenantContextHolder tenantContextHolder;
