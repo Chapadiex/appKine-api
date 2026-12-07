@@ -778,21 +778,14 @@ public class AgenteDelAsistente {
 			}
 			registradas.add(new LlamadaRegistrada(llamada.nombre(), entrada, resultado.sinPermiso(),
 					resultado.filas().size()));
-			PeriodoDeLaPregunta consultado = PeriodoDeLaPregunta.consultado(entrada, resultado.advertencias(), ctx.hoy());
-			// Tres casos: cubre lo pedido; es un estado a una fecha (consultado null); o cubre una parte y declara su
-			// tope, que se acepta y se le dice al usuario. Cualquier otro recorte se vuelve a consultar.
-			String parcial = resultado.sinPermiso() || consultado == null || periodoPedido == null ? null
-					: consultado.parcialDe(periodoPedido, resultado.advertencias());
-			if (parcial != null) coberturasParciales.add(parcial);
-			// Sin un periodo reconocido en la pregunta no se sabe cuanto falta: el tope va tal cual.
-			else if (periodoPedido == null) resultado.advertencias().stream()
-					.filter(a -> PeriodoDeLaPregunta.tope(a) != null).forEach(coberturasParciales::add);
-			if (!resultado.sinPermiso() && periodoPedido != null && consultado != null && parcial == null
-					&& !consultado.cubre(periodoPedido)) {
+			PeriodoDeLaPregunta.Cobertura cobertura = PeriodoDeLaPregunta.cobertura(pregunta, entrada, resultado, ctx.hoy());
+			PeriodoDeLaPregunta consultado = cobertura.consultado();
+			coberturasParciales.addAll(cobertura.limites());
+			if (cobertura.descartaLasFilas()) {
 				periodoIncorrecto = true;
 				return error(llamada, "El período consultado no cubre " + periodoPedido.descripcion() + ". Volvé a consultar el período pedido.");
 			}
-			if (!resultado.sinPermiso() && consultado != null && periodoPedido != null && consultado.cubre(periodoPedido)) {
+			if (cobertura.cubreLoPedido()) {
 				periodoCubierto = true;
 				periodoCubiertoConFilas |= !resultado.filasConResumen().isEmpty();
 				if (resultado.filasConResumen().isEmpty()) {
@@ -1106,6 +1099,7 @@ public class AgenteDelAsistente {
 		private String conAvisos(String texto) {
 			String avisos = advertencias.stream()
 					.filter(a -> PeriodoDeLaPregunta.delAviso(a) == null && !paraElModelo(a))
+					.map(PeriodoDeLaPregunta::paraElUsuario)
 					.distinct().collect(Collectors.joining("\n"));
 			return avisos.isEmpty() ? texto : texto + "\n" + avisos;
 		}

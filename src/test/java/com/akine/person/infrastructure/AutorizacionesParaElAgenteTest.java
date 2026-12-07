@@ -1,6 +1,6 @@
 package com.akine.person.infrastructure;
 
-import com.akine.assistant.application.LecturaDeVigencia;
+import com.akine.assistant.application.PeriodoDeLaPregunta;
 import com.akine.assistant.spi.*;
 import com.akine.organization.spi.*;
 import com.akine.person.application.*;
@@ -70,9 +70,9 @@ class AutorizacionesParaElAgenteTest {
 		Map<String, Object> entrada = Map.of("persona_id", 19, "tipo", "autorizacion");
 		var r = herramienta.ejecutar(actor, entrada, ctx);
 		assertThat(r.advertencias()).contains("Datos vigentes al 2026-12-05.");
-		assertThat(LecturaDeVigencia.fecha(r.advertencias())).isEqualTo(ctx.hoy());
+		assertThat(r.advertencias()).map(PeriodoDeLaPregunta::vigencia).contains(ctx.hoy());
 		for (String pregunta : List.of("Juan viene mañana, ¿tiene autorización?", "¿qué autorizaciones tuvo este mes?"))
-			assertThat(LecturaDeVigencia.descartaLasFilas(pregunta, entrada, r.advertencias(), ctx.hoy())).as(pregunta).isFalse();
+			assertThat(PeriodoDeLaPregunta.cobertura(pregunta, entrada, r, ctx.hoy()).descartaLasFilas()).as(pregunta).isFalse();
 	}
 	@Test void ordenes_y_vacio() {
 		conceder();

@@ -1451,6 +1451,24 @@ class AgenteDelAsistenteTest {
 		assertThat(modelo.pedidos.getLast().mensajes().toString()).doesNotContain("no cubre");
 	}
 
+	@Test
+	void la_vigencia_se_le_muestra_a_la_persona_en_dia_y_mes() {
+		String aviso = "Datos vigentes al " + CTX.hoy() + ".";
+		HerramientaDelAgente arancel = herramienta("arancel_vigente", new ResultadoDeHerramienta(
+				List.of(Map.of("practica", "Magnetoterapia")), List.of(aviso), null, false));
+		// El borrador inventa un monto dos veces: responde el codigo, que es quien agrega los avisos.
+		ModeloGrabado modelo = new ModeloGrabado(pide("arancel_vigente", "{}"), final_("Sale 777."), final_("Sale 777."));
+
+		var r = agenteCon(modelo, arancel).responder(ACTOR, CTX, "¿cuánto sale?", List.of(), null);
+
+		assertThat(r.texto()).contains("Datos vigentes al " + diaMes(CTX.hoy()) + ".").doesNotContain(aviso, "777");
+		assertThat(r.advertencias()).contains(aviso);
+	}
+
+	private static String diaMes(LocalDate fecha) {
+		return java.time.format.DateTimeFormatter.ofPattern("dd/MM").format(fecha);
+	}
+
 	/** Lo que declara caja ante un rango mas largo que su tope. */
 	private HerramientaDelAgente cajaConTope(List<Map<String, Object>> filas) {
 		LocalDate desde = CTX.hoy().minusDays(59);
@@ -1462,7 +1480,9 @@ class AgenteDelAsistenteTest {
 
 	private String limiteDeSesenta() {
 		LocalDate desde = CTX.hoy().minusDays(59);
-		return "Movimientos: los datos cubren solo 31 de los 60 días pedidos, del " + desde + " al " + desde.plusDays(30)
+		LocalDate fin = desde.plusDays(30);
+		var forma = java.time.format.DateTimeFormatter.ofPattern(desde.getYear() == fin.getYear() ? "dd/MM" : "dd/MM/yyyy");
+		return "Movimientos: los datos cubren solo 31 de los 60 días pedidos, del " + forma.format(desde) + " al " + forma.format(fin)
 				+ ". El resto del período no está incluido.";
 	}
 

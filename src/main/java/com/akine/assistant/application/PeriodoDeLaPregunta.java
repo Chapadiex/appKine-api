@@ -1,9 +1,12 @@
 package com.akine.assistant.application;
 
+import com.akine.assistant.spi.ResultadoDeHerramienta;
+
 import java.text.Normalizer;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
@@ -13,7 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Períodos reconocibles sin interpretar la pregunta con el modelo. Extremos inclusivos. */
-record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
+public record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
 	private static final List<String> MESES = List.of("enero", "febrero", "marzo", "abril", "mayo", "junio",
 			"julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre");
 	private static final List<String> DIAS = List.of("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo");
@@ -89,7 +92,7 @@ record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
 	 * La fecha de "Datos vigentes al AAAA-MM-DD.", o {@code null}. Es la forma de las herramientas que informan un
 	 * estado a una fecha, frente a "Período consultado", de las que consultan un rango.
 	 */
-	static LocalDate vigencia(String aviso) {
+	public static LocalDate vigencia(String aviso) {
 		Matcher m = VIGENCIA.matcher(aviso);
 		return m.matches() ? LocalDate.parse(m.group(1)) : null;
 	}
@@ -108,15 +111,65 @@ record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
 	 *
 	 * @return lo que el usuario tiene que leer, o {@code null} si no es este caso
 	 */
-	String parcialDe(PeriodoDeLaPregunta pedido, List<String> avisos) {
+	private String parcialDe(PeriodoDeLaPregunta pedido, List<String> avisos) {
 		if (!desde.equals(pedido.desde) || !hasta.isBefore(pedido.hasta)) return null;
 		for (String aviso : avisos) {
 			Tope tope = tope(aviso);
-			if (tope != null && tope.hasta().equals(hasta) && dias() == tope.dias())
+			if (tope != null && tope.hasta().equals(hasta) && dias() == tope.dias()) {
+				DateTimeFormatter forma = desde.getYear() == hasta.getYear() ? DIA_MES : DIA_MES_ANIO;
 				return tope.que() + ": los datos cubren solo " + dias() + " de los " + pedido.dias()
-						+ " días pedidos, del " + desde + " al " + hasta + ". El resto del período no está incluido.";
+						+ " días pedidos, del " + forma.format(desde) + " al " + forma.format(hasta)
+						+ ". El resto del período no está incluido.";
+			}
 		}
 		return null;
+	}
+	private static final DateTimeFormatter DIA_MES = DateTimeFormatter.ofPattern("dd/MM");
+	private static final DateTimeFormatter DIA_MES_ANIO = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+	/**
+	 * Como lee la persona un aviso de vigencia o de tope: la fecha en dia/mes, igual que {@code {{rN.vigencia}}}.
+	 * La forma con AAAA-MM-DD es el contrato con las herramientas y no cambia; los demas avisos vuelven tal cual.
+	 */
+	static String paraElUsuario(String aviso) {
+		LocalDate fecha = vigencia(aviso);
+		if (fecha != null) return "Datos vigentes al " + DIA_MES.format(fecha) + ".";
+		Tope tope = tope(aviso);
+		return tope == null ? aviso
+				: tope.que() + " limitados a " + tope.dias() + " días, hasta el " + DIA_MES.format(tope.hasta()) + ".";
+	}
+	/**
+	 * Que hacer con un resultado frente al periodo que pide la pregunta.
+	 *
+	 * @param consultado        el rango que consulto la herramienta, o {@code null} si no consulto ninguno
+	 * @param descartaLasFilas  consulto un rango que no cubre lo pedido y no lo explica un tope: hay que reconsultar
+	 * @param cubreLoPedido     el rango consultado contiene todo lo pedido
+	 * @param limites           lo que el usuario tiene que leer sobre lo que quedo afuera
+	 */
+	public record Cobertura(PeriodoDeLaPregunta consultado, boolean descartaLasFilas, boolean cubreLoPedido,
+			List<String> limites) { }
+
+	/**
+	 * El unico lugar que decide si las filas de un resultado se descartan por su periodo. Tres casos:
+	 * <ol>
+	 * <li>consulto un rango ("Periodo consultado", o las fechas de la entrada): tiene que cubrir lo pedido;</li>
+	 * <li>informa un estado a una fecha ("Datos vigentes al"): no hay rango y no se descarta;</li>
+	 * <li>cubrio una parte y declara su tope: no se descarta y el limite va a la respuesta.</li>
+	 * </ol>
+	 * Sin permiso o sin un periodo reconocido en la pregunta no se descarta nada.
+	 */
+	public static Cobertura cobertura(String pregunta, Map<String, Object> entrada, ResultadoDeHerramienta resultado,
+			LocalDate hoy) {
+		List<String> avisos = resultado.advertencias();
+		PeriodoDeLaPregunta pedido = extraer(pregunta, hoy);
+		PeriodoDeLaPregunta consultado = consultado(entrada, avisos, hoy);
+		// Sin un periodo reconocido en la pregunta no se sabe cuanto falta: el tope va tal cual.
+		if (pedido == null) return new Cobertura(consultado, false, false,
+				avisos.stream().filter(a -> tope(a) != null).map(PeriodoDeLaPregunta::paraElUsuario).toList());
+		if (resultado.sinPermiso() || consultado == null) return new Cobertura(consultado, false, false, List.of());
+		if (consultado.cubre(pedido)) return new Cobertura(consultado, false, true, List.of());
+		String parcial = consultado.parcialDe(pedido, avisos);
+		return new Cobertura(consultado, parcial == null, false, parcial == null ? List.of() : List.of(parcial));
 	}
 	private long dias() { return ChronoUnit.DAYS.between(desde, hasta) + 1; }
 	/** Si la fecha cae dentro de este periodo. */
