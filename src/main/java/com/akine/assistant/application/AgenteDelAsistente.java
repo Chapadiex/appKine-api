@@ -784,7 +784,7 @@ public class AgenteDelAsistente {
 					// También sin filas: "no registra turnos" es cierto solo para la sede activa (otra sede puede tenerlos).
 					if (DE_LA_SEDE.contains(llamada.nombre())) datosDeLaSede = true;
 					if (!BUSCAR_PERSONA.equals(llamada.nombre()) && !filas.isEmpty()) {
-						if (resultado.advertencias().stream().noneMatch(a -> a.startsWith("Período consultado: del ")))
+						if (resultado.advertencias().stream().noneMatch(a -> PeriodoDeLaPregunta.delAviso(a) != null))
 							huboFilasSinPeriodo = true;
 						if (ultimaPersona == null) huboFilasSinPersona = true;
 						else personasConFilas.add(ultimaPersona);
@@ -1027,7 +1027,7 @@ public class AgenteDelAsistente {
 		/** Agrega los avisos para el usuario (recortes por rol, otra sede, truncamiento); no el período ni las indicaciones al modelo. */
 		private String conAvisos(String texto) {
 			String avisos = advertencias.stream()
-					.filter(a -> !a.startsWith("Período consultado: del ") && !paraElModelo(a))
+					.filter(a -> PeriodoDeLaPregunta.delAviso(a) == null && !paraElModelo(a))
 					.distinct().collect(Collectors.joining("\n"));
 			return avisos.isEmpty() ? texto : texto + "\n" + avisos;
 		}
@@ -1095,8 +1095,8 @@ public class AgenteDelAsistente {
 			// Con una consulta denegada, "no encontré datos" ocultaría la falta de permiso: eso lo dice más abajo.
 			if (filasAcumuladas.isEmpty() && !huboSinPermiso && ((periodoIncorrecto && !periodoCubierto) || (periodoCubierto && !periodoCubiertoConFilas)))
 				return conAvisos("No encontré datos para " + periodoPedido.descripcion() + ".");
-			String periodos = advertencias.stream().filter(a -> a.startsWith("Período consultado: del "))
-					.map(a -> a.replaceFirst("^Período consultado: del ", "Busqué del "))
+			String periodos = advertencias.stream().filter(a -> PeriodoDeLaPregunta.delAviso(a) != null)
+					.map(a -> a.replaceFirst("^Período consultado:.*?\\bdel (?=\\d)", "Busqué del "))
 					.collect(Collectors.joining("\n"));
 			String texto;
 			// Las filas de todas las herramientas de datos; sin ellas, las de la ultima (p. ej. solo buscar_persona).

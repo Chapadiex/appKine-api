@@ -1338,4 +1338,32 @@ class AgenteDelAsistenteTest {
 		assertThat(r.resumen()).isEmpty();
 		assertThat(r.filasConResumen()).isEqualTo(r.filas());
 	}
+
+	private static final String PERIODO_LARGO = "Período consultado: últimos 30 días, del 2000-01-01 al 2099-12-31.";
+
+	private RespuestaDelAsistente conPeriodoLargo(String... borradores) {
+		HerramientaDelAgente practicas = herramienta("practicas_aplicadas", new ResultadoDeHerramienta(
+				List.of(Map.of("persona", "Ferro, Elvira", "practica", "Magnetoterapia")), List.of(PERIODO_LARGO), null, false));
+		var turnos = new java.util.ArrayList<TurnoDelAgente>(List.of(pide("practicas_aplicadas", "{}")));
+		for (String b : borradores) turnos.add(final_(b));
+		ModeloGrabado modelo = new ModeloGrabado(turnos.toArray(TurnoDelAgente[]::new));
+		return agenteCon(modelo, practicas).responder(ACTOR, CTX, "¿qué prácticas se hicieron el mes pasado?", List.of(), null);
+	}
+
+	@Test
+	void la_forma_larga_del_periodo_no_se_toma_como_datos_sin_filtro_de_fecha() {
+		assertThat(conPeriodoLargo("- {{r1.f1}}").texto()).contains("Ferro, Elvira")
+				.doesNotContain("no se pueden filtrar por");
+	}
+
+	@Test
+	void la_forma_larga_del_periodo_no_se_muestra_como_aviso() {
+		assertThat(conPeriodoLargo("- {{r1.f1}}").texto()).doesNotContain("Período consultado");
+	}
+
+	@Test
+	void la_respuesta_segura_dice_donde_busco_con_la_forma_larga_del_periodo() {
+		assertThat(conPeriodoLargo("Inventado 777.", "Inventado 777.").texto())
+				.contains("Busqué del 2000-01-01 al 2099-12-31.").doesNotContain("Período consultado", "777");
+	}
 }

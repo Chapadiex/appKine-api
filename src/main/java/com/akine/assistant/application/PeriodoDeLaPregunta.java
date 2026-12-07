@@ -55,9 +55,8 @@ record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
 
 	static PeriodoDeLaPregunta consultado(Map<String, Object> entrada, List<String> avisos, LocalDate hoy) {
 		for (String aviso : avisos) {
-			if (!aviso.startsWith("Período consultado:")) continue;
-			Matcher m = FECHA.matcher(aviso);
-			if (m.find()) { LocalDate desde = LocalDate.parse(m.group(1)); if (m.find()) return new PeriodoDeLaPregunta(desde, LocalDate.parse(m.group(1))); }
+			PeriodoDeLaPregunta delAviso = delAviso(aviso);
+			if (delAviso != null) return delAviso;
 		}
 		try {
 			Object fecha = entrada.get("fecha");
@@ -70,6 +69,17 @@ record PeriodoDeLaPregunta(LocalDate desde, LocalDate hasta) {
 			if (desde != null && hasta != null) return new PeriodoDeLaPregunta(LocalDate.parse(desde.toString()), LocalDate.parse(hasta.toString()));
 		} catch (java.time.DateTimeException ignored) { /* No se puede verificar el período. */ }
 		return null;
+	}
+	/**
+	 * El periodo que declara una advertencia de herramienta, o {@code null} si no declara ninguno. Admite texto
+	 * entre "consultado:" y las fechas ("últimos 30 días, del ... al ...").
+	 */
+	static PeriodoDeLaPregunta delAviso(String aviso) {
+		if (!aviso.startsWith("Período consultado:")) return null;
+		Matcher m = FECHA.matcher(aviso);
+		if (!m.find()) return null;
+		LocalDate desde = LocalDate.parse(m.group(1));
+		return m.find() ? new PeriodoDeLaPregunta(desde, LocalDate.parse(m.group(1))) : null;
 	}
 	String descripcion() { return "el período del " + desde + " al " + hasta; }
 }
