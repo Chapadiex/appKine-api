@@ -1027,6 +1027,20 @@ class AgenteDelAsistenteTest {
 		assertThat(modelo.pedidos).hasSize(2);
 	}
 
+	@Test
+	void una_herramienta_que_volvio_sin_permiso_no_se_le_vuelve_a_ofrecer_en_la_misma_pregunta() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), pide("buscar_persona", "{}"),
+				final_("No tenés permiso para ver la caja."));
+		AgenteDelAsistente a = agenteCon(modelo, herramienta("caja", ResultadoDeHerramienta.denegado()), UNA_PERSONA);
+
+		a.responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+
+		assertThat(modelo.pedidos.get(0).herramientas()).extracting(d -> d.nombre()).contains("caja");
+		assertThat(modelo.pedidos.get(1).herramientas()).extracting(d -> d.nombre()).doesNotContain("caja")
+				.contains("buscar_persona");
+		assertThat(modelo.pedidos.get(2).herramientas()).extracting(d -> d.nombre()).doesNotContain("caja");
+	}
+
 	private static final HerramientaDelAgente UNA_PERSONA = herramienta("buscar_persona", new ResultadoDeHerramienta(
 			List.of(Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.NOMBRE, "Pérez, Juan")), List.of(), null, false));
 

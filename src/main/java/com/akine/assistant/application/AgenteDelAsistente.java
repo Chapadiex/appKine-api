@@ -341,6 +341,8 @@ public class AgenteDelAsistente {
 		private List<Long> candidatas = List.of();
 		/** Alguna herramienta de datos volvio sin permiso. */
 		private boolean huboSinPermiso;
+		/** Las que volvieron sin permiso: no se le vuelven a ofrecer al modelo en esta pregunta. */
+		private final Set<String> denegadas = new java.util.HashSet<>();
 		/** Nombres de las cuentas de la organización (profesionales y equipo), para reconocerlos en buscar_persona. */
 		private final List<String> equipo = new ArrayList<>();
 		/** Apellido, nombre de cada persona del padrón, cargado solo si el rol puede ver personas de la organización. */
@@ -475,7 +477,8 @@ public class AgenteDelAsistente {
 				TurnoDelAgente turno;
 				try {
 					turno = conversacion.responder(
-							new PedidoAlAgente(system, List.copyOf(definiciones), List.copyOf(mensajes), restante),
+							new PedidoAlAgente(system, definiciones.stream().filter(d -> !denegadas.contains(d.nombre())).toList(),
+									List.copyOf(mensajes), restante),
 							() -> Duration.between(clock.instant(), limite));
 				}
 				catch (ModeloNoDisponibleException e) {
@@ -799,17 +802,18 @@ public class AgenteDelAsistente {
 			if (resultado.enlace() != null) {
 				enlace = resultado.enlace();
 			}
+			if (resultado.sinPermiso()) denegadas.add(llamada.nombre());
 			recordarPersonas(resultado.filas());
 			if (!resultado.sinPermiso()) registrarIds(resultado.filas());
 			if (llamada.nombre().equals(redirigeA)) redirigeA = null;
 			if (ARANCEL.equals(llamada.nombre())) consultoArancel = true;
 			// Tope o cobro particular: lo explica arancel_vigente, empiece el modelo por donde empiece.
-			if (redirigeA == null && !consultoArancel && PIDE_TOPE_O_PARTICULAR.matcher(TextoDeBusqueda.plegar(pregunta == null ? "" : pregunta)).find()
+			if (redirigeA == null && !consultoArancel && !denegadas.contains(ARANCEL) && PIDE_TOPE_O_PARTICULAR.matcher(TextoDeBusqueda.plegar(pregunta == null ? "" : pregunta)).find()
 					&& catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(ARANCEL)))
 				redirigeA = ARANCEL;
 			resultado.advertencias().stream().filter(a -> a.startsWith(ResultadoDeHerramienta.REDIRIGE))
 					.map(a -> a.substring(ResultadoDeHerramienta.REDIRIGE.length()).split("[.\\s]")[0])
-					.filter(n -> !n.equals(llamada.nombre()) && catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(n))).findFirst()
+					.filter(n -> !n.equals(llamada.nombre()) && !denegadas.contains(n) && catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(n))).findFirst()
 					.ifPresent(n -> redirigeA = n);
 			if (!resultado.sinPermiso()) {
 				List<Map<String, Object>> filas = resultado.filas().size() > MAX_FILAS
