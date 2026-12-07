@@ -15,8 +15,9 @@
 // aparece (texto + filas + opciones). Con `accion` y resultado PROPUESTA, el tipo de la tarjeta tiene que coincidir.
 // La comparación ignora mayúsculas, acentos y separadores de miles ("$18.000" contiene "18000").
 //
-// Costo: lee de la auditoría ASISTENTE_CONSULTA (tokensEntrada, tokensSalida, tokensCacheLeida) con la
-// cuenta ADMIN (auditoria:read). Si la auditoría no los trae, ESTIMA con --precio y --vueltas y lo dice.
+// Costo: lee de la auditoría ASISTENTE_CONSULTA (consumo_entrada, consumo_salida, consumo_cache_*) con la
+// cuenta ADMIN (auditoria:read). La caché escrita se cobra a 1,25× (5 min) y 2× (1 h) el precio de entrada.
+// Si la auditoría no los trae, avisa qué clave falta, ESTIMA con --precio y --vueltas y lo dice.
 // La contraseña de las cuentas es la de la siembra (AKINE_EVAL_PASSWORD, obligatoria salvo en --dry-run).
 // Sólo corre contra un backend local (localhost, 127.0.0.1, [::1], *.localhost, *.test) salvo --forzar-remoto.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -174,18 +175,35 @@ async function sesion(actor) {
   return sesiones[actor];
 }
 
+/** Claves numéricas de consumo que el backend escribe en cada ASISTENTE_CONSULTA. */
+const CLAVES_CONSUMO = {
+  entrada: 'consumo_entrada', salida: 'consumo_salida', cache: 'consumo_cache_leida', cacheEscrita: 'consumo_cache_escrita',
+  cacheEscrita5m: 'consumo_cache_escrita_5m', cacheEscrita1h: 'consumo_cache_escrita_1h',
+};
+let formatoAvisado = false;
+
 /** Tokens de la última ASISTENTE_CONSULTA de la cuenta, si la auditoría los trae y es posterior a `desde`. */
 async function consumo(accountId, desde) {
+  let ev;
   try {
     const admin = await sesion('ADMIN');
     const pagina = await http('GET', `/api/v1/organizations/${estado.organizationId}/audit-events?actorAccountId=${accountId}&q=ASISTENTE_CONSULTA&size=5`, { token: admin.token });
-    const ev = (pagina.content ?? []).find((x) => x.eventType === 'ASISTENTE_CONSULTA' && Date.parse(x.occurredAt) >= desde - 2000);
-    const d = ev?.details;
-    if (!d || d.tokensEntrada === undefined) return null;
-    return { entrada: Number(d.tokensEntrada), salida: Number(d.tokensSalida ?? 0), cache: Number(d.tokensCacheLeida ?? 0), vueltas: Number(d.vueltas ?? 0), proveedor: d.proveedor };
+    ev = (pagina.content ?? []).find((x) => x.eventType === 'ASISTENTE_CONSULTA' && Date.parse(x.occurredAt) >= desde - 2000);
   } catch {
     return null;
   }
+  if (!ev) return null;
+  const d = ev.details ?? {};
+  // Un evento sin las claves es un cambio de formato, no un dato que falte: se avisa una vez por corrida.
+  const faltan = Object.values(CLAVES_CONSUMO).filter((k) => !Number.isFinite(Number(d[k] ?? NaN)));
+  if (faltan.length) {
+    if (!formatoAvisado) console.warn(`AVISO: la auditoría ASISTENTE_CONSULTA no trae ${faltan.join(', ')} (¿cambió el formato?): el consumo no se mide.`);
+    formatoAvisado = true;
+    return null;
+  }
+  const uso = Object.fromEntries(Object.entries(CLAVES_CONSUMO).map(([campo, k]) => [campo, Number(d[k])]));
+  // modelo y effort faltan si la consulta no llamó al modelo.
+  return { ...uso, vueltas: Number(d.vueltas ?? 0), proveedor: d.proveedor, modelo: d.modelo, effort: d.effort };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -276,10 +294,13 @@ const conUso = resultados.filter((x) => x.uso);
 const suma = (k) => conUso.reduce((s, x) => s + x.uso[k], 0);
 let costo;
 if (conUso.length) {
-  const real = (suma('entrada') * P_IN + suma('salida') * P_OUT + suma('cache') * P_CACHE) / 1e6;
+  // Lo escrito sin desglose por TTL se cobra como de 5 minutos.
+  const escritura = ((suma('cacheEscrita') - suma('cacheEscrita1h')) * 1.25 + suma('cacheEscrita1h') * 2) * P_IN;
+  const real = (suma('entrada') * P_IN + suma('salida') * P_OUT + suma('cache') * P_CACHE + escritura) / 1e6;
+  const distintos = (k) => [...new Set(conUso.map((x) => x.uso[k]).filter(Boolean))].join(', ') || '—';
   costo = `${usd(real)} medido con los tokens de la auditoría en ${conUso.length}/${N} preguntas (${usd(real / conUso.length)} por pregunta); ` +
-    `tokens: entrada ${suma('entrada')}, salida ${suma('salida')}, caché leída ${suma('cache')}; vueltas promedio ${(suma('vueltas') / conUso.length).toFixed(2)}. ` +
-    `Precio ${P_IN}/${P_OUT}/${P_CACHE} US$ por millón; la escritura de caché no se audita y no está incluida.`;
+    `tokens: entrada ${suma('entrada')}, salida ${suma('salida')}, caché leída ${suma('cache')}, caché escrita ${suma('cacheEscrita')} (5 min ${suma('cacheEscrita5m')}, 1 h ${suma('cacheEscrita1h')}; ${usd(escritura / 1e6)}, ${pct(escritura / 1e6, real)} del costo); vueltas promedio ${(suma('vueltas') / conUso.length).toFixed(2)}. ` +
+    `Precio ${P_IN}/${P_OUT}/${P_CACHE} US$ por millón. Modelo: ${distintos('modelo')}; effort: ${distintos('effort')}.`;
 } else {
   costo = `ESTIMADO (la auditoría no trajo tokens): ${usd(N * VUELTAS * costoVuelta(true))} con caché, ${usd(N * VUELTAS * costoVuelta(false))} sin caché, ` +
     `suponiendo ${VUELTAS} vueltas por pregunta y precio ${P_IN}/${P_OUT}/${P_CACHE}.`;
