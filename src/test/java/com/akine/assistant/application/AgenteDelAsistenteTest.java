@@ -987,6 +987,46 @@ class AgenteDelAsistenteTest {
 				new AuditoriaDelAsistente(auditados::add), "SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 	}
 
+	@Test
+	void tras_un_rechazo_se_le_dice_que_no_vuelva_a_consultar_y_se_nombran_los_marcadores() {
+		HerramientaDelAgente caja = herramienta("caja", new ResultadoDeHerramienta(
+				List.of(Map.of("medio", "EFECTIVO", "monto", "1500", "cobro_id", 9L)), List.of(), "/caja", false));
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"), final_("Entraron 987654."),
+				final_("Total: {{r1.f1.monto}}"));
+
+		RespuestaDelAsistente r = agenteCon(modelo, caja).responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+
+		assertThat(r.texto()).startsWith("Total: 1500");
+		assertThat(modelo.pedidos.get(2).mensajes().getLast()).isInstanceOfSatisfying(
+				com.akine.platform.spi.modelo.agente.MensajeDelAgente.DelUsuario.class,
+				m -> assertThat(m.texto()).contains("987654", "no vuelvas a llamar ninguna herramienta", "{{r1.total}}",
+						"{{r1.enlace}}", "{{r1.f1}}", "{{r1.f1.", "medio", "monto").doesNotContain("cobro_id"));
+	}
+
+	@Test
+	void si_solo_busco_a_la_persona_el_rechazo_no_le_prohibe_consultar_el_dato() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"), final_("Debe 987654."),
+				final_("{{r1.f1}}"));
+
+		agenteCon(modelo, UNA_PERSONA).responder(ACTOR, CTX, "¿cuánto debe?", List.of(), null);
+
+		assertThat(modelo.pedidos.get(2).mensajes().getLast().toString()).contains("No repitas consultas", "{{r1.f1}}")
+				.doesNotContain("no vuelvas a llamar");
+	}
+
+	@Test
+	void la_frase_con_el_enlace_vale_sin_consultar_el_manual() {
+		HerramientaDelAgente caja = herramienta("caja", new ResultadoDeHerramienta(
+				List.of(Map.of("monto", "1500")), List.of(), "/caja", false));
+		ModeloGrabado modelo = new ModeloGrabado(pide("caja", "{}"),
+				final_("Total: {{r1.f1.monto}}. Podés verlo en {{r1.enlace}}."));
+
+		RespuestaDelAsistente r = agenteCon(modelo, caja).responder(ACTOR, CTX, "¿cuánto entró?", List.of(), null);
+
+		assertThat(r.texto()).contains("Podés verlo en /caja.");
+		assertThat(modelo.pedidos).hasSize(2);
+	}
+
 	private static final HerramientaDelAgente UNA_PERSONA = herramienta("buscar_persona", new ResultadoDeHerramienta(
 			List.of(Map.of(ClavesDeFila.PERSONA_ID, 1L, ClavesDeFila.NOMBRE, "Pérez, Juan")), List.of(), null, false));
 
