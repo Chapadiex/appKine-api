@@ -147,6 +147,87 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void que_podes_hacer_responde_lo_que_hace_el_asistente_sin_consultar_al_modelo() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("catalogo", "{}"), final_("Las obras sociales son…"));
+
+		for (String pregunta : List.of("que podes hacer por mi?", "¿Qué podés hacer?", "¿En qué me podés ayudar?",
+				"para que servis", "ayuda")) {
+			RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, pregunta, List.of(), null);
+			assertThat(r.texto()).as(pregunta).startsWith("Respondo preguntas sobre los datos de esta sede");
+			assertThat(r.herramientas()).isEmpty();
+		}
+		assertThat(modelo.pedidos).isEmpty();
+	}
+
+	@Test
+	void una_pregunta_con_tema_no_es_un_pedido_de_capacidades() {
+		assertThat(AgenteDelAsistente.PIDE_CAPACIDADES.matcher("que podes hacer con la caja").matches()).isFalse();
+		assertThat(AgenteDelAsistente.PIDE_CAPACIDADES.matcher("que puedo hacer si un paciente no paga").matches()).isFalse();
+	}
+
+	@Test
+	void otro_tema_responde_el_texto_fijo() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("fuera_de_alcance", "{\"motivo\":\"otro_tema\"}"));
+
+		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "cuando se jugo el ultimo mundial?",
+				List.of(), null);
+
+		assertThat(r.resultado()).isEqualTo(Resultado.FUERA_DE_ALCANCE);
+		assertThat(r.texto()).isEqualTo(AgenteDelAsistente.TEXTO_OTRO_TEMA);
+	}
+
+	@Test
+	void repetir_la_respuesta_anterior_a_otra_pregunta_se_rechaza_y_si_insiste_dice_que_no_entendio() {
+		String anterior = "Las obras sociales y planes disponibles en la sede son las que figuran en el catálogo de la sede activa.";
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"), final_(anterior),
+				final_(anterior));
+		List<TurnoPrevio> historial = List.of(new TurnoPrevio("que obras sociales hay?", anterior, List.of()));
+
+		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "cuando se jugo el ultimo mundial?",
+				historial, null);
+
+		assertThat(r.texto()).isEqualTo(AgenteDelAsistente.TEXTO_NO_ENTENDI);
+		assertThat(auditados.getFirst().details()).containsEntry("categorias_rechazo", "repetida");
+	}
+
+	@Test
+	void la_misma_pregunta_puede_tener_la_misma_respuesta() {
+		String anterior = "Hoy no encontré turnos en la agenda de la sede para esa persona.";
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"), final_(anterior));
+		List<TurnoPrevio> historial = List.of(new TurnoPrevio("vino Pérez?", anterior, List.of()));
+
+		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "vino Pérez?", historial, null);
+
+		assertThat(r.texto()).isNotEqualTo(AgenteDelAsistente.TEXTO_NO_ENTENDI);
+	}
+
+	@Test
+	void avisa_cada_paso_cuando_ocurre_y_no_repite_un_documento() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"),
+				pide("buscar_persona", "{\"texto\":\"30111001\"}"), final_("Listo."));
+		List<String> pasos = new ArrayList<>();
+
+		agente(modelo, null).responder(ACTOR, CTX, null, "vino Pérez?", List.of(), null, pasos::add);
+
+		assertThat(pasos).startsWith(PasosDeLaConsulta.LEYENDO, "Buscando a Pérez entre las personas de la sede",
+				PasosDeLaConsulta.ORDENANDO, "Buscando a la persona", PasosDeLaConsulta.ORDENANDO,
+				PasosDeLaConsulta.VERIFICANDO);
+		assertThat(pasos).noneMatch(p -> p.contains("30111001"));
+	}
+
+	@Test
+	void un_aviso_que_falla_no_corta_la_consulta() {
+		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"), final_("Listo."));
+
+		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, null, "vino Pérez?", List.of(), null,
+				paso -> {
+					throw new IllegalStateException("sin lugar");
+				});
+
+		assertThat(r.herramientas()).extracting(LlamadaRegistrada::herramienta).containsExactly("buscar_persona");
+	}
+
+	@Test
 	void el_mensaje_de_validacion_de_una_herramienta_vuelve_al_modelo_para_que_corrija() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("agenda_del_dia", "{\"fecha\":\"23 de noviembre\"}"),
 				final_("No pude leer la fecha."));
