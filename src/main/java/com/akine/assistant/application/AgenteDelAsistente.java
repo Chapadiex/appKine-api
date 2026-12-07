@@ -334,6 +334,10 @@ public class AgenteDelAsistente {
 		private boolean ultimaFueElManual;
 		/** Filas de todas las herramientas de datos con resultados, salvo buscar_persona (para la respuesta segura). */
 		private final List<Map<String, Object>> filasAcumuladas = new ArrayList<>();
+		/** Las herramientas de datos (sin buscar_persona) cuyas filas se acumularon: de que son las filas. */
+		private final Set<String> herramientasConFilas = new java.util.HashSet<>();
+		/** Se descartaron filas por el tope: lo acumulado ya no es todo, no se puede contar. */
+		private boolean filasRecortadas;
 		/** Las del ultimo buscar_persona: con una sola, nombra a la persona en la respuesta segura. */
 		private List<Map<String, Object>> filasDePersona = List.of();
 		/** La persona que la pregunta nombra sin ambigüedad (padrón), para decir de quién es una respuesta armada. */
@@ -851,8 +855,12 @@ public class AgenteDelAsistente {
 					}
 					else if (!filas.isEmpty()) {
 						candidatas = List.of();
+						herramientasConFilas.add(llamada.nombre());
+						if (conResumen.size() > MAX_FILAS) filasRecortadas = true;
 						for (Map<String, Object> f : filas) {
-							if (filasAcumuladas.size() < MAX_FILAS && !filasAcumuladas.contains(f)) filasAcumuladas.add(f);
+							if (filasAcumuladas.contains(f)) continue;
+							if (filasAcumuladas.size() < MAX_FILAS) filasAcumuladas.add(f);
+							else filasRecortadas = true;
 						}
 					}
 				}
@@ -1157,6 +1165,25 @@ public class AgenteDelAsistente {
 			return "Según el manual (" + fila.getOrDefault("titulo", "") + "):\n" + texto;
 		}
 
+		/**
+		 * El encabezado de la lista armada por codigo. Solo lleva un numero cuando el codigo sabe de que es: todas las
+		 * filas son turnos, o todas atenciones, y estan completas. Con consultas mezcladas, filas de otra forma o
+		 * recortadas, la cantidad de filas no contesta nada ("¿cuántos vinieron?" no son 17 registros).
+		 */
+		private String encabezado(List<Map<String, Object>> filas) {
+			String que = herramientasConFilas.size() == 1 ? herramientasConFilas.iterator().next() : null;
+			boolean contable = ("turnos".equals(que) || "atenciones".equals(que)) && !filasRecortadas
+					&& advertencias.stream().noneMatch(a -> a.contains("muestro los primeros") || a.contains("muestro hasta"))
+					// Un resumen de la consulta viaja como una fila mas: no es un turno ni una atencion.
+					&& filas.stream().allMatch(f -> f.containsKey("persona") && f.containsKey("estado") && f.containsKey("inicio"));
+			if (!contable) return "Encontré esto:\n";
+			List<Object> ids = filas.stream().map(f -> f.get(PERSONA_ID) != null ? f.get(PERSONA_ID) : f.get(ClavesDeFila.PERSONA_ID))
+					.toList();
+			// Las personas se cuentan por id: dos homonimos no son una. Sin id en alguna fila, no se dice.
+			long personas = ids.contains(null) ? 0 : ids.stream().map(String::valueOf).distinct().count();
+			return "Encontré " + filas.size() + " " + que + (personas > 1 ? " de " + personas + " personas" : "") + ":\n";
+		}
+
 		private String segura() {
 			// Sin filas en el período pedido y sin filas de ninguna otra herramienta: lo que no se encontró.
 			// Si otra herramienta trajo filas, esas se muestran (no se niegan) más abajo.
@@ -1192,9 +1219,7 @@ public class AgenteDelAsistente {
 				java.time.LocalDateTime ahora = ctx.zona() == null ? null : java.time.LocalDateTime.now(clock.withZone(ctx.zona()));
 				List<String> lineas = filas.stream().map(f -> RedaccionDeFilas.redactar(f, ahora)).toList();
 				texto = lineas.size() == 1 ? lineas.getFirst()
-						: (advertencias.stream().anyMatch(a -> a.contains("muestro los primeros")) ? "Encontré esto:\n"
-								// La cantidad sale de las filas, no del modelo: "¿cuántas veces vino?" queda respondido.
-								: "Encontré " + lineas.size() + " registros:\n") + lineas.stream().map(l -> "- " + l).collect(Collectors.joining("\n"));
+						: encabezado(filas) + lineas.stream().map(l -> "- " + l).collect(Collectors.joining("\n"));
 				// Lo pedido para el período no tuvo filas: se dice primero, y lo demás queda como dato aparte.
 				if (periodoCubierto && !periodoCubiertoConFilas && herramientaDelPeriodo != null) {
 					String quien = nombreDe(personaDelPeriodo);

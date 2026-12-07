@@ -168,12 +168,15 @@ final class VerificadorDeRespuesta {
 	 */
 	private void agregarRango(java.time.LocalDate desde, java.time.LocalDate hasta) {
 		if (desde.equals(hasta)) return;
-		for (String a : fechas(desde)) for (String b : fechas(hasta)) {
-			agregarForma("del " + a + " al " + b, PERIODO);
-			agregarForma("desde el " + a + " hasta el " + b, PERIODO);
-			agregarForma("entre el " + a + " y el " + b, PERIODO);
-		}
+		for (String a : fechas(desde)) for (String b : fechas(hasta))
+			for (String rango : List.of("del " + a + " al " + b, "desde el " + a + " hasta el " + b, "entre el " + a + " y el " + b)) {
+				agregarForma(rango, PERIODO);
+				rangosConsultados.put(rango, hasta);
+			}
 	}
+
+	/** Cada forma escrita de un rango consultado y el dia en que termina. */
+	private final Map<String, java.time.LocalDate> rangosConsultados = new java.util.HashMap<>();
 
 	private static List<String> fechas(java.time.LocalDate f) {
 		return List.of(diaMes(f), f.getDayOfMonth() + "/" + f.getMonthValue(), diaMes(f) + "/" + f.getYear(), f.toString());
@@ -471,7 +474,8 @@ final class VerificadorDeRespuesta {
 	private final Set<String> sedes = new java.util.HashSet<>();
 
 	private static final Pattern NUMERO_SUELTO = Pattern.compile("^\\d{1,3}$");
-	private static final Pattern ENUMERACION = Pattern.compile("(?m)^(\\s*)\\d{1,2}[.)](?=\\s)");
+	/** El numero que abre una linea de una lista, tambien dentro de una cita ("> 1."), como se copia el manual. */
+	private static final Pattern ENUMERACION = Pattern.compile("(?m)^(\\s*(?:>\\s*)*)\\d{1,2}[.)](?=\\s)");
 
 	private Citas citasLiterales(String oracion) {
 		char[] resto = oracion.toCharArray();
@@ -657,7 +661,12 @@ final class VerificadorDeRespuesta {
 				default -> hoy.minusDays(2);
 			};
 			if (DIA_RELATIVO.matcher(oracion).results().map(MatchResult::group).distinct().count() > 1) continue;
-			Matcher fecha = DIA_MES.matcher(oracion);
+			// "del 01/12 al 07/12, todas hoy": las fechas de un rango consultado dicen que se busco, no cuando es "hoy".
+			// Solo si el rango termina en ese dia; cualquier otra fecha de la oracion se sigue comparando.
+			String sinRangos = oracion;
+			for (var rango : rangosConsultados.entrySet())
+				if (rango.getValue().equals(esperado)) sinRangos = sinFrase(sinRangos, rango.getKey());
+			Matcher fecha = DIA_MES.matcher(sinRangos);
 			while (fecha.find()) {
 				int dia = Integer.parseInt(fecha.group(1)), mes = Integer.parseInt(fecha.group(2));
 				if (dia != esperado.getDayOfMonth() || mes != esperado.getMonthValue())
