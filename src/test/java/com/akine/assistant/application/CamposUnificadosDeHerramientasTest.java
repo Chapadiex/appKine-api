@@ -42,7 +42,7 @@ class CamposUnificadosDeHerramientasTest {
 			"HorariosParaElAgente.java", "/horarios",
 			"OfertasEnElAsistente.java", "/servicios/ofertas",
 			"CatalogoParaElAgente.java", "/contratacion/financiadores",
-			"PortalParaElAgente.java", "/organizacion/portal");
+			"PortalParaElAgente.java", "/pacientes/");
 
 	private static final Pattern CLAVE = Pattern.compile("(?:\\.put\\(|Map(?:\\.<String, Object>)?\\.of\\()\\s*\"([a-z_]+)\"");
 
