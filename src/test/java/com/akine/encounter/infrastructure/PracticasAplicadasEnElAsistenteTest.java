@@ -86,7 +86,8 @@ class PracticasAplicadasEnElAsistenteTest {
 					.containsEntry("lateralidad", "DERECHA").containsEntry("profesional", "Iris Luna");
 			assertThat(f).doesNotContainKey("zona");
 		});
-		assertThat(r.advertencias()).singleElement().asString().startsWith("Período consultado: últimos 30 días");
+		// Sin fechas pedidas, igual sale la forma canonica con el periodo efectivo (30 dias hasta hoy).
+		assertThat(r.advertencias()).containsExactly("Período consultado: del 2026-10-25 al 2026-11-23.");
 	}
 
 	@Test

@@ -56,6 +56,9 @@ class AutorizacionesParaElAgenteTest {
 				.containsEntry("saldo", 5).containsEntry("cantidad_consumida", 3).containsEntry("vigencia_desde", "2026-12-01"));
 		assertThat(r.advertencias()).contains("Hay 1 documentos no vigentes o inactivos que no se muestran.").anyMatch(a -> a.contains("vigentes=false"));
 		assertThat(r.filas().getFirst()).containsEntry("persona_id", 19L);
+		assertThat(r.enlace()).isEqualTo("/pacientes/19/autorizaciones");
+		// Es el estado actual, no un rango: declarar periodo haria que el agente descarte el resultado.
+		assertThat(r.advertencias()).noneMatch(a -> a.startsWith("Período consultado:"));
 		verifyNoInteractions(ordenes);
 		assertThat(herramienta.ejecutar(actor, Map.of("persona_id", 19, "vigentes", false, "tipo", "autorizacion"), ctx).filas()).hasSize(2);
 	}
