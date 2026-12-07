@@ -304,6 +304,34 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void en_info_los_logs_miden_sin_pregunta_ni_textos_ni_filas() {
+		var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger("com.akine");
+		var anterior = logger.getLevel();
+		var eventos = new ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>();
+		eventos.start();
+		logger.addAppender(eventos);
+		logger.setLevel(ch.qos.logback.classic.Level.INFO);
+		try {
+			ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Zutano\"}"),
+					final_("Borrador de Mengano con 987654."), final_("Otro borrador de Mengano con 987654."));
+			agente(modelo, null).responder(ACTOR, CTX, "vino Zutano?", List.of(), null);
+		}
+		finally {
+			logger.detachAppender(eventos);
+			logger.setLevel(anterior);
+		}
+
+		List<String> mensajes = eventos.list.stream().map(e -> e.getFormattedMessage()).toList();
+		assertThat(mensajes).anyMatch(m -> m.startsWith("DIAG vuelta n=1"))
+				.anyMatch(m -> m.startsWith("DIAG herramienta n=1 nombre=buscar_persona sinPermiso=false filas=2"))
+				.anyMatch(m -> m.startsWith("DIAG rechazo n=2"))
+				.anyMatch(m -> m.startsWith("DIAG final vueltas=3"));
+		// Pregunta, entrada de la herramienta, borradores, filas y texto final.
+		assertThat(mensajes).allSatisfy(m -> assertThat(m)
+				.doesNotContain("Zutano", "Mengano", "987654", "Pérez", "***456", "No consulté", "contenido"));
+	}
+
+	@Test
 	void si_el_principal_no_responde_sigue_el_alternativo() {
 		ProveedorDeAgente caido = caido();
 		ProveedorDeAgenteDePrueba alternativo = new ProveedorDeAgenteDePrueba(Map.of("cuantos",

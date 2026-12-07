@@ -493,9 +493,11 @@ public class AgenteDelAsistente {
 				}
 				vueltas++;
 				sumar(turno.uso());
-				// Diagnóstico de vueltas (solo DEBUG): qué hizo el modelo en cada vuelta y cuánto consumió.
-				if (log.isDebugEnabled()) log.debug("DIAG vuelta n={} terminado={} llamadas={} uso={} pregunta={}", vueltas, turno.terminado(),
-						turno.llamadas().stream().map(l -> l.nombre() + l.entradaJson()).toList(), turno.uso(), pregunta);
+				// Diagnostico: las lineas "DIAG" en INFO miden y quedan prendidas en produccion, asi que nunca llevan
+				// contenido (pregunta, textos, filas, nombres). El contenido va en "DIAG contenido", solo en DEBUG.
+				log.info("DIAG vuelta n={} terminado={} llamadas={}", vueltas, turno.terminado(), turno.llamadas().size());
+				if (log.isDebugEnabled()) log.debug("DIAG contenido vuelta n={} llamadas={} pregunta={}", vueltas,
+						turno.llamadas().stream().map(l -> l.nombre() + l.entradaJson()).toList(), pregunta);
 				if (turno.texto() != null && !turno.texto().isBlank()) {
 					ultimoTexto = turno.texto().strip();
 				}
@@ -565,8 +567,11 @@ public class AgenteDelAsistente {
 						rechazo = true;
 						if (verificacion.categoria() != null) categoriasRechazo.add(verificacion.categoria());
 						log.debug("Respuesta rechazada ({}): {}", verificacion.categoria(), texto);
-						log.debug("DIAG rechazo n={} categoria={} error={} faltaBusqueda={} pasosSinManual={} reintentoPrevio={} texto={}", vueltas,
-								verificacion.categoria(), verificacion.error(), faltaBusqueda, pasosSinManual, reintento, texto);
+						// El error del verificador cita el fragmento rechazado (un nombre, un monto): es contenido.
+						log.info("DIAG rechazo n={} categoria={} faltaBusqueda={} pasosSinManual={} reintentoPrevio={}", vueltas,
+								verificacion.categoria(), faltaBusqueda, pasosSinManual, reintento);
+						if (log.isDebugEnabled()) log.debug("DIAG contenido rechazo n={} error={} texto={}", vueltas,
+								verificacion.error(), texto);
 						if (!reintento && vueltas < maxVueltas) {
 							reintento = true;
 							avisar(PasosDeLaConsulta.CORRIGIENDO);
@@ -804,8 +809,10 @@ public class AgenteDelAsistente {
 					: verificador.registrar(resultado.filas().size() > MAX_FILAS
 							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size(), resultado.enlace());
 			String serializado = serializarConReferencias(resultado, referencias);
-			if (log.isDebugEnabled()) log.debug("DIAG herramienta n={} nombre={} sinPermiso={} filas={} resultado={}", vueltas, llamada.nombre(),
-					resultado.sinPermiso(), resultado.filas().size(), serializado.length() > 6000 ? serializado.substring(0, 6000) : serializado);
+			log.info("DIAG herramienta n={} nombre={} sinPermiso={} filas={}", vueltas, llamada.nombre(),
+					resultado.sinPermiso(), resultado.filas().size());
+			if (log.isDebugEnabled()) log.debug("DIAG contenido herramienta n={} resultado={}", vueltas,
+					serializado.length() > 6000 ? serializado.substring(0, 6000) : serializado);
 			return new ResultadoDeLlamada(llamada.id(), serializado, false);
 		}
 
@@ -969,8 +976,9 @@ public class AgenteDelAsistente {
 			if (resultado == Resultado.RESPONDIDA && datosDeLaSede && nombreSede != null && texto != null
 					&& !texto.contains("Sede consultada:"))
 				texto = texto + "\nSede consultada: " + nombreSede + ".";
-			if (log.isDebugEnabled()) log.debug("DIAG final vueltas={} resultado={} rechazo={} reintento={} categorias={} texto={}", vueltas, resultado,
-					rechazo, reintento, categoriasRechazo, texto);
+			log.info("DIAG final vueltas={} resultado={} rechazo={} reintento={} categorias={}", vueltas, resultado,
+					rechazo, reintento, categoriasRechazo);
+			if (log.isDebugEnabled()) log.debug("DIAG contenido final texto={}", texto);
 			return new RespuestaDelAsistente(texto, Interpretacion.FUERA_DE_ALCANCE,
 					filasDelManual != null ? filasDelManual : filasDeDatos, opciones, enlace,
 					advertencias.stream().filter(a -> !paraElModelo(a)).toList(), resultado, consulta, null, registradas);

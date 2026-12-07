@@ -219,13 +219,14 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	}
 
 	private static UsoDelModelo uso(BetaUsage usage, String modelo, String effort) {
-		// Diagnóstico de costo (solo DEBUG): la escritura de caché no viaja en UsoDelModelo.
-		log.debug("DIAG uso claude entrada={} salida={} cacheLeida={} cacheEscrita={}", usage.inputTokens(), usage.outputTokens(),
-				usage.cacheReadInputTokens().orElse(0L), usage.cacheCreationInputTokens().orElse(0L));
 		BetaCacheCreation porTtl = usage.cacheCreation().orElse(null);
-		return new UsoDelModelo(usage.inputTokens(), usage.outputTokens(), usage.cacheReadInputTokens().orElse(0L),
+		UsoDelModelo uso = new UsoDelModelo(usage.inputTokens(), usage.outputTokens(), usage.cacheReadInputTokens().orElse(0L),
 				usage.cacheCreationInputTokens().orElse(0L), porTtl == null ? 0L : porTtl.ephemeral5mInputTokens(),
 				porTtl == null ? 0L : porTtl.ephemeral1hInputTokens(), modelo, effort);
+		// Diagnostico de costo: solo numeros, puede quedar prendido en produccion.
+		log.info("DIAG uso claude entrada={} salida={} cacheLeida={} cacheEscrita={}", uso.entrada(), uso.salida(),
+				uso.cacheLeida(), uso.cacheEscrita());
+		return uso;
 	}
 
 	private static BetaTool herramienta(DefinicionDeHerramienta d, boolean ultima) {
