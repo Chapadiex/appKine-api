@@ -79,10 +79,10 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 	public String esquemaEntrada() {
 		return """
 				{"type":"object","additionalProperties":false,"properties":{
-				"practica":{"type":"string","description":"Nombre o código de la práctica, sin importar tildes ni mayúsculas (p. ej. TENS)"},
-				"persona_id":{"type":"integer","description":"Id de la persona, de buscar_persona"},
-				"desde":{"type":"string","description":"YYYY-MM-DD o hoy, ayer, esta_semana, semana_pasada, este_mes, mes_pasado"},
-				"hasta":{"type":"string","description":"YYYY-MM-DD o hoy, ayer, esta_semana, semana_pasada, este_mes, mes_pasado"}}}""";
+				"practica":{"type":"string","description":"Nombre o código de la práctica, sin importar tildes ni mayúsculas"},
+				"persona_id":{"type":"integer","description":"Id de la persona"},
+				"desde":{"type":"string","description":"Primer día del período"},
+				"hasta":{"type":"string","description":"Último día del período, inclusive"}}}""";
 	}
 
 	@Override

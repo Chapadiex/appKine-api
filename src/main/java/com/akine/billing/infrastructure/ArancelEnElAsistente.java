@@ -103,13 +103,13 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 		return """
 				{"type":"object","additionalProperties":false,
 				 "properties":{
-				  "oferta":{"type":"string","description":"Nombre de la actividad, por ejemplo Kinesiología"},
-				  "practica":{"type":"string","description":"Nombre o código de la práctica, por ejemplo TENS"},
+				  "oferta":{"type":"string","description":"Nombre de la actividad"},
+				  "practica":{"type":"string","description":"Nombre o código de la práctica"},
 				  "plan":{"type":"string","description":"Nombre del plan o de la obra social"},
 				  "oferta_id":{"type":"integer","description":"Id de la actividad, si ya se conoce"},
 				  "persona_id":{"type":"integer","description":"Id de la persona para calcular su caso con su cobertura"},
 				  "cobertura_id":{"type":"integer","description":"Cobertura elegida de la persona; si falta, la principal"},
-				  "fecha":{"type":"string","description":"YYYY-MM-DD o hoy, ayer, esta_semana, semana_pasada, este_mes, mes_pasado"}
+				  "fecha":{"type":"string","description":"Fecha a cotizar; por defecto hoy"}
 				 }}""";
 	}
 

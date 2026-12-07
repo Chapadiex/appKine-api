@@ -32,9 +32,9 @@ class CajaParaElAgente implements HerramientaDelAgente {
 			+ "(lo cobrado en el período, haya o no caja abierta) y resumen de las jornadas de caja de la sede. No consulta deuda ni datos clinicos."; }
 	public String esquemaEntrada() {
 		return "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"tipo\"],\"properties\":{" +
-				"\"tipo\":{\"enum\":[\"resumen\",\"movimientos\",\"cobros_persona\"],\"description\":\"Consulta a realizar\"},\"persona_id\":{\"type\":\"integer\",\"description\":\"Persona para cobros_persona\"}," +
+				"\"tipo\":{\"enum\":[\"resumen\",\"movimientos\",\"cobros_persona\"]},\"persona_id\":{\"type\":\"integer\",\"description\":\"Persona para cobros_persona\"}," +
 				"\"desde\":{\"type\":\"string\",\"description\":\"Fecha inicial inclusiva\"},\"hasta\":{\"type\":\"string\",\"description\":\"Fecha final inclusiva\"}," +
-				"\"medio\":{\"description\":\"Filtra medios de pago\",\"enum\":[\"EFECTIVO\",\"TRANSFERENCIA\",\"TARJETA_DEBITO\",\"TARJETA_CREDITO\",\"OTRO\"]}}}";
+				"\"medio\":{\"enum\":[\"EFECTIVO\",\"TRANSFERENCIA\",\"TARJETA_DEBITO\",\"TARJETA_CREDITO\",\"OTRO\"]}}}";
 	}
 	public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada, ContextoDeConsulta ctx) {
 		String tipo = EntradaDeHerramienta.texto(entrada, "tipo");
