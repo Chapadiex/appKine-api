@@ -1,6 +1,8 @@
 package com.akine.reporting.infrastructure;
 
 import com.akine.assistant.spi.ActorDelAsistente;
+import com.akine.organization.spi.PermissionEvaluator;
+import com.akine.organization.spi.PermissionQuery;
 import com.akine.assistant.spi.ContextoDeConsulta;
 import com.akine.assistant.spi.EntradaDeHerramienta;
 import com.akine.assistant.spi.HerramientaDelAgente;
@@ -32,10 +34,12 @@ class ReporteParaElAgente implements HerramientaDelAgente {
 	private static final String FECHA = "{\"type\":\"string\",\"description\":\"%s (YYYY-MM-DD o hoy, ayer, "
 			+ "esta_semana, semana_pasada, este_mes, mes_pasado)\"}";
 
+	private final PermissionEvaluator evaluador;
 	private final ReporteService reportes;
 
-	ReporteParaElAgente(ReporteService reportes) {
+	ReporteParaElAgente(ReporteService reportes, PermissionEvaluator evaluador) {
 		this.reportes = reportes;
+		this.evaluador = evaluador;
 	}
 
 	@Override
@@ -63,6 +67,9 @@ class ReporteParaElAgente implements HerramientaDelAgente {
 	@Override
 	public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada,
 			ContextoDeConsulta ctx) {
+		if (actor.organizationId() == null || !evaluador.evaluate(new PermissionQuery(actor.accountId(), "reporte:read",
+				actor.organizationId(), actor.consultorioId(), null, java.time.Instant.now())).granted())
+			return ResultadoDeHerramienta.denegado();
 		String codigo = EntradaDeHerramienta.texto(entrada, "codigo");
 		if (codigo == null || !CODIGOS.contains(codigo.toUpperCase(Locale.ROOT))) {
 			throw new IllegalArgumentException("'codigo' tiene que ser uno de " + String.join(", ", CODIGOS));
@@ -85,7 +92,9 @@ class ReporteParaElAgente implements HerramientaDelAgente {
 				filas.add(fila);
 			}
 		}
+		if (reporte.secciones().isEmpty() && !reporte.omitidas().isEmpty()) return ResultadoDeHerramienta.denegado();
 		List<String> advertencias = new ArrayList<>();
+		advertencias.add("Período consultado: del " + periodo.desde() + " al " + periodo.hasta() + ".");
 		if (!reporte.omitidas().isEmpty()) {
 			advertencias.add(OMITIDAS);
 		}

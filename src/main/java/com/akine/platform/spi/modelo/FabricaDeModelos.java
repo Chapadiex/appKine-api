@@ -17,6 +17,10 @@ public interface FabricaDeModelos {
 	 */
 	ModeloDeLenguaje crear(ConfiguracionDeModelo configuracion);
 
+	default ModeloDeLenguaje crear(ConfiguracionDeModelo configuracion, String funcion) {
+		return crear(configuracion);
+	}
+
 	/**
 	 * Pide a Ollama cargar el modelo de esa configuracion, en segundo plano. El futuro termina con el
 	 * status HTTP, o con la excepcion si no responde. Para el tipo {@code prueba} termina con 200.

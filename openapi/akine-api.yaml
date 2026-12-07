@@ -3198,6 +3198,8 @@ paths:
         Si el modelo necesita saber de que persona se habla, `resultado` es ACLARACION y `opciones` trae hasta cinco: el cliente reenvia la misma pregunta con el `personaId` elegido. El servidor no guarda la conversacion: `historial` lleva cada pregunta anterior con el texto que se respondio y los ids de las personas nombradas; `interpretacion` esta deprecada y se ignora.
 
         Con `akine.asistente.acciones.enabled` y `asistente:acciones`, una frase que cuenta o pide algo ("vinieron todos menos Maria", "Juan pago 15.000 en efectivo") no se responde: `resultado` es PROPUESTA y `accion` trae una tarjeta para revisar. **Nada se graba** hasta `confirmarAccionDelAsistente`.
+
+        Con `consultaId`, lo que el asistente va haciendo se puede seguir con `getProgresoDeConsultaAsistente` mientras se espera la respuesta.
       operationId: consultarAsistente
       parameters:
       - in: path
@@ -3270,6 +3272,38 @@ paths:
           description: "`asistente-no-disponible`: no responde ni el proveedor principal\
             \ ni el alternativo"
       summary: Preguntarle al asistente de datos
+      tags:
+      - Asistente
+  /api/v1/consultorios/{consultorioId}/asistente/consultas/{consultaId}/progreso:
+    get:
+      description: |-
+        Los pasos de una consulta en curso, para mostrarlos mientras se espera la respuesta: "Buscando a Juan Pérez entre las personas de la sede", "Revisando la agenda", "Controlando que cada dato coincida con lo registrado". Cada paso se avisa cuando ocurre.
+
+        Solo ve los pasos la cuenta que hizo la consulta, en la misma sede. Una consulta que no existe, que todavia no empezo o que es de otra cuenta vuelve sin pasos, con 200. Se conservan unos minutos y solo en la instancia que respondio.
+      operationId: getProgresoDeConsultaAsistente
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: consultaId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgresoDeConsultaResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProgresoDeConsultaResponse"
+          description: Los pasos hasta ahora
+      summary: Ver qué está haciendo el asistente
       tags:
       - Asistente
   /api/v1/consultorios/{consultorioId}/caja/jornadas:
@@ -39100,6 +39134,13 @@ components:
       description: "Una pregunta al asistente de datos. El servidor no guarda la conversacion:\
         \ el historial lo manda el cliente en cada pregunta."
       properties:
+        consultaId:
+          type: string
+          description: Id que el cliente elige para seguir el progreso de esta consulta
+            con `getProgresoDeConsultaAsistente` mientras espera la respuesta. Opcional
+          example: 3f6c1a52-8d0e-4b7a-9f51-2c7e0d3a9b14
+          maxLength: 64
+          pattern: "^[A-Za-z0-9-]{8,64}$"
         historial:
           type: array
           description: "Turnos previos, del mas viejo al mas nuevo; el servidor usa\
@@ -52881,6 +52922,23 @@ components:
       - hasta
       - horaFin
       - horaInicio
+    ProgresoDeConsultaResponse:
+      type: object
+      description: "Los pasos que el asistente fue haciendo en una consulta en curso,\
+        \ en orden. El ultimo es el que esta haciendo, salvo que `terminada` sea true."
+      properties:
+        pasos:
+          type: array
+          description: "Textos para mostrar a quien espera, del primero al ultimo"
+          items:
+            type: string
+            example: Revisando la agenda
+        terminada:
+          type: boolean
+          description: La respuesta ya salio
+      required:
+      - pasos
+      - terminada
     ProponerEvaluacionDictada:
       type: object
       properties:

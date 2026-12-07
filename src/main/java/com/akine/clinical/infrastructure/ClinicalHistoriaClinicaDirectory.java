@@ -68,6 +68,12 @@ public class ClinicalHistoriaClinicaDirectory implements HistoriaClinicaDirector
 	}
 
 	@Override
+	@Transactional(readOnly = true)
+	public java.util.List<Long> idsDePersona(long organizationId, long personaId) {
+		return historias.idsDePersona(organizationId, personaId);
+	}
+
+	@Override
 	@Transactional
 	public HistoriaClinicaSnapshot asegurar(
 			long organizationId, long personaId, long actorAccountId) {

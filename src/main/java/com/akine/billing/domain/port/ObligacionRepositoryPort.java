@@ -89,6 +89,8 @@ public interface ObligacionRepositoryPort {
 	 */
 	List<DeudorDelPaciente> findDeudoresDelPaciente(long organizationId);
 
+	List<DeudorDelPaciente> findDeudoresPorSede(long organizationId, Long consultorioId);
+
 	/**
 	 * Las prestaciones que se le pueden reclamar a un financiador en un periodo (RF-M21-001).
 	 *
