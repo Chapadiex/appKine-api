@@ -20,6 +20,11 @@ class FichaPractica extends FichaCompuesta {
 	}
 
 	@Override
+	public boolean diferida() {
+		return true;
+	}
+
+	@Override
 	public String nombre() {
 		return "ficha_practica";
 	}

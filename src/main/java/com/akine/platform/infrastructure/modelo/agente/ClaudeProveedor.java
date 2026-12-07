@@ -30,6 +30,7 @@ import com.anthropic.models.beta.messages.BetaTextBlockParam;
 import com.anthropic.models.beta.messages.BetaThinkingConfigAdaptive;
 import com.anthropic.models.beta.messages.BetaTool;
 import com.anthropic.models.beta.messages.BetaToolResultBlockParam;
+import com.anthropic.models.beta.messages.BetaToolSearchToolRegex20251119;
 import com.anthropic.models.beta.messages.BetaToolUseBlock;
 import com.anthropic.models.beta.messages.BetaToolUseBlockParam;
 import com.anthropic.models.beta.messages.BetaUsage;
@@ -49,8 +50,10 @@ import org.slf4j.LoggerFactory;
 /**
  * Proveedor del agente sobre la API de mensajes (beta) de Anthropic.
  *
- * <p>El system y las herramientas (en orden alfabetico, con {@code cache_control} en la ultima) forman
- * el prefijo cacheado, asi que no cambian entre vueltas. Pensamiento adaptativo, {@code effort} de las
+ * <p>El system y las herramientas (en orden alfabetico, con {@code cache_control} en la ultima fija)
+ * forman el prefijo cacheado, asi que no cambian entre vueltas. Las diferidas viajan con
+ * {@code defer_loading} y no entran en ese prefijo: el modelo las carga con la herramienta de busqueda
+ * (regex, del lado del servidor) y la definicion se agrega a la conversacion. Pensamiento adaptativo, {@code effort} de las
  * propiedades y fallback del lado del servidor ({@code fallbacks: "default"}). No manda temperature,
  * top_p, top_k, budget_tokens ni tool_choice forzado: el modelo los rechaza con 400.
  *
@@ -176,13 +179,38 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 		List<DefinicionDeHerramienta> herramientas = new ArrayList<>(
 				pedido.herramientas() == null ? List.of() : pedido.herramientas());
 		herramientas.sort(Comparator.comparing(DefinicionDeHerramienta::nombre));
-		for (int i = 0; i < herramientas.size(); i++) {
-			b.addTool(herramienta(herramientas.get(i), i == herramientas.size() - 1));
-		}
+		agregarHerramientas(b, herramientas);
 		for (MensajeDelAgente m : pedido.mensajes()) {
 			b.addMessage(mensaje(m));
 		}
 		return b.build();
+	}
+
+	/**
+	 * Las herramientas ya ordenadas. La API exige que la de busqueda no sea diferida, que quede al menos
+	 * una fija y que una diferida no lleve {@code cache_control}: sin ninguna fija se mandan todas fijas,
+	 * y sin ninguna diferida no se agrega la busqueda.
+	 */
+	private static void agregarHerramientas(MessageCreateParams.Builder b, List<DefinicionDeHerramienta> herramientas) {
+		int ultimaFija = -1;
+		for (int i = 0; i < herramientas.size(); i++) {
+			if (!herramientas.get(i).diferida()) {
+				ultimaFija = i;
+			}
+		}
+		boolean hayFijas = ultimaFija >= 0;
+		if (!hayFijas) {
+			ultimaFija = herramientas.size() - 1;
+		} else if (herramientas.stream().anyMatch(DefinicionDeHerramienta::diferida)) {
+			// Primera, asi queda dentro del prefijo cacheado.
+			b.addTool(BetaToolSearchToolRegex20251119.builder()
+					.type(BetaToolSearchToolRegex20251119.Type.TOOL_SEARCH_TOOL_REGEX_20251119)
+					.build());
+		}
+		for (int i = 0; i < herramientas.size(); i++) {
+			DefinicionDeHerramienta d = herramientas.get(i);
+			b.addTool(herramienta(d, hayFijas && d.diferida(), i == ultimaFija));
+		}
 	}
 
 	/** La respuesta del SDK a un {@link TurnoDelAgente}. */
@@ -212,8 +240,9 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 					List.of(), null, uso);
 		}
 		if (BetaStopReason.PAUSE_TURN.equals(motivo)) {
-			// Solo lo emiten las herramientas del servidor, que no se usan: se toma como fin de turno.
-			log.warn("Claude devolvio pause_turn sin herramientas del servidor; se toma como end_turn");
+			// Solo lo emiten las herramientas del servidor (la busqueda) al agotar sus iteraciones, que no
+			// deberia pasar con una sola busqueda por pregunta: se toma como fin de turno.
+			log.warn("Claude devolvio pause_turn; se toma como end_turn");
 		}
 		return new TurnoDelAgente(texto.toString(), llamadas, respuesta, uso);
 	}
@@ -229,7 +258,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 		return uso;
 	}
 
-	private static BetaTool herramienta(DefinicionDeHerramienta d, boolean ultima) {
+	private static BetaTool herramienta(DefinicionDeHerramienta d, boolean diferida, boolean cacheada) {
 		Map<String, Object> esquema = objeto(d.esquemaJson());
 		BetaTool.InputSchema.Builder schema = BetaTool.InputSchema.builder();
 		for (Map.Entry<String, Object> e : esquema.entrySet()) {
@@ -259,7 +288,10 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 				.description(d.descripcion())
 				.inputSchema(schema.build())
 				.strict(admiteStrict(esquema));
-		if (ultima) {
+		if (diferida) {
+			tool.deferLoading(true);
+		}
+		if (cacheada) {
 			tool.cacheControl(BetaCacheControlEphemeral.builder().build());
 		}
 		return tool.build();

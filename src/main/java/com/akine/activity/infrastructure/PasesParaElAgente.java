@@ -25,6 +25,11 @@ class PasesParaElAgente implements HerramientaDelAgente {
 		this.permisos = permisos;
 	}
 
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "pases"; }
 	public String descripcion() {
 		return "Consulta pases, vigencia, créditos y movimientos de una persona en la sede. No consulta precios del catálogo de productos.";

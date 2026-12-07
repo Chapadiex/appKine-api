@@ -21,6 +21,11 @@ class EsperaYSeriesParaElAgente implements HerramientaDelAgente {
     EsperaYSeriesParaElAgente(ListaDeEsperaService espera, SerieDeTurnosService series, PermissionEvaluator permisos) {
         this.espera = espera; this.series = series; this.permisos = permisos;
     }
+    @Override
+    public boolean diferida() {
+        return true;
+    }
+
     public String nombre() { return "agenda_espera_y_series"; }
     public String descripcion() { return "Consulta lista de espera activa, coincidencias para un hueco o series de turnos y sus próximas fechas. Para series indicá persona_id."; }
     public String esquemaEntrada() {

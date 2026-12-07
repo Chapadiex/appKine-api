@@ -17,6 +17,11 @@ class PresentacionesParaElAgente implements HerramientaDelAgente {
  PresentacionesParaElAgente(PermissionEvaluator permisos, PresentacionService presentaciones, LiquidacionService liquidaciones) {
   this.permisos = permisos; this.presentaciones = presentaciones; this.liquidaciones = liquidaciones;
  }
+ @Override
+ public boolean diferida() {
+     return true;
+ }
+
  public String nombre() { return "presentaciones"; }
  public String descripcion() { return "Consulta lotes de la sede y estado de cuenta de un financiador de toda la organización, incluyendo antigüedad y prestaciones sin presentar."; }
  public String esquemaEntrada() { return """

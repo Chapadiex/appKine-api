@@ -28,6 +28,11 @@ class DisponibilidadParaElAgente implements HerramientaDelAgente {
 		this.memberships = memberships;
 	}
 
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "disponibilidad"; }
 	public String descripcion() {
 		return "Busca huecos para reservar una oferta o sus profesionales elegibles. No reserva turnos. Para quién atiende una oferta usá tipo=profesionales; para huecos omití tipo.";

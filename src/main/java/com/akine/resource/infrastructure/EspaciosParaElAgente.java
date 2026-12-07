@@ -21,6 +21,11 @@ class EspaciosParaElAgente implements HerramientaDelAgente {
 		this.permisos = permisos;
 	}
 
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "espacios"; }
 	public String descripcion() {
 		return "Lista los espacios de la sede. La ocupación por horario aún no está disponible; un box libre no garantiza un turno reservable.";

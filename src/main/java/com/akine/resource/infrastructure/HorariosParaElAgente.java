@@ -19,6 +19,11 @@ class HorariosParaElAgente implements HerramientaDelAgente {
 		this.disponibilidad = disponibilidad; this.excepciones = excepciones;
 		this.calendario = calendario; this.permisos = permisos;
 	}
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "horarios"; }
 	public String descripcion() { return "Consulta horarios semanales de un profesional, excepciones de sede o profesional y feriados de la sede; no son turnos disponibles."; }
 	public String esquemaEntrada() {

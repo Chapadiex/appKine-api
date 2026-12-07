@@ -44,6 +44,11 @@ class AutorizacionesParaElAgente implements HerramientaDelAgente {
 	private static final java.util.regex.Pattern PIDE_TOPE = java.util.regex.Pattern.compile(
 			"\\b(tope|topes|limite mensual|limite de sesiones|sesiones del mes|cobro particular|cobraron particular|cobro como particular)\\b");
 
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "autorizaciones"; }
 	public String descripcion() {
 		return "Consulta órdenes y sesiones autorizadas, consumidas y restantes de una persona. No consulta el tope mensual del plan: usa arancel_vigente.";

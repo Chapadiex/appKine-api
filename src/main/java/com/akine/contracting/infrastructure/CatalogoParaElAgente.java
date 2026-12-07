@@ -25,6 +25,11 @@ class CatalogoParaElAgente implements HerramientaDelAgente {
    "\\b(precio|precios|valor|valores|arancel|aranceles|coseguro|cuesta|cuestan|monto|tope|topes|por mes|limite mensual|sesiones mensuales"
    + "|cuanto (cobra|cobran|paga|pagan|abona|cubre|reconoce|sale|vale)|cuantas sesiones|que (nos )?reconoce|como se arma|como se calcula)\\b");
  private static String plegar(String texto) { return texto == null ? "" : TextoDeBusqueda.plegar(texto); }
+ @Override
+ public boolean diferida() {
+     return true;
+ }
+
  public String nombre() { return "catalogo"; }
  public String descripcion() { return "Consulta financiadores, planes, prácticas y productos. No consulta personas ni aranceles o cobertura de prácticas."; }
  public String esquemaEntrada() { return "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"tipo\"],\"properties\":{" 

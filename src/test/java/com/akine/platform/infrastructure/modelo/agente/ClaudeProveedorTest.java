@@ -216,4 +216,83 @@ class ClaudeProveedorTest {
 				.isFalse();
 		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(500, "credit balance")).isFalse();
 	}
+
+	@Test
+	void lasDiferidasViajanConDeferLoadingYLaBusquedaYUnaFijaNo() throws Exception {
+		// La ultima por orden alfabetico es diferida: el cache_control tiene que ir en la ultima FIJA.
+		var pedido = pedidoCon(new DefinicionDeHerramienta("turnos", "t", ESQUEMA, false),
+				new DefinicionDeHerramienta("reporte", "r", ESQUEMA, true),
+				new DefinicionDeHerramienta("zonas", "z", ESQUEMA, true));
+
+		JsonNode tools = cuerpo(new ClaudeProveedor(PROPS, null).parametros(pedido)).path("tools");
+
+		assertThat(tools).extracting(t -> t.path("name").asText())
+				.containsExactly("tool_search_tool_regex", "reporte", "turnos", "zonas");
+		assertThat(tools.get(0).path("type").asText()).isEqualTo("tool_search_tool_regex_20251119");
+		assertThat(tools.get(0).has("defer_loading")).isFalse();
+		assertThat(tools).extracting(t -> t.path("defer_loading").asBoolean(false))
+				.containsExactly(false, true, false, true);
+		assertThat(tools).extracting(t -> t.has("cache_control")).containsExactly(false, false, true, false);
+	}
+
+	@Test
+	void sinNingunaFijaNoSeDifiereNada() throws Exception {
+		var pedido = pedidoCon(new DefinicionDeHerramienta("reporte", "r", ESQUEMA, true));
+
+		JsonNode tools = cuerpo(new ClaudeProveedor(PROPS, null).parametros(pedido)).path("tools");
+
+		assertThat(tools).singleElement().satisfies(t -> {
+			assertThat(t.path("name").asText()).isEqualTo("reporte");
+			assertThat(t.has("defer_loading")).isFalse();
+		});
+	}
+
+	@Test
+	void lasHerramientasSerializadasSonIdenticasEntreDosVueltas() throws Exception {
+		var turnos = new DefinicionDeHerramienta("turnos", "t", ESQUEMA, false);
+		var reporte = new DefinicionDeHerramienta("reporte", "r", ESQUEMA_CON_OPCIONAL, true);
+		var caja = new DefinicionDeHerramienta("caja", "c", ESQUEMA, false);
+		var proveedor = new ClaudeProveedor(PROPS, null);
+		var primera = pedidoCon(turnos, reporte, caja);
+		// La segunda vuelta trae mas mensajes y la lista en otro orden.
+		var segunda = new PedidoAlAgente("s", List.of(caja, turnos, reporte),
+				List.of(new MensajeDelAgente.DelUsuario("hola"),
+						new MensajeDelAgente.DelModelo(ClaudeProveedor.turnoDe(mensaje(RESPUESTA_CON_LLAMADA), "medium")),
+						new MensajeDelAgente.Resultados(List.of(new ResultadoDeLlamada("toolu_1", "{}", false)))),
+				Duration.ofSeconds(5));
+
+		assertThat(cuerpo(proveedor.parametros(segunda)).path("tools").toString())
+				.isEqualTo(cuerpo(proveedor.parametros(primera)).path("tools").toString());
+	}
+
+	@Test
+	void elTurnoConBusquedaSeReenviaEnteroYLaBusquedaNoEsUnaLlamada() throws Exception {
+		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA.replace(
+				"{\"type\":\"text\",\"text\":\"Miro la agenda.\"},",
+				"""
+						{"type":"server_tool_use","id":"srvtoolu_1","name":"tool_search_tool_regex",
+						 "input":{"pattern":"turnos"},"caller":{"type":"direct"}},
+						{"type":"tool_search_tool_result","tool_use_id":"srvtoolu_1",
+						 "content":{"type":"tool_search_tool_search_result",
+						  "tool_references":[{"type":"tool_reference","tool_name":"turnos_del_dia"}]}},"""));
+
+		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta, "medium");
+		assertThat(turno.llamadas()).extracting(LlamadaAHerramienta::nombre).containsExactly("turnos_del_dia");
+
+		var pedido = new PedidoAlAgente("s", List.of(), List.of(new MensajeDelAgente.DelUsuario("hola"),
+				new MensajeDelAgente.DelModelo(turno),
+				new MensajeDelAgente.Resultados(List.of(new ResultadoDeLlamada("toolu_1", "{}", false)))),
+				Duration.ofSeconds(5));
+		JsonNode contenido = cuerpo(new ClaudeProveedor(PROPS, null).parametros(pedido))
+				.path("messages").get(1).path("content");
+		assertThat(contenido).extracting(b -> b.path("type").asText())
+				.containsExactly("thinking", "server_tool_use", "tool_search_tool_result", "tool_use");
+		assertThat(contenido.get(2).path("content").path("tool_references").get(0).path("tool_name").asText())
+				.isEqualTo("turnos_del_dia");
+	}
+
+	private static PedidoAlAgente pedidoCon(DefinicionDeHerramienta... herramientas) {
+		return new PedidoAlAgente("s", List.of(herramientas), List.of(new MensajeDelAgente.DelUsuario("hola")),
+				Duration.ofSeconds(5));
+	}
 }

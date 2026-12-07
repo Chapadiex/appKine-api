@@ -13,6 +13,11 @@ class PortalParaElAgente implements HerramientaDelAgente {
 	private final PermissionEvaluator permisos;
 	private final AccesoAlPortalService acceso;
 	PortalParaElAgente(PermissionEvaluator permisos, AccesoAlPortalService acceso) { this.permisos = permisos; this.acceso = acceso; }
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "portal"; }
 	public String descripcion() { return "Consulta el estado de acceso al portal de una persona por persona_id. No consulta turnos ni muestra credenciales."; }
 	public String esquemaEntrada() { return "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"persona_id\":{\"type\":\"integer\"}},\"required\":[\"persona_id\"]}"; }

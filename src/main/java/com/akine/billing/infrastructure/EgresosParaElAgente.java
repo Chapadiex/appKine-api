@@ -19,6 +19,11 @@ class EgresosParaElAgente implements HerramientaDelAgente {
 	EgresosParaElAgente(PermissionEvaluator permisos, EgresoService egresos) {
 		this.permisos = permisos; this.egresos = egresos;
 	}
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "egresos"; }
 	public String descripcion() { return "Egresos de la sede por fecha de registro, estado y categoría, con importes y saldos por moneda."; }
 	public String esquemaEntrada() { return """
