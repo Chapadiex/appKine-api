@@ -170,7 +170,7 @@ final class RedaccionDeFilas {
 
 	private static String deuda(Map<String, Object> f) {
 		StringBuilder sb = new StringBuilder(texto(f.get("concepto")));
-		if (f.get("dia_devengada") != null) sb.append(" del ").append(f.get("dia_devengada"));
+		if (f.get("dia") != null) sb.append(" del ").append(f.get("dia"));
 		sb.append(": saldo ").append(plata(numero(f.get("saldo"))));
 		if (f.get("estado") != null) sb.append(" (").append(texto(f.get("estado")).toLowerCase(Locale.ROOT)).append(')');
 		return sb.append('.').toString();

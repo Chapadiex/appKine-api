@@ -53,7 +53,7 @@ class FichaPractica extends FichaCompuesta {
 		if (personaId != null) {
 			arancel.put("persona_id", personaId);
 		}
-		partes.llamar("arancel_vigente", arancel);
+		partes.llamarConResumenDeLaFicha("arancel_vigente", arancel);
 		return partes.resultado();
 	}
 }
