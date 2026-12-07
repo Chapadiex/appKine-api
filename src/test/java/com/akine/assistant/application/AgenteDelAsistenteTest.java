@@ -1294,4 +1294,48 @@ class AgenteDelAsistenteTest {
 		assertThat(r.resultado()).isEqualTo(RespuestaDelAsistente.Resultado.FUERA_DE_ALCANCE);
 		assertThat(r.texto()).startsWith("Desde el asistente no puedo cerrar la caja").contains("puede que tu rol no tenga permiso");
 	}
+
+	@Test
+	void una_herramienta_con_resumen_y_sin_filas_responde_con_el_resumen() {
+		HerramientaDelAgente deudas = new HerramientaDelAgente() {
+			@Override
+			public String nombre() {
+				return "deudas_persona";
+			}
+
+			@Override
+			public String descripcion() {
+				return "Deudas";
+			}
+
+			@Override
+			public String esquemaEntrada() {
+				return "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}";
+			}
+
+			@Override
+			public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String, Object> entrada,
+					ContextoDeConsulta ctx) {
+				return new ResultadoDeHerramienta(List.of(), List.of(), null, false,
+						Map.of("deuda_abierta", "30000.00", "saldo_a_favor", "0.00"));
+			}
+		};
+		// El borrador inventa un monto dos veces: responde el codigo.
+		ModeloGrabado modelo = new ModeloGrabado(pide("deudas_persona", "{}"), final_("Debe 99999."), final_("Debe 99999."));
+
+		RespuestaDelAsistente r = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+				new CatalogoDeHerramientas(List.of(deudas)), new AuditoriaDelAsistente(auditados::add), "SYSTEM", 8,
+				Duration.ofSeconds(30), Clock.systemUTC()).responder(ACTOR, CTX, "cuánto debe?", List.of(), null);
+
+		assertThat(r.texto()).contains("Debe $ 30.000").doesNotContain("No encontré");
+		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsKey("deuda_abierta"));
+	}
+
+	@Test
+	void el_constructor_de_cuatro_argumentos_deja_el_resumen_vacio() {
+		ResultadoDeHerramienta r = new ResultadoDeHerramienta(List.of(Map.of("a", 1)), List.of(), null, false);
+
+		assertThat(r.resumen()).isEmpty();
+		assertThat(r.filasConResumen()).isEqualTo(r.filas());
+	}
 }

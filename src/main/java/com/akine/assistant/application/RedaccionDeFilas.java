@@ -40,7 +40,7 @@ final class RedaccionDeFilas {
 		if (especial != null) return especial;
 		if (f.containsKey("con_turno") && f.containsKey("persona") && f.containsKey("estado")) return atencion(f);
 		if (f.containsKey("paciente") && f.containsKey("estado") && f.containsKey("inicio")) return turno(f, ahora);
-		if ("TOTAL".equals(f.get("fila")) && f.containsKey("deuda_abierta")) return totalDeDeuda(f);
+		if (f.containsKey("deuda_abierta") && !f.containsKey("concepto")) return totalDeDeuda(f);
 		if (f.containsKey("concepto") && f.containsKey("saldo")) return deuda(f);
 		if (f.containsKey("tope_mensual") || f.containsKey("a_cobrar_al_paciente")) return arancel(f);
 		if (f.containsKey("precio_particular") && f.containsKey("nombre")) return oferta(f);

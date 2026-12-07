@@ -733,8 +733,8 @@ public class AgenteDelAsistente {
 			}
 			if (!resultado.sinPermiso() && consultado != null && periodoPedido != null && consultado.cubre(periodoPedido)) {
 				periodoCubierto = true;
-				periodoCubiertoConFilas |= !resultado.filas().isEmpty();
-				if (resultado.filas().isEmpty()) {
+				periodoCubiertoConFilas |= !resultado.filasConResumen().isEmpty();
+				if (resultado.filasConResumen().isEmpty()) {
 					herramientaDelPeriodo = llamada.nombre();
 					personaDelPeriodo = comoId(entrada.get("persona_id"));
 				}
@@ -767,8 +767,8 @@ public class AgenteDelAsistente {
 					.filter(n -> !n.equals(llamada.nombre()) && catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(n))).findFirst()
 					.ifPresent(n -> redirigeA = n);
 			if (!resultado.sinPermiso()) {
-				List<Map<String, Object>> filas = resultado.filas().size() > MAX_FILAS
-						? resultado.filas().subList(0, MAX_FILAS) : resultado.filas();
+				List<Map<String, Object>> conResumen = resultado.filasConResumen();
+				List<Map<String, Object>> filas = conResumen.size() > MAX_FILAS ? conResumen.subList(0, MAX_FILAS) : conResumen;
 				ultimaFueElManual = COMO_SE_HACE.equals(llamada.nombre());
 				if (COMO_SE_HACE.equals(llamada.nombre())) {
 					filasDelManual = filas;
@@ -808,7 +808,7 @@ public class AgenteDelAsistente {
 			Map<String, String> referencias = resultado.sinPermiso() ? Map.of()
 					: verificador.registrar(resultado.filas().size() > MAX_FILAS
 							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size(), resultado.enlace(),
-							resultado.advertencias(), nombreSede, Map.of());
+							resultado.advertencias(), nombreSede, resultado.resumen());
 			String serializado = serializarConReferencias(resultado, referencias);
 			log.info("DIAG herramienta n={} nombre={} sinPermiso={} filas={}", vueltas, llamada.nombre(),
 					resultado.sinPermiso(), resultado.filas().size());
