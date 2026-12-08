@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
@@ -123,7 +124,7 @@ public class IaDePlataformaService {
 			@Value("${akine.ia.modelos-permitidos:claude-sonnet-5-5,claude-haiku-5-5}") List<String> modelosPermitidos,
 			IaConsumoService consumo) {
 		this(ia, credenciales, workspaces, claude, admin, auditTrail, auditQuery, organizaciones,
-				new TransactionTemplate(transactionManager), Clock.systemUTC(), modelosPermitidos, consumo);
+				transaccionPropia(transactionManager), Clock.systemUTC(), modelosPermitidos, consumo);
 	}
 
 	IaDePlataformaService(IaDelCentroService ia, IaCredencialRepositoryPort credenciales,
@@ -152,6 +153,16 @@ public class IaDePlataformaService {
 		this.modelosPermitidos = modelosPermitidos.stream().map(String::strip).filter(m -> !m.isEmpty()).toList();
 	}
 
+	/**
+	 * Siempre una transaccion nueva: {@link #alDejarDeSerIncluida} corre despues del commit del cambio de plan,
+	 * y sumarse a esa transaccion ya cerrada perderia el borrado y su auditoria.
+	 */
+	private static TransactionTemplate transaccionPropia(PlatformTransactionManager transactionManager) {
+		TransactionTemplate transaccion = new TransactionTemplate(transactionManager);
+		transaccion.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		return transaccion;
+	}
+
 	public List<String> modelosPermitidos() {
 		return modelosPermitidos;
 	}
@@ -168,7 +179,8 @@ public class IaDePlataformaService {
 		Vista vista = nivelIa == NivelIa.INTEGRADA
 				? vistaIncluida(organizationId).con(consumo == null ? null : consumo.mesEnCurso(organizationId, nivelIa))
 				: Vista.soloNivel(nivelIa, admin.configurada());
-		auditar(AuditEvents.IA_PLATAFORMA_CONSULTADA, organizationId, accountId, Map.of("nivelIa", nivelIa.name()));
+		transaccion.executeWithoutResult(status -> auditar(AuditEvents.IA_PLATAFORMA_CONSULTADA, organizationId,
+				accountId, Map.of("nivelIa", nivelIa.name())));
 		return vista;
 	}
 
