@@ -78,8 +78,8 @@ jobs:
         uses: actions/checkout@v7
 
       # Proyecto `akine` explicito: la red queda como `akine_default` y el backend se engancha ahi.
-      # Solo postgres y mailpit: el compose tambien declara ollama (modelo local de la biblioteca),
-      # que ZAP no necesita y es una imagen de varios GB. `--wait` espera el healthcheck de cada uno
+      # Solo postgres y mailpit: el compose tambien declara whisper (transcripcion del dictado), que
+      # ZAP no necesita y es una imagen de varios GB. `--wait` espera el healthcheck de cada uno
       # (pg_isready en postgres).
       - name: Levantar PostgreSQL y Mailpit
         run: docker compose -p akine -f compose.yaml up -d --wait postgres mailpit

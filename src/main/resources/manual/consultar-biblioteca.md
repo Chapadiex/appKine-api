@@ -12,7 +12,8 @@ palabras: [preguntar a la biblioteca, bibliografía, libros del centro, consulta
 ## Para qué sirve
 
 Es una charla para hacerle preguntas a **los libros que cargó el centro**. El asistente responde
-solo con esa bibliografía y cita de dónde sacó cada respuesta.
+solo con esa bibliografía y cita de dónde sacó cada respuesta. Usa el servicio de inteligencia
+artificial del plan que contrató el centro.
 
 > [!importante]
 > Las respuestas son orientativas y no reemplazan el criterio profesional. No se guarda nada: la
@@ -49,5 +50,8 @@ tocá **Nueva charla** arriba a la derecha.
 - **«La consulta no está habilitada en este entorno.»**: la función no está disponible. Avisá a
   quien administra el centro.
 - **«El asistente no está disponible en este momento.»**: probá de nuevo en un momento.
+- **«La función de IA no está disponible en este momento. Avisale a quien administra el centro.»**:
+  el centro no tiene el servicio de inteligencia artificial en su plan, o su clave dejó de
+  funcionar. Avisá a quien administra el centro.
 - **No veo la pantalla en el menú**: el centro puede tener apagada la biblioteca en Configuración →
   Inteligencia artificial, o te falta el permiso para consultarla.

@@ -5,10 +5,10 @@ import com.akine.platform.spi.modelo.agente.DefinicionDeHerramienta;
 import com.akine.platform.spi.modelo.agente.LlamadaAHerramienta;
 import com.akine.platform.spi.modelo.agente.MensajeDelAgente;
 import com.akine.platform.spi.modelo.agente.PedidoAlAgente;
-import com.akine.platform.spi.modelo.agente.ProveedorDeAgente;
 import com.akine.platform.spi.modelo.agente.ResultadoDeLlamada;
 import com.akine.platform.spi.modelo.agente.TurnoDelAgente;
 import com.akine.platform.spi.modelo.agente.UsoDelModelo;
+import com.akine.platform.spi.modelo.agente.FabricaDeClaude;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
@@ -56,7 +56,7 @@ import org.slf4j.LoggerFactory;
  * <p>El turno del modelo se guarda entero en {@link TurnoDelAgente#crudo()} (el {@link BetaMessage},
  * con los bloques de pensamiento y su firma) y se reenvia tal cual en la vuelta siguiente.
  */
-public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
+public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCierre {
 
 	static final String BETA_FALLBACK = "server-side-fallback-2026-07-01";
 	static final String TEXTO_RECHAZO = "No puedo responder eso.";
@@ -68,16 +68,35 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 	};
 
 	private final AgenteProperties properties;
+	private final String modelo;
+	private final String effort;
 	private final AnthropicClient client;
 	private final MessageService mensajes;
 
 	/** Crea el cliente HTTP solo si hay key: sin ella {@link #responder} falla y el agente cae al alternativo. */
 	public ClaudeProveedor(AgenteProperties properties) {
+		this(properties.claude().apiKey(), properties);
+	}
+
+	/**
+	 * Con la clave de un centro en lugar de la del despliegue; vacia, igual que sin key. La clave va
+	 * primero para no confundirse con el constructor de tests.
+	 */
+	ClaudeProveedor(String key, AgenteProperties properties) {
+		this(key, properties, properties.claude().modelo(), properties.effort());
+	}
+
+	/**
+	 * Con la clave, el modelo y el effort de un centro (los resuelve {@code IaDelCentro}); los topes
+	 * (max_tokens) siguen siendo los del despliegue.
+	 */
+	ClaudeProveedor(String key, AgenteProperties properties, String modelo, String effort) {
 		this.properties = properties;
-		String key = properties.claude().apiKey();
+		this.modelo = modelo == null || modelo.isBlank() ? properties.claude().modelo() : modelo.strip();
+		this.effort = effort == null || effort.isBlank() ? properties.effort() : effort.strip();
 		// Sin reintentos del SDK: el plazo de cada pedido ya es el que le queda a la pregunta, y el
 		// agente tiene su propio alternativo.
-		this.client = key.isEmpty() ? null
+		this.client = key == null || key.isBlank() ? null
 				: AnthropicOkHttpClient.builder().apiKey(key).maxRetries(0).build();
 		this.mensajes = client == null ? null : client.beta().messages();
 	}
@@ -85,6 +104,8 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 	/** Para tests: un servicio de mensajes armado a mano, sin red. */
 	ClaudeProveedor(AgenteProperties properties, MessageService mensajes) {
 		this.properties = properties;
+		this.modelo = properties.claude().modelo();
+		this.effort = properties.effort();
 		this.client = null;
 		this.mensajes = mensajes;
 	}
@@ -108,7 +129,7 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 			respuesta = mensajes.create(params, opciones);
 		} catch (AnthropicServiceException e) {
 			int status = e.statusCode();
-			if (pasaAlAlternativo(status)) {
+			if (pasaAlAlternativo(status) || sinCredito(status, e.getMessage())) {
 				throw new ModeloNoDisponibleException(e);
 			}
 			// 400 y demas 4xx: un error del pedido, no una caida. El mensaje del SDK trae el cuerpo del
@@ -121,9 +142,18 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 	}
 
 	/**
-	 * Los estados con los que Claude no va a responder esta consulta y el agente pasa al alternativo:
-	 * plazo (408), cupo (429), caida (5xx) y tambien key revocada o sin permiso (401, 403) o modelo
-	 * inexistente (404), que no se arreglan reintentando. El 400 queda como error del pedido.
+	 * Sin saldo, Anthropic responde 400 ("Your credit balance is too low..."): no es un error del pedido
+	 * sino que Claude no va a responder hasta que se cargue credito. Termina en
+	 * {@link ModeloNoDisponibleException}, igual que una caida: no hay otro modelo al que pasar.
+	 */
+	static boolean sinCredito(int status, String mensaje) {
+		return status == 400 && mensaje != null && mensaje.toLowerCase(java.util.Locale.ROOT).contains("credit balance");
+	}
+
+	/**
+	 * Los estados con los que Claude no va a responder esta consulta: plazo (408), cupo (429), caida (5xx) y
+	 * tambien key revocada o sin permiso (401, 403) o modelo inexistente (404), que no se arreglan
+	 * reintentando. El 400 queda como error del pedido.
 	 */
 	static boolean pasaAlAlternativo(int status) {
 		return status == 401 || status == 403 || status == 404 || status == 408 || status == 429 || status >= 500;
@@ -140,11 +170,11 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 	MessageCreateParams parametros(PedidoAlAgente pedido) {
 		AgenteProperties.Claude claude = properties.claude();
 		MessageCreateParams.Builder b = MessageCreateParams.builder()
-				.model(claude.modelo())
+				.model(modelo)
 				.maxTokens(claude.maxTokens())
 				.thinking(BetaThinkingConfigAdaptive.builder().build())
 				.outputConfig(BetaOutputConfig.builder()
-						.effort(BetaOutputConfig.Effort.of(properties.effort()))
+						.effort(BetaOutputConfig.Effort.of(effort))
 						.build())
 				.addBeta(BETA_FALLBACK)
 				.fallbacks(BetaFallbacksParam.ofDefault())
@@ -181,7 +211,7 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 				llamadas.add(new LlamadaAHerramienta(uso.id(), uso.name(), json(uso._input())));
 			}
 		}
-		UsoDelModelo uso = uso(respuesta.usage());
+		UsoDelModelo uso = uso(respuesta.usage(), respuesta.model().asString());
 		BetaStopReason motivo = respuesta.stopReason().orElse(null);
 		// Rechazo y respuesta cortada: crudo null, asi delModelo reenvia solo el texto. Reenviar el
 		// mensaje original mandaria tool_use sin su tool_result (400) o el contenido rechazado.
@@ -202,8 +232,9 @@ public class ClaudeProveedor implements ProveedorDeAgente, AutoCloseable {
 		return new TurnoDelAgente(texto.toString(), llamadas, respuesta, uso);
 	}
 
-	private static UsoDelModelo uso(BetaUsage usage) {
-		return new UsoDelModelo(usage.inputTokens(), usage.outputTokens(), usage.cacheReadInputTokens().orElse(0L));
+	private static UsoDelModelo uso(BetaUsage usage, String modelo) {
+		return new UsoDelModelo(usage.inputTokens(), usage.outputTokens(), usage.cacheReadInputTokens().orElse(0L),
+				usage.cacheCreationInputTokens().orElse(0L), modelo);
 	}
 
 	private static BetaTool herramienta(DefinicionDeHerramienta d, boolean ultima) {

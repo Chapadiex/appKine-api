@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.221.0
+  version: 0.222.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -28,9 +28,6 @@ tags:
   name: Autorizaciones
 - description: Catalogo de ocupaciones de la ficha de ingreso
   name: Ocupaciones
-- description: Que funciones de IA usa el centro y en que estado esta el servidor
-    de modelos
-  name: Inteligencia artificial del centro
 - description: "Consulta, aceptacion y rechazo de una invitacion, con el token como\
     \ unica autoridad (M05)"
   name: Invitaciones recibidas
@@ -149,6 +146,9 @@ tags:
 - description: "Precios de la suscripcion, cotizacion y pago con Mercado Pago, del\
     \ centro y de la plataforma"
   name: Pagos
+- description: "Como tiene IA el centro segun su plan y, con cuenta propia, su clave\
+    \ de Anthropic"
+  name: Servicio de IA del centro
 - description: "Llegada, validacion administrativa, espera y llamado (M13, DP-16)"
   name: Recepcion
 - description: Cierres y aperturas puntuales de una sede o de un profesional
@@ -176,6 +176,8 @@ tags:
 - description: "Vinculo entre la asistencia a una clase y un Caso Clinico (M28, M09,\
     \ M10)"
   name: Derivacion clinica de participantes
+- description: "Workspace, clave y modelo de Anthropic de los centros con IA integrada"
+  name: IA integrada (plataforma)
 - description: "Catalogo de que se mide en el examen fisico, en que unidad y con que\
     \ rango (M06, RF-M14-004)"
   name: Definiciones de medicion
@@ -194,6 +196,8 @@ tags:
 - description: Catalogo de financiadores y planes de cobertura de la organizacion
     (M15)
   name: Financiadores y planes
+- description: Que funciones de IA usa el centro
+  name: Inteligencia artificial del centro
 - description: "Colores institucionales, logo y datos de contacto del centro"
   name: Marca de la organizacion
 - description: "Catalogo comercial: que incluye cada plan"
@@ -4045,11 +4049,11 @@ paths:
       - Sugerencias de evolucion
     post:
       description: |-
-        Elige hasta 3 hallazgos de la evolucion del caso (los que tiene sentido respaldar con bibliografia), busca en la biblioteca del centro una vez por hallazgo y le pide al modelo local hasta 5 sugerencias que citen esos pasajes. Un validador sin modelo descarta las que citan un pasaje de otro hallazgo, inventan numeros, prescriben o exceden el largo; las demas se guardan PENDIENTE y se devuelven.
+        Elige hasta 3 hallazgos de la evolucion del caso (los que tiene sentido respaldar con bibliografia), busca en la biblioteca del centro una vez por hallazgo y le pide al servicio de IA del plan del centro hasta 5 sugerencias que citen esos pasajes. Un validador sin modelo descarta las que citan un pasaje de otro hallazgo, inventan numeros, prescriben o exceden el largo; las demas se guardan PENDIENTE y se devuelven.
 
         Sin hallazgos elegibles responde SIN_HALLAZGOS_ELEGIBLES y sin material en la biblioteca SIN_MATERIAL: en los dos casos no llama al modelo. Es una sugerencia para revisar, no una indicacion.
 
-        EXIGE evolucion:sugerir, hc:read Y RELACION ASISTENCIAL O JUSTIFICACION. Se audita (SUGERENCIAS_DE_EVOLUCION_GENERADAS), sin texto clinico. Un pedido a la vez por cuenta (429 generacion-en-curso). Si el modelo no responde en el plazo, 503 modelo-no-disponible; con el cupo lleno, 503 modelo-ocupado.
+        EXIGE evolucion:sugerir, hc:read Y RELACION ASISTENCIAL O JUSTIFICACION. Se audita (SUGERENCIAS_DE_EVOLUCION_GENERADAS), sin texto clinico. Un pedido a la vez por cuenta (429 generacion-en-curso). Si el modelo no responde en el plazo, 503 modelo-no-disponible; si el centro no tiene IA o su credencial no sirve, 503 asistente-sin-servicio.
 
         Con la funcion apagada en el despliegue (o la evolucion o la biblioteca apagadas) responde 404.
       operationId: generarSugerenciasDeEvolucion
@@ -4110,8 +4114,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: El modelo no respondio (modelo-no-disponible) o su cupo esta
-            lleno (modelo-ocupado)
+          description: El modelo no respondio (modelo-no-disponible) o el centro no
+            tiene servicio de IA (asistente-sin-servicio)
       summary: Pedir sugerencias de revision del tratamiento de un caso
       tags:
       - Sugerencias de evolucion
@@ -7310,7 +7314,7 @@ paths:
   /api/v1/consultorios/{consultorioId}/dictado/evaluaciones:
     post:
       description: |-
-        Propone dolor, zona, lateralidad, evolucion, objetivo, motivo y limitacion a partir de un texto dictado. Lo decide el modelo de lenguaje local del asistente (exige tambien `akine.asistente.enabled`), y el servidor descarta lo que no valida. **No escribe en la sesion**: la pantalla muestra la propuesta y aplica solo lo que el profesional confirma. Lo que no entro en ningun campo vuelve en `restante`.
+        Propone dolor, zona, lateralidad, evolucion, objetivo, motivo y limitacion a partir de un texto dictado. Lo decide el servicio de IA del plan del centro (Claude con su credencial; sin IA o sin credencial, 503 `asistente-sin-servicio`), y el servidor descarta lo que no valida. **No escribe en la sesion**: la pantalla muestra la propuesta y aplica solo lo que el profesional confirma. Lo que no entro en ningun campo vuelve en `restante`.
 
         Requiere `dictado:use` y el interruptor `akine.dictado.enabled`. No guarda nada: el texto se guarda cuando el profesional guarda la pantalla.
       operationId: proponerEvaluacionDictada
@@ -7381,8 +7385,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "`dictado-no-disponible`: el modelo esta apagado, no responde\
-            \ o vencio el plazo"
+          description: "`dictado-no-disponible`: el modelo no responde o vencio el\
+            \ plazo; `asistente-sin-servicio`: el centro no tiene IA o su credencial\
+            \ no sirve"
       summary: Repartir un texto dictado entre los campos de la evaluacion
       tags:
       - Dictado
@@ -22016,7 +22021,7 @@ paths:
   /api/v1/organizations/{orgId}/biblioteca/consultas:
     post:
       description: |-
-        Responde la pregunta con un modelo de lenguaje local, usando solo los pasajes de la biblioteca de la organizacion. Requiere `biblioteca:consultar` y los interruptores `akine.biblioteca.enabled` y `akine.biblioteca.consulta.enabled`. Nada se guarda.
+        Responde la pregunta con el servicio de IA del plan del centro, usando solo los pasajes de la biblioteca de la organizacion. Requiere `biblioteca:consultar` y los interruptores `akine.biblioteca.enabled` y `akine.biblioteca.consulta.enabled`. Nada se guarda.
 
         La respuesta 200 es un stream `text/event-stream`. Cada evento lleva su nombre en `event:` y un JSON en `data:`:
 
@@ -22026,7 +22031,7 @@ paths:
         - `fuentes` (`ConsultaEventoFuentes`): una vez, antes del texto, solo con material.
         - `texto` (`ConsultaEventoTexto`): fragmentos de la respuesta, en orden.
         - `fin` (`ConsultaEventoFin`): la respuesta termino. Sin material, antes llega un unico `texto` con el aviso fijo y el modelo no se llama.
-        - `error` (`ConsultaEventoError`): el modelo fallo o se cumplieron los 90 s; el texto parcial queda. `type` es `asistente-no-disponible`.
+        - `error` (`ConsultaEventoError`): el modelo fallo o se cumplieron los 90 s; el texto parcial queda. `type` es `asistente-no-disponible`, o `asistente-sin-servicio` si el centro no tiene IA contratada o su credencial no sirve.
 
         Una consulta que nombra su propio tema es independiente: no hereda nada del historial ni de `librosPreferidos`. El historial solo completa una consulta sin tema ("ejercicios", "¿y quien la hace?").
 
@@ -24176,13 +24181,14 @@ paths:
       summary: Aceptar el consentimiento de IA en nombre del centro
       tags:
       - Inteligencia artificial del centro
-  /api/v1/organizations/{orgId}/ia/motor:
+  /api/v1/organizations/{orgId}/ia/servicio:
     get:
-      description: "Si Ollama responde, que modelo usa cada funcion, si esta descargado\
-        \ y cargado, y si corre en GPU o en CPU, y que proveedor usa el asistente\
-        \ (sin la key, solo si hay una). Siempre 200: un servidor caido viaja con\
-        \ alcanzable=false. Requiere tenant:update."
-      operationId: getEstadoDelMotorDeIa
+      description: "La modalidad que le da el plan: INTEGRADA (la plataforma presta\
+        \ la IA con su propia clave), PROPIA (el centro carga su clave de Anthropic)\
+        \ o NINGUNA. Requiere ser miembro vigente. Con PROPIA, el ORG_ADMIN ve ademas\
+        \ los ultimos cuatro caracteres de la clave, quien la cargo y cuando; nunca\
+        \ la clave. Un centro con IA integrada no ve nada de la credencial de la plataforma."
+      operationId: getServicioDeIa
       parameters:
       - description: Identificador de la organizacion
         example: 1
@@ -24197,31 +24203,87 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EstadoDelMotorResponse"
-          description: Estado del motor
-        "403":
-          content:
+                $ref: "#/components/schemas/ServicioDeIa"
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: El actor no es ORG_ADMIN de la organizacion
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "No existe, esta dada de baja, o es de otro tenant"
-      summary: Estado del servidor de modelos
+                $ref: "#/components/schemas/ServicioDeIa"
+          description: OK
+      summary: Como tiene IA el centro
       tags:
-      - Inteligencia artificial del centro
-  /api/v1/organizations/{orgId}/ia/motor/precarga:
+      - Servicio de IA del centro
+  /api/v1/organizations/{orgId}/ia/servicio/clave:
+    delete:
+      description: "Solo con IA propia (si no, 409 `ia-modalidad-no-permite-clave`).\
+        \ Borra la clave: la IA del centro no responde hasta que cargue otra. Requiere\
+        \ `tenant:update`."
+      operationId: borrarClaveDeAnthropic
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicioDeIa"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ServicioDeIa"
+          description: OK
+      summary: Borrar la clave de Anthropic del centro
+      tags:
+      - Servicio de IA del centro
+    put:
+      description: "Solo con IA propia; con IA integrada o sin IA, 409 `ia-modalidad-no-permite-clave`.\
+        \ Verifica la clave con Anthropic (consulta el modelo, sin generar texto ni\
+        \ gastar tokens) y, si la acepta, la guarda cifrada y reemplaza a la anterior.\
+        \ Solo claves de API (`sk-ant-api...`): un token de suscripcion o una clave\
+        \ de administracion responden 400. Una clave que Anthropic rechaza, 400 `validation-error`;\
+        \ si no se pudo hablar con Anthropic, 503 `clave-no-verificada` y no se guarda\
+        \ nada. Mas de seis verificaciones en diez minutos, 429 `rate-limited`. Requiere\
+        \ `tenant:update`."
+      operationId: cargarClaveDeAnthropic
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CargarClaveDeAnthropic"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicioDeIa"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ServicioDeIa"
+          description: OK
+      summary: Cargar la clave de API de Anthropic del centro
+      tags:
+      - Servicio de IA del centro
+  /api/v1/organizations/{orgId}/ia/servicio/clave/prueba:
     post:
-      description: "Pide a Ollama cargar cada modelo configurado para que la primera\
-        \ pregunta no pague la carga, y devuelve el estado despues. Espera hasta 40\
-        \ s (el nginx corta a los 60); una sola carga o prueba por vez en todo el\
-        \ servidor. sigue cargando en el servidor y el estado lo muestra al volver\
-        \ a consultarlo. Requiere tenant:update."
-      operationId: precargarMotorDeIa
+      description: "Solo con IA propia (si no, 409 `ia-modalidad-no-permite-clave`).\
+        \ Vuelve a verificar la clave con Anthropic, sin generar texto ni cambiar\
+        \ nada. Sin clave cargada, 409 `conflict`. Cuenta para el limite de verificaciones.\
+        \ Requiere `tenant:update`."
+      operationId: probarClaveDeAnthropic
       parameters:
       - description: Identificador de la organizacion
         example: 1
@@ -24236,60 +24298,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/EstadoDelMotorResponse"
-          description: Estado del motor despues de cargar
-        "403":
-          content:
+                $ref: "#/components/schemas/PruebaDeClave"
             application/problem+json:
               schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: El actor no es ORG_ADMIN de la organizacion
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "No existe, esta dada de baja, o es de otro tenant"
-      summary: Cargar los modelos en memoria
+                $ref: "#/components/schemas/PruebaDeClave"
+          description: OK
+      summary: Probar la clave de Anthropic guardada
       tags:
-      - Inteligencia artificial del centro
-  /api/v1/organizations/{orgId}/ia/motor/prueba:
-    post:
-      description: "Una pregunta minima al modelo del asistente, con el tiempo que\
-        \ tardo. Siempre 200: un fallo viaja con ok=false. No usa datos del centro.\
-        \ Requiere tenant:update."
-      operationId: probarMotorDeIa
-      parameters:
-      - description: Identificador de la organizacion
-        example: 1
-        in: path
-        name: orgId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PruebaDelMotorResponse"
-          description: Resultado de la prueba
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: El actor no es ORG_ADMIN de la organizacion
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "No existe, esta dada de baja, o es de otro tenant"
-      summary: Probar el modelo
-      tags:
-      - Inteligencia artificial del centro
+      - Servicio de IA del centro
   /api/v1/organizations/{orgId}/marca:
     get:
       description: "Colores por tema, datos de contacto y logos cargados. Requiere\
@@ -30972,6 +30988,35 @@ paths:
       summary: Editar un plan del catalogo global
       tags:
       - Catalogo global de financiadores
+  /api/v1/platform/ia/consumo:
+    get:
+      description: "Una fila por cliente con IA integrada: consultas, costo estimado,\
+        \ costo oficial de Anthropic (si hay), cupo, porcentaje y estado (ACTIVO,\
+        \ CERCA_DEL_CUPO, CUPO_AGOTADO, FALTA_LA_CLAVE), mas totales. Los clientes\
+        \ con cuenta propia no aparecen: su consumo es del centro. Sin `mes`, el mes\
+        \ en curso (UTC). Un mes mal formado, 400. Solo administracion de plataforma."
+      operationId: getConsumoDeIaDePlataforma
+      parameters:
+      - description: Mes AAAA-MM
+        example: 2026-12
+        in: query
+        name: mes
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PantallaDeConsumoDeIa"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PantallaDeConsumoDeIa"
+          description: OK
+      summary: Consumo de IA del mes de los clientes con IA integrada
+      tags:
+      - IA integrada (plataforma)
   /api/v1/platform/movimientos:
     get:
       description: "Cobros de la suscripcion (manuales y de Mercado Pago) y cargos\
@@ -31082,7 +31127,7 @@ paths:
         \ El tamano de pagina se acota a 100: pedir mas devuelve ese maximo, no un\
         \ error. DP-45: sort ordena por nombre, slug, creadaEn, plan, estado, vence,\
         \ periodo (fin) o meses (pagados vigentes); sin el, por nombre. Filtros opcionales\
-        \ por plan, servicio contratado y adicional de IA (01/12/2026)."
+        \ por plan, servicio contratado, adicional de IA (01/12/2026) y nivel de IA."
       operationId: listPlatformOrganizations
       parameters:
       - description: Texto a buscar en el nombre o el slug del centro
@@ -31127,6 +31172,16 @@ paths:
         required: false
         schema:
           type: boolean
+      - description: "Nivel de IA: NINGUNA, PROPIA o INTEGRADA. Sin el, todos"
+        in: query
+        name: nivelIa
+        required: false
+        schema:
+          type: string
+          enum:
+          - NINGUNA
+          - PROPIA
+          - INTEGRADA
       - description: "Numero de pagina, base cero"
         example: 0
         in: query
@@ -31823,6 +31878,260 @@ paths:
       summary: Cancelar el debito automatico de un centro (plataforma)
       tags:
       - Pagos
+  /api/v1/platform/organizations/{orgId}/ia:
+    get:
+      description: "La modalidad que le da el plan. Con IA integrada: estado (FALTA_CLAVE,\
+        \ ACTIVA, NO_FUNCIONA), workspace, ultimos cuatro de la clave, modelo, ultima\
+        \ consulta respondida y ultimo error del asistente (de la auditoria, sin contenidos).\
+        \ Con cuenta propia o sin IA, **solo la modalidad**: la plataforma no ve consumo,\
+        \ modelo ni datos de la clave del centro. Solo administracion de plataforma;\
+        \ la lectura se audita."
+      operationId: getIaDePlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IaDePlataforma"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/IaDePlataforma"
+          description: OK
+      summary: "La IA del centro, para la administracion de plataforma"
+      tags:
+      - IA integrada (plataforma)
+  /api/v1/platform/organizations/{orgId}/ia/clave:
+    put:
+      description: "Solo con IA integrada (si no, 409 `ia-no-incluida`). Misma limpieza\
+        \ y mismos rechazos que la carga del centro: solo claves de API; un token\
+        \ de suscripcion o una clave de administracion responden 400. La verifica\
+        \ con Anthropic con el modelo del centro (400 si la rechaza, 503 `clave-no-verificada`\
+        \ si no responde). Con la Admin API configurada exige workspace registrado\
+        \ y comprueba ademas que la clave pertenezca a ese workspace (comparando la\
+        \ pista parcial que devuelve Anthropic; una clave de otro workspace es 400)\
+        \ y guarda su id para archivarla despues. Sin Admin API solo verifica que\
+        \ funcione. Mas de seis verificaciones en diez minutos, 429."
+      operationId: cargarClaveDeIaDePlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CargarClaveDeAnthropic"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IaDePlataforma"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/IaDePlataforma"
+          description: OK
+      summary: Cargar la clave de Anthropic del centro
+      tags:
+      - IA integrada (plataforma)
+  /api/v1/platform/organizations/{orgId}/ia/clave/prueba:
+    post:
+      description: "Solo con IA integrada (si no, 409 `ia-no-incluida`). Vuelve a\
+        \ verificar la clave con Anthropic, sin generar texto ni cambiar nada. Sin\
+        \ clave cargada, 409 `conflict`. Cuenta para el limite de verificaciones.\
+        \ Se audita."
+      operationId: probarClaveDeIaDePlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PruebaDeClave"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PruebaDeClave"
+          description: OK
+      summary: Probar la clave de Anthropic guardada
+      tags:
+      - IA integrada (plataforma)
+  /api/v1/platform/organizations/{orgId}/ia/cupo:
+    put:
+      description: "Solo con IA integrada (si no, 409 `ia-no-incluida`). Fija el cupo\
+        \ mensual en dolares desde ahora: agrega un tramo a la historia del cupo y\
+        \ no modifica los anteriores. Al llegar el consumo estimado del mes al cupo,\
+        \ la IA del centro se detiene hasta el mes siguiente (o hasta que se suba\
+        \ el cupo). Sin cupo fijado rige el del despliegue. Devuelve el mes en curso.\
+        \ Auditado."
+      operationId: fijarCupoDeIa
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FijarCupoDeIa"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumoDeIa"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ConsumoDeIa"
+          description: OK
+      summary: Fijar el cupo mensual de IA del centro
+      tags:
+      - IA integrada (plataforma)
+  /api/v1/platform/organizations/{orgId}/ia/historial:
+    get:
+      description: "Solo con IA integrada (si no, 409 `ia-no-incluida`). Un item por\
+        \ mes, del mas reciente al mas viejo, con consultas, costo estimado y por\
+        \ modelo, costo oficial de Anthropic (si hay), cupo que regia al terminar\
+        \ el mes y porcentaje usado. Nada se borra. Paginado."
+      operationId: getHistorialDeIa
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Pagina, desde 0"
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - description: Tamano de pagina (maximo 100)
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 12
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistorialDeIa"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/HistorialDeIa"
+          description: OK
+      summary: Historial mensual de IA del centro
+      tags:
+      - IA integrada (plataforma)
+  /api/v1/platform/organizations/{orgId}/ia/modelo:
+    put:
+      description: "Solo con IA integrada. Se puede elegir antes de cargar la clave:\
+        \ queda guardado y la carga lo usa. Lista cerrada de configuracion (por defecto\
+        \ `claude-sonnet-5-5` y `claude-haiku-5-5`, ver `modelosPermitidos`); otro\
+        \ valor, 400. Con clave cargada la verifica contra el modelo nuevo antes de\
+        \ guardar."
+      operationId: cambiarModeloDeIaDePlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CambiarModeloDeIa"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IaDePlataforma"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/IaDePlataforma"
+          description: OK
+      summary: Cambiar el modelo del centro
+      tags:
+      - IA integrada (plataforma)
+  /api/v1/platform/organizations/{orgId}/ia/workspace:
+    post:
+      description: "Solo con IA integrada (si no, 409 `ia-no-incluida`). Con `workspaceId`\
+        \ registra el workspace que el administrador creo a mano en Claude Console.\
+        \ Sin el, con la Admin API configurada (AKINE_ANTHROPIC_ADMIN_KEY), lo crea\
+        \ en Anthropic con el nombre `akine-centro-<orgId>-<slug>`; sin Admin API,\
+        \ 400. Si el centro ya tiene workspace, 409 `conflict`. Falla de la Admin\
+        \ API: 409, 502 o 503 `admin-de-anthropic`."
+      operationId: registrarWorkspaceDeIa
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrarWorkspaceDeIa"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IaDePlataforma"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/IaDePlataforma"
+          description: OK
+      summary: Crear o registrar el workspace de Anthropic del centro
+      tags:
+      - IA integrada (plataforma)
   /api/v1/platform/organizations/{orgId}/invitaciones-de-administrador:
     get:
       description: Las mas nuevas primero. Reservado a la administracion de plataforma.
@@ -37152,6 +37461,18 @@ components:
           example: 2027-02-28
       required:
       - expectedVersion
+    CambiarModeloDeIa:
+      type: object
+      properties:
+        modelo:
+          type: string
+          description: "Uno de los modelos permitidos (lista cerrada en configuracion,\
+            \ ver modelosPermitidos)"
+          example: claude-haiku-5-5
+          maxLength: 80
+          minLength: 0
+      required:
+      - modelo
     CambiarPoliticaDeAgenda:
       type: object
       description: "La politica de agenda de la sede, completa."
@@ -37526,6 +37847,20 @@ components:
       required:
       - items
       - motivo
+    CargarClaveDeAnthropic:
+      type: object
+      properties:
+        clave:
+          type: string
+          format: password
+          description: "La clave de API, tal como la muestra Claude Console al crearla.\
+            \ Se verifica con Anthropic, se guarda cifrada y no se vuelve a mostrar"
+          example: sk-ant-api03-...
+          maxLength: 300
+          minLength: 0
+          writeOnly: true
+      required:
+      - clave
     CargarPreciosRequest:
       type: object
       description: "Tanda completa de precios y descuentos de la suscripcion, en dolares.\
@@ -38646,6 +38981,84 @@ components:
           example: Credencial 2026
           maxLength: 160
           minLength: 0
+    ClaveDeAnthropicDelCentro:
+      type: object
+      properties:
+        cargadaEn:
+          type: string
+          format: date-time
+          description: Cuando se cargo
+        cargadaPor:
+          type: string
+          description: Quien la cargo
+        ultimos4:
+          type: string
+          description: "Los ultimos cuatro caracteres, para reconocerla en Claude\
+            \ Console"
+          example: x7Qa
+        utilizable:
+          type: boolean
+          description: "false si no se puede descifrar (cambio la clave del despliegue):\
+            \ hay que volver a cargarla"
+      required:
+      - ultimos4
+      - utilizable
+    ClaveDeIaDePlataforma:
+      type: object
+      properties:
+        cargadaEn:
+          type: string
+          format: date-time
+        ultimos4:
+          type: string
+          description: "Los ultimos cuatro caracteres, para reconocerla en Claude\
+            \ Console"
+          example: x7Qa
+        utilizable:
+          type: boolean
+          description: "false si no se puede descifrar (cambio AKINE_IA_CLAVE): hay\
+            \ que volver a cargarla"
+      required:
+      - cargadaEn
+      - ultimos4
+      - utilizable
+    ClienteDeIa:
+      type: object
+      properties:
+        consultas:
+          type: integer
+          format: int64
+        costoEstimadoUsd:
+          type: number
+          description: Estimado en dolares
+        costoOficialUsd:
+          type: number
+          description: "Oficial de Anthropic, si hay"
+        cupoUsd:
+          type: number
+        estado:
+          type: string
+          description: "ACTIVO, CERCA_DEL_CUPO (80 % o mas), CUPO_AGOTADO o FALTA_LA_CLAVE"
+          enum:
+          - ACTIVO
+          - CERCA_DEL_CUPO
+          - CUPO_AGOTADO
+          - FALTA_LA_CLAVE
+        nombre:
+          type: string
+        organizationId:
+          type: integer
+          format: int64
+        porcentajeDelCupo:
+          type: number
+      required:
+      - consultas
+      - costoEstimadoUsd
+      - cupoUsd
+      - estado
+      - nombre
+      - organizationId
+      - porcentajeDelCupo
     ClosedSessionsResponse:
       type: object
       description: Resultado del cierre masivo de sesiones de la propia cuenta
@@ -40133,6 +40546,63 @@ components:
             en la sede; sin el permiso viaja ausente aunque haya habido movimiento
             (U-46 c).
           example: 7
+    ConsumoDeIa:
+      type: object
+      properties:
+        agotado:
+          type: boolean
+          description: "Llego al cupo: la IA del centro esta detenida hasta el mes\
+            \ siguiente. Solo IA integrada"
+        consultas:
+          type: integer
+          format: int64
+          description: Consultas a Claude en el mes
+        consultasRestantesEstimadas:
+          type: integer
+          format: int64
+          description: Consultas que quedan al costo promedio del mes. Solo IA integrada
+            y con consultas en el mes
+        costoEstimadoUsd:
+          type: number
+          description: Costo estimado del mes en dolares
+          example: 7.5321
+        costoOficialUsd:
+          type: number
+          description: "Costo oficial del mes que informa Anthropic, en dolares. Solo\
+            \ en la vista de plataforma y solo si la sincronizacion esta activa"
+        cupoUsd:
+          type: number
+          description: Cupo mensual en dolares. Solo IA integrada
+          example: 20.0
+        cupoVigenteDesde:
+          type: string
+          format: date-time
+          description: Desde cuando rige el cupo; vacio si es el del despliegue. Solo
+            IA integrada
+        fechaEstimadaDeAgotamiento:
+          type: string
+          format: date
+          description: Fecha en que se termina el cupo al ritmo actual; vacio si no
+            se termina este mes. Solo IA integrada
+        mes:
+          type: string
+          description: Mes (UTC) AAAA-MM
+          example: 2026-12
+        modelosSinPrecio:
+          type: boolean
+          description: "true si hay consumo de un modelo sin precio configurado: el\
+            \ estimado es un piso"
+        porcentajeDelCupo:
+          type: number
+          description: Porcentaje del cupo consumido. Solo IA integrada
+          example: 37.7
+        superoAviso:
+          type: boolean
+          description: Paso el umbral de aviso (80 %). Solo IA integrada
+      required:
+      - consultas
+      - costoEstimadoUsd
+      - mes
     ContextoDeAgenda:
       type: object
       description: "Los casos activos de una persona con sus planes y las sesiones\
@@ -44669,32 +45139,6 @@ components:
           type: number
           description: Retenciones y descuentos
           example: 9000.0
-    EstadoDelMotorResponse:
-      type: object
-      description: Servidor de modelos de lenguaje (Ollama) del despliegue y proveedor
-        del asistente
-      properties:
-        alcanzable:
-          type: boolean
-          description: Ollama respondio
-        error:
-          type: string
-          description: Motivo legible si no respondio
-        modelos:
-          type: array
-          description: "Un modelo por nombre, con las funciones que lo usan"
-          items:
-            $ref: "#/components/schemas/ModeloDelMotorResponse"
-        proveedorAsistente:
-          $ref: "#/components/schemas/ProveedorDelAsistenteResponse"
-          description: "Proveedor del agente del asistente configurado en el despliegue;\
-            \ ausente si no se pudo leer. Nunca trae la key, solo si hay una"
-        url:
-          type: string
-          description: Direccion del servidor; ausente si ninguna funcion usa Ollama
-      required:
-      - alcanzable
-      - modelos
     EvaluacionBase:
       type: object
       description: "Dolor, funcion y objetivo de la atencion"
@@ -45792,6 +46236,18 @@ components:
       required:
       - id
       - titulo
+    FijarCupoDeIa:
+      type: object
+      properties:
+        cupoUsd:
+          type: number
+          description: Cupo mensual en dolares; rige desde ahora y la historia anterior
+            se conserva
+          example: 30.0
+          maximum: 100000
+          minimum: 0.01
+      required:
+      - cupoUsd
     FijarPoliticaDeEnmienda:
       type: object
       description: Dias desde el cierre en que una sesion se puede enmendar.
@@ -46591,6 +47047,28 @@ components:
           description: Primer dia en que la autorizacion dejo de valer (el siguiente
             al ultimo dia de vigencia). Null si no esta vencida
           example: 2027-01-01
+    HistorialDeIa:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/MesDeIa"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+          description: Meses con consumo o costo oficial
+      required:
+      - content
+      - page
+      - size
+      - totalElements
     HitoResponse:
       type: object
       description: Un hecho datado del resumen
@@ -46751,6 +47229,64 @@ components:
           description: "Hora local de cierre, EXCLUSIVA. La medianoche viaja como\
             \ 24:00"
           example: 13:00
+    IaDePlataforma:
+      type: object
+      properties:
+        adminConfigurada:
+          type: boolean
+          description: "La Admin API de Anthropic esta configurada (AKINE_ANTHROPIC_ADMIN_KEY).\
+            \ Sin ella la plataforma trabaja en modo manual: crea el workspace y la\
+            \ clave en Claude Console"
+        clave:
+          $ref: "#/components/schemas/ClaveDeIaDePlataforma"
+          description: Solo INTEGRADA y con clave cargada
+        consumo:
+          $ref: "#/components/schemas/ConsumoDeIa"
+          description: "Solo INTEGRADA. Mes en curso: consumo estimado en USD, costo\
+            \ oficial de Anthropic (si la sincronizacion esta activa), cupo, porcentaje,\
+            \ consultas restantes y fecha estimada de agotamiento. Con PROPIA la plataforma\
+            \ no ve consumo"
+        estado:
+          type: string
+          description: "Solo INTEGRADA. FALTA_CLAVE: sin clave cargada. ACTIVA: clave\
+            \ utilizable y sin error en la ultima consulta del asistente. NO_FUNCIONA:\
+            \ la clave no se descifra o la ultima consulta fallo"
+          enum:
+          - FALTA_CLAVE
+          - ACTIVA
+          - NO_FUNCIONA
+        modelo:
+          type: string
+          description: Solo INTEGRADA. El modelo con el que se atiende el centro
+          example: claude-sonnet-5-5
+        modelosPermitidos:
+          type: array
+          description: Solo INTEGRADA. Modelos que se pueden asignar al centro (lista
+            cerrada)
+          items:
+            type: string
+        nivelIa:
+          type: string
+          description: "INTEGRADA, PROPIA o NINGUNA. Solo con INTEGRADA viaja el resto"
+          enum:
+          - NINGUNA
+          - PROPIA
+          - INTEGRADA
+        ultimaConsultaRespondida:
+          type: string
+          format: date-time
+          description: "Solo INTEGRADA. Cuando respondio por ultima vez el asistente\
+            \ del centro con la clave actual (de la auditoria, sin contenidos)"
+        ultimoError:
+          $ref: "#/components/schemas/UltimoErrorDeIa"
+          description: "Solo INTEGRADA y con NO_FUNCIONA. Que fallo, sin contenidos"
+        workspace:
+          $ref: "#/components/schemas/WorkspaceDeIa"
+          description: "Solo INTEGRADA. El workspace de Anthropic del cliente, si\
+            \ ya se creo o registro"
+      required:
+      - adminConfigurada
+      - nivelIa
     ImpactoDisponibilidadResponse:
       type: object
       description: "Turnos pendientes que el cambio dejaria fuera de la disponibilidad\
@@ -48882,6 +49418,39 @@ components:
           type: string
           format: date-time
           description: "Momento hasta el que el vinculo es valido, o null si no vence"
+    MesDeIa:
+      type: object
+      properties:
+        consultas:
+          type: integer
+          format: int64
+        costoEstimadoUsd:
+          type: number
+          description: Estimado del mes en dolares
+        costoOficialUsd:
+          type: number
+          description: "Costo oficial de Anthropic del mes, si hay"
+        cupoUsd:
+          type: number
+          description: Cupo que regia al terminar el mes
+        mes:
+          type: string
+          example: 2026-12
+        modelos:
+          type: array
+          description: El mes por modelo
+          items:
+            $ref: "#/components/schemas/ModeloDeIa"
+        porcentajeDelCupo:
+          type: number
+          description: Porcentaje del cupo usado
+      required:
+      - consultas
+      - costoEstimadoUsd
+      - cupoUsd
+      - mes
+      - modelos
+      - porcentajeDelCupo
     MisTerminosResponse:
       type: object
       description: "Terminos vigentes para la cuenta autenticada, y si los tiene pendientes"
@@ -48909,49 +49478,21 @@ components:
           description: "Version que hay que aceptar, o null si el despliegue no exige\
             \ terminos"
           example: 2026-11-19
-    ModeloDelMotorResponse:
+    ModeloDeIa:
       type: object
-      description: Un modelo configurado
       properties:
-        cargado:
-          type: boolean
-          description: "Esta en memoria, listo para responder"
-        descargado:
-          type: boolean
-          description: Ya esta bajado en el servidor
-        ejecucion:
-          type: string
-          description: "GPU, CPU o MIXTO; ausente si no esta cargado"
-          example: GPU
-        funciones:
-          type: array
-          description: Funciones que lo usan
-          example:
-          - ASISTENTE
-          - BIBLIOTECA
-          items:
-            type: string
-        memoriaGpuMb:
+        consultas:
           type: integer
           format: int64
-          description: "De esa memoria, cuanta esta en la placa de video"
-          example: 4200
-        memoriaMb:
-          type: integer
-          format: int64
-          description: "Memoria que ocupa cargado, en MB"
-          example: 4200
-        nombre:
+        costoEstimadoUsd:
+          type: number
+        modelo:
           type: string
-          description: Nombre en Ollama
-          example: qwen3:4b-instruct
+          example: claude-sonnet-5-5
       required:
-      - cargado
-      - descargado
-      - funciones
-      - memoriaGpuMb
-      - memoriaMb
-      - nombre
+      - consultas
+      - costoEstimadoUsd
+      - modelo
     ModificarPlanTratamientoRequest:
       type: object
       description: Cambio de contenido de un plan. Versiona o no segun el estado del
@@ -50453,6 +50994,22 @@ components:
           description: Ultimos pedidos de prueba recibidos
           items:
             $ref: "#/components/schemas/PedidoRecienteResponse"
+    PantallaDeConsumoDeIa:
+      type: object
+      properties:
+        clientes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClienteDeIa"
+        mes:
+          type: string
+          example: 2026-12
+        totales:
+          $ref: "#/components/schemas/TotalesDeIa"
+      required:
+      - clientes
+      - mes
+      - totales
     ParametroDeTratamiento:
       type: object
       description: Parametro tipado. El valor va en el campo que corresponde al tipo
@@ -51839,6 +52396,11 @@ components:
           type: boolean
           description: "Tiene IA contratada, integrada o con su propia key"
           example: false
+        iaFaltaClave:
+          type: boolean
+          description: "Solo con IA integrada: todavia no tiene la clave de Anthropic\
+            \ de plataforma cargada, asi que la IA del centro no responde. Para la\
+            \ lista de centros que requieren atencion"
         iaPropia:
           type: boolean
           description: "La IA del centro es con su propia key (IA_PROPIA, 06/12/2026);\
@@ -53355,6 +53917,12 @@ components:
       - https://akine.app/problems/dictado-no-disponible
       - https://akine.app/problems/telegram-deshabilitado
       - https://akine.app/problems/telegram-sin-bot
+      - https://akine.app/problems/asistente-sin-servicio
+      - https://akine.app/problems/ia-modalidad-no-permite-clave
+      - https://akine.app/problems/ia-cupo-agotado
+      - https://akine.app/problems/ia-no-incluida
+      - https://akine.app/problems/admin-de-anthropic
+      - https://akine.app/problems/clave-no-verificada
       - https://akine.app/problems/generacion-en-curso
       - https://akine.app/problems/modelo-ocupado
       - https://akine.app/problems/modelo-no-disponible
@@ -53732,69 +54300,24 @@ components:
           type: string
           description: Lo dicho que no entro en ningun campo; la pantalla ofrece llevarlo
             a las notas
-    ProveedorAlternativoResponse:
+    PruebaDeClave:
       type: object
-      description: Proveedor alternativo del agente del asistente
       properties:
-        modelo:
+        detalle:
           type: string
-          description: Modelo configurado; ausente si el proveedor no tiene uno
-          example: qwen3:4b-instruct
-        nombre:
+          description: El detalle para el administrador
+        resultado:
           type: string
-          description: "claude, compatible o prueba"
-          example: compatible
-        tieneKey:
-          type: boolean
-          description: Si hay una key cargada (la key nunca viaja)
+          description: "VALIDA, RECHAZADA (no la reconoce o sin permiso), SIN_MODELO\
+            \ (sin acceso al modelo) o SIN_RESPUESTA (no se pudo hablar con Anthropic)"
+          enum:
+          - VALIDA
+          - RECHAZADA
+          - SIN_MODELO
+          - SIN_RESPUESTA
       required:
-      - nombre
-      - tieneKey
-    ProveedorDelAsistenteResponse:
-      type: object
-      description: "Proveedor del agente del asistente: el principal y, si hay, el\
-        \ alternativo"
-      properties:
-        alternativo:
-          $ref: "#/components/schemas/ProveedorAlternativoResponse"
-          description: Proveedor al que se cae si el principal no responde; ausente
-            si no hay
-        modelo:
-          type: string
-          description: Modelo configurado; ausente si el proveedor no tiene uno
-          example: claude-opus-5-5
-        nombre:
-          type: string
-          description: "claude, compatible o prueba"
-          example: claude
-        tieneKey:
-          type: boolean
-          description: Si hay una key cargada (la key nunca viaja)
-      required:
-      - nombre
-      - tieneKey
-    PruebaDelMotorResponse:
-      type: object
-      description: Resultado de una pregunta minima al modelo
-      properties:
-        error:
-          type: string
-          description: Motivo legible si fallo
-        milisegundos:
-          type: integer
-          format: int64
-          description: "Cuanto tardo, incluida la carga si no estaba en memoria"
-          example: 850
-        modelo:
-          type: string
-          description: Modelo probado
-          example: qwen3:4b-instruct
-        ok:
-          type: boolean
-          description: El modelo contesto
-      required:
-      - milisegundos
-      - ok
+      - detalle
+      - resultado
     PruebaQueTerminaResponse:
       type: object
       description: Un centro cuya prueba termino o termina pronto
@@ -55025,6 +55548,24 @@ components:
       required:
       - practicaId
       - version
+    RegistrarWorkspaceDeIa:
+      type: object
+      properties:
+        nombre:
+          type: string
+          description: "Nombre del workspace, solo con workspaceId; sin el se usa\
+            \ el id"
+          example: akine-centro-7-kinesio-norte
+          maxLength: 120
+          minLength: 0
+        workspaceId:
+          type: string
+          description: "Id del workspace que el administrador creo a mano en Claude\
+            \ Console. Sin el, y con la Admin API configurada, se crea akine-centro-<orgId>-<slug>.\
+            \ Sin el y sin Admin API, 400"
+          example: wrkspc_01JwQvzvgPuU6a5uSb9vLmpp
+          maxLength: 80
+          minLength: 0
     ReglaAplicadaResponse:
       type: object
       description: La regla de cobertura que se aplico a una practica
@@ -57130,6 +57671,35 @@ components:
           format: int32
           description: Turnos RESERVADO o CONFIRMADO que todavia no empezaron
           example: 6
+    ServicioDeIa:
+      type: object
+      properties:
+        clave:
+          $ref: "#/components/schemas/ClaveDeAnthropicDelCentro"
+          description: "La clave de Anthropic del centro. Solo con PROPIA, solo para\
+            \ el ORG_ADMIN y solo si cargo una"
+        consumo:
+          $ref: "#/components/schemas/ConsumoDeIa"
+          description: "Consumo del mes. Con INTEGRADA: USD, cupo, porcentaje, consultas\
+            \ restantes y fecha estimada de agotamiento, para cualquier miembro. Con\
+            \ PROPIA: solo el estimado del mes, solo para el ORG_ADMIN (la plataforma\
+            \ no lo ve)"
+        modelo:
+          type: string
+          description: El modelo de Claude con el que se atiende. Solo con PROPIA
+            y solo para el ORG_ADMIN
+          example: claude-sonnet-5-5
+        nivelIa:
+          type: string
+          description: "INTEGRADA: la plataforma presta la IA con su propia clave.\
+            \ PROPIA: el centro carga su clave de Anthropic. NINGUNA: no contrato\
+            \ IA. La define el plan"
+          enum:
+          - NINGUNA
+          - PROPIA
+          - INTEGRADA
+      required:
+      - nivelIa
     ServicioElegidoRequest:
       type: object
       properties:
@@ -58123,7 +58693,7 @@ components:
         modelo:
           type: string
           description: Modelo que la redacto
-          example: qwen3:4b-instruct
+          example: claude-sonnet-5-5
         motivoDescarte:
           type: string
           description: Motivo del descarte
@@ -58572,6 +59142,23 @@ components:
           type: number
         registrado:
           type: number
+    TotalesDeIa:
+      type: object
+      properties:
+        consultas:
+          type: integer
+          format: int64
+        costoEstimadoUsd:
+          type: number
+        costoOficialUsd:
+          type: number
+        cupoUsd:
+          type: number
+      required:
+      - consultas
+      - costoEstimadoUsd
+      - costoOficialUsd
+      - cupoUsd
     TramoDeAntiguedad:
       type: object
       description: Saldo pendiente de un tramo de dias desde la presentacion
@@ -59423,6 +60010,17 @@ components:
           - GEOCODIFICADA
           - MANUAL
           example: GEOCODIFICADA
+    UltimoErrorDeIa:
+      type: object
+      properties:
+        detalle:
+          type: string
+        ocurridoEn:
+          type: string
+          format: date-time
+      required:
+      - detalle
+      - ocurridoEn
     UpdateArancelRequest:
       type: object
       description: Cambios a aplicar sobre un arancel. Los campos nulos no se tocan
@@ -61049,6 +61647,18 @@ components:
           format: date-time
       required:
       - vinculado
+    WorkspaceDeIa:
+      type: object
+      properties:
+        id:
+          type: string
+          example: wrkspc_01JwQvzvgPuU6a5uSb9vLmpp
+        nombre:
+          type: string
+          example: akine-centro-7-kinesio-norte
+      required:
+      - id
+      - nombre
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

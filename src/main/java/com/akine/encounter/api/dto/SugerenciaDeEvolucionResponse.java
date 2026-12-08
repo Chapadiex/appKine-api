@@ -32,7 +32,7 @@ public record SugerenciaDeEvolucionResponse(
 		@Schema(description = "Sesiones del caso que originan el hallazgo")
 		List<Long> sesiones,
 
-		@Schema(description = "Modelo que la redacto", example = "qwen3:4b-instruct")
+		@Schema(description = "Modelo que la redacto", example = "claude-sonnet-5-5")
 		String modelo,
 
 		@Schema(description = "PENDIENTE, ACEPTADA o DESCARTADA", allowableValues = {"PENDIENTE", "ACEPTADA",

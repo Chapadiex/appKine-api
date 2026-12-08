@@ -1,9 +1,9 @@
 package com.akine.assistant.api;
 
 import com.akine.TestcontainersConfiguration;
+import com.akine.assistant.ProveedorDePruebaDelAsistenteConfig;
 import com.akine.assistant.infrastructure.TranscriptorDePrueba;
 import com.akine.platform.infrastructure.modelo.ModeloDeLenguajeDePrueba;
-import com.akine.platform.spi.modelo.ModeloDeLenguaje;
 import com.akine.organization.application.MembershipService;
 import com.akine.organization.spi.DirectMembershipCommand;
 import com.akine.person.application.OperatingActor;
@@ -49,12 +49,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 		properties = {
 				"akine.security.rate-limit.enabled=false",
 				"akine.asistente.enabled=true",
-				"akine.asistente.modelo.tipo=prueba",
+				"akine.ia.modelo-de-prueba=true",
 				"akine.asistente.agente.proveedor=prueba",
 				"akine.dictado.enabled=true",
 				"akine.dictado.transcriptor.tipo=prueba"})
 @ActiveProfiles("local")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, ProveedorDePruebaDelAsistenteConfig.class})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AsistenteIT {
 
@@ -65,14 +65,13 @@ class AsistenteIT {
 	@Autowired JdbcTemplate jdbc;
 	@Autowired MembershipService membershipService;
 	@Autowired PersonaService personas;
-	@Autowired ModeloDeLenguaje modeloDeLenguaje;
+	@Autowired ModeloDeLenguajeDePrueba modelo;
 
 	private final HttpClient http = HttpClient.newBuilder()
 			.version(HttpClient.Version.HTTP_1_1)
 			.connectTimeout(Duration.ofSeconds(10))
 			.build();
 
-	private ModeloDeLenguajeDePrueba modelo;
 	private Sesion centroA;
 	private Sesion centroB;
 	private String apellidoEnA;
@@ -80,7 +79,6 @@ class AsistenteIT {
 
 	@BeforeAll
 	void sembrar() throws Exception {
-		modelo = (ModeloDeLenguajeDePrueba) modeloDeLenguaje;
 		centroA = altaCompleta("asistente-a");
 		centroB = altaCompleta("asistente-b");
 		apellidoEnA = "Zarate" + sufijo();

@@ -101,6 +101,8 @@ class EsquemaMultiTenantIT {
 				"Cuelga de cuenta. context_organization_id es el ALCANCE del token, no ownership de tenant"));
 		EXCEPCIONES.put("platform_schema_info", new Excepcion(Forma.SIN_COLUMNA,
 				"Tabla tecnica de infraestructura, no de negocio"));
+		EXCEPCIONES.put("ia_tarea_lock", new Excepcion(Forma.SIN_COLUMNA,
+				"Lease de una tarea programada de plataforma (sincroniza el costo oficial de Anthropic): no es de ningun centro"));
 		EXCEPCIONES.put("notification_outbox", new Excepcion(Forma.NULLABLE,
 				"Hay notificaciones PREVIAS al tenant (activacion, recuperacion). "
 						+ "NULL = evento de identidad global, operable solo por admin de plataforma"));

@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 class ClaudeProveedorTest {
 
 	private static final AgenteProperties PROPS = new AgenteProperties("claude", "", "high", 8, 30,
-			new AgenteProperties.Claude("", "claude-opus-5-5", 16000), null);
+			new AgenteProperties.Claude("", "claude-opus-5-5", 16000));
 
 	private static final String ESQUEMA = """
 			{"type":"object","properties":{"fecha":{"type":"string"}},"required":["fecha"],
@@ -175,7 +175,7 @@ class ClaudeProveedorTest {
 
 	@Test
 	void unEffortInvalidoFallaAlArrancar() {
-		assertThatThrownBy(() -> new AgenteProperties("claude", "", "altisimo", 8, 30, null, null))
+		assertThatThrownBy(() -> new AgenteProperties("claude", "", "altisimo", 8, 30, null))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 
@@ -200,5 +200,14 @@ class ClaudeProveedorTest {
 
 	private static BetaMessage mensaje(String json) throws Exception {
 		return ObjectMappers.jsonMapper().readValue(json, BetaMessage.class);
+	}
+
+	@org.junit.jupiter.api.Test
+	void sin_credito_pasa_al_alternativo_y_otro_400_no() {
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(400,
+				"400: Your credit balance is too low to access the Anthropic API.")).isTrue();
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(400, "400: messages: field required"))
+				.isFalse();
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(500, "credit balance")).isFalse();
 	}
 }

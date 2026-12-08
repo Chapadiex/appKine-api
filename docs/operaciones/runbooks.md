@@ -549,32 +549,13 @@ docker logs --since 1h akine-api 2>&1 | jq -r 'select(.message|test("Lote de asi
 
 ---
 
-## R-consulta. Consulta a la biblioteca: Ollama
+## R-consulta. Consulta a la biblioteca: servicio de IA del plan
 
-La consulta interpreta las preguntas y redacta sus respuestas con un modelo de lenguaje local
-(`qwen3:4b-instruct`, desde la consulta v2) servido por
-Ollama. Esta apagada por defecto y exige ademas `akine.biblioteca.enabled`. No guarda preguntas ni
-respuestas: los logs llevan solo tiempos y cantidades.
-
-**Bajar el modelo** (una vez por volumen `akine-ollama-data`)
-
-```bash
-docker compose up -d ollama
-docker compose exec ollama ollama pull qwen3:4b-instruct
-```
-
-**Con GPU NVIDIA** (recomendado: con `qwen2.5:3b`, ~1,5 s por respuesta contra ~24 s en CPU; con
-`qwen3:4b-instruct`, ~8 s por respuesta completa en una RTX 4050; medido el 11/11/2026)
-
-```bash
-docker compose -f compose.yaml -f compose.gpu.yaml up -d ollama
-docker compose exec ollama ollama ps   # PROCESSOR tiene que decir "100% GPU"
-```
-
-Al arrancar con la consulta prendida, el backend le pide a Ollama que cargue el modelo en segundo
-plano (`PrecargaDelModelo`; si Ollama no responde, solo deja un `warn`). Sin esa precarga, la primera
-consulta despues de arrancar el contenedor tarda entre uno y tres minutos: carga el
-modelo en la placa. Despues queda cargado 2 horas desde la ultima consulta.
+La consulta interpreta las preguntas y redacta sus respuestas con Claude, con la credencial del plan de
+cada centro (`docs/diseno/AKINE-ia-con-key-propia.md`): la de plataforma si la IA esta incluida, la del centro
+si es de cuenta propia. No hay modelo local que levantar ni bajar. Esta apagada por defecto y exige
+ademas `akine.biblioteca.enabled`. No guarda preguntas ni respuestas: los logs llevan solo tiempos y
+cantidades. Lo mismo vale para las sugerencias de evolucion y la propuesta de evaluacion del dictado.
 
 **Que mirar en el log y en las metricas** (nunca texto de la consulta): una linea INFO por consulta,
 `Consulta a la biblioteca terminada`, con `resultado`, `ms_cola`, `ms_interpretar`, `ms_buscar`,
@@ -588,10 +569,11 @@ repregunta < 3 s.
 | Variable | Que hace | Default |
 |---|---|---|
 | `AKINE_BIBLIOTECA_CONSULTA_ENABLED` | Enciende la consulta | `false` |
-| `AKINE_BIBLIOTECA_CONSULTA_URL` | Direccion de Ollama | `http://localhost:11434` |
-| `AKINE_BIBLIOTECA_CONSULTA_MODELO` | Modelo a usar (`qwen2.5:3b` sigue como alternativa mas liviana) | `qwen3:4b-instruct` |
-| `AKINE_BIBLIOTECA_CONSULTA_KEEPALIVE` | Cuanto queda cargado el modelo despues de la ultima consulta | `2h` |
+| `AKINE_IA_MODELO` | Modelo de Claude de las credenciales sin modelo propio | `claude-sonnet-5-5` |
+| `AKINE_IA_EFFORT` | `output_config.effort` (low, medium, high, xhigh, max) | `medium` |
 
-**Si Ollama esta caido o no tiene el modelo:** solo la consulta responde 503
-(`asistente-no-disponible`) o devuelve el error por el stream; la busqueda y el resto de la
-biblioteca siguen funcionando. Verificar con `curl http://localhost:11434/api/tags`.
+**Si el centro no tiene IA o su clave no sirve:** la consulta (y las sugerencias y el dictado)
+responden 503 `asistente-sin-servicio`, o lo devuelven por el stream; la busqueda y el resto de la
+biblioteca siguen funcionando. El motivo (`SIN_IA`, `SIN_CREDENCIAL`, `CREDENCIAL_INUTILIZABLE`) esta
+en el log como `IA sin servicio para el centro N`; al usuario le llega siempre el mismo mensaje.
+Una caida de Anthropic, un 429 o la falta de credito de la clave terminan en el mismo error.

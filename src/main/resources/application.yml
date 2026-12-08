@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.221.0
+    version: 0.222.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -242,35 +242,21 @@ akine:
     sugerencias:
       enabled: ${AKINE_EVOLUCION_SUGERENCIAS_ENABLED:false}
       modelo:
-        # ollama | prueba
-        tipo: ${AKINE_EVOLUCION_SUGERENCIAS_MODELO_TIPO:prueba}
-        url: ${AKINE_EVOLUCION_SUGERENCIAS_OLLAMA_URL:http://localhost:11434}
-        nombre: ${AKINE_EVOLUCION_SUGERENCIAS_MODELO:qwen3:4b-instruct}
         # Debajo de los 60 s con que el nginx del frontend corta /api/: pasado el plazo, 503.
         plazo-segundos: ${AKINE_EVOLUCION_SUGERENCIAS_PLAZO_SEGUNDOS:50}
-        # Generaciones que esperan al modelo a la vez en esta instancia; la siguiente, 503 modelo-ocupado.
-        concurrencia: ${AKINE_EVOLUCION_SUGERENCIAS_CONCURRENCIA:1}
   biblioteca:
     enabled: ${AKINE_BIBLIOTECA_ENABLED:false}
-    # Consulta con un modelo de lenguaje local (RF-M30-012). Exige tambien biblioteca.enabled.
+    # Consulta con el servicio de IA del plan del centro (RF-M30-012). Exige tambien biblioteca.enabled.
     consulta:
       enabled: ${AKINE_BIBLIOTECA_CONSULTA_ENABLED:false}
 
   # Asistente de datos: preguntas en lenguaje natural sobre turnos, sesiones, clases y reportes
-  # (docs/diseno/AKINE-asistente-de-datos.md). Apagado por defecto: apagado no crea el modelo y
-  # toda consulta responde 409 asistente-deshabilitado. Independiente de la biblioteca, aunque
-  # puede usar el mismo Ollama y el mismo modelo.
+  # (docs/diseno/AKINE-asistente-de-datos.md). Apagado por defecto: toda consulta responde 409
+  # asistente-deshabilitado. Independiente de la biblioteca.
   asistente:
     enabled: ${AKINE_ASISTENTE_ENABLED:false}
     modelo:
-      # ollama | prueba
-      tipo: ${AKINE_ASISTENTE_MODELO_TIPO:ollama}
-      url: ${AKINE_ASISTENTE_OLLAMA_URL:http://localhost:11434}
-      nombre: ${AKINE_ASISTENTE_MODELO:qwen3:4b-instruct}
       timeout-segundos: ${AKINE_ASISTENTE_TIMEOUT_SEGUNDOS:60}
-      # Consultas que esperan al modelo a la vez en esta instancia; la siguiente espera su plazo y,
-      # si no consigue lugar, responde 503 asistente-no-disponible.
-      concurrencia: ${AKINE_ASISTENTE_CONCURRENCIA:2}
     # Consultas libres: si la pregunta no entra en ninguna intencion, el modelo escribe un SELECT
     # sobre las vistas de asistente_sql (docs/diseno/AKINE-asistente-sql.md). Ademas exige asistente:sql.
     sql:
@@ -283,10 +269,14 @@ akine:
     acciones:
       enabled: ${AKINE_ASISTENTE_ACCIONES_ENABLED:false}
       vigencia-minutos: ${AKINE_ASISTENTE_ACCIONES_VIGENCIA_MINUTOS:15}
-    # Agente con herramientas (docs/diseno/AKINE-asistente-agente.md). Sin key de Anthropic el
-    # proveedor claude no responde y se usa el alternativo, si hay.
+    # Clave del despliegue para cifrar las claves de Anthropic que carga cada centro
+    # (docs/diseno/AKINE-ia-con-key-propia.md). Vacia, se deriva de AKINE_JWT_SECRET.
+    clave-cifrado: ${AKINE_IA_CLAVE:}
+    # Agente con herramientas (docs/diseno/AKINE-asistente-agente.md). Desde la IA por plan el asistente
+    # no usa estos proveedores: Claude con la clave que le corresponde a cada centro, sin respaldo. Siguen
+    # para el estado del motor y para los tests de integracion (proveedor=prueba).
     agente:
-      # claude | compatible | prueba
+      # claude | prueba
       proveedor: ${AKINE_ASISTENTE_AGENTE_PROVEEDOR:claude}
       alternativo: ${AKINE_ASISTENTE_AGENTE_ALTERNATIVO:}
       effort: ${AKINE_ASISTENTE_AGENTE_EFFORT:medium}
@@ -296,15 +286,11 @@ akine:
         api-key: ${AKINE_ANTHROPIC_API_KEY:}
         modelo: ${AKINE_ASISTENTE_AGENTE_CLAUDE_MODELO:claude-opus-5-5}
         max-tokens: ${AKINE_ASISTENTE_AGENTE_CLAUDE_MAX_TOKENS:16000}
-      compatible:
-        url: ${AKINE_ASISTENTE_AGENTE_COMPATIBLE_URL:}
-        modelo: ${AKINE_ASISTENTE_AGENTE_COMPATIBLE_MODELO:}
-        api-key: ${AKINE_ASISTENTE_AGENTE_COMPATIBLE_API_KEY:}
 
   # Dictado por voz (docs/diseno/AKINE-dictado-por-voz.md). Apagado por defecto: toda llamada
   # responde 409 dictado-deshabilitado. Transcribe con un Whisper local (servicio whisper del
-  # compose); la voz no sale del servidor. La propuesta de evaluacion usa ademas el modelo del
-  # asistente (akine.asistente.enabled).
+  # compose); la voz no sale del servidor. La propuesta de evaluacion usa el servicio de IA del plan
+  # del centro (Claude con su credencial).
   # Carga por Telegram (docs/diseno/AKINE-telegram.md). Cada centro conecta su bot (@BotFather) y
   # el backend lee sus mensajes por polling, sin URL publica. Los mensajes entran al asistente con
   # la cuenta vinculada de cada profesional, y las acciones se confirman solas. Apagado: la API
@@ -382,7 +368,33 @@ akine:
       version-vigente: ${AKINE_TERMINOS_VERSION:2026-11-28}
       url: ${AKINE_TERMINOS_URL:/terminos}
 
+  anthropic:
+    # Admin API de Anthropic (OPCIONAL): crea workspaces, lista y archiva API keys de los centros con IA
+    # integrada. Sin la variable la plataforma trabaja en modo manual (Console). Nunca se loguea.
+    admin:
+      key: ${AKINE_ANTHROPIC_ADMIN_KEY:}
+      url: ${AKINE_ANTHROPIC_ADMIN_URL:https://api.anthropic.com}
+      plazo-segundos: ${AKINE_ANTHROPIC_ADMIN_PLAZO_SEGUNDOS:8}
   ia:
+    # Con que se atiende la IA de cada centro segun su plan (docs/diseno/AKINE-ia-con-key-propia.md). Ninguno
+    # de los dos es por centro: el modelo de una credencial de plataforma, si lo trae, manda sobre este.
+    modelo: ${AKINE_IA_MODELO:claude-sonnet-5-5}
+    # output_config.effort de Claude: low, medium, high, xhigh o max.
+    effort: ${AKINE_IA_EFFORT:medium}
+    # Modelos que el administrador de plataforma puede asignar a un centro con IA integrada (lista cerrada).
+    modelos-permitidos: ${AKINE_IA_MODELOS_PERMITIDOS:claude-sonnet-5-5,claude-haiku-5-5}
+    # Cupo mensual en dolares de un centro con IA integrada al que la plataforma no le fijo uno. Al llegar el
+    # consumo estimado del mes al cupo la IA del centro se detiene hasta el mes siguiente (aviso al 80 %).
+    cupo-mensual-usd-por-defecto: ${AKINE_IA_CUPO_MENSUAL_USD:20}
+    aviso-porcentaje: ${AKINE_IA_AVISO_PORCENTAJE:80}
+    # Precios por modelo, USD por millon de tokens. cache-escrita sin configurar: 1,25 x entrada; cache-leida: 0,10 x.
+    # Un modelo sin precio se registra con costo NULL y un aviso en el log.
+    precios:
+      claude-sonnet-5-5: {entrada: 2.00, salida: 10.00, cache-leida: 0.10}
+      claude-haiku-5-5: {entrada: 0.10, salida: 0.50, cache-leida: 0.01}
+    # Sincronizacion del costo OFICIAL (Admin API); solo corre con AKINE_ANTHROPIC_ADMIN_KEY.
+    costo-oficial:
+      enabled: ${AKINE_IA_COSTO_OFICIAL_ENABLED:true}
     consentimiento:
       # Version del consentimiento del centro para usar IA (Ley 25.326, 26/11/2026). Sin una
       # aceptacion de esta version ninguna funcion de IA corre. El texto vive en

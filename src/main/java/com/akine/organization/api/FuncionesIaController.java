@@ -1,16 +1,12 @@
 package com.akine.organization.api;
 
 import com.akine.organization.api.dto.AceptarConsentimientoIaRequest;
-import com.akine.organization.api.dto.EstadoDelMotorResponse;
 import com.akine.organization.api.dto.FuncionesIaResponse;
-import com.akine.organization.api.dto.PruebaDelMotorResponse;
 import com.akine.organization.api.dto.TextoConsentimientoIaResponse;
 import com.akine.organization.api.dto.UpdateFuncionesIaRequest;
 import com.akine.organization.application.AuthorizationGuard;
 import com.akine.organization.application.FuncionesIaService;
 import com.akine.organization.application.TextoDelConsentimientoIa;
-import com.akine.platform.spi.modelo.MotorDeModelos;
-import com.akine.platform.spi.modelo.agente.ConfiguracionDelAgente;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -31,7 +27,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Duration;
 
 /**
  * Funciones de IA del centro y estado del servidor de modelos.
@@ -43,29 +38,20 @@ import java.time.Duration;
 @RestController
 @RequestMapping(path = "/api/v1/organizations/{orgId}/ia", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Inteligencia artificial del centro",
-		description = "Que funciones de IA usa el centro y en que estado esta el servidor de modelos")
+		description = "Que funciones de IA usa el centro")
 public class FuncionesIaController {
 
-	private static final Duration PLAZO_ESTADO = Duration.ofSeconds(5);
-	private static final Duration PLAZO_CARGA = Duration.ofSeconds(40);
-
 	private final FuncionesIaService funcionesIaService;
-	private final MotorDeModelos motor;
-	private final ConfiguracionDelAgente configuracionDelAgente;
 	private final AuthorizationGuard authorizationGuard;
 	private final TenantContextHolder tenantContextHolder;
 	private final TextoDelConsentimientoIa textoDelConsentimiento;
 
 	public FuncionesIaController(
 			FuncionesIaService funcionesIaService,
-			MotorDeModelos motor,
-			ConfiguracionDelAgente configuracionDelAgente,
 			AuthorizationGuard authorizationGuard,
 			TenantContextHolder tenantContextHolder,
 			TextoDelConsentimientoIa textoDelConsentimiento) {
 		this.funcionesIaService = funcionesIaService;
-		this.motor = motor;
-		this.configuracionDelAgente = configuracionDelAgente;
 		this.authorizationGuard = authorizationGuard;
 		this.tenantContextHolder = tenantContextHolder;
 		this.textoDelConsentimiento = textoDelConsentimiento;
@@ -192,75 +178,6 @@ public class FuncionesIaController {
 		ApiActor actor = exigirEditor(orgId);
 		return ResponseEntity.ok(FuncionesIaResponse.from(
 				funcionesIaService.aceptarConsentimiento(orgId, request.version(), actor.accountId())));
-	}
-
-	@GetMapping("/motor")
-	@Operation(
-			operationId = "getEstadoDelMotorDeIa",
-			summary = "Estado del servidor de modelos",
-			description = "Si Ollama responde, que modelo usa cada funcion, si esta descargado y cargado, y si "
-					+ "corre en GPU o en CPU, y que proveedor usa el asistente (sin la key, solo si hay una). Siempre 200: "
-					+ "un servidor caido viaja con alcanzable=false. "
-					+ "Requiere tenant:update.")
-	@ApiResponses({
-			@ApiResponse(responseCode = "200", description = "Estado del motor",
-					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = EstadoDelMotorResponse.class))),
-			@ApiResponse(responseCode = "403", description = "El actor no es ORG_ADMIN de la organizacion",
-					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-							schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "404", description = "No existe, esta dada de baja, o es de otro tenant",
-					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-							schema = @Schema(implementation = ProblemDetail.class)))})
-	public ResponseEntity<EstadoDelMotorResponse> motor(
-			@Parameter(description = "Identificador de la organizacion", example = "1") @PathVariable long orgId) {
-		exigirEditor(orgId);
-		return ResponseEntity.ok(EstadoDelMotorResponse.from(motor.estado(PLAZO_ESTADO), configuracionDelAgente));
-	}
-
-	@PostMapping("/motor/precarga")
-	@Operation(
-			operationId = "precargarMotorDeIa",
-			summary = "Cargar los modelos en memoria",
-			description = "Pide a Ollama cargar cada modelo configurado para que la primera pregunta no pague "
-					+ "la carga, y devuelve el estado despues. Espera hasta 40 s (el nginx corta a los 60); una sola carga o prueba por vez en todo el servidor. "
-					+ "sigue cargando en el servidor y el estado lo muestra al volver a consultarlo. Requiere tenant:update.")
-	@ApiResponses({
-			@ApiResponse(responseCode = "200", description = "Estado del motor despues de cargar",
-					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = EstadoDelMotorResponse.class))),
-			@ApiResponse(responseCode = "403", description = "El actor no es ORG_ADMIN de la organizacion",
-					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-							schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "404", description = "No existe, esta dada de baja, o es de otro tenant",
-					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-							schema = @Schema(implementation = ProblemDetail.class)))})
-	public ResponseEntity<EstadoDelMotorResponse> precargar(
-			@Parameter(description = "Identificador de la organizacion", example = "1") @PathVariable long orgId) {
-		exigirEditor(orgId);
-		return ResponseEntity.ok(EstadoDelMotorResponse.from(motor.precargar(PLAZO_CARGA), configuracionDelAgente));
-	}
-
-	@PostMapping("/motor/prueba")
-	@Operation(
-			operationId = "probarMotorDeIa",
-			summary = "Probar el modelo",
-			description = "Una pregunta minima al modelo del asistente, con el tiempo que tardo. Siempre 200: "
-					+ "un fallo viaja con ok=false. No usa datos del centro. Requiere tenant:update.")
-	@ApiResponses({
-			@ApiResponse(responseCode = "200", description = "Resultado de la prueba",
-					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-							schema = @Schema(implementation = PruebaDelMotorResponse.class))),
-			@ApiResponse(responseCode = "403", description = "El actor no es ORG_ADMIN de la organizacion",
-					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-							schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "404", description = "No existe, esta dada de baja, o es de otro tenant",
-					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-							schema = @Schema(implementation = ProblemDetail.class)))})
-	public ResponseEntity<PruebaDelMotorResponse> probar(
-			@Parameter(description = "Identificador de la organizacion", example = "1") @PathVariable long orgId) {
-		exigirEditor(orgId);
-		return ResponseEntity.ok(PruebaDelMotorResponse.from(motor.probar(PLAZO_CARGA)));
 	}
 
 	private ApiActor exigirEditor(long orgId) {

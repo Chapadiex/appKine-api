@@ -72,6 +72,9 @@ class OrganizationServiceTest {
 	@Mock
 	private AuditTrail auditTrail;
 
+	@Mock
+	private com.akine.organization.domain.port.IaCredencialRepositoryPort iaCredenciales;
+
 	@InjectMocks
 	private OrganizationService organizationService;
 

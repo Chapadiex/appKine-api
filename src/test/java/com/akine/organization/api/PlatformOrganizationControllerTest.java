@@ -89,7 +89,7 @@ class PlatformOrganizationControllerTest {
 				.andExpect(status().isOk());
 
 		verify(organizationService).listForPlatform(null, null,
-				new com.akine.organization.application.FiltroDeCentros(null, null, null), PageRequest.of(0, 100,
+				new com.akine.organization.application.FiltroDeCentros(null, null, null, null), PageRequest.of(0, 100,
 				org.springframework.data.domain.Sort.by("name").and(org.springframework.data.domain.Sort.by("id"))));
 	}
 

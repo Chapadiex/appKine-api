@@ -98,7 +98,8 @@ activo deja una versión nueva y la anterior sigue consultable.
 3. En cada sugerencia, elegí **Usar en nueva versión del plan** (o **Marcar como útil**) o
    **Descartar**.
 
-Es un cálculo automático: no reemplaza el criterio profesional. Las sugerencias citan el libro de la
+Es un cálculo automático con el servicio de inteligencia artificial del plan del centro: no
+reemplaza el criterio profesional. Las sugerencias citan el libro de la
 biblioteca que las respalda y aceptarlas no cambia el plan solo.
 
 ## Qué significa cada estado
@@ -115,5 +116,8 @@ biblioteca que las respalda y aceptarlas no cambia el plan solo.
 - **«El diagnostico presuntivo es obligatorio»**: el caso no se abre ni se guarda sin él.
 - **Aviso de que el caso cambió mientras lo editabas**: otra persona lo guardó antes. Tocá **Releer
   el caso** y volvé a hacer tu cambio.
+- **«La función de IA no está disponible en este momento. Avisale a quien administra el centro.»**:
+  al pedir sugerencias, el centro no tiene el servicio de inteligencia artificial en su plan o su
+  clave dejó de funcionar. Avisá a quien administra el centro.
 - **No veo la tarjeta Evolución**: el centro la tiene apagada en Configuración → Inteligencia
   artificial.

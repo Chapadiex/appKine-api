@@ -1,19 +1,8 @@
-# GPU NVIDIA para los modelos locales (opcional). Se suma al compose principal:
-#   docker compose -f compose.yaml -f compose.gpu.yaml up -d ollama whisper
+# GPU NVIDIA para la transcripcion del dictado (opcional). Se suma al compose principal:
+#   docker compose -f compose.yaml -f compose.gpu.yaml up -d whisper
 # Sin GPU NVIDIA ni el soporte de GPU de Docker, no usar este archivo: el arranque falla.
 # Se comprueba con: docker run --rm --gpus all <imagen> nvidia-smi
 services:
-  # Modelo de lenguaje de la consulta y del asistente.
-  # Medido el 11/11/2026 con qwen2.5:3b: ~24 s por respuesta en CPU contra ~1,5 s en una RTX 4050.
-  ollama:
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-
   # Transcripcion del dictado por voz. Medido el 18/11/2026 en una RTX 4050 Laptop (6 GB):
   # large-v3-turbo transcribe 10 s de audio en ~1,1 s contra ~9 s en CPU
   # (docs/diseno/AKINE-dictado-por-voz.md). El modelo vive en el mismo volumen que la version de CPU.

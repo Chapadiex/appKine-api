@@ -3,7 +3,7 @@ package com.akine.assistant.application;
 import com.akine.assistant.domain.exception.DictadoNoDisponibleException;
 import com.akine.platform.spi.modelo.ModeloNoDisponibleException;
 import com.akine.platform.spi.modelo.MensajeChat;
-import com.akine.platform.spi.modelo.ModeloDeLenguaje;
+import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.platform.spi.modelo.OpcionesGeneracion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,10 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.Supplier;
 
 /**
- * Reparte un texto dictado entre los campos de la evaluacion con el modelo local del asistente.
+ * Reparte un texto dictado entre los campos de la evaluacion con el servicio de IA del plan del centro.
  *
  * <p>El modelo solo propone. Lo que no valida se descarta aca, sin error: un dolor fuera de 0 a
  * 10, una lateralidad o evolucion fuera del catalogo, un texto vacio. Lo que excede el largo de su
@@ -42,7 +41,7 @@ public class RepartidorDeEvaluacion {
 
 	/** Copia frases enteras: un texto de 4000 caracteres son unos 1200 tokens. */
 	static final int MAX_TOKENS = 1500;
-	/** Temperatura 0: repartir no es crear. Misma ventana que el asistente, para que Ollama no recargue. */
+	/** Repartir no es crear: la temperatura 0 no se manda a Claude, que la rechaza. */
 	private static final OpcionesGeneracion OPCIONES = new OpcionesGeneracion(BigDecimal.ZERO, MAX_TOKENS, true);
 	static final int MAX_ZONA = 120;
 	static final int MAX_TEXTO_CAMPO = 500;
@@ -52,28 +51,24 @@ public class RepartidorDeEvaluacion {
 	static final Set<String> LATERALIDADES = Set.of("IZQUIERDA", "DERECHA", "BILATERAL", "NO_APLICA");
 	static final Set<String> EVOLUCIONES = Set.of("MEJOR", "IGUAL", "PEOR", "SIN_REFERENCIA");
 
-	private final Supplier<ModeloDeLenguaje> modelo;
+	private final ModelosPorCentro modelos;
 	private final String prompt;
 	private final Duration plazo;
 	private final JsonMapper json = JsonMapper.builder().build();
 
 	/**
-	 * @param modelo devuelve {@code null} si el modelo del asistente no esta prendido
+	 * @param modelos el modelo de cada centro segun su plan; sin IA o sin credencial, la propuesta responde 503
 	 */
-	public RepartidorDeEvaluacion(Supplier<ModeloDeLenguaje> modelo, String prompt, Duration plazo) {
-		this.modelo = modelo;
+	public RepartidorDeEvaluacion(ModelosPorCentro modelos, String prompt, Duration plazo) {
+		this.modelos = modelos;
 		this.prompt = prompt;
 		this.plazo = plazo;
 	}
 
-	public PropuestaDeEvaluacion repartir(String texto) {
-		ModeloDeLenguaje disponible = modelo.get();
-		if (disponible == null) {
-			throw new DictadoNoDisponibleException();
-		}
+	public PropuestaDeEvaluacion repartir(Long organizationId, String texto) {
 		String crudo;
 		try {
-			crudo = disponible.completarJson(List.of(
+			crudo = modelos.para(organizationId, "dictado").completarJson(List.of(
 					new MensajeChat(MensajeChat.Rol.SISTEMA, prompt),
 					new MensajeChat(MensajeChat.Rol.USUARIO, texto)), null, OPCIONES, plazo);
 		}

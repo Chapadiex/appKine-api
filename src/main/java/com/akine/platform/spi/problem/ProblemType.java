@@ -1530,6 +1530,29 @@ public enum ProblemType {
 	/** El centro no conecto un bot de Telegram (409). */
 	TELEGRAM_SIN_BOT("telegram-sin-bot"),
 
+	// --- IA por plan (docs/diseno/AKINE-ia-con-key-propia.md) ---------------------------------------
+
+	/**
+	 * El centro no tiene servicio de IA para responder: no la contrato, o falta la clave que le corresponde, o
+	 * la clave fallo. Sin respaldo a otro modelo (503). El motivo va al log y a la auditoria, no al usuario.
+	 */
+	ASISTENTE_SIN_SERVICIO("asistente-sin-servicio"),
+
+	/** La clave de Anthropic solo la carga un centro con IA propia (409). */
+	IA_MODALIDAD_NO_PERMITE_CLAVE("ia-modalidad-no-permite-clave"),
+
+	/** La IA integrada del centro llego al cupo mensual en dolares y se detiene hasta el mes siguiente (503). */
+	IA_CUPO_AGOTADO("ia-cupo-agotado"),
+
+	/** IA integrada: el centro no tiene ese nivel, no hay nada que operar desde plataforma (409). */
+	IA_NO_INCLUIDA("ia-no-incluida"),
+
+	/** La Admin API de Anthropic no esta configurada, la rechaza o no responde (409, 502 o 503). */
+	ADMIN_DE_ANTHROPIC("admin-de-anthropic"),
+
+	/** No se pudo hablar con Anthropic para verificar la clave; no se guardo nada (503). */
+	CLAVE_NO_VERIFICADA("clave-no-verificada"),
+
 	// --- Sugerencias de evolucion (M31 fase 2) ------------------------------------------------
 
 	/** La misma cuenta ya tiene un pedido de sugerencias en curso en esta instancia (429). */

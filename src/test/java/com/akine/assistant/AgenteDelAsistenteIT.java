@@ -1,6 +1,8 @@
 package com.akine.assistant;
 
 import com.akine.TestcontainersConfiguration;
+import com.akine.assistant.application.ProveedoresDelAgente;
+import com.akine.assistant.application.ProveedoresPorCentro;
 import com.akine.person.application.OperatingActor;
 import com.akine.person.application.PersonaAltaCommand;
 import com.akine.person.application.PersonaService;
@@ -96,6 +98,13 @@ class AgenteDelAsistenteIT {
 		@Primary
 		Guionado proveedorGuionado() {
 			return new Guionado();
+		}
+
+		/** Todos los centros responden con el guionado: sin pedir una credencial de Anthropic. */
+		@Bean
+		@Primary
+		ProveedoresPorCentro proveedoresPorCentroGuionado(Guionado guionado) {
+			return ProveedoresPorCentro.fijos(new ProveedoresDelAgente(guionado));
 		}
 	}
 

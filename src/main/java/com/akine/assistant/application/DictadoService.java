@@ -86,7 +86,7 @@ public class DictadoService {
 
 	/**
 	 * Propone como repartir un texto dictado entre los campos de la evaluacion. Mismas excepciones
-	 * que {@link #transcribir}; el 503 tambien sale si el modelo del asistente esta apagado.
+	 * que {@link #transcribir}; el 503 tambien sale si el centro no tiene IA o su credencial no sirve.
 	 */
 	public PropuestaDeEvaluacion proponerEvaluacion(ActorDelAsistente actor, long consultorioId, String texto) {
 		autorizar(actor, consultorioId);
@@ -97,7 +97,7 @@ public class DictadoService {
 			throw new DictadoInvalidoException("El texto dictado supera los "
 					+ RepartidorDeEvaluacion.MAX_LARGO_TEXTO + " caracteres.");
 		}
-		return repartidor.repartir(texto.strip());
+		return repartidor.repartir(actor.organizationId(), texto.strip());
 	}
 
 	private void autorizar(ActorDelAsistente actor, long consultorioId) {

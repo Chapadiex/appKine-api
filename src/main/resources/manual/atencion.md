@@ -69,7 +69,9 @@ rápida** y **Evaluación completa** sólo cambian cuánto ves; pasar de una a o
 5. Tocá **Guardar**.
 
 Aplicar sólo completa los campos: no guarda nada hasta que tocás **Guardar**. El micrófono aparece
-si el centro tiene el dictado habilitado.
+si el centro tiene el dictado habilitado. Para repartir lo dictado en los campos usa el servicio
+de inteligencia artificial del plan del centro: si no está disponible, avisá a quien administra el
+centro.
 
 ### Registrar mediciones y tratamientos
 

@@ -134,7 +134,7 @@ public class AgenteDelAsistente {
 	private com.akine.platform.spi.identity.AccountIdentityDirectory identidades;
 	private com.akine.assistant.spi.NombresDePersonasDeOrganizacion nombresPersonas;
 	private com.akine.organization.spi.CuentasDeOrganizacionParaVerificacion cuentasOrganizacion;
-	private final ProveedoresDelAgente proveedores;
+	private final ProveedoresPorCentro proveedores;
 	private final CatalogoDeHerramientas catalogo;
 	private final AuditoriaDelAsistente auditoria;
 	private final String system;
@@ -143,7 +143,14 @@ public class AgenteDelAsistente {
 	private final Clock clock;
 	private final JsonMapper json = JsonMapper.builder().build();
 
+	/** Con los mismos proveedores para todos los centros. */
 	public AgenteDelAsistente(ProveedoresDelAgente proveedores, CatalogoDeHerramientas catalogo,
+			AuditoriaDelAsistente auditoria, String system, int maxVueltas, Duration plazoTotal, Clock clock) {
+		this(ProveedoresPorCentro.fijos(proveedores), catalogo, auditoria, system, maxVueltas, plazoTotal, clock);
+	}
+
+	/** Con los proveedores que eligio cada centro (Claude con su clave, o el modelo del servidor). */
+	public AgenteDelAsistente(ProveedoresPorCentro proveedores, CatalogoDeHerramientas catalogo,
 			AuditoriaDelAsistente auditoria, String system, int maxVueltas, Duration plazoTotal, Clock clock) {
 		this.proveedores = Objects.requireNonNull(proveedores, "proveedores");
 		this.catalogo = Objects.requireNonNull(catalogo, "catalogo");
@@ -155,6 +162,13 @@ public class AgenteDelAsistente {
 		this.maxVueltas = maxVueltas;
 		this.plazoTotal = Objects.requireNonNull(plazoTotal, "plazoTotal");
 		this.clock = Objects.requireNonNull(clock, "clock");
+	}
+
+	private com.akine.platform.spi.modelo.ObservadorDeConsumoDeIa consumoDeIa;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	void consumoDeIa(com.akine.platform.spi.modelo.ObservadorDeConsumoDeIa observador) {
+		this.consumoDeIa = observador;
 	}
 
 	@org.springframework.beans.factory.annotation.Autowired
@@ -295,7 +309,7 @@ public class AgenteDelAsistente {
 		private PasosDeLaConsulta pasos = PasosDeLaConsulta.NINGUNO;
 		/** Se consultó algo acotado a la sede activa (turnos, atenciones, casos...), con o sin filas. */
 		private boolean datosDeLaSede;
-		private final ProveedoresDelAgente.Conversacion conversacion = proveedores.conversacion();
+		private final ProveedoresDelAgente.Conversacion conversacion;
 		private final List<LlamadaRegistrada> registradas = new ArrayList<>();
 		private final Set<String> advertencias = new LinkedHashSet<>();
 		private final Map<Long, String> etiquetas = new LinkedHashMap<>();
@@ -351,9 +365,12 @@ public class AgenteDelAsistente {
 		private long tokensEntrada;
 		private long tokensSalida;
 		private long tokensCache;
+		private long tokensCacheEscrita;
+		private String modeloUsado;
 
 		Corrida(ActorDelAsistente actor, ContextoDeConsulta ctx, String pregunta, List<TurnoPrevio> historial, Long personaElegida) {
 			this.actor = actor;
+			this.conversacion = proveedores.para(actor.organizationId()).conversacion();
 			this.ctx = ctx;
 			this.pregunta = pregunta == null ? "" : pregunta.strip();
 			this.historial = historial;
@@ -1110,6 +1127,8 @@ public class AgenteDelAsistente {
 				tokensEntrada += uso.entrada();
 				tokensSalida += uso.salida();
 				tokensCache += uso.cacheLeida();
+				tokensCacheEscrita += uso.cacheEscrita();
+				if (uso.modelo() != null) modeloUsado = uso.modelo();
 			}
 		}
 
@@ -1130,6 +1149,11 @@ public class AgenteDelAsistente {
 				detalles.put("error", error);
 			}
 			auditoria.registrar(actor.organizationId(), actor.consultorioId(), actor.accountId(), detalles);
+			// Una consulta = un registro de consumo, tambien la que termino en error: los tokens ya se gastaron.
+			if (consumoDeIa != null && actor.organizationId() != null) {
+				consumoDeIa.registrar(actor.organizationId(), "asistente", modeloUsado, tokensEntrada, tokensSalida,
+						tokensCache, tokensCacheEscrita);
+			}
 		}
 	}
 

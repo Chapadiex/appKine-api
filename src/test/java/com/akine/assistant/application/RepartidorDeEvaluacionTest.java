@@ -1,6 +1,8 @@
 package com.akine.assistant.application;
 
 import com.akine.assistant.domain.exception.DictadoNoDisponibleException;
+import com.akine.platform.infrastructure.modelo.ModeloDeLenguajeDePrueba;
+import com.akine.platform.spi.modelo.ModeloSinServicioException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -11,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RepartidorDeEvaluacionTest {
 
 	private final RepartidorDeEvaluacion repartidor =
-			new RepartidorDeEvaluacion(() -> null, "prompt", Duration.ofSeconds(1));
+			new RepartidorDeEvaluacion(organizacion -> null, "prompt", Duration.ofSeconds(1));
 
 	@Test
 	void acepta_el_dolor_como_texto_y_normaliza_el_catalogo() {
@@ -116,7 +118,29 @@ class RepartidorDeEvaluacionTest {
 	}
 
 	@Test
-	void sin_modelo_prendido_es_503() {
-		assertThatThrownBy(() -> repartidor.repartir("dolor 5")).isInstanceOf(DictadoNoDisponibleException.class);
+	void sin_servicio_de_ia_es_503_con_el_mensaje_generico() {
+		RepartidorDeEvaluacion sinIa = new RepartidorDeEvaluacion(organizacion -> {
+			throw new ModeloSinServicioException(ModeloSinServicioException.Motivo.SIN_IA);
+		}, "prompt", Duration.ofSeconds(1));
+
+		assertThatThrownBy(() -> sinIa.repartir(7L, "dolor 5")).isInstanceOf(DictadoNoDisponibleException.class)
+				.hasMessage(ModeloSinServicioException.MENSAJE_AL_USUARIO)
+				.matches(e -> ((DictadoNoDisponibleException) e).sinServicio());
+	}
+
+	@Test
+	void pide_el_modelo_del_centro_del_pedido() {
+		ModeloDeLenguajeDePrueba delCentro = new ModeloDeLenguajeDePrueba();
+		delCentro.responderJson("{\"dolorEva\":5}");
+		java.util.List<Long> pedidos = new java.util.ArrayList<>();
+		RepartidorDeEvaluacion porCentro = new RepartidorDeEvaluacion(organizacion -> {
+			pedidos.add(organizacion);
+			return delCentro;
+		}, "prompt", Duration.ofSeconds(1));
+
+		PropuestaDeEvaluacion p = porCentro.repartir(42L, "dolor 5");
+
+		assertThat(pedidos).containsExactly(42L);
+		assertThat(p.dolorEva()).isEqualTo(5);
 	}
 }
