@@ -5,7 +5,7 @@ import com.akine.TestcontainersConfiguration;
 import com.akine.encounter.application.SesionService;
 import com.akine.encounter.domain.Asistencia;
 import com.akine.encounter.domain.CierreDeSesion;
-import com.akine.encounter.spi.OfertaSinPrecioException;
+import com.akine.billing.domain.exception.PracticaSinArancelException;
 import com.akine.person.application.AutorizacionAltaCommand;
 import com.akine.person.application.AutorizacionService;
 import com.akine.person.domain.EstadoAutorizacion;
@@ -30,15 +30,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * AKINE E-7b (DP-17) contra MySQL real: toda prestacion cerrada genera deuda. Una oferta SIN
- * precio, atendida como Particular, ya no cierra en silencio sin deuda: el cierre responde 409
- * {@code oferta-sin-precio} y <b>no deja nada escrito</b> —ni correlativo consumido, ni version,
+ * AKINE E-7b (DP-17) contra la base real: toda prestacion cerrada genera deuda. Desde V83 el precio
+ * particular de una individual es el arancel de su practica: atendida como Particular y SIN
+ * arancel, el cierre responde 409 {@code practica-sin-arancel} y <b>no deja nada escrito</b> —ni correlativo consumido, ni version,
  * ni consumo de autorizacion, ni obligacion—.
  *
- * <p>La fixture es la de {@code ParticularEnObligacionIT} con la oferta sin {@code precio_base}:
- * el paciente tiene cobertura, convenio con arancel y una autorizacion vigente, asi que si el
- * cierre hubiera llegado a los observadores habria consumido una unidad. El caso de control —la
- * misma fixture sin resolver Particular— cierra, porque con cobertura el coseguro sale del arancel.
+ * <p>La fixture es la de {@code ParticularEnObligacionIT} con la oferta sin {@code precio_base} y la
+ * practica sin arancel: el paciente tiene cobertura, regla de la obra social y una autorizacion
+ * vigente, asi que si el cierre hubiera llegado a los observadores habria consumido una unidad. El
+ * caso de control —con el arancel cargado y sin resolver Particular— cierra: el precio de la oferta
+ * no interviene, el coseguro sale del arancel de la practica.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
@@ -53,7 +54,7 @@ class CierreSinPrecioIT {
 	@Autowired private JdbcTemplate jdbc;
 
 	@Test
-	@DisplayName("Particular + oferta sin precio: 409 oferta-sin-precio y nada escrito; cargado el precio, cierra con el numero 1")
+	@DisplayName("Particular + practica sin arancel: 409 practica-sin-arancel y nada escrito; cargado el arancel, cierra con el numero 1")
 	void particular_sin_precio_no_deja_nada_escrito() {
 		Fixture f = crearFixture();
 		long autorizacion = autorizar(f);
@@ -67,11 +68,9 @@ class CierreSinPrecioIT {
 		tratar(f, sesion);
 
 		assertThatThrownBy(() -> cerrar(f, sesion))
-				.isInstanceOfSatisfying(OfertaSinPrecioException.class, e -> {
-					assertThat(e.getOfertaId()).isEqualTo(f.ofertaId());
+				.isInstanceOfSatisfying(PracticaSinArancelException.class, e -> {
+					assertThat(e.getPracticaId()).isEqualTo(f.kine());
 					assertThat(e.getDia()).isEqualTo(hoy());
-					assertThat(e.getMotivo())
-							.isEqualTo(OfertaSinPrecioException.Motivo.PARTICULAR_POR_RECEPCION);
 				});
 
 		// Nada escrito: la sesion sigue abierta y sin numero, el numerador de la historia no se
@@ -88,9 +87,9 @@ class CierreSinPrecioIT {
 		assertThat(consumosDeLaSesion(sesion)).isZero();
 		assertThat(obligacionesDe(sesion)).isEmpty();
 
-		// Se carga el precio y el MISMO cierre pasa: numero 1, sin hueco, y la deuda particular.
-		jdbc.update("UPDATE oferta_servicio_consultorio SET precio_base = 8500.00, moneda = 'ARS' "
-				+ "WHERE id = ?", f.ofertaId());
+		// Se carga el arancel de la practica y el MISMO cierre pasa: numero 1, sin hueco, y la deuda
+		// particular por el arancel (V83: el precio de la oferta no interviene).
+		PracticaDeSedeSql.arancel(jdbc, f.organizationId(), f.kine(), "8500.00");
 		cerrar(f, sesion);
 
 		assertThat(jdbc.queryForObject("SELECT numero_sesion FROM sesion WHERE id = ?",
@@ -103,9 +102,12 @@ class CierreSinPrecioIT {
 	}
 
 	@Test
-	@DisplayName("control: con cobertura y oferta sin precio cierra igual: solo el financiador (sin A no hay coseguro, V39)")
+	@DisplayName("control: con cobertura y oferta sin precio cierra igual: financiador y coseguro salen del arancel de la practica")
 	void con_cobertura_no_hace_falta_precio() {
 		Fixture f = crearFixture();
+		// V83: sin arancel de la practica no hay cobertura (la regla necesita A); con arancel 12000 y
+		// la regla MONTO 10500 del plan, el coseguro es 1500. El precio de la oferta sigue NULL.
+		PracticaDeSedeSql.arancel(jdbc, f.organizationId(), f.kine(), "12000.00");
 		long autorizacion = autorizar(f);
 		long turno = insertarTurno(f);
 		recepcion.registrarLlegada(f.agendaActor(), f.consultorioId(), turno);
@@ -115,7 +117,7 @@ class CierreSinPrecioIT {
 		cerrar(f, sesion);
 
 		assertThat(obligacionesDe(sesion)).extracting(deuda -> deuda.get("concepto"))
-				.containsExactly("FINANCIADOR");
+				.containsExactlyInAnyOrder("FINANCIADOR", "COSEGURO");
 		assertThat(consumida(autorizacion)).isEqualTo(1);
 	}
 
@@ -175,7 +177,8 @@ class CierreSinPrecioIT {
 			long historiaClinicaId,
 			long ofertaId,
 			long cobertura,
-			long kine) {
+			long kine,
+			long tecnica) {
 
 		com.akine.encounter.application.OperatingActor profesional() {
 			return new com.akine.encounter.application.OperatingActor(
@@ -228,21 +231,19 @@ class CierreSinPrecioIT {
 				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, persona, profesional);
 
-		long servicio = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "E7B-" + s.toUpperCase(), "Servicio " + s);
+		// V83: la oferta individual es la practica de la sede (sin servicio) y no tiene arancel:
+		// cada test lo carga si lo necesita.
+		long kine = PracticaDeSedeSql.practica(jdbc, org, "K-" + s);
+		long tecnica = tecnica(org, "T-" + s);
 		long oferta = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
 				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, NULL, NULL, true, false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, servicio, "Oferta " + s);
+				""", org, sede, kine, "Oferta " + s);
 
 		long financiador = insertar("""
 				INSERT INTO financiador (organization_id, codigo, nombre, tipo, active, version,
@@ -269,25 +270,9 @@ class CierreSinPrecioIT {
 				""", org, persona, financiador, "OS-" + s, "Financiador " + s, plan, "P-" + s,
 				"Plan " + s, "AF-" + s);
 
-		long especialidad = insertar("""
-				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
-				                          version, created_at, updated_at)
-				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, "E-" + s, "Especialidad " + s);
-		long kine = insertar("""
-				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, especialidad, "K-" + s, "Kinesiologia " + s);
-		jdbc.update("""
-				INSERT INTO oferta_practica (organization_id, consultorio_id, oferta_id, practica_id,
-				                             principal, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, true, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, oferta, kine);
-
-		long convenio = insertar("""
+		// El convenio del plan aporta los requisitos (pide autorizacion); lo que paga la obra social
+		// sale de la regla (V83: el convenio ya no tiene aranceles).
+		insertar("""
 				INSERT INTO convenio (organization_id, consultorio_id, financiador_id, plan_id,
 				                      codigo, nombre, modalidad, vigencia_desde, moneda,
 				                      requiere_orden, requiere_autorizacion, requiere_credencial,
@@ -295,17 +280,25 @@ class CierreSinPrecioIT {
 				VALUES (?, ?, ?, ?, ?, ?, 'POR_PRESTACION', '2020-01-01', 'ARS', false, true, false, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, sede, financiador, plan, "CONV-" + s, "Convenio " + s);
-		jdbc.update("""
-				INSERT INTO convenio_arancel (organization_id, consultorio_id, convenio_id,
-				                              practica_id, importe_total, importe_financiador,
-				                              coseguro, moneda, vigencia_desde, active, version,
-				                              created_at, updated_at)
-				VALUES (?, ?, ?, ?, 12000.00, 10500.00, 1500.00, 'ARS', '2020-01-01', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, convenio, kine);
+		PracticaDeSedeSql.regla(jdbc, org, financiador, plan, kine, "MONTO", "10500.00");
 
 		return new Fixture(org, sede, profesional, membership, admin, persona, historia, oferta,
-				cobertura, kine);
+				cobertura, kine, tecnica);
+	}
+
+	/** Una tecnica (V83): lo que se registra como tratamiento realizado; no se cobra. */
+	private long tecnica(long org, String codigo) {
+		long especialidad = insertar("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, codigo, "Especialidad " + codigo);
+		return insertar("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
+				                      active, tipo, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 'TECNICA', 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, especialidad, codigo, "Tecnica " + codigo);
 	}
 
 	private long cuenta(String prefijo) {
@@ -329,14 +322,14 @@ class CierreSinPrecioIT {
 
 	private long insertarTurno(Fixture f) {
 		return insertar("""
-				INSERT INTO turno (organization_id, consultorio_id, oferta_id, persona_id,
+				INSERT INTO turno (organization_id, consultorio_id, oferta_id, practica_id, persona_id,
 				                   profesional_membership_id, inicio, fin, estado,
 				                   reservado_por_cuenta_id, reservado_en, version,
 				                   created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, (CURRENT_TIMESTAMP + INTERVAL '1 hours'),
+				VALUES (?, ?, ?, ?, ?, ?, (CURRENT_TIMESTAMP + INTERVAL '1 hours'),
 				        (CURRENT_TIMESTAMP + INTERVAL '2 hours'), 'RESERVADO', ?,
 				        CURRENT_TIMESTAMP, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", f.organizationId(), f.consultorioId(), f.ofertaId(), f.personaId(),
+				""", f.organizationId(), f.consultorioId(), f.ofertaId(), f.kine(), f.personaId(),
 				f.profesionalMembershipId(), f.adminCuentaId());
 	}
 
@@ -359,7 +352,7 @@ class CierreSinPrecioIT {
 				        created_at, updated_at)
 				VALUES (?, ?, ?, 1, ?, 'COD', 'Practica sintetica', ?, CURRENT_TIMESTAMP, ?, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", f.organizationId(), f.consultorioId(), sesionId, f.kine(),
+				""", f.organizationId(), f.consultorioId(), sesionId, f.tecnica(),
 				f.profesionalMembershipId(), f.profesionalCuentaId());
 	}
 
