@@ -26,7 +26,7 @@ public interface PracticaArancelRepository
 	@Query("""
 			SELECT a FROM PracticaArancel a
 			 WHERE a.organizationId = :organizationId
-			 ORDER BY a.servicioId ASC, a.practicaId ASC
+			 ORDER BY a.practicaId ASC
 			""")
 	List<PracticaArancel> findAllByOrganizacion(@Param("organizationId") Long organizationId);
 }

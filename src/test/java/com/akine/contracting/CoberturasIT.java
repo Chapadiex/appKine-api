@@ -15,7 +15,6 @@ import com.akine.contracting.domain.exception.ReglaCoberturaSolapadaException;
 import com.akine.contracting.spi.CoberturaDePractica;
 import com.akine.contracting.spi.CoberturaPorReglasDirectory;
 import com.akine.contracting.spi.TipoDeCobertura;
-import com.akine.testsupport.InsertarConId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,7 +27,6 @@ import org.springframework.test.context.ActiveProfiles;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 
 import static com.akine.contracting.ConvenioFixtures.causaEs;
@@ -55,7 +53,6 @@ class CoberturasIT {
 	private ConvenioFixtures fixtures;
 	private Escenario centro;
 	private OperatingActor actor;
-	private long kinesiologia;
 	private long sesion;
 	private long hidrokinesia;
 	private long sedeNorte;
@@ -65,22 +62,21 @@ class CoberturasIT {
 		fixtures = new ConvenioFixtures(jdbc);
 		centro = fixtures.crear();
 		actor = actorDe(centro);
-		kinesiologia = insertarServicio(centro.organizationId());
 		sesion = centro.practicaId();
 		hidrokinesia = fixtures.otraPractica(centro);
 		sedeNorte = fixtures.otraSede(centro);
 
-		coberturas.definirArancel(actor, sesion, kinesiologia, new BigDecimal("20000"), null);
-		coberturas.definirArancel(actor, hidrokinesia, kinesiologia, new BigDecimal("30000"), null);
+		coberturas.definirArancel(actor, sesion, new BigDecimal("20000"), null);
+		coberturas.definirArancel(actor, hidrokinesia, new BigDecimal("30000"), null);
 	}
 
 	@Test
 	@DisplayName("general, excepcion de plan y exclusion por sede: la pantalla y el spi dan lo mismo")
 	void resolucion_de_punta_a_punta() {
 		crear(general(TipoDeCobertura.PORCENTAJE, "80"));
-		crear(new ReglaCommand(centro.planId(), kinesiologia, hidrokinesia, null,
+		crear(new ReglaCommand(centro.planId(), hidrokinesia, null,
 				TipoDeCobertura.MONTO, new BigDecimal("15000"), ENERO, null));
-		crear(new ReglaCommand(null, kinesiologia, null, sedeNorte,
+		crear(new ReglaCommand(null, null, sedeNorte,
 				TipoDeCobertura.NO_CUBRE, null, ENERO, null));
 
 		List<PracticaView> enLaSede = coberturas.practicas(
@@ -112,37 +108,12 @@ class CoberturasIT {
 	}
 
 	@Test
-	@DisplayName("V76: arancel y regla sin servicio; la regla anterior con servicio le gana en su servicio")
-	void sin_servicio() {
-		long rpg = fixtures.otraPractica(centro);
-		coberturas.definirArancel(actor, rpg, null, new BigDecimal("10000"), null);
-		crear(new ReglaCommand(null, null, null, null,
-				TipoDeCobertura.PORCENTAJE, new BigDecimal("50"), ENERO, null));
-		crear(general(TipoDeCobertura.PORCENTAJE, "80"));
-
-		List<PracticaView> filas = coberturas.practicas(
-				actor, centro.financiadorId(), centro.planId(), centro.consultorioId(), HOY);
-		assertThat(fila(filas, rpg).servicioId()).isNull();
-		assertThat(fila(filas, rpg).pagaFinanciador()).isEqualByComparingTo("5000");
-		assertThat(fila(filas, rpg).reglaAplicada()).isEqualTo("Regla general");
-		assertThat(fila(filas, sesion).pagaFinanciador()).isEqualByComparingTo("16000");
-
-		CoberturaDePractica porElSpi = directorio.resolver(centro.organizationId(),
-				centro.financiadorId(), centro.planId(), rpg, centro.consultorioId(), HOY)
-				.orElseThrow();
-		assertThat(porElSpi.cobertura().coseguro()).isEqualByComparingTo("5000");
-		assertThat(jdbc.queryForObject(
-				"SELECT COUNT(*) FROM regla_cobertura WHERE financiador_id = ? AND servicio_id IS NULL",
-				Long.class, centro.financiadorId())).isEqualTo(1);
-	}
-
-	@Test
 	@DisplayName("criterio 1: cambiar el arancel recalcula el coseguro")
 	void cambiar_el_arancel() {
 		crear(general(TipoDeCobertura.PORCENTAJE, "80"));
 		long version = fila(coberturas.practicas(actor, null, null, null, HOY), sesion).arancelVersion();
 
-		coberturas.definirArancel(actor, sesion, null, new BigDecimal("22000"), version);
+		coberturas.definirArancel(actor, sesion, new BigDecimal("22000"), version);
 
 		PracticaView despues = fila(coberturas.practicas(
 				actor, centro.financiadorId(), centro.planId(), centro.consultorioId(), HOY), sesion);
@@ -155,20 +126,20 @@ class CoberturasIT {
 	void solapamiento() {
 		ReglaView vieja = crear(general(TipoDeCobertura.PORCENTAJE, "80"));
 
-		assertThatThrownBy(() -> crear(new ReglaCommand(null, kinesiologia, null, null,
+		assertThatThrownBy(() -> crear(new ReglaCommand(null, null, null,
 				TipoDeCobertura.PORCENTAJE, new BigDecimal("85"), LocalDate.of(2027, 1, 1), null)))
 				.isInstanceOf(ReglaCoberturaSolapadaException.class);
 
 		coberturas.editarRegla(actor, centro.financiadorId(), vieja.id(),
-				new ReglaCommand(null, kinesiologia, null, null, TipoDeCobertura.PORCENTAJE,
+				new ReglaCommand(null, null, null, TipoDeCobertura.PORCENTAJE,
 						new BigDecimal("80"), ENERO, LocalDate.of(2026, 12, 31)),
 				vieja.version());
-		crear(new ReglaCommand(null, kinesiologia, null, null,
+		crear(new ReglaCommand(null, null, null,
 				TipoDeCobertura.PORCENTAJE, new BigDecimal("85"), LocalDate.of(2027, 1, 1), null));
 
 		assertThat(coberturas.reglas(actor, centro.financiadorId())).hasSize(2);
 		// Otra combinacion (una sede puntual) convive en el mismo periodo.
-		crear(new ReglaCommand(null, kinesiologia, null, sedeNorte,
+		crear(new ReglaCommand(null, null, sedeNorte,
 				TipoDeCobertura.TOTAL, null, ENERO, null));
 	}
 
@@ -188,24 +159,19 @@ class CoberturasIT {
 	}
 
 	@Test
-	@DisplayName("criterio 4 y validaciones: plan de otra obra social, practica de otro servicio, valores")
+	@DisplayName("criterio 4 y validaciones: plan de otra obra social, valores")
 	void validaciones() {
 		Escenario otro = fixtures.crear();
-		long otroServicio = insertarServicio(centro.organizationId());
 
-		assertThatThrownBy(() -> crear(new ReglaCommand(otro.planId(), kinesiologia, null, null,
+		assertThatThrownBy(() -> crear(new ReglaCommand(otro.planId(), null, null,
 				TipoDeCobertura.TOTAL, null, ENERO, null)))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessageContaining("plan");
-		assertThatThrownBy(() -> crear(new ReglaCommand(null, otroServicio, hidrokinesia, null,
-				TipoDeCobertura.TOTAL, null, ENERO, null)))
-				.isInstanceOf(IllegalArgumentException.class)
-				.hasMessageContaining("servicio");
 		assertThatThrownBy(() -> crear(general(TipoDeCobertura.PORCENTAJE, "101")))
 				.isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> crear(general(TipoDeCobertura.TOTAL, "10")))
 				.isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> crear(new ReglaCommand(null, kinesiologia, null, null,
+		assertThatThrownBy(() -> crear(new ReglaCommand(null, null, null,
 				TipoDeCobertura.TOTAL, null, ENERO, LocalDate.of(2025, 12, 31))))
 				.isInstanceOf(IllegalArgumentException.class);
 		assertThat(coberturas.reglas(actor, centro.financiadorId())).isEmpty();
@@ -233,7 +199,7 @@ class CoberturasIT {
 	@DisplayName("el listado de obras sociales cuenta las reglas y marca el plan con excepcion vigente")
 	void listado_de_financiadores() {
 		crear(general(TipoDeCobertura.PORCENTAJE, "80"));
-		crear(new ReglaCommand(centro.planId(), kinesiologia, null, null,
+		crear(new ReglaCommand(centro.planId(), null, null,
 				TipoDeCobertura.TOTAL, null, ENERO, null));
 
 		FinanciadorView financiador = coberturas.financiadores(actor).getFirst();
@@ -247,7 +213,7 @@ class CoberturasIT {
 	@DisplayName("la vista previa avisa cuando el monto supera el arancel y no guarda nada")
 	void simulacion() {
 		SimulacionView vista = coberturas.simular(actor, centro.financiadorId(),
-				new ReglaCommand(null, kinesiologia, sesion, null, TipoDeCobertura.MONTO,
+				new ReglaCommand(null, sesion, null, TipoDeCobertura.MONTO,
 						new BigDecimal("25000"), ENERO, null));
 
 		assertThat(vista.frase()).contains("(todos los planes)").contains("paga $ 25.000 fijos");
@@ -262,7 +228,7 @@ class CoberturasIT {
 	}
 
 	private ReglaCommand general(TipoDeCobertura tipo, String valor) {
-		return new ReglaCommand(null, kinesiologia, null, null, tipo,
+		return new ReglaCommand(null, null, null, tipo,
 				valor == null ? null : new BigDecimal(valor), ENERO, null);
 	}
 
@@ -275,13 +241,4 @@ class CoberturasIT {
 				escenario.accountId(), false, escenario.organizationId(), escenario.consultorioId());
 	}
 
-	private long insertarServicio(long organizationId) {
-		String sufijo = UUID.randomUUID().toString().substring(0, 12);
-		return InsertarConId.insertar(jdbc, """
-				INSERT INTO servicio (organization_id, codigo, nombre, naturaleza, modalidad_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, ?, 'TERAPEUTICO', 'INDIVIDUAL', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", organizationId, "SRV-" + sufijo, "Servicio " + sufijo);
-	}
 }

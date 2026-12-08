@@ -17,6 +17,7 @@ import com.akine.contracting.spi.ConvenioDeLaSede;
 import com.akine.contracting.spi.PlanCoberturaSnapshot;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
+import com.akine.offering.spi.PracticaDeOferta;
 import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.offering.spi.PrecioDeOferta;
 import com.akine.organization.spi.PermissionGuard;
@@ -193,7 +194,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 			ResultadoDeHerramienta resultado;
 			if (personaId != null) {
 				Cotizacion c = practica == null ? cotizador.cotizar(org, sede, personaId, o.id(), coberturaId, fecha)
-						: cotizador.cotizarPractica(org, sede, personaId, o.id(), coberturaId, fecha, Set.of(practica.id()));
+						: cotizador.cotizarPractica(org, sede, personaId, o.id(), coberturaId, fecha, practica.id());
 				Map<String, Object> f = fila(c, personaId, fecha, precios);
 				if (soloPersona && !Cotizacion.COBERTURA.equals(c.condicion())) { sinCobertura.add(f); continue; }
 				resultado = new ResultadoDeHerramienta(List.of(f), List.of(), precios, false);
@@ -256,7 +257,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 
 		Optional<PrecioDeOferta> precioDeOferta = ofertas.precioVigenteEl(org, sede, oferta.id(), fecha);
 		BigDecimal precio = practicaElegida == null ? precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null)
-				: cotizador.arancelParticular(org, sede, oferta.id(), Set.of(practicaElegida.id()), fecha)
+				: cotizador.arancelParticular(org, sede, practicaElegida.id(), fecha)
 						.orElse(precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null));
 		boolean admite = precioDeOferta.map(PrecioDeOferta::admiteObraSocial).orElse(false);
 
@@ -283,8 +284,11 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 			if (planBuscado != null) filas.add(particular);
 			return new ResultadoDeHerramienta(filas, advertencias, precios, false);
 		}
-		List<Long> candidatas = CotizadorDeAtencion.candidatas(practicaElegida == null ? Set.of() : Set.of(practicaElegida.id()),
-				practicasDeOferta.practicasHabilitadas(org, sede, oferta.id()));
+		// V83 (Tarea 6): CotizadorDeAtencion.candidatas ya no existe; la practica es la elegida o la
+		// principal declarada (la Tarea 7 reemplaza esto por la practica de la oferta).
+		List<Long> candidatas = practicaElegida != null ? List.of(practicaElegida.id())
+				: practicasDeOferta.practicasHabilitadas(org, sede, oferta.id()).stream()
+						.filter(PracticaDeOferta::principal).map(PracticaDeOferta::practicaId).limit(1).toList();
 		if (candidatas.isEmpty()) {
 			advertencias.add("La actividad no declara una práctica principal: no se le puede facturar a una "
 					+ "obra social.");

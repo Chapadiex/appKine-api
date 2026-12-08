@@ -1389,6 +1389,17 @@ public enum ProblemType {
 	OFERTA_SIN_PRECIO("oferta-sin-precio"),
 
 	/**
+	 * La atencion individual no se puede cerrar porque su practica no tiene arancel cargado (409).
+	 * Reemplaza a {@code oferta-sin-precio} para las individuales desde V83: el turno es de una
+	 * practica y el precio particular es el arancel de esa practica.
+	 *
+	 * <p>Lleva {@code practicaId} (nulo si la atencion no informa practica) y {@code dia} (fecha
+	 * local de la sede). La sesion sigue abierta y sin numero: se carga el arancel en Coberturas y
+	 * se reintenta el cierre tal cual.
+	 */
+	PRACTICA_SIN_ARANCEL("practica-sin-arancel"),
+
+	/**
 	 * La participacion no tiene ninguna derivacion clinica vigente, o la que se nombro no esta
 	 * vigente o no es de esa participacion (409). AKINE-08.05.
 	 *

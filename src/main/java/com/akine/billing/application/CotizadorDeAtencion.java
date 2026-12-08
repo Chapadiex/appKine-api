@@ -5,12 +5,9 @@ import com.akine.contracting.spi.ArancelCongelado;
 import com.akine.contracting.spi.ArancelDirectory;
 import com.akine.contracting.spi.ArancelVigente;
 import com.akine.contracting.spi.CoberturaPorReglasDirectory;
-import com.akine.contracting.spi.ConvenioDeLaSede;
 import com.akine.contracting.spi.Coseguro;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
-import com.akine.offering.spi.PracticaDeOferta;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.offering.spi.PrecioDeOferta;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.organization.spi.ZonaDeSede;
@@ -34,25 +31,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 
 /**
- * La resolucion economica de una atencion: que practica, que cobertura, que convenio, cuanto paga
- * el financiador, el coseguro y el tope de sesiones del mes. <b>Es la unica copia de esa regla</b>:
- * la usa el devengo del cierre ({@code billing.infrastructure.ObligacionDevengador}) y la usa el
- * asistente para cotizar sin devengar. Si fueran dos, la cotizacion y la deuda podrian divergir
- * sin que nada lo note ({@code CotizacionIgualAlDevengoIT}).
+ * La resolucion economica de una atencion: que cobertura, que convenio, cuanto paga el financiador,
+ * el coseguro y el tope de sesiones del mes. <b>Es la unica copia de esa regla</b>: la usa el
+ * devengo del cierre ({@code billing.infrastructure.ObligacionDevengador}) y la usa el asistente
+ * para cotizar sin devengar. Si fueran dos, la cotizacion y la deuda podrian divergir sin que nada
+ * lo note ({@code CotizacionIgualAlDevengoIT}).
  *
  * <p><b>No autoriza nada</b>: quien la llama ya exigio el permiso. No escribe nada.
  *
- * <h2>La regla (la de F-4 y obras sociales simples)</h2>
+ * <h2>La regla (V83: el turno es de una practica)</h2>
  *
  * <pre>
- *   1. practicas candidatas (DP-11): las realizadas, la principal primero; sin realizadas, la
- *      principal de la oferta
- *   2. por cada candidata, sus coberturas aplicables (la elegida primero, despues la principal)
+ *   1. la practica que se cobra es la del turno (la recibe quien llama); las tecnicas realizadas
+ *      no se cobran nunca
+ *   2. sus coberturas aplicables (la elegida primero, despues la principal)
  *   3. la primera con arancel y sin el tope de sesiones del mes alcanzado
- *   4. coseguro = max(precio de la oferta - lo que paga el financiador, 0)
+ *   4. coseguro = arancel de la practica - lo que paga la obra social (reglas de cobertura)
  * </pre>
  *
  * <p>El arancel lo obtiene un {@link Congelador} que pasa quien llama: el devengo congela la copia
@@ -68,7 +64,6 @@ public class CotizadorDeAtencion {
 	private final ObligacionRepositoryPort obligaciones;
 	private final CoberturasAplicablesDirectory coberturas;
 	private final ArancelDirectory aranceles;
-	private final PracticasDeOfertaDirectory practicasDeOferta;
 	private final ConsultorioDirectory consultorios;
 	private final OfertaDirectory ofertas;
 	private final CoberturaPorReglasDirectory reglas;
@@ -79,7 +74,6 @@ public class CotizadorDeAtencion {
 			ObligacionRepositoryPort obligaciones,
 			CoberturasAplicablesDirectory coberturas,
 			ArancelDirectory aranceles,
-			PracticasDeOfertaDirectory practicasDeOferta,
 			ConsultorioDirectory consultorios,
 			OfertaDirectory ofertas,
 			CoberturaPorReglasDirectory reglas) {
@@ -87,48 +81,22 @@ public class CotizadorDeAtencion {
 		this.obligaciones = obligaciones;
 		this.coberturas = coberturas;
 		this.aranceles = aranceles;
-		this.practicasDeOferta = practicasDeOferta;
 		this.consultorios = consultorios;
 		this.ofertas = ofertas;
 		this.reglas = reglas;
 	}
 
-	/** Sin aranceles por practica (V65): el precio particular es siempre el de la oferta. */
-	public CotizadorDeAtencion(
-			ObligacionRepositoryPort obligaciones,
-			CoberturasAplicablesDirectory coberturas,
-			ArancelDirectory aranceles,
-			PracticasDeOfertaDirectory practicasDeOferta,
-			ConsultorioDirectory consultorios,
-			OfertaDirectory ofertas) {
-
-		this(obligaciones, coberturas, aranceles, practicasDeOferta, consultorios, ofertas, null);
-	}
-
 	/**
-	 * V66: el arancel de la practica que se cobraria como particular: el de la primera candidata
-	 * (DP-11) que tenga arancel propio. Vacio si ninguna lo tiene: entonces manda el precio de la
-	 * oferta, como antes.
+	 * V83: el precio particular de una practica es su arancel ({@code practica_arancel}). Vacio si
+	 * la practica no tiene arancel cargado (o es cero): entonces la atencion individual no se puede
+	 * cobrar y el cierre responde 409 {@code practica-sin-arancel}.
 	 */
 	public Optional<BigDecimal> arancelParticular(
-			long organizationId, long consultorioId, long ofertaId, Set<Long> practicasRealizadas,
-			LocalDate dia) {
+			long organizationId, long consultorioId, long practicaId, LocalDate dia) {
 
-		if (reglas == null) {
-			return Optional.empty();
-		}
-		List<PracticaDeOferta> declaradas =
-				practicasDeOferta.practicasHabilitadas(organizationId, consultorioId, ofertaId);
-		for (long practicaId : candidatas(practicasRealizadas, declaradas)) {
-			Optional<BigDecimal> arancel = reglas
-					.resolver(organizationId, null, null, practicaId, consultorioId, dia)
-					.map(p -> p.cobertura().arancel())
-					.filter(importe -> importe.signum() > 0);
-			if (arancel.isPresent()) {
-				return arancel;
-			}
-		}
-		return Optional.empty();
+		return reglas.resolver(organizationId, null, null, practicaId, consultorioId, dia)
+				.map(p -> p.cobertura().arancel())
+				.filter(importe -> importe.signum() > 0);
 	}
 
 	/** Como se obtiene el arancel de una cobertura para una practica. Vacio = no aplica. */
@@ -137,9 +105,8 @@ public class CotizadorDeAtencion {
 		Optional<ArancelCongelado> congelar(CoberturaAplicable cobertura, long practicaId);
 	}
 
-	/** La cobertura que se aplica, su arancel y la alerta de DP-11. */
-	public record Cubierta(
-			CoberturaAplicable cobertura, ArancelCongelado arancel, boolean alertaPracticaNoHabilitada) {
+	/** La cobertura que se aplica y su arancel congelado. */
+	public record Cubierta(CoberturaAplicable cobertura, ArancelCongelado arancel) {
 	}
 
 	/** Un tope de sesiones por mes que se miro, alcanzado o no. */
@@ -149,8 +116,7 @@ public class CotizadorDeAtencion {
 
 	/** El resultado de {@link #resolver}, con el rastro que la cotizacion explica. */
 	public record Resolucion(
-			Optional<Cubierta> cubierta, List<Long> candidatas, List<TopeEvaluado> topes,
-			boolean huboAplicables) {
+			Optional<Cubierta> cubierta, List<TopeEvaluado> topes, boolean huboAplicables) {
 	}
 
 	// =================================================================================
@@ -158,54 +124,43 @@ public class CotizadorDeAtencion {
 	// =================================================================================
 
 	/**
-	 * La primera practica candidata con una cobertura aplicable y un arancel que el
-	 * {@code congelador} devuelva, sin el tope del mes alcanzado.
+	 * La primera cobertura aplicable de la practica con un arancel que el {@code congelador}
+	 * devuelva, sin el tope del mes alcanzado.
 	 *
 	 * <p>{@code aplicables} es una lectura viva y {@code congelar} otra: si entre las dos alguien
 	 * da de baja el arancel, el congelador devuelve vacio y se prueba la siguiente. Nunca lanza por
 	 * un desenlace de negocio: sin nada que cubra, la cubierta viene vacia (particular).
 	 *
-	 * @param practicasRealizadas vacio = la sesion cerro sin tratamientos (o es una cotizacion)
-	 * @param dia                 dia local de la sede
+	 * @param practicaId la practica que se cobra: la del turno (V83)
+	 * @param dia        dia local de la sede
 	 */
 	@SuppressWarnings("java:S107")
 	public Resolucion resolver(
 			long organizationId, long consultorioId, long personaId, long ofertaId,
-			Set<Long> practicasRealizadas, Long coberturaElegidaId, LocalDate dia,
-			Congelador congelador) {
+			long practicaId, Long coberturaElegidaId, LocalDate dia, Congelador congelador) {
 
-		List<PracticaDeOferta> declaradas =
-				practicasDeOferta.practicasHabilitadas(organizationId, consultorioId, ofertaId);
-		List<Long> candidatas = candidatas(practicasRealizadas, declaradas);
 		List<TopeEvaluado> topes = new ArrayList<>();
-		boolean huboAplicables = false;
-
-		for (long practicaId : candidatas) {
-			List<CoberturaAplicable> aplicables = elegidaPrimero(coberturaElegidaId, coberturas.aplicables(
-					organizationId, consultorioId, personaId, practicaId, ofertaId, dia));
-			huboAplicables |= !aplicables.isEmpty();
-			for (CoberturaAplicable cobertura : aplicables) {
-				Optional<ArancelCongelado> arancel = congelador.congelar(cobertura, practicaId);
-				if (arancel.isEmpty()) {
+		List<CoberturaAplicable> aplicables = elegidaPrimero(coberturaElegidaId, coberturas.aplicables(
+				organizationId, consultorioId, personaId, practicaId, ofertaId, dia));
+		for (CoberturaAplicable cobertura : aplicables) {
+			Optional<ArancelCongelado> arancel = congelador.congelar(cobertura, practicaId);
+			if (arancel.isEmpty()) {
+				continue;
+			}
+			TopeEvaluado tope = evaluarTope(organizationId, consultorioId, personaId, cobertura,
+					arancel.get(), dia);
+			if (tope != null) {
+				topes.add(tope);
+				if (tope.alcanzado()) {
+					// Pasado el tope de sesiones del mes, el plan ya no cubre: se prueba la
+					// cobertura siguiente y, si ninguna cubre, la sesion va como particular.
 					continue;
 				}
-				TopeEvaluado tope = evaluarTope(organizationId, consultorioId, personaId, cobertura,
-						arancel.get(), dia);
-				if (tope != null) {
-					topes.add(tope);
-					if (tope.alcanzado()) {
-						// Pasado el tope de sesiones del mes, el plan ya no cubre: se prueba la
-						// cobertura siguiente y, si ninguna cubre, la sesion va como particular.
-						continue;
-					}
-				}
-				boolean noHabilitada = !declaradas.isEmpty() && declaradas.stream()
-						.noneMatch(p -> p.practicaId() == practicaId);
-				return new Resolucion(Optional.of(new Cubierta(cobertura, arancel.get(), noHabilitada)),
-						candidatas, topes, huboAplicables);
 			}
+			return new Resolucion(Optional.of(new Cubierta(cobertura, arancel.get())), topes,
+					true);
 		}
-		return new Resolucion(Optional.empty(), candidatas, topes, huboAplicables);
+		return new Resolucion(Optional.empty(), topes, !aplicables.isEmpty());
 	}
 
 	/**
@@ -236,30 +191,6 @@ public class CotizadorDeAtencion {
 				primero.plusMonths(1).atStartOfDay(zona).toInstant());
 		// El log del tope alcanzado lo escribe el devengo, que conoce la sesion.
 		return new TopeEvaluado(cobertura, arancel.convenioId(), tope, usadas, usadas >= tope);
-	}
-
-	/**
-	 * DP-11: manda la practica realizada; la principal de la oferta solo si no hay realizadas.
-	 *
-	 * <p>Con realizadas, la principal va primero si esta entre ellas y el resto por id ascendente:
-	 * el orden es determinista para que el mismo hecho elija siempre lo mismo.
-	 */
-	public static List<Long> candidatas(Set<Long> realizadas, List<PracticaDeOferta> declaradas) {
-		Optional<Long> principal = declaradas.stream()
-				.filter(PracticaDeOferta::principal)
-				.map(PracticaDeOferta::practicaId)
-				.findFirst();
-
-		if (realizadas == null || realizadas.isEmpty()) {
-			return principal.map(List::of).orElse(List.of());
-		}
-
-		List<Long> orden = new ArrayList<>(realizadas.stream().sorted().toList());
-		principal.filter(realizadas::contains).ifPresent(p -> {
-			orden.remove(p);
-			orden.addFirst(p);
-		});
-		return orden;
 	}
 
 	/**
@@ -306,7 +237,7 @@ public class CotizadorDeAtencion {
 
 	/**
 	 * Cuanto saldria una atencion de la oferta para la persona ese dia, y por que. Toma la practica
-	 * que el devengo tomaria si la sesion cerrara sin tratamientos (la principal de la oferta).
+	 * de la oferta individual (la que el turno copia al reservar).
 	 *
 	 * @param coberturaId la cobertura elegida, o {@code null} (la principal primero)
 	 * @param fecha       dia local de la sede
@@ -317,30 +248,42 @@ public class CotizadorDeAtencion {
 			long organizationId, long consultorioId, long personaId, long ofertaId,
 			Long coberturaId, LocalDate fecha) {
 
-		return cotizarPractica(organizationId, consultorioId, personaId, ofertaId, coberturaId, fecha, Set.of());
+		return cotizarPractica(organizationId, consultorioId, personaId, ofertaId, coberturaId, fecha, null);
 	}
 
-	/** Cotización de lectura para una práctica explícita, sin cambiar el cierre. */
+	/**
+	 * Cotizacion de lectura para una practica explicita (la del turno, si recepcion la cambio).
+	 *
+	 * @param practicaId {@code null} = la practica de la oferta; nula tambien en una grupal, que se
+	 *                   cobra siempre como particular al precio de la oferta
+	 */
 	@Transactional(readOnly = true)
 	@SuppressWarnings("java:S107")
 	public Cotizacion cotizarPractica(long organizationId, long consultorioId, long personaId, long ofertaId,
-			Long coberturaId, LocalDate fecha, Set<Long> practicas) {
+			Long coberturaId, LocalDate fecha, Long practicaId) {
 
 		OfertaSnapshot oferta = ofertas.find(organizationId, consultorioId, ofertaId)
 				.orElseThrow(() -> new IllegalArgumentException("No encontré esa oferta en la sede"));
+		Long practica = practicaId != null ? practicaId : oferta.practicaId();
 		Optional<PrecioDeOferta> precioDeOferta =
 				ofertas.precioVigenteEl(organizationId, consultorioId, ofertaId, fecha);
-		// V66: si la practica principal tiene arancel propio, ese es el precio particular.
-		BigDecimal precio = arancelParticular(organizationId, consultorioId, ofertaId, practicas, fecha)
-				.orElse(precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null));
+		// V83: en una individual el precio particular es el arancel de la practica; la grupal
+		// (clase) conserva el precio de la oferta y nunca va a la obra social.
+		BigDecimal precio = practica != null
+				? arancelParticular(organizationId, consultorioId, practica, fecha).orElse(null)
+				: precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null);
 		String moneda = precioDeOferta.map(PrecioDeOferta::moneda).orElse(MONEDA_POR_DEFECTO);
-		boolean admiteObraSocial = precioDeOferta.map(PrecioDeOferta::admiteObraSocial).orElse(false);
+		boolean admiteObraSocial = practica != null
+				&& precioDeOferta.map(PrecioDeOferta::admiteObraSocial).orElse(false);
 
 		Explicacion e = new Explicacion();
 		String nombre = oferta.nombreComercial();
 		if (precio != null && precio.signum() > 0) {
-			e.paso("Precio particular de " + nombre + ": " + pesos(precio) + " (vigente el "
-					+ fecha.format(DIA) + ").");
+			e.paso((practica != null ? "Arancel de " : "Precio particular de ") + nombre + ": "
+					+ pesos(precio) + " (vigente el " + fecha.format(DIA) + ").");
+		}
+		else if (practica != null) {
+			e.paso(nombre + " no tiene arancel cargado: cargalo en Coberturas.");
 		}
 		else {
 			e.paso(nombre + " no tiene precio particular cargado para el " + fecha.format(DIA) + ".");
@@ -348,13 +291,13 @@ public class CotizadorDeAtencion {
 
 		if (!admiteObraSocial) {
 			e.paso(nombre + " no admite obra social: se cobra como particular.");
-			return particular(oferta, precio, moneda, Cotizacion.NO_ADMITE_OS, null, e);
+			return particular(oferta, practica, precio, moneda, Cotizacion.NO_ADMITE_OS, null, e);
 		}
 
-		Resolucion resolucion = resolver(organizationId, consultorioId, personaId, ofertaId, practicas,
-				coberturaId, fecha, (cobertura, practicaId) -> aranceles.congelar(
+		Resolucion resolucion = resolver(organizationId, consultorioId, personaId, ofertaId, practica,
+				coberturaId, fecha, (cobertura, p) -> aranceles.congelar(
 						organizationId, consultorioId, cobertura.referencia().financiadorId(),
-						cobertura.referencia().planId(), practicaId, ofertaId, fecha));
+						cobertura.referencia().planId(), p, ofertaId, fecha));
 
 		for (TopeEvaluado tope : resolucion.topes()) {
 			if (tope.alcanzado()) {
@@ -370,26 +313,21 @@ public class CotizadorDeAtencion {
 		Optional<TopeEvaluado> alcanzado = resolucion.topes().stream()
 				.filter(TopeEvaluado::alcanzado).findFirst();
 		if (alcanzado.isPresent()) {
-			return particular(oferta, precio, moneda, Cotizacion.TOPE_MENSUAL, alcanzado.get(), e);
+			return particular(oferta, practica, precio, moneda, Cotizacion.TOPE_MENSUAL,
+					alcanzado.get(), e);
 		}
-		if (resolucion.candidatas().isEmpty()) {
-			e.paso(nombre + " no declara una práctica principal: no se le puede facturar a una "
-					+ "obra social.");
-			return particular(oferta, precio, moneda, Cotizacion.SIN_CONVENIO, null, e);
-		}
-		long practica = resolucion.candidatas().getFirst();
 		List<CoberturaNoAplicable> sinConvenio = coberturas.noAplicables(
 				organizationId, consultorioId, personaId, practica, ofertaId, fecha);
 		if (resolucion.huboAplicables() || !sinConvenio.isEmpty()) {
 			sinConvenio.forEach(c -> e.paso(c.referencia().financiadorNombre() + " "
 					+ c.referencia().planNombre() + " no tiene convenio vigente para " + nombre + "."));
 			if (sinConvenio.isEmpty()) {
-				e.paso("La cobertura de la persona no tiene arancel para " + nombre + " ese día.");
+				e.paso("La cobertura de la persona no cubre " + nombre + " ese día.");
 			}
-			return particular(oferta, precio, moneda, Cotizacion.SIN_CONVENIO, null, e);
+			return particular(oferta, practica, precio, moneda, Cotizacion.SIN_CONVENIO, null, e);
 		}
 		e.paso("La persona no tiene una cobertura vigente ese día: va como particular.");
-		return particular(oferta, precio, moneda, Cotizacion.SIN_COBERTURA, null, e);
+		return particular(oferta, practica, precio, moneda, Cotizacion.SIN_COBERTURA, null, e);
 	}
 
 	private Cotizacion cubierta(
@@ -459,20 +397,20 @@ public class CotizadorDeAtencion {
 	}
 
 	private static Cotizacion particular(
-			OfertaSnapshot oferta, BigDecimal precio, String moneda, String motivo,
+			OfertaSnapshot oferta, Long practica, BigDecimal precio, String moneda, String motivo,
 			TopeEvaluado tope, Explicacion e) {
 
 		BigDecimal aCobrar = precio != null && precio.signum() > 0 ? precio : null;
-		if (aCobrar == null) {
-			e.paso("Sin precio particular, el cierre de la sesión se bloquea (oferta sin precio) "
-					+ "hasta cargarlo.");
+		if (aCobrar == null && practica != null) {
+			e.paso("Sin arancel de la práctica, el cierre de la sesión se bloquea (práctica sin "
+					+ "arancel) hasta cargarlo en Coberturas.");
+		}
+		else if (aCobrar == null) {
+			e.paso("Sin precio particular, la atención de un participante de la clase no devenga "
+					+ "deuda: la clase se cobra por pase o abono.");
 		}
 		else {
 			e.paso("A cobrar al paciente: " + pesos(aCobrar) + " (particular).");
-		}
-		if (oferta.grupal()) {
-			e.paso("Si la atención es de una clase, sin cobertura no se devenga particular: la clase "
-					+ "se cobra por pase o abono.");
 		}
 		CoberturaAplicable cobertura = tope == null ? null : tope.cobertura();
 		return new Cotizacion(

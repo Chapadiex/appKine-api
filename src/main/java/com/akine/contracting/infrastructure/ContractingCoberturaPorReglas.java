@@ -71,10 +71,10 @@ public class ContractingCoberturaPorReglas implements CoberturaPorReglasDirector
 
 		CoberturaResuelta cobertura = financiadorId == null
 				? ResolutorDeCobertura.particular(arancel.getImporte())
-				: ResolutorDeCobertura.resolver(reglas, planId, arancel.getServicioId(),
+				: ResolutorDeCobertura.resolver(reglas, planId,
 						arancel.getPracticaId(), consultorioId, fecha, arancel.getImporte());
 		return new CoberturaDePractica(
-				arancel.getPracticaId(), arancel.getServicioId(), arancel.getMoneda(),
+				arancel.getPracticaId(), arancel.getMoneda(),
 				arancel.getVersion(), cobertura);
 	}
 }
