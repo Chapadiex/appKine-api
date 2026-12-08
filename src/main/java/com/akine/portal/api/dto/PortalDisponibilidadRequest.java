@@ -10,5 +10,6 @@ public record PortalDisponibilidadRequest(
 		@NotNull(message = "La oferta es obligatoria") Long ofertaId,
 		@Schema(description = "Primer dia, en la fecha de la sede") LocalDate desde,
 		@Schema(description = "Ultimo dia, incluido") LocalDate hasta,
-		Long profesionalId) {
+		Long profesionalId,
+		@Schema(description = "Sede donde se reserva. Obligatoria cuando el servicio es una práctica del centro, que vale en todas las sedes, y el centro tiene más de una sede activa (V86)") Long consultorioId) {
 }

@@ -36,9 +36,9 @@ import java.util.Map;
  * Recepcion cambia la practica de un turno: el paciente vino a una evaluacion y se le hace una sesion,
  * o al reves (diseno AKINE-turno-por-practica §5.3).
  *
- * <p>La oferta y la practica cambian <b>juntas</b>: la oferta individual es la practica habilitada en la
- * sede, y un turno con una y la otra no tendria arreglo. La nueva tiene que ser una practica de la misma
- * sede, vigente el dia del turno; si no, 400.
+ * <p>La oferta y la practica cambian <b>juntas</b>: la oferta individual es la practica del centro (V86)
+ * y un turno con una y la otra no tendria arreglo. La nueva tiene que ser una practica del centro
+ * vigente el dia del turno; si no, 400.
  *
  * <p>Vale hasta el cierre de la atencion. Despues la deuda ya se congelo con la practica del turno y
  * cambiarla dejaria dos versiones de lo que se cobro: 409 {@code turno-con-atencion-cerrada}. Con la
@@ -118,7 +118,7 @@ public class CambioDePracticaDelTurnoService {
 		OfertaSnapshot nueva = ofertas.find(organizationId, consultorioId, ofertaId)
 				.filter(oferta -> !oferta.grupal() && oferta.practicaId() != null)
 				.orElseThrow(() -> new IllegalArgumentException(
-						"Elegi una practica habilitada en esta sede"));
+						"Elegi una practica habilitada en el centro"));
 		if (!nueva.vigenteEl(dia)) {
 			throw new IllegalArgumentException("La practica «" + nueva.nombreComercial()
 					+ "» no esta vigente el " + dia);

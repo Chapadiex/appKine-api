@@ -142,13 +142,13 @@ class ServicioYOfertaMigrationIT {
 				          AND kcu.column_name = s.column_name))
 				""");
 
-		// El unique de nombre comercial, el de practica por sede (V83) y los dos indices de
+		// El unique de nombre comercial por sede, los dos parciales del centro (V86) y los dos indices de
 		// listado. Si el filtro de FK se pasara de largo y vaciara la lista, el for de abajo no
 		// verificaria nada.
 		assertThat(primeraColumnaPorIndice)
-				.as("la tabla tiene que tener el unique de nombre comercial, el de practica por sede "
+				.as("la tabla tiene que tener el unique de nombre comercial, los dos parciales del centro "
 						+ "y sus dos indices de listado ademas de la PK")
-				.hasSize(4);
+				.hasSize(5);
 
 		for (Map<String, Object> fila : primeraColumnaPorIndice) {
 			assertThat(fila.get("column_name"))
@@ -283,9 +283,9 @@ class ServicioYOfertaMigrationIT {
 		Fixture fixture = crearFixture();
 
 		String nombreComercial = nombre("kinesio-vespertina");
-		insertarOferta(fixture, nombreComercial, "INDIVIDUAL", 1);
+		insertarOferta(fixture, nombreComercial, "GRUPAL", 2);
 
-		assertThatThrownBy(() -> insertarOferta(fixture, nombreComercial, "INDIVIDUAL", 1))
+		assertThatThrownBy(() -> insertarOferta(fixture, nombreComercial, "GRUPAL", 2))
 				.as("uk_oferta_sede_nombre_vigente tiene que impedir dos ofertas activas homonimas "
 						+ "en la misma sede: es el caso que importa, y el reflejo de poner "
 						+ "deleted_at en el unique lo dejaria pasar porque varios NULL no colisionan")
@@ -296,7 +296,7 @@ class ServicioYOfertaMigrationIT {
 				.substring(0, 8));
 		assertThatCode(() -> insertarOferta(
 				new Fixture(fixture.organizationId(), otraSede, fixture.servicioId()),
-				nombreComercial, "INDIVIDUAL", 1))
+				nombreComercial, "GRUPAL", 2))
 				.as("el alcance del unique es la sede, no la organizacion")
 				.doesNotThrowAnyException();
 	}
@@ -307,12 +307,12 @@ class ServicioYOfertaMigrationIT {
 		Fixture fixture = crearFixture();
 
 		String nombreComercial = nombre("pilates-terapeutico");
-		insertarOferta(fixture, nombreComercial, "INDIVIDUAL", 1);
+		insertarOferta(fixture, nombreComercial, "GRUPAL", 2);
 		darDeBaja(fixture, nombreComercial);
 
 		// RN-M27-007: la oferta inactiva conserva sus historicos. El centinela de fecha permite
 		// que la sede vuelva a ofrecer el mismo nombre sin borrar la fila vieja.
-		assertThatCode(() -> insertarOferta(fixture, nombreComercial, "INDIVIDUAL", 1))
+		assertThatCode(() -> insertarOferta(fixture, nombreComercial, "GRUPAL", 2))
 				.as("tras la baja logica el nombre comercial se tiene que poder reusar: el "
 						+ "deleted_key de la fila dada de baja ya no es el centinela 1970-01-01")
 				.doesNotThrowAnyException();
@@ -389,8 +389,8 @@ class ServicioYOfertaMigrationIT {
 
 	/**
 	 * V83: una practica nueva del catalogo de la organizacion (tipo PRACTICA). Cada oferta
-	 * INDIVIDUAL apunta a una practica y no a un servicio, y una practica va una sola vez por sede
-	 * (uk_oferta_practica_sede): por eso cada oferta individual del test lleva la suya.
+	 * INDIVIDUAL apunta a una practica y no a un servicio, y una practica va una sola vez por centro
+	 * (uk_oferta_practica_centro, V86): por eso cada oferta individual del test lleva la suya.
 	 */
 	private long insertarPractica(Fixture fixture) {
 		String codigo = "PS-" + UUID.randomUUID().toString().substring(0, 8);
@@ -425,7 +425,7 @@ class ServicioYOfertaMigrationIT {
 				     vigencia_desde, active, version, created_at, updated_at)
 				VALUES (?, ?, ?, ?, ?, ?, 45, ?, false, true, true, true, true, CURRENT_DATE, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", fixture.organizationId(), fixture.consultorioId(),
+				""", fixture.organizationId(), grupal ? fixture.consultorioId() : null,
 				grupal ? fixture.servicioId() : null, grupal ? null : insertarPractica(fixture),
 				nombreComercial, modalidad, capacidad);
 	}
@@ -440,7 +440,7 @@ class ServicioYOfertaMigrationIT {
 				     requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
 				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 45, 1, CAST(? AS numeric), ?, false, true, true, true, true, CURRENT_DATE, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", fixture.organizationId(), fixture.consultorioId(), insertarPractica(fixture),
+				""", fixture.organizationId(), null, insertarPractica(fixture),
 				nombreComercial, precioBase, moneda);
 	}
 
@@ -454,7 +454,7 @@ class ServicioYOfertaMigrationIT {
 				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 45, 1, false, true, true, true, true,
 				        CURRENT_DATE, (CURRENT_DATE + make_interval(days => ?)), true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", fixture.organizationId(), fixture.consultorioId(), insertarPractica(fixture),
+				""", fixture.organizationId(), null, insertarPractica(fixture),
 				nombreComercial, diasHasta);
 	}
 
@@ -464,14 +464,14 @@ class ServicioYOfertaMigrationIT {
 				   SET active = false, deleted_at = CURRENT_TIMESTAMP,
 				       deactivation_reason = 'Baja sintetica de prueba',
 				       updated_at = CURRENT_TIMESTAMP
-				 WHERE organization_id = ? AND consultorio_id = ? AND nombre_comercial = ?
+				 WHERE organization_id = ? AND (consultorio_id = ? OR consultorio_id IS NULL) AND nombre_comercial = ?
 				""", fixture.organizationId(), fixture.consultorioId(), nombreComercial);
 	}
 
 	private Long contarOfertas(Fixture fixture, String nombreComercial) {
 		return jdbc().queryForObject("""
 				SELECT COUNT(*) FROM oferta_servicio_consultorio
-				 WHERE organization_id = ? AND consultorio_id = ? AND nombre_comercial = ?
+				 WHERE organization_id = ? AND (consultorio_id = ? OR consultorio_id IS NULL) AND nombre_comercial = ?
 				""", Long.class, fixture.organizationId(), fixture.consultorioId(), nombreComercial);
 	}
 }

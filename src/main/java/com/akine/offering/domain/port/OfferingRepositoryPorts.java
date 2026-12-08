@@ -132,7 +132,9 @@ public final class OfferingRepositoryPorts {
 		OfertaServicioConsultorio saveAndFlush(OfertaServicioConsultorio oferta);
 
 		/**
-		 * Una oferta por id, acotada al tenant y a la sede, activa o no.
+		 * Una oferta por id, acotada al tenant y a la sede, activa o no. "De la sede" incluye la
+		 * práctica del centro (V86), que no tiene sede y vale en todas: lo mismo en toda consulta de
+		 * este puerto que recibe {@code consultorioId}.
 		 *
 		 * <p>Las tres columnas del filtro son necesarias y ninguna es redundante: sin
 		 * {@code organizationId} un id ajeno resuelve; sin {@code consultorioId} una oferta de

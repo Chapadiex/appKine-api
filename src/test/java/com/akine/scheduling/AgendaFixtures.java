@@ -313,7 +313,7 @@ public final class AgendaFixtures {
 			long organizationId, long consultorioId, int capacidad, boolean requiereEspacio,
 			String sufijo) {
 
-		// V83: la oferta INDIVIDUAL es una practica de la sede (practica del catalogo, sin servicio,
+		// V83/V86: la oferta INDIVIDUAL es una practica del centro (practica del catalogo, sin servicio ni sede,
 		// admite obra social); la GRUPAL conserva su servicio y no admite obra social.
 		boolean grupal = capacidad > 1;
 		Long servicioId = grupal ? insertarServicio(sufijo) : null;
@@ -328,7 +328,7 @@ public final class AgendaFixtures {
 				VALUES (?, ?, ?, ?, ?, ?, 60, ?, CAST(? AS boolean), false, false, true, CAST(? AS boolean),
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", organizationId, consultorioId, servicioId, practicaId, nombre,
+				""", organizationId, grupal ? consultorioId : null, servicioId, practicaId, nombre,
 				grupal ? "GRUPAL" : "INDIVIDUAL", capacidad, grupal ? 0 : 1, requiereEspacio ? 1 : 0);
 		return jdbc.queryForObject("""
 				SELECT id FROM oferta_servicio_consultorio

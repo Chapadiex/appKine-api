@@ -460,13 +460,13 @@ class ContinuidadYServiciosEnElReporteIT {
 			long practica = practica(t, sufijo);
 			return insertar("""
 					INSERT INTO oferta_servicio_consultorio
-					       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
+					       (organization_id, practica_id, nombre_comercial, modalidad,
 					        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 					        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 					        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-					VALUES (?, ?, ?, ?, 'INDIVIDUAL', 30, 1, 1000.00, 'ARS', false, false, false, true, false,
+					VALUES (?, ?, ?, 'INDIVIDUAL', 30, 1, 1000.00, 'ARS', false, false, false, true, false,
 					        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-					""", t.organizationId(), t.consultorioId(), practica, "Oferta " + naturaleza + " " + sufijo);
+					""", t.organizationId(), practica, "Oferta " + naturaleza + " " + sufijo);
 		}
 		long servicio = insertar("""
 				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,

@@ -46,9 +46,10 @@ tenés**.
 
 ### Saber qué puede reservar el paciente
 
-El paciente puede reservar **todas las prácticas de la sede**, las que se habilitan en
+El paciente puede reservar **todas las prácticas del centro**, las que se habilitan en
 **Prácticas y clases → Prácticas**, con las reglas de esta pantalla. Para que una
-práctica deje de reservarse, dala de baja en la sede. Las clases grupales no se reservan desde el
+práctica deje de reservarse, dala de baja en Prácticas. El paciente elige en qué sede atenderse: cada práctica
+aparece una vez por sede. Las clases grupales no se reservan desde el
 portal: el paciente ve las suyas.
 
 Si el centro tiene varias sedes, al reservar el paciente ve cada una con su dirección, un mapa y
@@ -107,7 +108,7 @@ Abajo tiene **Inicio**, **Turnos**, **Tratamiento** y **Clases**. Arriba, el íc
   y recién ahí invitá a los pacientes actuales.
 - **El paciente dice que el documento no coincide**: revisá el documento cargado en su ficha. Al
   quinto intento la invitación se cancela; corregí el dato y volvé a invitar.
-- **No puede reservar una práctica**: no está habilitada en **Prácticas de la sede**, o es una
+- **No puede reservar una práctica**: no está habilitada en **Prácticas del centro**, o es una
   clase grupal, que no se reserva desde el portal.
 - **No puede cancelar**: ya pasó el plazo de **Cancelación** del centro. Puede llamar y lo cancelás
   desde la agenda.

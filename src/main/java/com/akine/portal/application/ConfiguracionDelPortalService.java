@@ -130,7 +130,7 @@ public class ConfiguracionDelPortalService {
 		return ofertas.activasDeLaOrganizacion(organizationId).stream()
 				.filter(o -> !o.grupal())
 				.map(o -> new ConfiguracionDelPortalView.OfertaElegible(o.id(), o.nombreComercial(),
-						sedes.computeIfAbsent(o.consultorioId(), id -> consultorios.find(organizationId, id)
+						o.delCentro() ? "Todas las sedes" : sedes.computeIfAbsent(o.consultorioId(), id -> consultorios.find(organizationId, id)
 								.map(com.akine.organization.spi.ConsultorioSnapshot::name).orElse(""))))
 				.toList();
 	}

@@ -22,7 +22,7 @@ class OfertasEnElAsistenteTest {
         var hoy = LocalDate.of(2026, 3, 1);
         var ctx = new ContextoDeConsulta(hoy, ZoneId.of("UTC"), null);
         var actor = new ActorDelAsistente(1L, false, 2L, 3L, "ADMINISTRATIVO");
-        when(ofertas.activasDeLaSede(2, 3)).thenReturn(List.of(new OfertaSnapshot(4, 2, 3, null,
+        when(ofertas.activasDeLaSede(2, 3)).thenReturn(List.of(new OfertaSnapshot(4, 2, null, null,
                 "Movimiento", 45, 1, false, true, false, false, true, hoy, null, true, 5L)));
         when(catalogo.practicasVigentes(2L, hoy.atStartOfDay(ctx.zona()).toInstant())).thenReturn(List.of(
                 new CatalogoSnapshot(5, 2L, "ABC7", "Terapia térmica", null, null, true, true, null, null, 1)));

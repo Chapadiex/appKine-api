@@ -529,9 +529,9 @@ class RelacionAsistencialIT {
 				VALUES (?, ?, 8500.00, 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", organizationId, practicaId);
 
-		long ofertaId = crearOferta(organizationId, sedeId, practicaId, "Oferta A " + sufijo);
-		long ofertaOtraSedeId =
-				crearOferta(organizationId, otraSedeId, practicaId, "Oferta B " + sufijo);
+		// Desde V86 la practica individual es una oferta del centro: la misma vale en las dos sedes.
+		long ofertaId = crearOferta(organizationId, practicaId, "Oferta " + sufijo);
+		long ofertaOtraSedeId = ofertaId;
 
 		return new Fixture(organizationId, sedeId, otraSedeId, cuentaId, membershipId,
 				otraCuentaId, otroMembershipId, cuentaOrgId, membershipOrgId, personaId,
@@ -586,18 +586,17 @@ class RelacionAsistencialIT {
 						active ? null : utc(ANCLA)});
 	}
 
-	private long crearOferta(long organizationId, long consultorioId, long practicaId,
-			String nombre) {
+	private long crearOferta(long organizationId, long practicaId, String nombre) {
 		return insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
+				       (organization_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, true, false,
+				VALUES (?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", new Object[]{organizationId, consultorioId, practicaId, nombre});
+				""", new Object[]{organizationId, practicaId, nombre});
 	}
 
 	private long insertar(String sql, Object[] args) {

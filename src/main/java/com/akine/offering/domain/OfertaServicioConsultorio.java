@@ -78,9 +78,10 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 	 * Sede que presta la oferta (RN-M03-006). {@code updatable = false}: mover una oferta de sede
 	 * cambiaria el significado de todo lo que la referencia — misma razon que
 	 * {@code Espacio.consultorioId}. Una oferta que se muda de sede es una que se da de baja y
-	 * otra que se crea.
+	 * otra que se crea. {@code null} en la práctica del centro (V86): la práctica individual es de
+	 * la organización y se reserva en cualquiera de sus sedes; sólo la actividad grupal lleva sede.
 	 */
-	@Column(name = "consultorio_id", nullable = false, updatable = false)
+	@Column(name = "consultorio_id", updatable = false)
 	private Long consultorioId;
 
 	/**
@@ -209,22 +210,22 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 	}
 
 	/**
-	 * Práctica de la sede: una práctica general del catálogo y una duración, nada más (V83). Lo
-	 * demás lo fija el sistema: la atiende cualquier profesional con horario en la sede, sin box,
-	 * sin prepago propio (manda el cobro previo del centro), admite obra social y genera registro
+	 * Práctica del centro: una práctica general del catálogo y una duración, nada más (V83). Es de
+	 * la organización, sin sede (V86): se reserva en cualquier sede y la atiende cualquier
+	 * profesional con horario en la sede del turno. Lo demás lo fija el sistema: sin box, sin
+	 * prepago propio (manda el cobro previo del centro), admite obra social y genera registro
 	 * clínico sin exigir caso.
 	 */
-	public static OfertaServicioConsultorio practicaDeSede(
+	public static OfertaServicioConsultorio practicaDelCentro(
 			Long organizationId,
-			Long consultorioId,
 			Long practicaId,
 			String nombreComercial,
 			int duracionMinutos,
 			LocalDate vigenciaDesde,
 			LocalDate vigenciaHasta) {
 
-		return new OfertaServicioConsultorio(organizationId, consultorioId, null,
-				exigirNoNulo(practicaId, "La práctica de la sede exige una práctica del catálogo"),
+		return new OfertaServicioConsultorio(organizationId, null, null,
+				exigirNoNulo(practicaId, "La práctica del centro exige una práctica del catálogo"),
 				nombreComercial, null, Modalidad.INDIVIDUAL, duracionMinutos, 1, null, null, null,
 				true, false, true, true, false, vigenciaDesde, vigenciaHasta);
 	}
@@ -252,7 +253,7 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 
 		this.organizationId =
 				exigirNoNulo(organizationId, "La organizacion de la oferta es obligatoria");
-		this.consultorioId = exigirNoNulo(consultorioId, "La sede de la oferta es obligatoria");
+		this.consultorioId = consultorioId;
 		this.servicioId = servicioId;
 		this.practicaId = practicaId;
 		this.nombreComercial =
@@ -467,6 +468,13 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 					"Una oferta individual es una práctica de la sede: lleva una práctica del "
 							+ "catálogo y no un servicio");
 		}
+		if (modalidad == Modalidad.INDIVIDUAL && consultorioId != null) {
+			throw new IllegalArgumentException(
+					"La práctica es del centro: vale en todas las sedes y no lleva una sede propia");
+		}
+		if (modalidad == Modalidad.GRUPAL && consultorioId == null) {
+			throw new IllegalArgumentException("Una actividad grupal se dicta en una sede");
+		}
 		if (modalidad == Modalidad.GRUPAL && (servicioId == null || practicaId != null)) {
 			throw new IllegalArgumentException(
 					"Una actividad grupal lleva un servicio del catálogo y no una práctica");
@@ -477,9 +485,17 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 		}
 	}
 
-	/** {@code true} para la práctica de la sede (individual). */
-	public boolean esPracticaDeSede() {
+	/** {@code true} para la práctica del centro (individual, sin sede propia desde V86). */
+	public boolean esPracticaDelCentro() {
 		return modalidad == Modalidad.INDIVIDUAL;
+	}
+
+	/**
+	 * Si la oferta se usa desde la sede dada: la práctica del centro vale en todas; la actividad
+	 * grupal, sólo en la suya.
+	 */
+	public boolean valeEnSede(Long sede) {
+		return consultorioId == null || consultorioId.equals(sede);
 	}
 
 	/**

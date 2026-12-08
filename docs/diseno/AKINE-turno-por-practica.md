@@ -230,3 +230,23 @@ Vocabulario: nunca "oferta" ni "servicio" para una individual.
   cubren: oferta individual sin práctica rechazada, turno copia la práctica, cobro = práctica del
   turno, técnica no cobrable, cambio de práctica en recepción).
 - Orden de los PR: backend primero, web después con el cliente 0.222.0.
+
+## 9. Práctica del centro (V86, 0.225.0)
+
+Después de V83 el usuario pidió que la práctica sea **del centro y no de la sede**. Cambia lo de §5
+que decía "una práctica va una vez por sede":
+
+- La oferta INDIVIDUAL (práctica) tiene `consultorio_id` NULL: se carga una vez para toda la
+  organización, con una sola duración, y se reserva en cualquier sede. La atiende cualquier
+  profesional de la sede del turno (las habilitaciones ya eran por membership; lista vacía = todos).
+- La GRUPAL (clase) sigue siendo de una sede. Un CHECK nuevo lo exige: INDIVIDUAL ⇒ sin sede,
+  GRUPAL ⇒ con sede.
+- `uk_oferta_practica_sede` se reemplaza por los uniques parciales `uk_oferta_practica_centro` y
+  `uk_oferta_centro_nombre_vigente` (`WHERE consultorio_id IS NULL`). El 409 sigue siendo
+  `practica-ya-habilitada-en-sede`, con texto "ya está en el centro".
+- Crear, editar y dar de baja una práctica exige `consultorio:manage` **de toda la organización**,
+  además del de la sede desde la que se opera.
+- La sede del turno sale del pedido, no de la oferta. El portal lista la práctica una vez por sede
+  activa y pide `consultorioId` en disponibilidad y reserva (opcional si hay una sola sede).
+
+Decisiones, migración de datos y riesgos: `AKINE-practica-del-centro.md`.

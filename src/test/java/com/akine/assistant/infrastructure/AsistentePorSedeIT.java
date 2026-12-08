@@ -71,8 +71,8 @@ class AsistentePorSedeIT {
 				+ "VALUES (?, 'Organizacion sintetica', ?, 'UTC',now(),now())", org, "org-" + org);
 		sedeA = sede("Sede A");
 		sedeB = sede("Sede B");
-		// V83: la oferta individual es una practica de la sede (practica_id, sin servicio). La misma
-		// practica puede estar en varias sedes, una vez por sede.
+		// V86: la oferta individual es una practica del centro (practica_id, sin servicio ni sede). La misma
+		// oferta vale en las dos sedes.
 		long especialidad = id("INSERT INTO especialidad(organization_id,codigo,name,valid_from,active,version,"
 				+ "created_at,updated_at) VALUES (?,?,'Especialidad sintetica','2020-01-01',true,0,now(),now())",
 				org, "E" + org);
@@ -210,12 +210,18 @@ class AsistentePorSedeIT {
 				+ "VALUES (?,?,'UTC',true,0,now(),now())", org, nombre);
 	}
 
+	/** V86: la práctica es del centro, sin sede; la misma oferta sirve a todas las sedes. */
 	private long oferta(long sede, long practica) {
-		return id("INSERT INTO oferta_servicio_consultorio(organization_id,consultorio_id,practica_id,nombre_comercial,"
+		List<Long> existente = jdbc.queryForList("SELECT id FROM oferta_servicio_consultorio WHERE organization_id=? "
+				+ "AND practica_id=? AND consultorio_id IS NULL AND active", Long.class, org, practica);
+		if (!existente.isEmpty()) {
+			return existente.getFirst();
+		}
+		return id("INSERT INTO oferta_servicio_consultorio(organization_id,practica_id,nombre_comercial,"
 				+ "modalidad,duracion_minutos,capacidad,precio_base,moneda,admite_obra_social,requiere_caso_clinico,"
 				+ "genera_registro_clinico,requiere_profesional,requiere_espacio,vigencia_desde,active,version,created_at,updated_at) "
-				+ "VALUES (?,?,?,'Oferta sintetica','INDIVIDUAL',60,1,100,'ARS',false,false,false,true,false,"
-				+ "CURRENT_DATE,true,0,now(),now())", org, sede, practica);
+				+ "VALUES (?,?,'Oferta sintetica','INDIVIDUAL',60,1,100,'ARS',false,false,false,true,false,"
+				+ "CURRENT_DATE,true,0,now(),now())", org, practica);
 	}
 
 	private long caso(long sede, long oferta, int numero) {

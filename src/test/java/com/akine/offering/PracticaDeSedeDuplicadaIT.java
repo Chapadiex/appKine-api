@@ -28,8 +28,8 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Review Focus 5 del plan "turno por práctica": dos altas simultáneas de la misma práctica en la
- * misma sede. La regla la hace cumplir el unique {@code uk_oferta_practica_sede} de V83, no una
+ * Review Focus 5 del plan "turno por práctica": dos altas simultáneas de la misma práctica en el
+ * mismo centro. La regla la hace cumplir el unique parcial {@code uk_oferta_practica_centro} de V86, no una
  * lectura previa: con una lectura, las dos verían "no existe" y entrarían las dos.
  *
  * <p>Las dos altas salen juntas. Cualquiera sea el orden, entra una y la otra recibe 409
@@ -50,6 +50,9 @@ class PracticaDeSedeDuplicadaIT {
 		Fixture fixture = new AgendaFixtures(jdbc).crear(1);
 		OperatingActor admin = new OperatingActor(
 				fixture.actor().accountId(), false, fixture.organizationId(), fixture.consultorioId());
+		// V86: la práctica del centro la gestiona un ORG_ADMIN de toda la organización.
+		jdbc.update("UPDATE membership SET consultorio_id = NULL WHERE account_id = ? AND consultorio_id = ?",
+				fixture.actor().accountId(), fixture.consultorioId());
 		long practicaId = jdbc.queryForObject(
 				"SELECT id FROM practica WHERE codigo = 'KIN_EVAL' AND organization_id IS NULL", Long.class);
 		OfertaAltaCommand alta = new OfertaAltaCommand(
@@ -81,7 +84,8 @@ class PracticaDeSedeDuplicadaIT {
 				|| d instanceof OfertaNombreComercialTakenException).hasSize(1);
 
 		assertThat(jdbc.queryForObject(
-				"SELECT COUNT(*) FROM oferta_servicio_consultorio WHERE consultorio_id = ? AND practica_id = ?",
-				Long.class, fixture.consultorioId(), practicaId)).isEqualTo(1L);
+				"SELECT COUNT(*) FROM oferta_servicio_consultorio WHERE organization_id = ? AND practica_id = ? "
+				+ "AND consultorio_id IS NULL AND deleted_at IS NULL",
+				Long.class, fixture.organizationId(), practicaId)).isEqualTo(1L);
 	}
 }
