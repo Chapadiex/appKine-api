@@ -27,10 +27,9 @@ import java.util.Optional;
  *
  * <h2>Por que la resolucion no se escribe aca</h2>
  *
- * <p>Vive en {@code ResolutorDeArancel}, en el dominio, y este adaptador solo trae los conjuntos y
- * la llama. La misma resolucion la necesita {@code ArancelService} para el endpoint de
- * administracion: si cada uno la escribiera, el importe que la pantalla muestra y el que
- * {@code billing} devenga podrian divergir sin que ninguna prueba lo note.
+ * <p>El arancel es el de la practica ({@code practica_arancel}) y lo que paga la obra social lo
+ * elige {@code ResolutorDeCobertura}, la misma regla que muestra la pantalla Coberturas. El convenio
+ * no tiene aranceles (V83): aporta requisitos y tope.
  *
  * <h2>{@code resolver} y {@code congelar} hacen cosas OPUESTAS</h2>
  *
@@ -47,20 +46,17 @@ import java.util.Optional;
 public class ContractingArancelDirectory implements ArancelDirectory {
 
 	private final ConvenioRepository convenios;
-	private final ConvenioArancelRepository aranceles;
 	private final PracticaArancelRepository arancelesDePractica;
 	private final ReglaCoberturaRepository reglas;
 	private final PlanCoberturaRepository planes;
 
 	public ContractingArancelDirectory(
 			ConvenioRepository convenios,
-			ConvenioArancelRepository aranceles,
 			PracticaArancelRepository arancelesDePractica,
 			ReglaCoberturaRepository reglas,
 			PlanCoberturaRepository planes) {
 
 		this.convenios = convenios;
-		this.aranceles = aranceles;
 		this.arancelesDePractica = arancelesDePractica;
 		this.reglas = reglas;
 		this.planes = planes;
@@ -78,29 +74,19 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 			Long ofertaId,
 			LocalDate fecha) {
 
-		List<Convenio> candidatos =
-				convenios.findActivosPorAlcance(organizationId, consultorioId, financiadorId, planId);
-
-		// V66: una practica con arancel propio (V65) se resuelve por reglas de cobertura. El convenio
-		// del plan, si hay uno vigente, sigue aportando requisitos y tope de sesiones (D3).
+		// V83: el arancel es siempre el de la practica (practica_arancel) y lo que paga la obra social
+		// sale de las reglas. Sin arancel propio no hay respaldo al convenio: la practica no tiene
+		// precio y el cierre responde 409 practica-sin-arancel. El convenio del plan, si hay uno
+		// vigente, sigue aportando requisitos y tope de sesiones (D3).
 		Optional<PracticaArancel> arancelDePractica =
 				arancelesDePractica.findByPractica(organizationId, practicaId);
-		if (arancelDePractica.isPresent()) {
-			return porReglas(organizationId, consultorioId, financiadorId, planId,
-					arancelDePractica.get(), ResolutorDeArancel.convenioAplicable(candidatos, fecha),
-					fecha);
+		if (arancelDePractica.isEmpty()) {
+			return ResolucionDeArancel.sinArancel(MotivoSinArancel.SIN_ARANCEL_VIGENTE);
 		}
-
-		// Los aranceles se leen solo si hay convenio: en el caso mas frecuente —paciente
-		// particular, sin convenio con ese plan— esa segunda consulta no se usaria para nada.
-		return ResolutorDeArancel.convenioAplicable(candidatos, fecha)
-				.map(convenio -> ResolutorDeArancel.resolver(
-						List.of(convenio),
-						aranceles.findActivosPorPractica(organizationId, convenio.getId(), practicaId),
-						practicaId,
-						ofertaId,
-						fecha))
-				.orElseGet(() -> ResolutorDeArancel.resolver(List.of(), List.of(), practicaId, fecha));
+		List<Convenio> candidatos =
+				convenios.findActivosPorAlcance(organizationId, consultorioId, financiadorId, planId);
+		return porReglas(organizationId, consultorioId, financiadorId, planId,
+				arancelDePractica.get(), ResolutorDeArancel.convenioAplicable(candidatos, fecha), fecha);
 	}
 
 	/**
@@ -118,7 +104,7 @@ public class ContractingArancelDirectory implements ArancelDirectory {
 						.map(ReglaCobertura::comoRegla)
 						.toList();
 		CoberturaResuelta cobertura = ResolutorDeCobertura.resolver(delFinanciador, planId,
-				arancel.getServicioId(), arancel.getPracticaId(), consultorioId, fecha,
+				arancel.getPracticaId(), consultorioId, fecha,
 				arancel.getImporte());
 		if (!cobertura.conCobertura()) {
 			// Sin regla o con "No se atiende": la obra social no paga esta practica ese dia.

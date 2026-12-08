@@ -5,8 +5,8 @@ grupo: Coberturas
 rutas: ["/contratacion/coberturas", "/contratacion/coberturas/aranceles", "/contratacion/coberturas/carga-masiva"]
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
-relacionadas: [financiadores, catalogo-clinico, actividades-de-la-sede]
-palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, aranceles y coseguro, copago, cuánto paga el paciente, autorización, sesiones autorizadas, precios del plan, convenio, importar aranceles, planilla, nomenclador]
+relacionadas: [financiadores, catalogo-clinico, practicas-de-la-sede]
+palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, aranceles y coseguro, copago, cuánto paga el paciente, autorización, sesiones autorizadas, precios del plan, convenio, planilla, nomenclador, precio de la práctica]
 ---
 
 ## Para qué sirve
@@ -15,8 +15,13 @@ Muestra **cuánto paga cada obra social y cuánto el paciente** por cada prácti
 cargan esas reglas. La cuenta es siempre la misma: **arancel − lo que paga la obra social =
 coseguro**, que paga el paciente.
 
-El **arancel** es lo que vale la práctica para el centro, igual en todas las sedes y sin importar
-en qué actividad se haga. Las **reglas** dicen cuánto paga cada obra social.
+El **arancel** es lo que vale la práctica para el centro, igual en todas las sedes. Es el único
+lugar donde se carga el precio de una práctica: el turno es de una práctica y se cobra su arancel.
+Las **reglas** dicen cuánto paga cada obra social.
+
+Acá sólo aparecen las **prácticas**. Las técnicas que se registran en la atención no se cobran, y
+las actividades grupales (clases) se cobran como particular, con el precio de la actividad: nunca a
+una obra social.
 
 > [!importante]
 > Una regla vale para **todos** los planes, prácticas y sedes salvo que elijas algo puntual. Cargá
@@ -117,9 +122,14 @@ autorización nueva en la ficha del paciente.
 fechas. Cambiá su valor desde **Cargar aranceles** en lugar de cargar otra.
 
 **Una práctica no aparece.** En la tabla aparece cuando tiene arancel: cargáselo
-con **Cargar aranceles**. El catálogo trae diez prácticas de kinesiología y
-fisioterapia; las que se dieron de baja no aparecen aunque hayan tenido arancel. Una práctica
-propia del centro se agrega en el catálogo clínico.
+con **Cargar aranceles**. El catálogo trae veinte prácticas generales de kinesiología y de otras
+disciplinas; las que se dieron de baja no aparecen aunque hayan tenido arancel. Una práctica
+propia del centro se agrega en el catálogo clínico. Las técnicas (masoterapia, TENS) no aparecen
+nunca, porque no se cobran.
+
+**La recepción dice «Cargá el arancel en Coberturas».** La práctica del turno no tiene arancel, y
+sin arancel no hay con qué cobrar. Cargáselo con **Cargar aranceles**, eligiendo **Particular (sin
+cobertura)**.
 
 **"Falta el precio particular".** Con una obra social elegida, una práctica sin arancel particular
 no admite lo que paga la obra social, porque el coseguro sale de la diferencia. Elegí **Particular

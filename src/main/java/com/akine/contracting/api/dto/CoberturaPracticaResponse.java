@@ -24,14 +24,6 @@ public record CoberturaPracticaResponse(
 		@Schema(description = "Si la practica es del centro. Las globales no se pueden renombrar")
 		boolean propia,
 
-		@Schema(description = "Servicio al que pertenece. Nulo si el arancel se cargo sin servicio",
-				example = "7", nullable = true)
-		Long servicioId,
-
-		@Schema(description = "Nombre del servicio", example = "Kinesiología y rehabilitación",
-				nullable = true)
-		String servicioNombre,
-
 		@Schema(description = "Arancel de la practica, el mismo en todas las sedes", example = "30000.00")
 		BigDecimal arancel,
 
@@ -89,8 +81,8 @@ public record CoberturaPracticaResponse(
 
 	public static CoberturaPracticaResponse de(PracticaView view) {
 		return new CoberturaPracticaResponse(
-				view.practicaId(), view.codigo(), view.nombre(), view.propia(), view.servicioId(),
-				view.servicioNombre(), view.arancel(), view.moneda(), view.arancelVersion(),
+				view.practicaId(), view.codigo(), view.nombre(), view.propia(),
+				view.arancel(), view.moneda(), view.arancelVersion(),
 				view.porcentajeFinanciador(), view.pagaFinanciador(), view.coseguro(), view.origen(),
 				view.reglaAplicada(), ReglaAplicadaResponse.de(view.regla()));
 	}

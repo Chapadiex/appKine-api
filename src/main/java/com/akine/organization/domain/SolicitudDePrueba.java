@@ -62,6 +62,11 @@ public class SolicitudDePrueba extends TimestampedEntity {
 	@Column(name = "interesa_ia", nullable = false)
 	private boolean interesaIa;
 
+	/** Nivel de IA que le interesa (V82); nulo en los pedidos anteriores. */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "nivel_ia", length = 12)
+	private com.akine.organization.spi.NivelIa nivelIa;
+
 	@Column(name = "comentario", length = 1000)
 	private String comentario;
 
@@ -169,6 +174,14 @@ public class SolicitudDePrueba extends TimestampedEntity {
 	public boolean isActividades() { return actividades; }
 	public Sedes getSedes() { return sedes; }
 	public boolean isInteresaIa() { return interesaIa; }
+	public com.akine.organization.spi.NivelIa getNivelIa() { return nivelIa; }
+
+	/** Declara el nivel de IA del pedido; {@code interesaIa} queda en linea con el. */
+	public void declararNivelIa(com.akine.organization.spi.NivelIa nivel) {
+		this.nivelIa = nivel;
+		this.interesaIa = nivel != com.akine.organization.spi.NivelIa.NINGUNA;
+	}
+
 	public String getComentario() { return comentario; }
 	public Estado getEstado() { return estado; }
 	public String getMotivoDescarte() { return motivoDescarte; }

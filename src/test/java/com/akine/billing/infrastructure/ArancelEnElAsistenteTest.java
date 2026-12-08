@@ -16,8 +16,6 @@ import com.akine.contracting.spi.PlanCoberturaSnapshot;
 import com.akine.contracting.spi.ResolucionDeArancel;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
-import com.akine.offering.spi.PracticaDeOferta;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.offering.spi.PrecioDeOferta;
 import com.akine.organization.spi.PermissionGuard;
 import com.akine.person.spi.PacienteDirectory;
@@ -58,19 +56,32 @@ class ArancelEnElAsistenteTest {
 
 	private final CotizadorDeAtencion cotizador = mock(CotizadorDeAtencion.class);
 	private final OfertaDirectory ofertas = mock(OfertaDirectory.class);
-	private final PracticasDeOfertaDirectory practicas = mock(PracticasDeOfertaDirectory.class);
 	private final ArancelDirectory aranceles = mock(ArancelDirectory.class);
 	private final CoberturaCatalogoDirectory catalogo = mock(CoberturaCatalogoDirectory.class);
 	private final PacienteDirectory pacientes = mock(PacienteDirectory.class);
 	private final PermissionGuard permisos = mock(PermissionGuard.class);
 	private final PermissionEvaluator evaluador = concedido();
 	private final com.akine.resource.spi.CatalogoDirectory conceptos = mock(com.akine.resource.spi.CatalogoDirectory.class);
-	private final ArancelEnElAsistente herramienta = new ArancelEnElAsistente(cotizador, ofertas, practicas,
+	private final ArancelEnElAsistente herramienta = new ArancelEnElAsistente(cotizador, ofertas,
 			aranceles, catalogo, pacientes, permisos, evaluador, conceptos);
 
-	private static OfertaSnapshot oferta(long id, String nombre) {
-		return new OfertaSnapshot(id, ORG, SEDE, 1L, nombre, 45, 1, false, true, false, false, true,
-				LocalDate.of(2020, 1, 1), null, true);
+	// V83: la oferta individual es la practica de la sede; sin entrada en el mapa no tiene practica.
+	private final java.util.Map<Long, Long> practicaDe = new java.util.HashMap<>();
+
+	private OfertaSnapshot oferta(long id, String nombre) {
+		return new OfertaSnapshot(id, ORG, SEDE, null, nombre, 45, 1, false, true, false, false, true,
+				LocalDate.of(2020, 1, 1), null, true, practicaDe.get(id));
+	}
+
+	private void practicaDeLaSede(long ofertaId, Long practicaId) {
+		practicaDe.put(ofertaId, practicaId);
+		conOfertas();
+	}
+
+	private void conOfertas() {
+		when(ofertas.activasDeLaSede(ORG, SEDE)).thenReturn(List.of(oferta(42L, "Kinesiología"),
+				oferta(43L, "Kinesiología deportiva"), oferta(44L, "Yoga")));
+		when(ofertas.find(ORG, SEDE, 42L)).thenReturn(Optional.of(oferta(42L, "Kinesiología")));
 	}
 
 	private static ArancelVigente arancel(long convenioId, long planId, String importe) {
@@ -80,9 +91,7 @@ class ArancelEnElAsistenteTest {
 	}
 
 	private void conKinesiologia(BigDecimal precio, boolean admite) {
-		when(ofertas.activasDeLaSede(ORG, SEDE)).thenReturn(List.of(oferta(42L, "Kinesiología"),
-				oferta(43L, "Kinesiología deportiva"), oferta(44L, "Yoga")));
-		when(ofertas.find(ORG, SEDE, 42L)).thenReturn(Optional.of(oferta(42L, "Kinesiología")));
+		conOfertas();
 		when(ofertas.precioVigenteEl(ORG, SEDE, 42L, HOY)).thenReturn(Optional.of(
 				new PrecioDeOferta(42L, precio, "ARS", admite)));
 	}
@@ -97,7 +106,7 @@ class ArancelEnElAsistenteTest {
 	@Test
 	void sin_persona_da_el_particular_y_un_plan_por_convenio_con_coseguro() {
 		conKinesiologia(new BigDecimal("10000"), true);
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
+		practicaDeLaSede(42L, 900L);
 		when(aranceles.conveniosActivos(ORG, SEDE)).thenReturn(List.of(
 				new ConvenioDeLaSede(1L, "C1", "Sede", 50L, 60L, false, null),
 				new ConvenioDeLaSede(2L, "C2", "Plan", 50L, 60L, true, null),
@@ -125,7 +134,7 @@ class ArancelEnElAsistenteTest {
 	@Test
 	void corta_en_el_tope_sin_contar_el_resumen() {
 		conKinesiologia(new BigDecimal("10000"), true);
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
+		practicaDeLaSede(42L, 900L);
 		List<ConvenioDeLaSede> convenios = new ArrayList<>();
 		for (long plan = 1; plan <= 55; plan++) {
 			convenios.add(new ConvenioDeLaSede(plan, "C", "C", 50L, plan, false, null));
@@ -153,13 +162,14 @@ class ArancelEnElAsistenteTest {
 	}
 
 	@Test
-	void sin_practica_principal_no_se_factura_a_obra_social() {
+	void sin_practica_no_se_factura_a_obra_social() {
 		conKinesiologia(new BigDecimal("10000"), true);
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, false)));
+		practicaDeLaSede(42L, null);
 
 		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of("oferta", "Kinesiología"), CTX);
 
-		assertThat(r.advertencias()).hasSize(2).first().asString().contains("práctica principal");
+		// Dos: la de la práctica y la de la etapa 1, que declara a qué fecha valen los datos.
+		assertThat(r.advertencias()).hasSize(2).first().asString().contains("no tiene una práctica");
 	}
 
 	@Test
@@ -216,7 +226,7 @@ class ArancelEnElAsistenteTest {
 		conKinesiologia(new BigDecimal("10000"), true);
 		var concepto = new com.akine.resource.spi.CatalogoSnapshot(900L, ORG, "TENS", "Electroestimulación", null, null, true, true, null, null, 1);
 		when(conceptos.practicasVigentes(eq(ORG), any())).thenReturn(List.of(concepto));
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, false)));
+		practicaDeLaSede(42L, 900L);
 		when(aranceles.conveniosActivos(ORG, SEDE)).thenReturn(List.of(new ConvenioDeLaSede(1L, "C", "C", 50L, 60L, false, null)));
 		when(catalogo.findPlan(ORG, 60L)).thenReturn(Optional.of(planAmbar()));
 		when(catalogo.planes(ORG)).thenReturn(List.of(planAmbar()));
@@ -244,16 +254,16 @@ class ArancelEnElAsistenteTest {
 		conKinesiologia(BigDecimal.TEN, true);
 		var p = new com.akine.resource.spi.CatalogoSnapshot(900L, ORG, "TENS", "Electroestimulación", null, null, true, true, null, null, 1);
 		when(conceptos.practicasVigentes(eq(ORG), any())).thenReturn(List.of(p));
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, false)));
+		practicaDeLaSede(42L, 900L);
 	}
 
 	@Test
 	void distingue_practica_ausente_plan_ausente_y_plan_sin_arancel() {
 		prepararPractica();
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of());
+		practicaDeLaSede(42L, null);
 		assertThat(herramienta.ejecutar(ACTOR, Map.of("practica", "tens", "plan", "ambar"), CTX).advertencias())
 				.anyMatch(a -> a.contains("práctica no está habilitada"));
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, false)));
+		practicaDeLaSede(42L, 900L);
 		var ausente = herramienta.ejecutar(ACTOR, Map.of("practica", "tens", "plan", "ambar"), CTX);
 		assertThat(ausente.advertencias()).anyMatch(a -> a.contains("No encontré un plan"));
 		assertThat(ausente.advertencias()).noneMatch(a -> a.contains("práctica no está habilitada"));
@@ -266,7 +276,7 @@ class ArancelEnElAsistenteTest {
 	@Test
 	void plan_sin_actividad_recorre_las_actividades_de_la_sede() {
 		conKinesiologia(BigDecimal.TEN, true);
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
+		practicaDeLaSede(42L, 900L);
 		when(catalogo.planes(ORG)).thenReturn(List.of(planAmbar()));
 		when(catalogo.findPlan(ORG, 60L)).thenReturn(Optional.of(planAmbar()));
 		when(aranceles.conveniosActivos(ORG, SEDE)).thenReturn(List.of(new ConvenioDeLaSede(1L, "C", "C", 50L, 60L, false, 8)));
@@ -294,7 +304,7 @@ class ArancelEnElAsistenteTest {
 	@Test
 	void practica_en_varias_ofertas_y_cotizacion_con_persona() {
 		prepararPractica();
-		when(practicas.practicasHabilitadas(ORG, SEDE, 43L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
+		practicaDeLaSede(43L, 900L);
 		when(ofertas.precioVigenteEl(ORG, SEDE, 43L, HOY)).thenReturn(Optional.of(new PrecioDeOferta(43L, BigDecimal.TEN, "ARS", false)));
 		var r = herramienta.ejecutar(ACTOR, Map.of("practica", "tens"), CTX);
 		// Con varias actividades cada particular es un item: queda como fila y no hay resumen.
@@ -303,7 +313,7 @@ class ArancelEnElAsistenteTest {
 		assertThat(r.resumen()).isEmpty();
 		when(pacientes.find(ORG, 20L)).thenReturn(Optional.of(mock(PacienteSnapshot.class)));
 		var c = new Cotizacion(42L, "Kinesiología", BigDecimal.TEN, "ARS", Cotizacion.COBERTURA, null, 5L, "F", "P", "C", "PLAN", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, 8, 2, HOY, null, List.of());
-		when(cotizador.cotizarPractica(ORG, SEDE, 20L, 42L, 5L, HOY, java.util.Set.of(900L))).thenReturn(c);
+		when(cotizador.cotizarPractica(ORG, SEDE, 20L, 42L, 5L, HOY, 900L)).thenReturn(c);
 		var persona = herramienta.ejecutar(ACTOR, Map.of("practica", "tens", "oferta_id", 42, "persona_id", 20, "cobertura_id", 5), CTX);
 		assertThat(persona.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("practica", "Electroestimulación")
 				.containsEntry("sesiones_cubiertas_en_el_mes", 2).containsEntry("mes", "2026-11"));
@@ -312,8 +322,8 @@ class ArancelEnElAsistenteTest {
 	@Test
 	void practica_fuera_de_la_actividad_indicada_o_pasada_como_actividad_se_busca_en_la_sede() {
 		prepararPractica();
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of());
-		when(practicas.practicasHabilitadas(ORG, SEDE, 43L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
+		practicaDeLaSede(42L, null);
+		practicaDeLaSede(43L, 900L);
 		when(ofertas.precioVigenteEl(ORG, SEDE, 43L, HOY)).thenReturn(Optional.of(new PrecioDeOferta(43L, BigDecimal.TEN, "ARS", false)));
 		var enOtra = herramienta.ejecutar(ACTOR, Map.of("oferta", "Kinesiología", "practica", "tens"), CTX);
 		assertThat(enOtra.filas()).extracting(f -> f.get("oferta")).containsExactly("Kinesiología deportiva");
@@ -326,7 +336,7 @@ class ArancelEnElAsistenteTest {
 	@Test
 	void actividad_sin_obra_social_con_plan_pedido_da_el_particular_y_ninguna_fila_de_plan() {
 		conKinesiologia(new BigDecimal("15000"), false);
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
+		practicaDeLaSede(42L, 900L);
 		when(catalogo.planes(ORG)).thenReturn(List.of(planAmbar()));
 		when(catalogo.findPlan(ORG, 60L)).thenReturn(Optional.of(planAmbar()));
 		when(aranceles.conveniosActivos(ORG, SEDE)).thenReturn(List.of(new ConvenioDeLaSede(1L, "C", "C", 50L, 60L, false, 2)));
@@ -340,7 +350,7 @@ class ArancelEnElAsistenteTest {
 	@Test
 	void el_plan_se_reconoce_escrito_con_su_financiador() {
 		conKinesiologia(BigDecimal.TEN, true);
-		when(practicas.practicasHabilitadas(ORG, SEDE, 42L)).thenReturn(List.of(new PracticaDeOferta(900L, true)));
+		practicaDeLaSede(42L, 900L);
 		when(catalogo.planes(ORG)).thenReturn(List.of(planAmbar()));
 		when(catalogo.findPlan(ORG, 60L)).thenReturn(Optional.of(planAmbar()));
 		when(aranceles.conveniosActivos(ORG, SEDE)).thenReturn(List.of(new ConvenioDeLaSede(1L, "C", "C", 50L, 60L, false, 2)));

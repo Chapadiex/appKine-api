@@ -8,7 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,11 +58,7 @@ public class TipoDeCambioService {
 	 */
 	@Transactional
 	public TipoDeCambio cargar(BigDecimal arsPorUsd, Instant vigenteDesde, long actorAccountId) {
-		if (arsPorUsd == null || arsPorUsd.signum() <= 0 || arsPorUsd.compareTo(ARS_POR_USD_MAXIMO) > 0
-				|| arsPorUsd.stripTrailingZeros().scale() > 2) {
-			throw new IllegalArgumentException("El tipo de cambio tiene que ser mayor a cero y hasta "
-					+ ARS_POR_USD_MAXIMO.toPlainString() + " pesos por dolar, con hasta dos decimales");
-		}
+		validar(arsPorUsd);
 		Instant desde = PrecioService.vigenciaNoRetroactiva(vigenteDesde, "un tipo de cambio retroactivo");
 		TipoDeCambio nuevo = new TipoDeCambio(arsPorUsd.setScale(2), desde, actorAccountId);
 
@@ -68,15 +66,73 @@ public class TipoDeCambioService {
 		if (precios.existeTipoDeCambioDesde(desde)) {
 			throw new IllegalArgumentException("Ya hay un tipo de cambio con esa vigencia: elegi otro instante");
 		}
-		precios.insertarTipoDeCambio(nuevo, actorAccountId);
+		insertarYAuditar(nuevo, null);
+		return nuevo;
+	}
 
+	/**
+	 * Registra, desde ahora, la cotizacion traida de internet (06/12/2026). Si es igual a la vigente
+	 * no inserta nada: el job pasa cada pocas horas y solo deja una fila cuando el dolar cambio. Bajo
+	 * el lock de cargas, asi dos instancias o el job y el boton a la vez no dejan dos filas iguales.
+	 *
+	 * @param actorAccountId la cuenta que apreto el boton; {@code null} si lo trajo el job
+	 * @throws TipoDeCambioNoDisponibleException si la fuente publico un valor fuera de rango
+	 */
+	@Transactional
+	public ActualizacionDeTipoDeCambio registrarCotizacion(FuenteDeTipoDeCambio.CotizacionPublicada cotizacion,
+			Long actorAccountId) {
+		BigDecimal ars = cotizacion.arsPorUsd() == null ? null : cotizacion.arsPorUsd().setScale(2, RoundingMode.HALF_UP);
+		try {
+			validar(ars);
+		} catch (IllegalArgumentException e) {
+			throw new TipoDeCambioNoDisponibleException(cotizacion.fuente() + " publico un valor fuera de rango: " + ars);
+		}
+		precios.bloquearCargasDeTipoDeCambio();
+		Instant ahora = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		Optional<TipoDeCambio> vigente = precios.tipoDeCambioVigente(ahora);
+		if (vigente.isPresent() && vigente.get().arsPorUsd().compareTo(ars) == 0) {
+			return new ActualizacionDeTipoDeCambio(vigente.get(), false, cotizacion);
+		}
+		TipoDeCambio nuevo = new TipoDeCambio(ars, ahora, actorAccountId,
+				TipoDeCambio.Origen.AUTOMATICO);
+		insertarYAuditar(nuevo, cotizacion);
+		return new ActualizacionDeTipoDeCambio(nuevo, true, cotizacion);
+	}
+
+	/**
+	 * Lo que dejo una consulta a internet.
+	 *
+	 * @param vigente     el tipo de cambio que rige despues de la consulta
+	 * @param actualizado si se inserto uno nuevo; {@code false} si era igual al vigente
+	 * @param cotizacion  lo que publico la fuente
+	 */
+	public record ActualizacionDeTipoDeCambio(TipoDeCambio vigente, boolean actualizado,
+			FuenteDeTipoDeCambio.CotizacionPublicada cotizacion) {
+	}
+
+	private static void validar(BigDecimal arsPorUsd) {
+		if (arsPorUsd == null || arsPorUsd.signum() <= 0 || arsPorUsd.compareTo(ARS_POR_USD_MAXIMO) > 0
+				|| arsPorUsd.stripTrailingZeros().scale() > 2) {
+			throw new IllegalArgumentException("El tipo de cambio tiene que ser mayor a cero y hasta "
+					+ ARS_POR_USD_MAXIMO.toPlainString() + " pesos por dolar, con hasta dos decimales");
+		}
+	}
+
+	private void insertarYAuditar(TipoDeCambio nuevo, FuenteDeTipoDeCambio.CotizacionPublicada cotizacion) {
+		precios.insertarTipoDeCambio(nuevo);
 		Map<String, String> detalles = new LinkedHashMap<>();
-		detalles.put("vigenteDesde", desde.toString());
+		detalles.put("vigenteDesde", nuevo.vigenteDesde().toString());
 		detalles.put("arsPorUsd", nuevo.arsPorUsd().toPlainString());
+		detalles.put("origen", nuevo.origen().name());
+		if (cotizacion != null) {
+			detalles.put("fuente", cotizacion.fuente());
+			if (cotizacion.publicadaEn() != null) {
+				detalles.put("publicadaEn", cotizacion.publicadaEn().toString());
+			}
+		}
 		auditTrail.record(new AuditEntry(
-				null, null, actorAccountId, AuditEvents.TIPO_DE_CAMBIO_CAMBIADO, AuditEvents.ENTITY_TIPO_DE_CAMBIO,
+				null, null, nuevo.cargadoPor(), AuditEvents.TIPO_DE_CAMBIO_CAMBIADO, AuditEvents.ENTITY_TIPO_DE_CAMBIO,
 				null, null, nuevo.arsPorUsd().toPlainString(), detalles, null, AuditEvents.correlationId(),
 				Instant.now()));
-		return nuevo;
 	}
 }

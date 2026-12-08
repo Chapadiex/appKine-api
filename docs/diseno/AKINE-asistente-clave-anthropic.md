@@ -18,7 +18,7 @@ credenciales o tokens de sesión de Claude.ai
 
 | Pieza | Módulo | Qué hace |
 |---|---|---|
-| `asistente_proveedor_del_centro` (V81) | assistant | Una fila por centro: elección, clave cifrada, últimos 4, quién y cuándo, `version` |
+| `asistente_proveedor_del_centro` (V84) | assistant | Una fila por centro: elección, clave cifrada, últimos 4, quién y cuándo, `version` |
 | `ProveedoresDeLosCentros` / `JdbcProveedoresDeLosCentros` | assistant | Puerto y adaptador; cifra y descifra adentro |
 | `ProveedorDelAsistenteService` | assistant | Ver, cargar (verificando), borrar, elegir y probar; exige `tenant:update` |
 | `ProveedoresElegidosPorCentro` | assistant | En cada consulta: Claude del centro de principal y el servidor de alternativo, o el servidor |

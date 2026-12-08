@@ -70,6 +70,32 @@ public interface MovimientoCajaRepositoryPort {
 			LocalDate fechaNegocio, String tipo, int limite, int desplazamiento);
 
 	/**
+	 * Todo lo que movio plata en la sede en un periodo de fechas de negocio (pantalla Movimientos).
+	 *
+	 * @param desde    inclusive; {@code null} no acota por abajo
+	 * @param hasta    inclusive; {@code null} no acota por arriba
+	 * @param tipo     {@code null} no filtra por tipo
+	 * @param origenes nombres de {@link com.akine.billing.domain.OrigenMovimiento} separados por
+	 *                 coma; {@code null} no filtra por origen
+	 */
+	List<MovimientoCaja> buscarPorPeriodo(
+			long organizationId, long consultorioId, LocalDate desde, LocalDate hasta,
+			String tipo, String origenes, int limite, int desplazamiento);
+
+	/**
+	 * Totales por medio de pago en un periodo de la sede, con las mismas formulas que
+	 * {@link #totalesPorMedio}: cada fila es {@code [medio, total, ingresos, egresos, cantidad]}.
+	 */
+	/**
+	 * Ids de la contraparte de cada movimiento: {@code [movimiento_id, persona_id, financiador_id,
+	 * egreso_id, beneficiario_nombre]}; las columnas que no aplican vienen en NULL.
+	 */
+	List<Object[]> contrapartes(long organizationId, java.util.Collection<Long> ids);
+
+	List<Object[]> totalesPorMedioEnPeriodo(
+			long organizationId, long consultorioId, LocalDate desde, LocalDate hasta);
+
+	/**
 	 * Totales por medio de pago de una jornada, para la vista operativa.
 	 *
 	 * <p>Con signo aplicado segun el tipo, porque una reversion resta. Es lo que hace visible que

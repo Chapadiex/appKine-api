@@ -46,9 +46,8 @@ public record ElegibilidadAdministrativa(
 	/**
 	 * No hay convenio de esa sede con ese plan, o el convenio no tiene arancel para esa practica.
 	 *
-	 * <p>Reusa los nombres que {@code contracting.spi.MotivoSinArancel} ya publica en
-	 * {@code GET /aranceles/efectivo}: el mismo desenlace no puede llamarse distinto segun por que
-	 * endpoint se lo mire.
+	 * <p>Reusa los nombres de {@code contracting.spi.MotivoSinArancel}: el mismo desenlace no se
+	 * llama distinto segun quien lo informe.
 	 */
 	public static ElegibilidadAdministrativa sinRequisitos(LocalDate fecha, String motivo) {
 		return new ElegibilidadAdministrativa(fecha, true, motivo, List.of(), null, null, null);

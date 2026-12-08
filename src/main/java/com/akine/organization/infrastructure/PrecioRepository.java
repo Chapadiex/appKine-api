@@ -128,7 +128,7 @@ class PrecioRepository implements PrecioRepositoryPort {
 	@Override
 	public Optional<TipoDeCambio> tipoDeCambioVigente(Instant instante) {
 		return jdbc.sql("""
-						SELECT ars_por_usd, vigente_desde, cargado_por
+						SELECT ars_por_usd, vigente_desde, cargado_por, origen
 						FROM tipo_de_cambio
 						WHERE vigente_desde <= :instante
 						ORDER BY vigente_desde DESC
@@ -139,13 +139,14 @@ class PrecioRepository implements PrecioRepositoryPort {
 	}
 
 	@Override
-	public void insertarTipoDeCambio(TipoDeCambio tipoDeCambio, long cargadoPor) {
+	public void insertarTipoDeCambio(TipoDeCambio tipoDeCambio) {
 		jdbc.sql("""
-						INSERT INTO tipo_de_cambio (ars_por_usd, vigente_desde, cargado_por)
-						VALUES (:ars, :desde, :por)""")
+						INSERT INTO tipo_de_cambio (ars_por_usd, vigente_desde, cargado_por, origen)
+						VALUES (:ars, :desde, :por, :origen)""")
 				.param("ars", tipoDeCambio.arsPorUsd())
 				.param("desde", Timestamp.from(tipoDeCambio.vigenteDesde()))
-				.param("por", cargadoPor)
+				.param("por", tipoDeCambio.cargadoPor(), Types.BIGINT)
+				.param("origen", tipoDeCambio.origen().name())
 				.update();
 	}
 
@@ -165,7 +166,7 @@ class PrecioRepository implements PrecioRepositoryPort {
 	@Override
 	public List<TipoDeCambio> historialDeTiposDeCambio() {
 		return jdbc.sql("""
-						SELECT ars_por_usd, vigente_desde, cargado_por
+						SELECT ars_por_usd, vigente_desde, cargado_por, origen
 						FROM tipo_de_cambio
 						ORDER BY vigente_desde DESC""")
 				.query((rs, i) -> tipoDeCambio(rs))
@@ -190,6 +191,6 @@ class PrecioRepository implements PrecioRepositoryPort {
 
 	private static TipoDeCambio tipoDeCambio(ResultSet rs) throws SQLException {
 		return new TipoDeCambio(rs.getBigDecimal("ars_por_usd"), rs.getTimestamp("vigente_desde").toInstant(),
-				rs.getLong("cargado_por"));
+				rs.getObject("cargado_por", Long.class), TipoDeCambio.Origen.valueOf(rs.getString("origen")));
 	}
 }

@@ -25,7 +25,16 @@ public record TurnoSnapshot(
 		String estado,
 		boolean vivo,
 		Long casoId,
-		Long planId) {
+		Long planId,
+		Long practicaId) {
+
+	/** Sin practica: lo que no la necesita, o un turno de clase. */
+	public TurnoSnapshot(long id, long organizationId, long consultorioId, long ofertaId, long personaId,
+			Long profesionalMembershipId, Long espacioId, Instant inicio, Instant fin, String estado,
+			boolean vivo, Long casoId, Long planId) {
+		this(id, organizationId, consultorioId, ofertaId, personaId, profesionalMembershipId, espacioId,
+				inicio, fin, estado, vivo, casoId, planId, null);
+	}
 
 	public TurnoSnapshot(long id, long organizationId, long consultorioId, long ofertaId, long personaId,
 			Long profesionalMembershipId, Long espacioId, Instant inicio, Instant fin, String estado,

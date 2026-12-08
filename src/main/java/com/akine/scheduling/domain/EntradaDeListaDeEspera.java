@@ -46,6 +46,10 @@ public class EntradaDeListaDeEspera {
 	@Column(name = "oferta_id", nullable = false, updatable = false)
 	private Long ofertaId;
 
+	/** La practica que se cobra (V83), copiada de la oferta. */
+	@Column(name = "practica_id", updatable = false)
+	private Long practicaId;
+
 	@Column(name = "profesional_membership_id", updatable = false)
 	private Long profesionalMembershipId;
 
@@ -226,8 +230,20 @@ public class EntradaDeListaDeEspera {
 		return personaId;
 	}
 
+	/** Fija la practica que se cobra, copiada de la oferta. Solo antes de persistir. */
+	public void fijarPractica(Long practicaId) {
+		if (id != null) {
+			throw new IllegalStateException("La practica se fija al crear y no cambia");
+		}
+		this.practicaId = practicaId;
+	}
+
 	public Long getOfertaId() {
 		return ofertaId;
+	}
+
+	public Long getPracticaId() {
+		return practicaId;
 	}
 
 	public Long getProfesionalMembershipId() {

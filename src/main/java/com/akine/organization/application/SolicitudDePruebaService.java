@@ -51,7 +51,15 @@ public class SolicitudDePruebaService {
 	public record Pedido(String nombre, String apellido, String email, String telefono,
 			String nombreCentro, String ciudad, boolean kinesiologia, boolean actividades,
 			SolicitudDePrueba.Sedes sedes, boolean interesaIa, String comentario, String trampa,
-			Boolean aceptaTerminos, String versionTerminos) {
+			Boolean aceptaTerminos, String versionTerminos, com.akine.organization.spi.NivelIa nivelIa) {
+
+		public Pedido(String nombre, String apellido, String email, String telefono, String nombreCentro,
+				String ciudad, boolean kinesiologia, boolean actividades, SolicitudDePrueba.Sedes sedes,
+				boolean interesaIa, String comentario, String trampa, Boolean aceptaTerminos, String versionTerminos) {
+			this(nombre, apellido, email, telefono, nombreCentro, ciudad, kinesiologia, actividades, sedes, interesaIa,
+					comentario, trampa, aceptaTerminos, versionTerminos,
+					interesaIa ? com.akine.organization.spi.NivelIa.INTEGRADA : com.akine.organization.spi.NivelIa.NINGUNA);
+		}
 	}
 
 	/**
@@ -78,6 +86,9 @@ public class SolicitudDePruebaService {
 					limpio(pedido.nombreCentro()), limpio(pedido.ciudad()),
 					pedido.kinesiologia(), pedido.actividades(), pedido.sedes(),
 					pedido.interesaIa(), limpio(pedido.comentario()), idempotencyKey);
+			if (pedido.nivelIa() != null) {
+				nueva.declararNivelIa(pedido.nivelIa());
+			}
 			if (versionAceptada != null) {
 				nueva.aceptarTerminos(versionAceptada, Instant.now());
 			}

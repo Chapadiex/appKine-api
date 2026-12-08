@@ -98,5 +98,25 @@ public record OfertaAltaCommand(
 		LocalDate vigenciaDesde,
 
 		/** Limite EXCLUSIVO. {@code null} = sin fin previsto, que es un estado real (RN-M27-006). */
-		LocalDate vigenciaHasta) {
+		LocalDate vigenciaHasta,
+
+		/**
+		 * Práctica general del catálogo (V83). Presente = práctica de la sede: sólo cuentan
+		 * {@link #duracionMinutos}, la vigencia y opcionalmente {@link #nombreComercial}; lo demás
+		 * lo fija el servidor. Ausente = actividad grupal con {@link #servicioId}.
+		 */
+		Long practicaId) {
+
+	/** Alta de una actividad (sin práctica). */
+	public OfertaAltaCommand(
+			Long servicioId, String nombreComercial, String descripcion, Modalidad modalidad,
+			Integer duracionMinutos, Integer capacidad, BigDecimal precioBase, String moneda,
+			EsquemaCobro esquemaCobro, Boolean admiteObraSocial, Boolean requiereCasoClinico,
+			Boolean generaRegistroClinico, Boolean requiereProfesional, Boolean requiereEspacio,
+			LocalDate vigenciaDesde, LocalDate vigenciaHasta) {
+		this(servicioId, nombreComercial, descripcion, modalidad, duracionMinutos, capacidad,
+				precioBase, moneda, esquemaCobro, admiteObraSocial, requiereCasoClinico,
+				generaRegistroClinico, requiereProfesional, requiereEspacio, vigenciaDesde,
+				vigenciaHasta, null);
+	}
 }

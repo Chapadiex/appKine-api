@@ -93,7 +93,7 @@ class ServicioContratadoInterceptor implements HandlerInterceptor {
 			throw new ServicioNoContratadoException(servicio.get(), enLectura);
 		}
 		if (CONTROLLERS_DEL_ADICIONAL_IA.contains(clase)
-				&& !contratacion.adicionalesDe(organizationId).contains(Adicional.IA)) {
+				&& !Adicional.conIa(contratacion.adicionalesDe(organizationId))) {
 			throw new ServicioNoContratadoException(Adicional.IA);
 		}
 		return true;

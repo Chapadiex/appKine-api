@@ -1,10 +1,10 @@
 ---
 id: egresos
-titulo: Egresos
+titulo: Egresos por pagar
 grupo: Economía
 rutas: ["/egresos", "/egresos/:egresoId"]
 permisos: [caja:operate]
-relacionadas: [caja-diaria, honorarios, reportes]
+relacionadas: [movimientos, caja-diaria, honorarios, reportes]
 palabras: [gasto, pago a proveedor, alquiler, sueldos, factura de proveedor, comprobante, pagar egreso, anular pago, salida de dinero]
 ---
 
@@ -27,7 +27,9 @@ pagar** y **En borrador**.
 
 ![El panel Cargar un egreso, con el beneficiario, la categoría, el importe, el comprobante y el botón marcados](captura:egresos/cargar-egreso)
 
-1. Entrá a :icono[economia]: **Economía → Egresos** y tocá :icono[agregar]: **Registrar egreso**.
+1. Entrá a :icono[economia]: **Economía → Egresos por pagar** y tocá :icono[agregar]:
+   **Registrar egreso**. También podés cargarlo desde **Movimientos**, con **Egreso → Factura o
+   deuda a pagar**.
 2. En **Beneficiario**, elegí **Un colaborador del centro** o **Alguien externo (proveedor,
    locador)** y completá quién es.
 3. En **Gasto**, elegí la **Categoría**, poné el **Importe total** y escribí el **Concepto**.

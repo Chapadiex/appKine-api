@@ -39,6 +39,9 @@ import java.time.Instant;
  * @param prepago           el estado del prepago del turno calculado al leer (E-6, E-8), con o
  *                          sin recepcion: antes del check-in la agenda ya sabe si la oferta lo
  *                          exige. Con recepcion vigente es el mismo que {@code recepcion.prepago()}
+ * @param practicaId        la practica de la sede del turno (AKINE-turno-por-practica); {@code null}
+ *                          en una clase grupal
+ * @param practicaNombre    su nombre del catalogo, resuelto en lote
  */
 public record TurnoDelDiaView(
 		long id,
@@ -59,5 +62,7 @@ public record TurnoDelDiaView(
 		long version,
 		RecepcionView recepcion,
 		PrepagoView prepago,
-		OperativoDeTurnoView operativo) {
+		OperativoDeTurnoView operativo,
+		Long practicaId,
+		String practicaNombre) {
 }

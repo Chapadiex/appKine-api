@@ -100,7 +100,9 @@ class ContinuidadYServiciosEnElReporteIT {
 		// La oferta grupal del fixture pasa a ser de un servicio PREVENTIVO: el Pilates.
 		naturalezaDe(t.ofertaId(), "PREVENTIVO");
 		long kinesio = oferta(t, "CLINICO", "INDIVIDUAL");
-		long readaptacion = oferta(t, "TERAPEUTICO", "INDIVIDUAL");
+		// Desde V83 lo individual es siempre una practica (CLINICO): lo TERAPEUTICO es una actividad
+		// grupal. La sesion va por JDBC, asi que igual cuenta como un servicio recibido.
+		long readaptacion = oferta(t, "TERAPEUTICO", "GRUPAL");
 		long membership = membershipDe(t);
 		long[] hc = new long[5];
 		for (int i = 0; i < 5; i++) {
@@ -431,10 +433,11 @@ class ContinuidadYServiciosEnElReporteIT {
 				""", naturaleza, ofertaId);
 	}
 
+	/** El servicio de la oferta; una practica de la sede (sin servicio) se nombra por su oferta. */
 	private String servicioDe(long ofertaId) {
 		return jdbc.queryForObject("""
-				SELECT s.nombre FROM servicio s
-				  JOIN oferta_servicio_consultorio o ON o.servicio_id = s.id
+				SELECT COALESCE(s.nombre, o.nombre_comercial) FROM oferta_servicio_consultorio o
+				  LEFT JOIN servicio s ON s.id = o.servicio_id
 				 WHERE o.id = ?
 				""", String.class, ofertaId);
 	}
@@ -445,9 +448,26 @@ class ContinuidadYServiciosEnElReporteIT {
 				String.class, ofertaId);
 	}
 
-	/** Un servicio de esa naturaleza y su oferta en la sede del tenant. */
+	/**
+	 * Una oferta en la sede del tenant. Desde V83 la INDIVIDUAL es la practica de la sede: sin
+	 * servicio, el reporte la clasifica CLINICO y la nombra por su nombre comercial. La GRUPAL lleva
+	 * un servicio de esa naturaleza y nunca admite obra social.
+	 */
 	private long oferta(Tenant t, String naturaleza, String modalidad) {
 		String sufijo = UUID.randomUUID().toString().substring(0, 8);
+		if ("INDIVIDUAL".equals(modalidad)) {
+			assertThat(naturaleza).as("una practica de la sede se clasifica CLINICO").isEqualTo("CLINICO");
+			long practica = practica(t, sufijo);
+			return insertar("""
+					INSERT INTO oferta_servicio_consultorio
+					       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
+					        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
+					        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
+					        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
+					VALUES (?, ?, ?, ?, 'INDIVIDUAL', 30, 1, 1000.00, 'ARS', false, false, false, true, false,
+					        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+					""", t.organizationId(), t.consultorioId(), practica, "Oferta " + naturaleza + " " + sufijo);
+		}
 		long servicio = insertar("""
 				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
 				                      requiere_caso_clinico_default, genera_registro_clinico_default,
@@ -460,10 +480,26 @@ class ContinuidadYServiciosEnElReporteIT {
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, 30, 1, 1000.00, 'ARS', false, false, false, true, false,
+				VALUES (?, ?, ?, ?, ?, 30, 10, 1000.00, 'ARS', false, false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", t.organizationId(), t.consultorioId(), servicio, "Oferta " + naturaleza + " " + sufijo,
 				modalidad);
+	}
+
+	/** Una practica (tipo PRACTICA) del catalogo de la organizacion, con su especialidad. */
+	private long practica(Tenant t, String sufijo) {
+		String codigo = "CONT-P-" + sufijo.toUpperCase();
+		long especialidad = insertar("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", t.organizationId(), codigo, "Especialidad sintetica " + sufijo);
+		return insertar("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active,
+				                      tipo, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 'PRACTICA', 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", t.organizationId(), especialidad, codigo, "Practica sintetica " + sufijo);
 	}
 
 	private long membershipDe(Tenant t) {

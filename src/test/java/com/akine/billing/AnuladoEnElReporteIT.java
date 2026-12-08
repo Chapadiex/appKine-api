@@ -123,18 +123,12 @@ class AnuladoEnElReporteIT {
 				new Object[]{organizationId, personaId, cuentaId},
 				new Object[]{organizationId, personaId});
 
-		long servicioId = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "SELECT id FROM servicio WHERE codigo = ?",
-				new Object[]{"ANUL-" + sufijo.toUpperCase(), "Servicio " + sufijo},
-				new Object[]{"ANUL-" + sufijo.toUpperCase()});
+		// V83: la oferta individual es una practica de la sede.
+		long practicaId = PracticaDeSedeSql.practica(jdbc, organizationId, "ANUL-" + sufijo.toUpperCase());
 
 		long ofertaId = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
@@ -143,7 +137,7 @@ class AnuladoEnElReporteIT {
 				""", """
 				SELECT id FROM oferta_servicio_consultorio
 				 WHERE organization_id = ? AND nombre_comercial = ?
-				""", new Object[]{organizationId, consultorioId, servicioId, "Oferta " + sufijo},
+				""", new Object[]{organizationId, consultorioId, practicaId, "Oferta " + sufijo},
 				new Object[]{organizationId, "Oferta " + sufijo});
 
 		long sesionId = InsertarConId.insertar(jdbc, """

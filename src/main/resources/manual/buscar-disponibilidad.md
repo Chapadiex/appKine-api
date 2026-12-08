@@ -4,13 +4,13 @@ titulo: Buscar disponibilidad
 grupo: Agenda
 rutas: ["/agenda/disponibilidad"]
 permisos: []
-relacionadas: [agenda, lista-de-espera, series-de-turnos, horarios-de-profesionales, actividades-de-la-sede]
-palabras: [horarios libres, turnos disponibles, buscar turno, cuándo hay lugar, disponibilidad por prestación, próximo turno libre, cupo, completo]
+relacionadas: [agenda, lista-de-espera, series-de-turnos, horarios-de-profesionales, practicas-de-la-sede]
+palabras: [horarios libres, turnos disponibles, buscar turno, cuándo hay lugar, disponibilidad por práctica, próximo turno libre, cupo, completo]
 ---
 
 ## Para qué sirve
 
-Muestra los horarios libres y completos de **una prestación** en la sede en la que estás, día por
+Muestra los horarios libres y completos de **una práctica** en la sede en la que estás, día por
 día. Sirve cuando el paciente pregunta «¿cuándo hay lugar para kinesiología?» y no importa tanto
 con qué profesional.
 
@@ -21,13 +21,13 @@ sesión clínica.
 
 ### Buscar un horario y reservarlo
 
-![La pantalla Buscar disponibilidad, con la prestación, las fechas y un horario libre marcados](captura:buscar-disponibilidad/buscar-y-reservar)
+![La pantalla Buscar disponibilidad, con la práctica, las fechas y un horario libre marcados](captura:buscar-disponibilidad/buscar-y-reservar)
 
 1. Entrá a :icono[operacion]: **Agenda**, tocá la pestaña **Disponibilidad** y elegí la
-   **Prestación**.
+   **Práctica**.
 2. Ajustá **Desde** y **Hasta (sin incluir)**. Si querés, cambiá **Todos los habilitados** por un
    **Profesional**, o elegí la **Franja** (**Mañana**, **Tarde** o **Todo el día**).
-3. Tocá un horario libre. Se abre el panel **Nuevo turno** con la fecha, la hora y la prestación
+3. Tocá un horario libre. Se abre el panel **Nuevo turno** con la fecha, la hora y la práctica
    ya cargadas: elegí al paciente y tocá **Confirmar turno**.
 
 Con :icono[chevron-izquierda]: y :icono[chevron-derecha]: corrés la ventana entera de fechas, con
@@ -53,16 +53,16 @@ horarios en esta franja**, probá con **Todo el día**.
 
 ## Qué significa cada estado
 
-- **Libre: elegilo para reservar**: hay lugar. Si es una prestación grupal, se ve cuántos lugares
-  quedan.
+- **Libre: elegilo para reservar**: hay lugar.
 - **Libre (solo consulta)**: hay lugar, pero no tenés permiso para reservar.
 - **Completo: sin lugar**: a esa hora se atiende, pero ya no queda lugar.
 - **Día sin turnos**: no hay horarios ese día; se explica el motivo.
 
 ## Problemas comunes
 
-- **No aparece la prestación que busco**: solo las actividades activas de esta sede se pueden
-  agendar. Se publican en **Actividades y prácticas → Actividades**.
+- **No aparece la práctica que busco**: solo se pueden agendar las prácticas habilitadas en esta
+  sede. Se habilitan en **Actividades y prácticas → Prácticas de la sede**. Las clases grupales
+  no se buscan acá: se programan en **Actividades → Clases**.
 - **Me avisa que recortó el rango**: la búsqueda mira como máximo 62 días por vez. Corré la
   ventana con las flechas para ver más.
 - **Los horarios parecen corridos**: se muestran en la zona horaria de la sede, que figura arriba

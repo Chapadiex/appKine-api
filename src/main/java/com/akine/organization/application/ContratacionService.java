@@ -84,7 +84,13 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 		return contratacionRepository.serviciosDe(organizationId);
 	}
 
-	/** De los centros dados, los que tienen la IA (una consulta para la pagina del listado). */
+	/** De los centros dados, los que tienen la IA con key propia (una consulta por pagina). */
+	@Transactional(readOnly = true)
+	public Set<Long> conIaPropia(java.util.Collection<Long> organizationIds) {
+		return contratacionRepository.conAdicional(organizationIds, Adicional.IA_PROPIA);
+	}
+
+	/** De los centros dados, los que tienen la IA en cualquier nivel. */
 	@Transactional(readOnly = true)
 	public Set<Long> conIa(java.util.Collection<Long> organizationIds) {
 		return contratacionRepository.conAdicional(organizationIds, Adicional.IA);
@@ -130,13 +136,14 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 	@Transactional
 	public void asignarCompleta(long organizationId) {
 		contratacionRepository.reemplazar(organizationId,
-				EnumSet.allOf(Servicio.class), EnumSet.allOf(Adicional.class));
+				EnumSet.allOf(Servicio.class), EnumSet.of(Adicional.IA));
 	}
 
 	/** Contratacion elegida por la plataforma al dar de alta un centro. */
 	@Transactional
 	public void asignar(long organizationId, Set<Servicio> servicios, Set<Adicional> adicionales) {
 		exigirServicios(servicios);
+		Adicional.exigirExcluyentes(adicionales);
 		contratacionRepository.reemplazar(organizationId, servicios, adicionales);
 	}
 
@@ -172,6 +179,7 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 					planAntes, plan.getId(), "Cambio de contratacion desde la plataforma",
 					actorAccountId, ahora));
 		}
+		Adicional.exigirExcluyentes(adicionales);
 		contratacionRepository.reemplazar(organizationId, servicios, adicionales);
 
 		Map<String, String> detalles = new LinkedHashMap<>();

@@ -176,7 +176,7 @@ public class AutogestionDeTurnosService implements AutogestionDeTurnos {
 					oferta == null ? null : oferta.nombreComercial(),
 					t.getProfesionalMembershipId() == null ? null : nombresDeProfesionales.get(t.getProfesionalMembershipId()),
 					t.getInicio(), t.getFin(), t.getEstado().name(),
-					t.getOrigen() == null ? null : t.getOrigen().name(), t.getCasoId(), t.estaVivo());
+					t.getOrigen() == null ? null : t.getOrigen().name(), t.getCasoId(), t.estaVivo(), t.getPracticaId());
 		}).toList();
 	}
 }

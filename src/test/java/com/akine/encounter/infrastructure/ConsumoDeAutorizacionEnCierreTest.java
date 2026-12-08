@@ -138,12 +138,13 @@ class ConsumoDeAutorizacionEnCierreTest {
 		observador.alCerrar(new SesionCerrada(
 				SESION, ORG, SEDE, PERSONA, 500L, 4, true,
 				Instant.parse("2027-03-15T14:00:00Z"), 42L, BigDecimal.TEN, "ARS",
-				Set.of(1L, 2L), 900L));
+				Set.of(1L, 2L), 900L, true, null, false, null, null, 7L));
 
 		ArgumentCaptor<ConsumoPorSesion> pedido = ArgumentCaptor.forClass(ConsumoPorSesion.class);
 		verify(consumo).consumirPorSesion(pedido.capture());
 		assertThat(pedido.getValue().autorizacionesDeOtroCaso()).containsExactly(88L);
-		assertThat(pedido.getValue().practicasRealizadas()).containsExactlyInAnyOrder(1L, 2L);
+		// Turno por practica (V83): consume la practica que se cobra, no las tecnicas registradas.
+		assertThat(pedido.getValue().practicasRealizadas()).containsExactly(7L);
 		// DP-12: una unidad por autorizacion involucrada; el agrupamiento lo hace person.
 		assertThat(pedido.getValue().cantidad()).isEqualTo(1);
 	}

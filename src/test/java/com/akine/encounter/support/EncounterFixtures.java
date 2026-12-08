@@ -65,29 +65,6 @@ public final class EncounterFixtures {
 				new Object[]{organizationId, personaId, profesional.cuentaId()},
 				new Object[]{organizationId, personaId});
 
-		long servicioId = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "SELECT id FROM servicio WHERE codigo = ?",
-				new Object[]{"ENC-" + sufijo.toUpperCase(), "Servicio " + sufijo},
-				new Object[]{"ENC-" + sufijo.toUpperCase()});
-
-		long ofertaId = insertar("""
-				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
-				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
-				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
-				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, true, false,
-				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", """
-				SELECT id FROM oferta_servicio_consultorio
-				 WHERE organization_id = ? AND nombre_comercial = ?
-				""", new Object[]{organizationId, consultorioId, servicioId, "Oferta " + sufijo},
-				new Object[]{organizationId, "Oferta " + sufijo});
-
 		long especialidadId = insertar("""
 				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active, version,
 				                          created_at, updated_at)
@@ -98,6 +75,39 @@ public final class EncounterFixtures {
 				new Object[]{organizationId, "ESP-" + sufijo});
 
 		long practicaId = crearPractica(organizationId, especialidadId, "PR-" + sufijo, "Practica " + sufijo);
+
+		// V83: la oferta INDIVIDUAL es la practica de la sede (tipo PRACTICA, sin servicio). La
+		// tecnica de arriba es lo que se registra como tratamiento; esta es la que se cobra.
+		long practicaDeOfertaId = insertar("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active, tipo,
+				                      version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 'PRACTICA', 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", "SELECT id FROM practica WHERE organization_id = ? AND codigo = ?",
+				new Object[]{organizationId, especialidadId, "PS-" + sufijo, "Practica de sede " + sufijo},
+				new Object[]{organizationId, "PS-" + sufijo});
+
+		// El cierre cobra el arancel de la practica (V83): el mismo importe que antes salia del
+		// precio de la oferta.
+		jdbc.update("""
+				INSERT INTO practica_arancel (organization_id, practica_id, importe, moneda, version,
+				                              created_at, updated_at)
+				VALUES (?, ?, 8500.00, 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, practicaDeOfertaId);
+
+		long ofertaId = insertar("""
+				INSERT INTO oferta_servicio_consultorio
+				       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
+				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
+				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
+				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, true, false,
+				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", """
+				SELECT id FROM oferta_servicio_consultorio
+				 WHERE organization_id = ? AND nombre_comercial = ?
+				""", new Object[]{organizationId, consultorioId, practicaDeOfertaId, "Oferta " + sufijo},
+				new Object[]{organizationId, "Oferta " + sufijo});
 
 		long espacioId = crearEspacio(organizationId, consultorioId, "Box " + sufijo);
 
@@ -110,7 +120,7 @@ public final class EncounterFixtures {
 				new Object[]{organizationId, "ROM-" + sufijo});
 
 		return new Mundo(organizationId, consultorioId, historiaClinicaId, ofertaId, especialidadId,
-				practicaId, espacioId, medicionId, profesional, sufijo);
+				practicaId, espacioId, medicionId, profesional, sufijo, practicaDeOfertaId);
 	}
 
 	public long crearConsultorio(long organizationId, String nombre) {
@@ -170,11 +180,12 @@ public final class EncounterFixtures {
 				new OperatingActor(cuentaId, false, organizationId, null));
 	}
 
+	/** Una tecnica: lo que se registra como tratamiento en la atencion (turno por practica, V83). */
 	public long crearPractica(long organizationId, long especialidadId, String codigo, String nombre) {
 		return insertar("""
-				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active,
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active, tipo,
 				                      version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 0,
+				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 'TECNICA', 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", "SELECT id FROM practica WHERE organization_id = ? AND codigo = ?",
 				new Object[]{organizationId, especialidadId, codigo, nombre},
@@ -245,7 +256,8 @@ public final class EncounterFixtures {
 			long espacioId,
 			long medicionDefinicionId,
 			Miembro profesional,
-			String sufijo) {
+			String sufijo,
+			long practicaDeOfertaId) {
 
 		public OperatingActor actor() {
 			return profesional.actor();

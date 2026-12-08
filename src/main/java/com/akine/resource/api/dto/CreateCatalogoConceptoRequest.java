@@ -1,6 +1,7 @@
 package com.akine.resource.api.dto;
 
 import com.akine.resource.domain.CatalogoAlcance;
+import com.akine.resource.domain.TipoPractica;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -79,5 +80,11 @@ public record CreateCatalogoConceptoRequest(
 				description = "Instante UTC hasta el que se puede elegir, EXCLUSIVO. Omitirlo "
 						+ "significa sin fin previsto, que es lo normal",
 				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-		Instant validUntil) {
+		Instant validUntil,
+
+		@Schema(
+				description = "Solo al crear una practica: PRACTICA (se reserva y se cobra, por "
+						+ "defecto) o TECNICA (se registra en la atencion)",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+		TipoPractica tipoPractica) {
 }

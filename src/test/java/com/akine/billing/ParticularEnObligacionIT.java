@@ -29,9 +29,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * AKINE E-7 contra MySQL real: "Atender como Particular" en la recepcion llega a la obligacion
- * (RF-M08-007). El paciente TIENE cobertura, convenio con arancel y una autorizacion vigente para
- * la practica: sin la decision del mostrador, el cierre devengaria financiador + coseguro y
- * gastaria una unidad. Con ella, una sola deuda PARTICULAR al precio del dia y ningun consumo.
+ * (RF-M08-007). El paciente TIENE cobertura, regla de la obra social y una autorizacion vigente
+ * para la practica del turno: sin la decision del mostrador, el cierre devengaria financiador + coseguro y
+ * gastaria una unidad. Con ella, una sola deuda PARTICULAR al arancel de la practica (V83) y ningun consumo.
  *
  * <p>Todo entra por los servicios reales: la recepcion por {@code CicloDeRecepcionService}, la
  * autorizacion por {@code AutorizacionService} y el cierre por {@code SesionService#cerrar}. El
@@ -163,7 +163,8 @@ class ParticularEnObligacionIT {
 			long historiaClinicaId,
 			long ofertaId,
 			long cobertura,
-			long kine) {
+			long kine,
+			long tecnica) {
 
 		com.akine.encounter.application.OperatingActor profesional() {
 			return new com.akine.encounter.application.OperatingActor(
@@ -216,21 +217,20 @@ class ParticularEnObligacionIT {
 				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, persona, profesional);
 
-		long servicio = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "E7-" + s.toUpperCase(), "Servicio " + s);
+		// V83: la oferta individual es la practica de la sede; su arancel (8500) es el precio
+		// particular y la base del coseguro. El precio_base de la oferta ya no interviene.
+		long kine = PracticaDeSedeSql.practica(jdbc, org, "K-" + s);
+		PracticaDeSedeSql.arancel(jdbc, org, kine, "8500.00");
+		long tecnica = tecnica(org, "T-" + s);
 		long oferta = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
 				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', true, false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, servicio, "Oferta " + s);
+				""", org, sede, kine, "Oferta " + s);
 
 		long financiador = insertar("""
 				INSERT INTO financiador (organization_id, codigo, nombre, tipo, active, version,
@@ -257,25 +257,9 @@ class ParticularEnObligacionIT {
 				""", org, persona, financiador, "OS-" + s, "Financiador " + s, plan, "P-" + s,
 				"Plan " + s, "AF-" + s);
 
-		long especialidad = insertar("""
-				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
-				                          version, created_at, updated_at)
-				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, "E-" + s, "Especialidad " + s);
-		long kine = insertar("""
-				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, especialidad, "K-" + s, "Kinesiologia " + s);
-		jdbc.update("""
-				INSERT INTO oferta_practica (organization_id, consultorio_id, oferta_id, practica_id,
-				                             principal, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, true, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, oferta, kine);
-
-		long convenio = insertar("""
+		// El convenio del plan aporta los requisitos (pide autorizacion); lo que paga la obra social
+		// sale de la regla (V83: el convenio ya no tiene aranceles).
+		insertar("""
 				INSERT INTO convenio (organization_id, consultorio_id, financiador_id, plan_id,
 				                      codigo, nombre, modalidad, vigencia_desde, moneda,
 				                      requiere_orden, requiere_autorizacion, requiere_credencial,
@@ -283,17 +267,26 @@ class ParticularEnObligacionIT {
 				VALUES (?, ?, ?, ?, ?, ?, 'POR_PRESTACION', '2020-01-01', 'ARS', false, true, false, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, sede, financiador, plan, "CONV-" + s, "Convenio " + s);
-		jdbc.update("""
-				INSERT INTO convenio_arancel (organization_id, consultorio_id, convenio_id,
-				                              practica_id, importe_total, importe_financiador,
-				                              coseguro, moneda, vigencia_desde, active, version,
-				                              created_at, updated_at)
-				VALUES (?, ?, ?, ?, 8500.00, 7000.00, 1500.00, 'ARS', '2020-01-01', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, convenio, kine);
+		// Arancel 8500, la obra social paga 7000: coseguro 1500.
+		PracticaDeSedeSql.regla(jdbc, org, financiador, plan, kine, "MONTO", "7000.00");
 
 		return new Fixture(org, sede, profesional, membership, admin, persona, historia, oferta,
-				cobertura, kine);
+				cobertura, kine, tecnica);
+	}
+
+	/** Una tecnica (V83): lo que se registra como tratamiento realizado; no se cobra. */
+	private long tecnica(long org, String codigo) {
+		long especialidad = insertar("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, codigo, "Especialidad " + codigo);
+		return insertar("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
+				                      active, tipo, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 'TECNICA', 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, especialidad, codigo, "Tecnica " + codigo);
 	}
 
 	private long cuenta(String prefijo) {
@@ -317,14 +310,14 @@ class ParticularEnObligacionIT {
 
 	private long insertarTurno(Fixture f) {
 		return insertar("""
-				INSERT INTO turno (organization_id, consultorio_id, oferta_id, persona_id,
+				INSERT INTO turno (organization_id, consultorio_id, oferta_id, practica_id, persona_id,
 				                   profesional_membership_id, inicio, fin, estado,
 				                   reservado_por_cuenta_id, reservado_en, version,
 				                   created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, (CURRENT_TIMESTAMP + INTERVAL '1 hours'),
+				VALUES (?, ?, ?, ?, ?, ?, (CURRENT_TIMESTAMP + INTERVAL '1 hours'),
 				        (CURRENT_TIMESTAMP + INTERVAL '2 hours'), 'RESERVADO', ?,
 				        CURRENT_TIMESTAMP, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", f.organizationId(), f.consultorioId(), f.ofertaId(), f.personaId(),
+				""", f.organizationId(), f.consultorioId(), f.ofertaId(), f.kine(), f.personaId(),
 				f.profesionalMembershipId(), f.adminCuentaId());
 	}
 
@@ -347,7 +340,7 @@ class ParticularEnObligacionIT {
 				        created_at, updated_at)
 				VALUES (?, ?, ?, 1, ?, 'COD', 'Practica sintetica', ?, CURRENT_TIMESTAMP, ?, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", f.organizationId(), f.consultorioId(), sesionId, f.kine(),
+				""", f.organizationId(), f.consultorioId(), sesionId, f.tecnica(),
 				f.profesionalMembershipId(), f.profesionalCuentaId());
 	}
 

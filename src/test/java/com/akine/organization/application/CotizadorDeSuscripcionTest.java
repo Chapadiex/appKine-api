@@ -40,6 +40,7 @@ class CotizadorDeSuscripcionTest {
 		plan(precios, "CRECIMIENTO", "30", "50", "65");
 		plan(precios, "RED", "60", "100", "120");
 		precios.add(new Precio(ConceptoDePrecio.ADICIONAL, "IA", null, new BigDecimal("15.00"), AHORA));
+		precios.add(new Precio(ConceptoDePrecio.ADICIONAL, "IA_PROPIA", null, new BigDecimal("5.00"), AHORA));
 		List<DescuentoPorMeses> tramos = new ArrayList<>();
 		for (int[] e : escalones) {
 			tramos.add(new DescuentoPorMeses(e[0], BigDecimal.valueOf(e[1]), AHORA));
@@ -165,5 +166,23 @@ class CotizadorDeSuscripcionTest {
 					assertThat(e.getCodigo()).isEqualTo("IA");
 					assertThat(e.getServicios()).isNull();
 				});
+	}
+
+	@Test
+	void suma_el_adicional_de_la_ia_con_key_propia() {
+		matriz("1000", new int[][] {});
+
+		Cotizacion c = cotizar("CRECIMIENTO", EnumSet.of(Servicio.KINESIOLOGIA), EnumSet.of(Adicional.IA_PROPIA), 1);
+
+		igual(c.mensualUsd(), "55.00");
+	}
+
+	@Test
+	void la_ia_integrada_y_la_propia_juntas_son_excluyentes() {
+		matriz("1000", new int[][] {});
+
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> cotizar("BASE", EnumSet.of(Servicio.KINESIOLOGIA),
+				EnumSet.of(Adicional.IA, Adicional.IA_PROPIA), 1))
+				.isInstanceOf(com.akine.organization.spi.NivelesDeIaExcluyentesException.class);
 	}
 }

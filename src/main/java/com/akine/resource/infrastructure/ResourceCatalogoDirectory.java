@@ -1,6 +1,8 @@
 package com.akine.resource.infrastructure;
 
 import com.akine.resource.domain.CatalogoConcepto;
+import com.akine.resource.domain.Practica;
+import com.akine.resource.domain.TipoPractica;
 import com.akine.resource.spi.CatalogoDirectory;
 import com.akine.resource.spi.CatalogoSnapshot;
 import org.springframework.stereotype.Component;
@@ -82,6 +84,24 @@ public class ResourceCatalogoDirectory implements CatalogoDirectory {
 
 	@Override
 	@Transactional(readOnly = true)
+	public java.util.Map<Long, String> nombresDePracticas(
+			Long organizationId, java.util.Collection<Long> practicaIds) {
+
+		List<Long> ids = practicaIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+		if (ids.isEmpty()) {
+			return java.util.Map.of();
+		}
+		// Una sola consulta para toda la lista; el duenio se comprueba sobre la fila, como en resolverCodigo.
+		List<Long> owners = owners(organizationId);
+		java.util.Map<Long, String> nombres = new java.util.HashMap<>();
+		practicas.findAllById(ids).stream()
+				.filter(p -> owners.contains(p.getOrganizationId() == null ? OWNER_PLATAFORMA : p.getOrganizationId()))
+				.forEach(p -> nombres.put(p.getId(), p.getName()));
+		return nombres;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<CatalogoSnapshot> resolverCodigo(
 			Long organizationId, long nomencladorId, String codigo, Instant at) {
 
@@ -120,6 +140,7 @@ public class ResourceCatalogoDirectory implements CatalogoDirectory {
 				concepto.estaVigente(at),
 				especialidadId,
 				valorReferencia,
-				concepto.getVersion());
+				concepto.getVersion(),
+				concepto instanceof Practica practica && practica.getTipo() == TipoPractica.TECNICA);
 	}
 }

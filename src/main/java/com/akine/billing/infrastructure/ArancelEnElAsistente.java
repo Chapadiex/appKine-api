@@ -17,7 +17,6 @@ import com.akine.contracting.spi.ConvenioDeLaSede;
 import com.akine.contracting.spi.PlanCoberturaSnapshot;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.offering.spi.PrecioDeOferta;
 import com.akine.organization.spi.PermissionGuard;
 import com.akine.person.spi.PacienteDirectory;
@@ -61,7 +60,6 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 
 	private final CotizadorDeAtencion cotizador;
 	private final OfertaDirectory ofertas;
-	private final PracticasDeOfertaDirectory practicasDeOferta;
 	private final ArancelDirectory aranceles;
 	private final CoberturaCatalogoDirectory catalogo;
 	private final PacienteDirectory pacientes;
@@ -72,13 +70,12 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 	@SuppressWarnings("java:S107")
 	ArancelEnElAsistente(
 			CotizadorDeAtencion cotizador, OfertaDirectory ofertas,
-			PracticasDeOfertaDirectory practicasDeOferta, ArancelDirectory aranceles,
+			ArancelDirectory aranceles,
 			CoberturaCatalogoDirectory catalogo, PacienteDirectory pacientes, PermissionGuard permisos, PermissionEvaluator evaluador, CatalogoDirectory conceptos) {
 
 		this.conceptos = conceptos;
 		this.cotizador = cotizador;
 		this.ofertas = ofertas;
-		this.practicasDeOferta = practicasDeOferta;
 		this.aranceles = aranceles;
 		this.catalogo = catalogo;
 		this.pacientes = pacientes;
@@ -173,7 +170,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 				: List.of(oferta(org, sede, entrada, fecha));
 		if (practica != null && !todas) {
 			OfertaSnapshot elegida = seleccionadas.getFirst();
-			if (practicasDeOferta.practicasHabilitadas(org, sede, elegida.id()).stream().noneMatch(h -> h.practicaId() == practica.id())) {
+			if (!esDeLaPractica(elegida, practica)) {
 				// La práctica no es de la actividad indicada: se muestran las actividades de la sede que la tienen.
 				seleccionadas = ofertas.activasDeLaSede(org, sede).stream().filter(o -> o.vigenteEl(fecha)).toList();
 				avisos.add(practica.name() + " no está habilitada en " + elegida.nombreComercial()
@@ -190,15 +187,14 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 		String enlace = null;
 		Map<String, Object> resumen = new LinkedHashMap<>();
 		for (OfertaSnapshot o : seleccionadas) {
-			if (practica != null && practicasDeOferta.practicasHabilitadas(org, sede, o.id()).stream()
-					.noneMatch(p -> p.practicaId() == practica.id())) continue;
+			if (practica != null && !esDeLaPractica(o, practica)) continue;
 			practicaHabilitada = true;
 			if (plan != null && planes.isEmpty()) continue;
 			String precios = "/servicios/ofertas/" + o.id() + "/precios";
 			ResultadoDeHerramienta resultado;
 			if (personaId != null) {
 				Cotizacion c = practica == null ? cotizador.cotizar(org, sede, personaId, o.id(), coberturaId, fecha)
-						: cotizador.cotizarPractica(org, sede, personaId, o.id(), coberturaId, fecha, Set.of(practica.id()));
+						: cotizador.cotizarPractica(org, sede, personaId, o.id(), coberturaId, fecha, practica.id());
 				Map<String, Object> f = fila(c, personaId, fecha, precios);
 				if (soloPersona && !Cotizacion.COBERTURA.equals(c.condicion())) { sinCobertura.add(f); continue; }
 				resultado = new ResultadoDeHerramienta(List.of(f), List.of(), precios, false);
@@ -244,6 +240,11 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 				.noneMatch(o -> clave(o.nombreComercial()).contains(buscado));
 	}
 
+	/** La práctica de la sede (V83) es la de la oferta individual; una grupal no tiene ninguna. */
+	private static boolean esDeLaPractica(OfertaSnapshot oferta, CatalogoSnapshot practica) {
+		return oferta.practicaId() != null && oferta.practicaId() == practica.id();
+	}
+
 	private CatalogoSnapshot practicaSiExiste(long org, String texto, LocalDate fecha, ContextoDeConsulta ctx) {
 		try { return practica(org, texto, fecha, ctx); }
 		catch (IllegalArgumentException e) {
@@ -267,7 +268,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 
 		Optional<PrecioDeOferta> precioDeOferta = ofertas.precioVigenteEl(org, sede, oferta.id(), fecha);
 		BigDecimal precio = practicaElegida == null ? precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null)
-				: cotizador.arancelParticular(org, sede, oferta.id(), Set.of(practicaElegida.id()), fecha)
+				: cotizador.arancelParticular(org, sede, practicaElegida.id(), fecha)
 						.orElse(precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null));
 		boolean admite = precioDeOferta.map(PrecioDeOferta::admiteObraSocial).orElse(false);
 
@@ -294,14 +295,13 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 			if (planBuscado != null) filas.add(particular);
 			return new ResultadoDeHerramienta(filas, advertencias, precios, false);
 		}
-		List<Long> candidatas = CotizadorDeAtencion.candidatas(practicaElegida == null ? Set.of() : Set.of(practicaElegida.id()),
-				practicasDeOferta.practicasHabilitadas(org, sede, oferta.id()));
-		if (candidatas.isEmpty()) {
-			advertencias.add("La actividad no declara una práctica principal: no se le puede facturar a una "
-					+ "obra social.");
+		// V83: la práctica que se cobra es la de la práctica de la sede; una grupal no tiene.
+		Long practicaDeLaSede = practicaElegida != null ? Long.valueOf(practicaElegida.id()) : oferta.practicaId();
+		if (practicaDeLaSede == null) {
+			advertencias.add("La actividad no tiene una práctica: no se le puede facturar a una obra social.");
 			return new ResultadoDeHerramienta(filas, advertencias, precios, false);
 		}
-		long practica = candidatas.getFirst();
+		long practica = practicaDeLaSede;
 
 		List<ConvenioDeLaSede> convenios = aranceles.conveniosActivos(org, sede);
 		Set<String> vistos = new HashSet<>();

@@ -327,6 +327,7 @@ public class OrganizationService {
 				patronDeBusqueda(q), status, filtro.plan(), recorte, pageable);
 		java.util.List<Long> ids = pagina.getContent().stream().map(OrganizationListing::id).toList();
 		java.util.Set<Long> conIa = contratacionService.conIa(ids);
+		java.util.Set<Long> conIaPropia = contratacionService.conIaPropia(ids);
 		var servicios = contratacionService.serviciosDe(ids);
 		// El periodo vigente es el tramo continuo de cobros que termina en el ultimo (01/12/2026): un
 		// cobro que arranca donde termino el anterior lo extiende. Desde el primero del tramo y la suma
@@ -344,7 +345,8 @@ public class OrganizationService {
 			Tramo tramo = tramoVigente(porCentro.getOrDefault(centro.id(), java.util.List.of()));
 			OrganizationListing conPeriodo = centro.conContratacion(conIa.contains(centro.id()),
 							servicios.getOrDefault(centro.id(), java.util.Set.of()))
-					.conPeriodo(tramo == null ? null : tramo.desde(), tramo == null ? null : tramo.meses());
+					.conPeriodo(tramo == null ? null : tramo.desde(), tramo == null ? null : tramo.meses())
+					.conIaPropia(conIaPropia.contains(centro.id()));
 			var debito = debitos.get(centro.id());
 			return debito == null ? conPeriodo : conPeriodo.conDebito(debito.estado(), debito.conProblema());
 		});

@@ -8,6 +8,10 @@ import com.akine.offering.domain.exception.ConsultorioNoOperableException;
 import com.akine.offering.domain.exception.OfertaInactivaException;
 import com.akine.offering.domain.exception.OfertaNombreComercialTakenException;
 import com.akine.offering.domain.exception.OfertaNotAccessibleException;
+import com.akine.offering.domain.exception.PracticaNoElegibleException;
+import com.akine.offering.domain.exception.PracticaYaHabilitadaEnSedeException;
+import com.akine.resource.spi.CatalogoDirectory;
+import com.akine.resource.spi.CatalogoSnapshot;
 import com.akine.offering.domain.exception.ServicioInactivoException;
 import com.akine.offering.domain.exception.ServicioNotAccessibleException;
 import com.akine.offering.domain.port.OfferingRepositoryPorts.OfertaRepositoryPort;
@@ -155,6 +159,7 @@ public class OfertaService {
 	private final AccountContextDirectory accountContextDirectory;
 	private final PermissionGuard permissionGuard;
 	private final AuditTrail auditTrail;
+	private final CatalogoDirectory catalogo;
 
 	public OfertaService(
 			OfertaRepositoryPort ofertas,
@@ -162,8 +167,10 @@ public class OfertaService {
 			ConsultorioDirectory consultorioDirectory,
 			AccountContextDirectory accountContextDirectory,
 			PermissionGuard permissionGuard,
-			AuditTrail auditTrail) {
+			AuditTrail auditTrail,
+			CatalogoDirectory catalogo) {
 
+		this.catalogo = catalogo;
 		this.ofertas = ofertas;
 		this.servicios = servicios;
 		this.consultorioDirectory = consultorioDirectory;
@@ -306,6 +313,18 @@ public class OfertaService {
 		// 3.
 		exigirSedeOperable(sede);
 
+		if (command.practicaId() != null) {
+			return crearPracticaDeSede(actor, organizationId, sede, command);
+		}
+		if (command.modalidad() == com.akine.offering.domain.Modalidad.INDIVIDUAL) {
+			throw new IllegalArgumentException(
+					"Una oferta individual es una práctica de la sede: elegí una práctica del catálogo");
+		}
+		if (Boolean.TRUE.equals(command.admiteObraSocial())) {
+			throw new IllegalArgumentException(
+					"Las actividades grupales no se cobran a obras sociales: sólo particular, pack o abono");
+		}
+
 		// 4.
 		Servicio servicio = exigirServicioOfertable(command.servicioId(), organizationId);
 
@@ -323,13 +342,14 @@ public class OfertaService {
 				//    oferta: RF-M06-006 exige que no reemplacen su configuracion concreta, y la
 				//    unica forma de garantizarlo en el tiempo es que la fila no vuelva a mirar al
 				//    Servicio nunca mas.
-				command.modalidad() == null ? servicio.getModalidadDefault() : command.modalidad(),
+				//    Sin práctica, la oferta es una actividad: siempre GRUPAL (V83).
+				com.akine.offering.domain.Modalidad.GRUPAL,
 				exigirDuracion(command.duracionMinutos()),
 				exigirCapacidad(command.capacidad()),
 				command.precioBase(),
 				normalizarMoneda(command.moneda()),
 				command.esquemaCobro(),
-				Boolean.TRUE.equals(command.admiteObraSocial()),
+				false,
 				command.requiereCasoClinico() == null
 						? servicio.isRequiereCasoClinicoDefault()
 						: command.requiereCasoClinico(),
@@ -372,6 +392,97 @@ public class OfertaService {
 		return OfertaView.de(creada, hoy);
 	}
 
+	/**
+	 * Alta de una práctica de la sede (V83): una práctica general del catálogo y una duración.
+	 *
+	 * <p>Dos prácticas de la sede con la misma práctica las rechaza el unique
+	 * {@code uk_oferta_practica_sede}, no una lectura previa: dos altas simultáneas leerían las dos
+	 * "no existe" y entrarían las dos.
+	 */
+	private OfertaView crearPracticaDeSede(
+			OperatingActor actor, long organizationId, ConsultorioSnapshot sede, OfertaAltaCommand command) {
+
+		long practicaId = command.practicaId();
+		if (command.servicioId() != null) {
+			throw new IllegalArgumentException(
+					"Una práctica de la sede lleva una práctica del catálogo y no un servicio");
+		}
+		CatalogoSnapshot practica = catalogo.findPractica(organizationId, practicaId, Instant.now())
+				.orElseThrow(() -> new PracticaNoElegibleException(
+						practicaId, PracticaNoElegibleException.Motivo.INEXISTENTE));
+		if (!practica.vigente()) {
+			throw new PracticaNoElegibleException(practicaId, PracticaNoElegibleException.Motivo.NO_VIGENTE);
+		}
+		if (practica.tecnica()) {
+			throw new IllegalArgumentException(
+					"«" + practica.name() + "» es una técnica: se registra en la atención y no se "
+							+ "reserva ni se cobra. Elegí una práctica general");
+		}
+
+		LocalDate hoy = hoyEn(sede);
+		String nombreComercial = command.nombreComercial() == null || command.nombreComercial().isBlank()
+				? practica.name()
+				: command.nombreComercial().strip();
+
+		OfertaServicioConsultorio oferta = OfertaServicioConsultorio.practicaDeSede(
+				organizationId, sede.id(), practicaId, nombreComercial,
+				exigirDuracion(command.duracionMinutos()),
+				command.vigenciaDesde() == null ? hoy : command.vigenciaDesde(),
+				command.vigenciaHasta());
+
+		OfertaServicioConsultorio creada;
+		try {
+			creada = ofertas.saveAndFlush(oferta);
+		} catch (DataIntegrityViolationException repetida) {
+			// Sin tocar la sesión JPA después del flush fallido (ver crear).
+			if (violoConstraint(repetida, "uk_oferta_practica_sede")) {
+				throw new PracticaYaHabilitadaEnSedeException(sede.id(), practicaId);
+			}
+			throw new OfertaNombreComercialTakenException(sede.id(), nombreComercial);
+		}
+
+		Map<String, String> detalles = new LinkedHashMap<>();
+		detalles.put("practicaId", String.valueOf(practicaId));
+		detalles.put("duracionMinutos", String.valueOf(creada.getDuracionMinutos()));
+		auditar(AuditEvents.OFERTA_CREATED, creada, actor, null, "ACTIVO", null, detalles);
+
+		log.info("Práctica de la sede creada: organizationId={} consultorioId={} ofertaId={} practicaId={}",
+				organizationId, sede.id(), creada.getId(), practicaId);
+
+		return OfertaView.de(creada, hoy);
+	}
+
+	/**
+	 * Una práctica de la sede sólo edita nombre, descripción, duración y vigencia: lo demás lo fija
+	 * el sistema (spec §5.2). Se rechaza en vez de ignorarse, para que la pantalla no crea que
+	 * guardó algo que no guardó.
+	 */
+	private static void exigirEdicionDePracticaDeSede(OfertaEdicionCommand command) {
+		boolean tocaOtraCosa = command.modalidad() != null
+				|| command.capacidad() != null
+				|| command.precioBase() != null
+				|| command.moneda() != null
+				|| command.limpiarPrecio()
+				|| command.esquemaCobro() != null
+				|| command.limpiarEsquemaCobro()
+				|| command.admiteObraSocial() != null
+				|| command.requiereCasoClinico() != null
+				|| command.generaRegistroClinico() != null
+				|| command.requiereProfesional() != null
+				|| command.requiereEspacio() != null;
+		if (tocaOtraCosa) {
+			throw new IllegalArgumentException(
+					"Una práctica de la sede sólo tiene práctica y duración: no se le cargan precio, "
+							+ "box, profesionales ni cobro previo (el precio es el arancel de la práctica)");
+		}
+	}
+
+	private static boolean violoConstraint(DataIntegrityViolationException error, String constraint) {
+		Throwable causa = error.getMostSpecificCause();
+		String mensaje = causa == null ? error.getMessage() : causa.getMessage();
+		return mensaje != null && mensaje.contains(constraint);
+	}
+
 	// =================================================================================
 	// Edicion (RF-M03-006)
 	// =================================================================================
@@ -411,6 +522,9 @@ public class OfertaService {
 		OfertaServicioConsultorio oferta = cargar(organizationId, consultorioId, ofertaId);
 		exigirOperable(oferta, "editar");
 		exigirVersion(oferta, command.expectedVersion());
+		if (oferta.esPracticaDeSede()) {
+			exigirEdicionDePracticaDeSede(command);
+		}
 
 		String nombreComercial = command.nombreComercial() == null
 				? null
@@ -539,6 +653,11 @@ public class OfertaService {
 		OfertaServicioConsultorio oferta = cargar(organizationId, consultorioId, ofertaId);
 		exigirOperable(oferta, "cambiar la politica de prepago de");
 		exigirVersion(oferta, expectedVersion);
+		if (oferta.esPracticaDeSede()) {
+			throw new IllegalArgumentException(
+					"Una práctica de la sede no tiene cobro previo propio: manda el del centro "
+							+ "(Organización → Recepción)");
+		}
 
 		boolean anterior = oferta.isExigePrepago();
 		oferta.cambiarPoliticaDePrepago(exigePrepago);

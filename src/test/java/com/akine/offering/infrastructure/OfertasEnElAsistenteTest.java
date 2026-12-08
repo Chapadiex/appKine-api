@@ -16,19 +16,17 @@ class OfertasEnElAsistenteTest {
     @Test
     void encuentra_practicas_por_nombre_y_codigo_en_ofertas_de_la_sede() {
         var ofertas = mock(OfertaDirectory.class);
-        var practicas = mock(PracticasDeOfertaDirectory.class);
         var catalogo = mock(CatalogoDirectory.class);
         var evaluador = mock(PermissionEvaluator.class);
         when(evaluador.evaluate(any())).thenReturn(PermissionDecision.concedida("CONSULTORIO", false));
         var hoy = LocalDate.of(2026, 3, 1);
         var ctx = new ContextoDeConsulta(hoy, ZoneId.of("UTC"), null);
         var actor = new ActorDelAsistente(1L, false, 2L, 3L, "ADMINISTRATIVO");
-        when(ofertas.activasDeLaSede(2, 3)).thenReturn(List.of(new OfertaSnapshot(4, 2, 3, 1L,
-                "Movimiento", 45, 1, false, true, false, false, true, hoy, null, true)));
-        when(practicas.practicasHabilitadas(2, 3, 4)).thenReturn(List.of(new PracticaDeOferta(5, true)));
+        when(ofertas.activasDeLaSede(2, 3)).thenReturn(List.of(new OfertaSnapshot(4, 2, 3, null,
+                "Movimiento", 45, 1, false, true, false, false, true, hoy, null, true, 5L)));
         when(catalogo.practicasVigentes(2L, hoy.atStartOfDay(ctx.zona()).toInstant())).thenReturn(List.of(
                 new CatalogoSnapshot(5, 2L, "ABC7", "Terapia térmica", null, null, true, true, null, null, 1)));
-        var herramienta = new OfertasEnElAsistente(ofertas, mock(PermissionGuard.class), evaluador, practicas, catalogo);
+        var herramienta = new OfertasEnElAsistente(ofertas, mock(PermissionGuard.class), evaluador, catalogo);
         for (String texto : List.of("termica", "abc7")) {
             var r = herramienta.ejecutar(actor, Map.of("texto", texto), ctx);
             assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f)

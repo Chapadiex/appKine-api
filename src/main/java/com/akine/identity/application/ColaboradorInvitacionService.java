@@ -103,6 +103,7 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 
 	/** Rol de las invitaciones del portal del paciente. */
 	static final String ROL_PACIENTE = "PACIENTE";
+	static final String ROL_ORG_ADMIN = "ORG_ADMIN";
 
 	private static final Logger log = LoggerFactory.getLogger(ColaboradorInvitacionService.class);
 	private static final ObjectMapper JSON = JsonMapper.builder().build();
@@ -281,6 +282,76 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 	public InvitacionView invitarDuenioDesdePlataforma(long organizationId, String email, long actorAccountId) {
 		return crear(organizationId, new InvitacionAltaCommand(email, "ORG_ADMIN", null), null,
 				actorAccountId, clock.now());
+	}
+
+	// =================================================================================
+	// Administradores de un centro desde la consola de plataforma (06/12/2026)
+	// =================================================================================
+	//
+	// Sin chequeo de colaborador:manage, igual que invitarDuenioDesdePlataforma: quien llama es
+	// la plataforma, que no es miembro, y el controller ya exigio su rol. Solo tocan
+	// invitaciones ORG_ADMIN de alcance organizacion: las de otros roles las maneja el centro.
+
+	/** Invitaciones de administrador pendientes de un centro, las mas nuevas primero. */
+	@Transactional(readOnly = true)
+	public List<InvitacionView> administradoresPendientesDesdePlataforma(long organizationId) {
+		Instant ahora = clock.now();
+		return invitacionRepository
+				.findByOrganizationIdAndEstadoOrderByCreatedAtDesc(organizationId, EstadoInvitacion.PENDIENTE)
+				.stream()
+				.filter(i -> ROL_ORG_ADMIN.equals(i.getRoleCode()) && i.getConsultorioId() == null)
+				.map(i -> InvitacionView.de(i, ahora))
+				.toList();
+	}
+
+	/** Rota el token de una invitacion de administrador pendiente y vuelve a mandar el correo. */
+	@Transactional
+	public InvitacionView reenviarAdministradorDesdePlataforma(
+			long organizationId, long invitacionId, long actorAccountId) {
+		Instant ahora = clock.now();
+		ColaboradorInvitacion invitacion = deUnAdministrador(invitacionId, organizationId);
+		String tokenPlano = tokenGenerator.nuevoToken();
+		invitacion.reenviar(TokenDigest.of(tokenPlano), ahora.plus(TipoTokenVerificacion.INVITACION.vigencia()));
+		ColaboradorInvitacion persistida = invitacionRepository.save(invitacion);
+		encolarCorreo(persistida, tokenPlano, actorAccountId);
+		IdentityAuditEvents.registrarInvitacion(auditTrail, IdentityAuditEvents.INVITACION_REENVIADA,
+				organizationId, null, invitacionId, actorAccountId, null, null,
+				Map.of("origen", "PLATAFORMA"), null, ahora);
+		return InvitacionView.de(persistida, ahora);
+	}
+
+	/** Retira una invitacion de administrador pendiente, con motivo. */
+	@Transactional
+	public InvitacionView cancelarAdministradorDesdePlataforma(
+			long organizationId, long invitacionId, long actorAccountId, String motivo) {
+		Instant ahora = clock.now();
+		ColaboradorInvitacion invitacion = deUnAdministrador(invitacionId, organizationId);
+		invitacion.cancelar(motivo, ahora);
+		ColaboradorInvitacion persistida = invitacionRepository.save(invitacion);
+		IdentityAuditEvents.registrarInvitacion(auditTrail, IdentityAuditEvents.INVITACION_CANCELADA,
+				organizationId, null, invitacionId, actorAccountId, EstadoInvitacion.PENDIENTE.name(),
+				EstadoInvitacion.CANCELADA.name(), Map.of("origen", "PLATAFORMA"), motivo, ahora);
+		return InvitacionView.de(persistida, ahora);
+	}
+
+	/**
+	 * Corrige el correo de una invitacion de administrador pendiente: la cancela y emite una
+	 * nueva al correo correcto, en la misma transaccion. El enlace viejo deja de servir.
+	 */
+	@Transactional
+	public InvitacionView cambiarCorreoDeAdministradorDesdePlataforma(
+			long organizationId, long invitacionId, String emailNuevo, long actorAccountId) {
+		cancelarAdministradorDesdePlataforma(organizationId, invitacionId, actorAccountId,
+				"Correo corregido desde la plataforma");
+		return invitarDuenioDesdePlataforma(organizationId, emailNuevo, actorAccountId);
+	}
+
+	private ColaboradorInvitacion deUnAdministrador(long invitacionId, long organizationId) {
+		ColaboradorInvitacion invitacion = cargarDelTenant(invitacionId, organizationId);
+		if (!ROL_ORG_ADMIN.equals(invitacion.getRoleCode()) || invitacion.getConsultorioId() != null) {
+			throw new InvitacionNotAccessibleException();
+		}
+		return invitacion;
 	}
 
 	// =================================================================================

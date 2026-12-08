@@ -153,8 +153,6 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 				404, OA, CA, ADM, PROF));
 		matriz.add(lectura("convenios: convenios de la sede", c + "/convenios", 200,
 				OA, CA, ADM, PROF));
-		matriz.add(lectura("convenios: aranceles", c + "/convenios/" + INEXISTENTE + "/aranceles",
-				404, OA, CA, ADM, PROF));
 
 		// catalogo:read (U-08, matriz §11.1): todo el personal; PACIENTE no.
 		matriz.add(lectura("catalogo: especialidades", "/api/v1/catalogos/especialidades", 200,

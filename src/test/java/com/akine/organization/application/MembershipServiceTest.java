@@ -30,6 +30,7 @@ import com.akine.organization.spi.PermissionGuard;
 import com.akine.organization.spi.PlanGate;
 import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
+import com.akine.platform.spi.identity.AccountIdentity;
 import com.akine.platform.spi.identity.AccountIdentityDirectory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -971,4 +972,20 @@ class MembershipServiceTest {
 				.isInstanceOf(IllegalStateException.class);
 		verify(membershipRepository, never()).save(any());
 	}
+	@Test
+	@DisplayName("La plataforma ve solo los ORG_ADMIN activos, con nombre y correo de la cuenta")
+	void administradores_para_plataforma() {
+		given(subscriptionRepository.findByOrganizationId(ORG_ID))
+				.willReturn(Optional.of(Fixtures.suscripcionActiva(Fixtures.PLAN_BASE_ID)));
+		given(membershipRepository.findAllByOrganizationIdAndActiveTrue(ORG_ID)).willReturn(List.of(
+				deOtraCuenta(RoleCode.ORG_ADMIN), deOtraCuenta(RoleCode.ADMINISTRATIVO)));
+		given(accountDirectory.identidadesDe(List.of(OTRA_CUENTA))).willReturn(
+				java.util.Map.of(OTRA_CUENTA, new AccountIdentity(OTRA_CUENTA, "Ana Perez", "ana@ejemplo.test")));
+
+		List<MembershipView> admins = service.administradoresParaPlataforma(ORG_ID);
+
+		assertThat(admins).hasSize(1);
+		assertThat(admins.get(0).accountEmail()).isEqualTo("ana@ejemplo.test");
+	}
 }
+

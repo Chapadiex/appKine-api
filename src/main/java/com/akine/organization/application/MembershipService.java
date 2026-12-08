@@ -206,6 +206,26 @@ public class MembershipService implements MembershipProvisioning,
 				MembershipView.de(membership, cuentas.get(membership.getAccountId())));
 	}
 
+	/**
+	 * Administradores vigentes de un centro, para la consola de plataforma (06/12/2026). Sin
+	 * chequeo de permiso: lo exige el controller con el rol de plataforma. Solo memberships
+	 * activas con rol ORG_ADMIN, con nombre y correo de la cuenta.
+	 */
+	@Transactional(readOnly = true)
+	public List<MembershipView> administradoresParaPlataforma(long organizationId) {
+		subscriptionRepository.findByOrganizationId(organizationId)
+				.orElseThrow(() -> new OrganizationNotFoundException(organizationId));
+		List<Membership> admins = membershipRepository.findAllByOrganizationIdAndActiveTrue(organizationId)
+				.stream()
+				.filter(m -> m.getRoleCode() == RoleCode.ORG_ADMIN)
+				.toList();
+		Map<Long, AccountIdentity> cuentas = accountDirectory.identidadesDe(
+				admins.stream().map(Membership::getAccountId).distinct().toList());
+		return admins.stream()
+				.map(m -> MembershipView.de(m, cuentas.get(m.getAccountId())))
+				.toList();
+	}
+
 	/** DP-45: los campos por los que se ordena el listado de colaboradores. */
 	public static final Map<String, Comparator<MembershipView>> ORDEN_DE_COLABORADORES = Map.of(
 			"nombre", TextoDeBusqueda.comparadorDeTexto(MembershipView::accountName),

@@ -123,6 +123,99 @@ public interface MovimientoCajaRepository
 			@Param("desplazamiento") int desplazamiento);
 
 	/**
+	 * Pantalla Movimientos: por periodo de fechas de negocio y por origen. Usa
+	 * {@code ix_movimiento_caja_sede_fecha}.
+	 */
+	@Override
+	@Query(value = """
+			SELECT * FROM movimiento_caja
+			 WHERE organization_id = :organizationId
+			   AND consultorio_id = :consultorioId
+			   AND (CAST(:desde AS date) IS NULL OR fecha_negocio >= :desde)
+			   AND (CAST(:hasta AS date) IS NULL OR fecha_negocio <= :hasta)
+			   AND (CAST(:tipo AS varchar) IS NULL OR tipo = :tipo)
+			   AND (CAST(:origenes AS varchar) IS NULL
+			        OR tipo_origen = ANY(string_to_array(CAST(:origenes AS varchar), ',')))
+			 ORDER BY fecha_negocio DESC, registrado_en DESC, id DESC
+			 LIMIT :limite OFFSET :desplazamiento
+			""", nativeQuery = true)
+	List<MovimientoCaja> buscarPorPeriodo(
+			@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId,
+			@Param("desde") LocalDate desde,
+			@Param("hasta") LocalDate hasta,
+			@Param("tipo") String tipo,
+			@Param("origenes") String origenes,
+			@Param("limite") int limite,
+			@Param("desplazamiento") int desplazamiento);
+
+	/**
+	 * De quien vino o a quien fue cada movimiento, en una sola consulta y sin salir de
+	 * {@code billing}. Una reversion toma la contraparte del movimiento que compensa.
+	 * Cada fila: {@code [movimiento_id, persona_id, financiador_id, egreso_id, beneficiario_nombre]}.
+	 */
+	@Override
+	@Query(value = """
+			SELECT m.id,
+			       COALESCE(c.persona_id, cr.persona_id) AS persona_id,
+			       fp.financiador_id,
+			       pe.egreso_id,
+			       e.beneficiario_nombre
+			  FROM movimiento_caja m
+			  LEFT JOIN movimiento_caja o
+			         ON o.id = m.movimiento_origen_id AND o.organization_id = m.organization_id
+			  LEFT JOIN cobro c
+			         ON COALESCE(o.tipo_origen, m.tipo_origen) = 'COBRO'
+			        AND c.id = COALESCE(o.referencia_origen, m.referencia_origen)
+			        AND c.organization_id = m.organization_id
+			  LEFT JOIN cobro_reintegro r
+			         ON COALESCE(o.tipo_origen, m.tipo_origen) = 'REINTEGRO'
+			        AND r.id = COALESCE(o.referencia_origen, m.referencia_origen)
+			        AND r.organization_id = m.organization_id
+			  LEFT JOIN cobro cr ON cr.id = r.cobro_id AND cr.organization_id = m.organization_id
+			  LEFT JOIN financiador_pago fp
+			         ON COALESCE(o.tipo_origen, m.tipo_origen) = 'PAGO_FINANCIADOR'
+			        AND fp.id = COALESCE(o.referencia_origen, m.referencia_origen)
+			        AND fp.organization_id = m.organization_id
+			  LEFT JOIN pago_egreso pe
+			         ON COALESCE(o.tipo_origen, m.tipo_origen) = 'PAGO_EGRESO'
+			        AND pe.id = COALESCE(o.referencia_origen, m.referencia_origen)
+			        AND pe.organization_id = m.organization_id
+			  LEFT JOIN egreso e ON e.id = pe.egreso_id AND e.organization_id = m.organization_id
+			 WHERE m.organization_id = :organizationId
+			   AND m.id IN (:ids)
+			""", nativeQuery = true)
+	List<Object[]> contrapartes(
+			@Param("organizationId") long organizationId,
+			@Param("ids") java.util.Collection<Long> ids);
+
+	@Override
+	@Query(value = """
+			SELECT medio,
+			       SUM(CASE WHEN tipo IN ('INGRESO', 'REVERSION_DE_EGRESO')
+			                THEN importe ELSE -importe END) AS total,
+			       SUM(CASE WHEN tipo = 'INGRESO' THEN importe
+			                WHEN tipo = 'REVERSION_DE_INGRESO' THEN -importe
+			                ELSE 0 END) AS ingresos,
+			       SUM(CASE WHEN tipo = 'EGRESO' THEN importe
+			                WHEN tipo = 'REVERSION_DE_EGRESO' THEN -importe
+			                ELSE 0 END) AS egresos,
+			       COUNT(*) AS cantidad
+			  FROM movimiento_caja
+			 WHERE organization_id = :organizationId
+			   AND consultorio_id = :consultorioId
+			   AND fecha_negocio >= :desde
+			   AND fecha_negocio <= :hasta
+			 GROUP BY medio
+			 ORDER BY medio
+			""", nativeQuery = true)
+	List<Object[]> totalesPorMedioEnPeriodo(
+			@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId,
+			@Param("desde") LocalDate desde,
+			@Param("hasta") LocalDate hasta);
+
+	/**
 	 * Totales por medio, con el signo que le corresponde a cada tipo.
 	 *
 	 * <p>Incluye los medios que no afectan el arqueo: es el dato que le dice al administrativo que

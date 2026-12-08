@@ -30,8 +30,13 @@ public record OfertaResponse(
 		@Schema(description = "Sede que presta el servicio", example = "3")
 		long consultorioId,
 
-		@Schema(description = "Servicio del catalogo global que esta oferta presta", example = "12")
-		long servicioId,
+		@Schema(description = "Servicio del catalogo que presta esta actividad grupal. Nulo en una "
+				+ "práctica de la sede", example = "12")
+		Long servicioId,
+
+		@Schema(description = "Práctica general del catálogo de esta práctica de la sede "
+				+ "(individual). Nula en una actividad grupal", example = "4")
+		Long practicaId,
 
 		@Schema(
 				description = "Como lo llama el centro. Unico entre las ofertas VIGENTES de esa "
@@ -125,6 +130,7 @@ public record OfertaResponse(
 				view.organizationId(),
 				view.consultorioId(),
 				view.servicioId(),
+				view.practicaId(),
 				view.nombreComercial(),
 				view.descripcion(),
 				view.modalidad(),

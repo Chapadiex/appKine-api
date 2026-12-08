@@ -859,6 +859,27 @@ class SesionServiceTest {
 	}
 
 	@Test
+	@DisplayName("Turno por practica: el cierre informa la practica del turno y toma su oferta si "
+			+ "la recepcion la cambio")
+	void el_cierre_informa_la_practica_del_turno() {
+		given(sesiones.findByIdInScope(ORG_ID, CONSULTORIO_ID, 1L))
+				.willReturn(Optional.of(sesionExistente(MEMBERSHIP_PROPIA)));
+		given(numerador.leerUltimo(anyLong(), anyLong())).willReturn(1);
+		given(ofertas.precioEn(eq(ORG_ID), eq(CONSULTORIO_ID), anyLong(), any())).willReturn(Optional.of(
+				new PrecioDeOferta(OFERTA_ID + 1, new BigDecimal("9000.00"), "ARS", true)));
+		given(turnos.find(ORG_ID, CONSULTORIO_ID, TURNO_ID)).willReturn(Optional.of(new TurnoSnapshot(
+				TURNO_ID, ORG_ID, CONSULTORIO_ID, OFERTA_ID + 1, PERSONA_ID, MEMBERSHIP_PROPIA, null,
+				Instant.EPOCH, Instant.EPOCH.plusSeconds(3600), "CONFIRMADO", true, null, null, 77L)));
+
+		service.cerrar(actor, CONSULTORIO_ID, 1L, cierre(Asistencia.PRESENTE, "Terapia manual"), 0L);
+
+		ArgumentCaptor<SesionCerrada> aviso = ArgumentCaptor.forClass(SesionCerrada.class);
+		verify(observador).alCerrar(aviso.capture());
+		assertThat(aviso.getValue().practicaId()).isEqualTo(77L);
+		assertThat(aviso.getValue().ofertaId()).isEqualTo(OFERTA_ID + 1);
+	}
+
+	@Test
 	@DisplayName("Una oferta sin precio no impide cerrar: el aviso viaja sin importe")
 	void la_oferta_sin_precio_cierra_igual() {
 		// DP-06: cerrar no cobra. Que la oferta no este tarifada es asunto de billing; negar el

@@ -8,7 +8,6 @@ import com.akine.assistant.spi.ResultadoDeHerramienta;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
 import com.akine.offering.spi.PrecioDeOferta;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.resource.spi.CatalogoDirectory;
 import com.akine.resource.spi.CatalogoSnapshot;
 import com.akine.organization.spi.PermissionGuard;
@@ -41,14 +40,12 @@ class OfertasEnElAsistente implements HerramientaDelAgente {
 	private static final int TOPE = 50;
 
 	private final OfertaDirectory ofertas;
-	private final PracticasDeOfertaDirectory practicas;
 	private final CatalogoDirectory catalogo;
 	private final PermissionGuard permissionGuard;
 	private final PermissionEvaluator evaluador;
 
 	OfertasEnElAsistente(OfertaDirectory ofertas, PermissionGuard permissionGuard, PermissionEvaluator evaluador,
-			PracticasDeOfertaDirectory practicas, CatalogoDirectory catalogo) {
-		this.practicas = practicas;
+			CatalogoDirectory catalogo) {
 		this.catalogo = catalogo;
 		this.ofertas = ofertas;
 		this.permissionGuard = permissionGuard;
@@ -97,8 +94,8 @@ class OfertasEnElAsistente implements HerramientaDelAgente {
 					.stream().filter(p -> TextoDeBusqueda.plegar(p.name()).contains(buscado)
 							|| TextoDeBusqueda.plegar(p.codigo()).contains(buscado)).toList();
 			for (OfertaSnapshot o : ofertas.activasDeLaSede(org, sede)) {
-				var ids = practicas.practicasHabilitadas(org, sede, o.id()).stream().map(p -> p.practicaId()).toList();
-				String nombres = catalogadas.stream().filter(p -> ids.contains(p.id())).map(CatalogoSnapshot::name)
+				if (o.practicaId() == null) continue;
+				String nombres = catalogadas.stream().filter(p -> p.id() == o.practicaId()).map(CatalogoSnapshot::name)
 						.collect(java.util.stream.Collectors.joining(", "));
 				if (!nombres.isEmpty()) coincidencias.put(o.id(), nombres);
 			}
