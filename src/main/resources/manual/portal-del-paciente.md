@@ -51,6 +51,11 @@ El paciente puede reservar **todas las prácticas de la sede**, las que se habil
 práctica deje de reservarse, dala de baja en la sede. Las clases grupales no se reservan desde el
 portal: el paciente ve las suyas.
 
+Si el centro tiene varias sedes, al reservar el paciente ve cada una con su dirección, un mapa y
+**Cómo llegar**, y puede tocar **Ordenar por cercanía** para ver primero la que le queda más cerca.
+Su ubicación no se guarda. Una sede sin **Mostrar la dirección a los pacientes** aparece sólo con
+su nombre, sin mapa ni distancia.
+
 ### Invitar a los pacientes que ya tenés
 
 1. Con el portal habilitado y guardado, en la tarjeta **Pacientes que ya tenés** tocá **Invitar a
