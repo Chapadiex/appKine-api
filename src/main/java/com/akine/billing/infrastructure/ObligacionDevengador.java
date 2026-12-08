@@ -183,7 +183,10 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 	// =================================================================================
 
 	private void devengarParticular(SesionCerrada cierre) {
-		Optional<BigDecimal> arancel = arancelParticular(cierre);
+		Optional<CotizadorDeAtencion.PrecioParticular> arancel = cierre.practicaId() == null
+				? Optional.empty()
+				: cotizador.precioParticular(cierre.organizationId(), cierre.consultorioId(),
+						cierre.practicaId(), diaLocalDeLaSede(cierre));
 		if (arancel.isEmpty()) {
 			// DP-17: en el flujo normal el cierre ya pregunto exigePrecioParticular y respondio
 			// 409 antes de numerar. Se llega si la oferta tenia precio (encounter no pregunta) o
@@ -191,7 +194,8 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 			// entero en vez de dejar una prestacion sin deuda, que es justo lo que DP-17 prohibe.
 			throw new PracticaSinArancelException(cierre.practicaId(), diaLocalDeLaSede(cierre));
 		}
-		guardarParticular(cierre, arancel.get());
+		// La moneda es la del arancel: una practica de la sede no tiene precio ni moneda propios.
+		guardarParticular(cierre, arancel.get().importe(), arancel.get().moneda());
 	}
 
 	/**
@@ -206,10 +210,10 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 					+ "sesionId={} claseId={}", cierre.sesionId(), cierre.claseId());
 			return;
 		}
-		guardarParticular(cierre, precio);
+		guardarParticular(cierre, precio, cierre.moneda());
 	}
 
-	private void guardarParticular(SesionCerrada cierre, BigDecimal precio) {
+	private void guardarParticular(SesionCerrada cierre, BigDecimal precio, String moneda) {
 		Obligacion obligacion = obligaciones.save(new Obligacion(
 				cierre.organizationId(),
 				cierre.consultorioId(),
@@ -217,7 +221,7 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 				cierre.personaId(),
 				Responsable.PACIENTE,
 				precio,
-				cierre.moneda(),
+				moneda,
 				cierre.ofertaId(),
 				nombre(cierre),
 				cierre.cerradaEn()));
@@ -225,7 +229,7 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 
 		log.info("Obligacion devengada: obligacionId={} sesionId={} personaId={} concepto=PARTICULAR "
 						+ "importe={} {}",
-				obligacion.getId(), cierre.sesionId(), cierre.personaId(), precio, cierre.moneda());
+				obligacion.getId(), cierre.sesionId(), cierre.personaId(), precio, moneda);
 	}
 
 	// =================================================================================

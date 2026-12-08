@@ -94,9 +94,20 @@ public class CotizadorDeAtencion {
 	public Optional<BigDecimal> arancelParticular(
 			long organizationId, long consultorioId, long practicaId, LocalDate dia) {
 
+		return precioParticular(organizationId, consultorioId, practicaId, dia).map(PrecioParticular::importe);
+	}
+
+	/** Como {@link #arancelParticular}, con la moneda del arancel: es la de la deuda particular. */
+	public Optional<PrecioParticular> precioParticular(
+			long organizationId, long consultorioId, long practicaId, LocalDate dia) {
+
 		return reglas.resolver(organizationId, null, null, practicaId, consultorioId, dia)
-				.map(p -> p.cobertura().arancel())
-				.filter(importe -> importe.signum() > 0);
+				.filter(p -> p.cobertura().arancel().signum() > 0)
+				.map(p -> new PrecioParticular(p.cobertura().arancel(), p.moneda()));
+	}
+
+	/** El arancel de una practica como precio particular. */
+	public record PrecioParticular(BigDecimal importe, String moneda) {
 	}
 
 	/** Como se obtiene el arancel de una cobertura para una practica. Vacio = no aplica. */

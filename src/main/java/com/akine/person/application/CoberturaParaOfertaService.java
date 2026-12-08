@@ -1,5 +1,7 @@
 package com.akine.person.application;
 
+import com.akine.contracting.spi.CoberturaDePractica;
+import com.akine.contracting.spi.CoberturaPorReglasDirectory;
 import com.akine.contracting.spi.ResolucionDeArancel;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.organization.spi.PermissionGuard;
@@ -67,6 +69,7 @@ public class CoberturaParaOfertaService {
 	private final OfertaDirectory ofertas;
 	private final PermissionGuard permissionGuard;
 	private final ConsultorioDirectory consultorios;
+	private final CoberturaPorReglasDirectory reglas;
 	private final Clock clock;
 
 	@Autowired
@@ -75,9 +78,10 @@ public class CoberturaParaOfertaService {
 			CoberturasAplicablesService coberturas,
 			OfertaDirectory ofertas,
 			PermissionGuard permissionGuard,
-			ConsultorioDirectory consultorios) {
+			ConsultorioDirectory consultorios,
+			CoberturaPorReglasDirectory reglas) {
 
-		this(personas, coberturas, ofertas, permissionGuard, consultorios,
+		this(personas, coberturas, ofertas, permissionGuard, consultorios, reglas,
 				Clock.systemUTC());
 	}
 
@@ -88,8 +92,10 @@ public class CoberturaParaOfertaService {
 			OfertaDirectory ofertas,
 			PermissionGuard permissionGuard,
 			ConsultorioDirectory consultorios,
+			CoberturaPorReglasDirectory reglas,
 			Clock clock) {
 
+		this.reglas = reglas;
 		this.consultorios = consultorios;
 		this.clock = clock;
 		this.personas = personas;
@@ -127,6 +133,13 @@ public class CoberturaParaOfertaService {
 				? List.of()
 				: List.of(new PracticaDeOferta(oferta.practicaId(), true));
 
+		// V83: lo particular de una practica de la sede es su arancel, lo mismo que cobra el cierre
+		// (CotizadorDeAtencion.arancelParticular). La grupal sigue con el precio de la oferta.
+		Optional<CoberturaDePractica> precioParticular = oferta.practicaId() == null
+				? Optional.empty()
+				: reglas.resolver(organizationId, null, null, oferta.practicaId(), consultorioId, dia)
+						.filter(c -> c.cobertura().arancel().signum() > 0);
+
 		List<Aplicable> aplicables = new ArrayList<>();
 		List<NoAplicable> noAplicables = new ArrayList<>();
 		for (CoberturaPaciente cobertura : coberturas.vigentes(organizationId, personaId, dia)) {
@@ -138,8 +151,8 @@ public class CoberturaParaOfertaService {
 				noAplicables.add(noAplicable(cobertura, Motivo.OFERTA_SIN_PRACTICAS, List.of()));
 				continue;
 			}
-			BigDecimal precioA = precio.filter(PrecioDeOferta::estaTarifada)
-					.map(PrecioDeOferta::precioBase).orElse(null);
+			BigDecimal precioA = precioParticular.map(CoberturaDePractica::cobertura)
+					.map(c -> c.arancel()).orElse(null);
 			List<Practica> detalle = practicas.stream()
 					.map(p -> practica(p, coberturas.resolver(
 							cobertura, organizationId, consultorioId, p.practicaId(), ofertaId, dia),
@@ -164,8 +177,12 @@ public class CoberturaParaOfertaService {
 				dia,
 				admiteObraSocial,
 				aplicables.isEmpty() ? Condicion.PARTICULAR : Condicion.COBERTURA,
-				precio.filter(PrecioDeOferta::estaTarifada).map(PrecioDeOferta::precioBase).orElse(null),
-				precio.filter(PrecioDeOferta::estaTarifada).map(PrecioDeOferta::moneda).orElse(null),
+				oferta.practicaId() == null
+						? precio.filter(PrecioDeOferta::estaTarifada).map(PrecioDeOferta::precioBase).orElse(null)
+						: precioParticular.map(c -> c.cobertura().arancel()).orElse(null),
+				oferta.practicaId() == null
+						? precio.filter(PrecioDeOferta::estaTarifada).map(PrecioDeOferta::moneda).orElse(null)
+						: precioParticular.map(CoberturaDePractica::moneda).orElse(null),
 				List.copyOf(aplicables),
 				List.copyOf(noAplicables));
 	}
