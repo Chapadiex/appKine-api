@@ -57,10 +57,10 @@ spring:
     multipart:
       # Adjuntos administrativos (M25, AKINE-03.02) y biblioteca de libros (M30): el tope del
       # contenedor es el del PDF mas grande (100 MB + margen). Los limites propios de person y
-      # clinical siguen en 10 MB y se aplican en su capa de aplicacion.
+      # clinical son de 25 MB y se aplican en su capa de aplicacion.
       #
       # ESTOS TOPES SON DEL CONTENEDOR Y TIENEN QUE QUEDAR POR ENCIMA del tope de la aplicacion
-      # (akine.person.adjuntos.max-bytes, 10 MB por defecto). Si el mas chico fuera el de aca, el
+      # (akine.person.adjuntos.max-bytes, 25 MB por defecto). Si el mas chico fuera el de aca, el
       # rechazo llegaria como MaxUploadSizeExceededException —un error de plataforma— y el
       # operador recibiria un 500 generico en vez del 400 archivo-no-aceptado que le explica que
       # su archivo pesa demasiado. El margen tambien cubre el overhead del propio multipart:
@@ -407,7 +407,7 @@ akine:
       # fuera el mas chico, el rechazo llegaria como error de plataforma y el profesional
       # recibiria un 500 generico en vez del 400 que explica que su archivo pesa demasiado.
       # Subir de aca exige subir primero el del contenedor, que afecta tambien a M07/M25.
-      max-bytes: ${AKINE_CLINICAL_ADJUNTOS_MAX_BYTES:10485760}
+      max-bytes: ${AKINE_CLINICAL_ADJUNTOS_MAX_BYTES:26214400}
 
   geo:
     # Geocodificacion de direcciones para ubicar sedes (M03, V140). NOMINATIM | NINGUNO.

@@ -164,9 +164,9 @@ class AdjuntoClinicoServiceTest {
 	}
 
 	@Test
-	@DisplayName("un contenido que no esta en la lista blanca se rechaza por los BYTES")
+	@DisplayName("un programa ejecutable se rechaza por los BYTES, aunque diga PDF")
 	void tipo_no_permitido() {
-		byte[] htmlDisfrazado = "<html><script>alert(1)</script>".getBytes(StandardCharsets.UTF_8);
+		byte[] htmlDisfrazado = "MZ programa".getBytes(StandardCharsets.ISO_8859_1);
 
 		assertThatThrownBy(() -> service.subir(profesional, HC_ID,
 				new AdjuntoClinicoAltaCommand(CategoriaAdjuntoClinico.ESTUDIO, null, null,

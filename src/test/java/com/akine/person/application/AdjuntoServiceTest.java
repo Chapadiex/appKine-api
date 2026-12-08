@@ -135,9 +135,9 @@ class AdjuntoServiceTest {
 	}
 
 	@Test
-	@DisplayName("un HTML disfrazado de PDF se rechaza con 400 y no toca el almacenamiento")
+	@DisplayName("un programa ejecutable disfrazado de PDF se rechaza con 400 y no toca el almacenamiento")
 	void archivo_malicioso_no_entra() {
-		byte[] html = "<html><script>alert(1)</script></html>".getBytes(StandardCharsets.UTF_8);
+		byte[] html = "MZ programa".getBytes(StandardCharsets.ISO_8859_1);
 
 		assertThatThrownBy(() -> service.subir(delMostrador, PERSONA_ID,
 				new AdjuntoAltaCommand(CategoriaAdjunto.OTRO, null, "informe.pdf",

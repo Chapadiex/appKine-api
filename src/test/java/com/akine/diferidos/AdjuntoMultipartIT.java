@@ -71,10 +71,10 @@ class AdjuntoMultipartIT extends BaseEscenarioDiferido {
 	}
 
 	@Test
-	@DisplayName("F3-M2 el tipo se decide por los bytes: un texto declarado como PDF es 400 archivo-no-aceptado y no deja fila")
+	@DisplayName("F3-M2 el tipo se decide por los bytes: un ejecutable declarado como PDF es 400 archivo-no-aceptado y no deja fila")
 	void el_content_type_declarado_no_alcanza() {
 		Respuesta respuesta = subir("falso.pdf", "application/pdf",
-				"<script>alert(1)</script>".getBytes(StandardCharsets.US_ASCII));
+				"MZ programa".getBytes(StandardCharsets.US_ASCII));
 
 		assertThat(respuesta.status()).as(respuesta.body()).isEqualTo(400);
 		assertThat(respuesta.texto("type")).endsWith("archivo-no-aceptado");
