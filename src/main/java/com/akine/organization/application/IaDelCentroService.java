@@ -22,7 +22,7 @@ import java.util.Set;
  *
  * <p>Modelo y effort no son del centro: el modelo es el de la credencial (si lo trae) o el del despliegue
  * ({@code akine.ia.modelo}, por defecto {@code claude-sonnet-5-5}) y el effort es el del despliegue
- * ({@code akine.ia.effort}, por defecto {@code medium}).
+ * ({@code akine.ia.effort}, por defecto {@code low}, el medido en #276).
  */
 @Service
 public class IaDelCentroService implements IaDelCentro {
@@ -44,13 +44,13 @@ public class IaDelCentroService implements IaDelCentro {
 	@Autowired
 	public IaDelCentroService(ContratacionRepositoryPort contratacion, IaCredencialRepositoryPort credenciales,
 			@Value("${akine.ia.modelo:claude-sonnet-5-5}") String modeloPorDefecto,
-			@Value("${akine.ia.effort:medium}") String effort, IaConsumoService cupo) {
+			@Value("${akine.ia.effort:low}") String effort, IaConsumoService cupo) {
 		this.cupo = cupo;
 		this.contratacion = contratacion;
 		this.credenciales = credenciales;
 		this.modeloPorDefecto = modeloPorDefecto == null || modeloPorDefecto.isBlank() ? "claude-sonnet-5-5"
 				: modeloPorDefecto.strip();
-		String e = effort == null || effort.isBlank() ? "medium" : effort.strip().toLowerCase(Locale.ROOT);
+		String e = effort == null || effort.isBlank() ? "low" : effort.strip().toLowerCase(Locale.ROOT);
 		if (!EFFORTS.contains(e)) {
 			// Falla al arrancar: un typo no debe llegar a la API como un 400 en cada consulta.
 			throw new IllegalArgumentException("akine.ia.effort invalido: '" + e

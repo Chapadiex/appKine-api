@@ -22,13 +22,17 @@ import com.akine.billing.domain.exception.CajaNoAbiertaException;
 import com.akine.billing.domain.exception.CajaSaldoCambioException;
 import com.akine.billing.domain.exception.CajaSaldoInsuficienteException;
 import com.akine.billing.domain.exception.CajaYaAbiertaException;
+import com.akine.billing.domain.exception.ArcaNoConfiguradaException;
 import com.akine.billing.domain.exception.CobroAnuladoException;
+import com.akine.billing.domain.exception.CobroNoAnuladoException;
+import com.akine.billing.domain.exception.ComprobanteFiscalNotAccessibleException;
 import com.akine.billing.domain.exception.CobroConReintegrosException;
 import com.akine.billing.domain.exception.CobroInvalidoException;
 import com.akine.billing.domain.exception.CobroNotAccessibleException;
 import com.akine.billing.domain.exception.PersonaNoAccesibleException;
 import com.akine.billing.domain.exception.SaldoAFavorInsuficienteException;
 import com.akine.billing.domain.exception.PrepagoNoAdmitidoException;
+import com.akine.billing.domain.exception.PracticaSinArancelException;
 import com.akine.billing.domain.exception.PrepagoYaRegistradoException;
 import com.akine.billing.domain.exception.TurnoNoAccesibleException;
 import com.akine.billing.domain.exception.FacturaDuplicadaException;
@@ -90,6 +94,7 @@ public class BillingProblemHandler {
 	private static final URI SALDO_A_FAVOR_INSUFICIENTE = ProblemType.SALDO_A_FAVOR_INSUFICIENTE.uri();
 	private static final URI PREPAGO_NO_ADMITIDO = ProblemType.PREPAGO_NO_ADMITIDO.uri();
 	private static final URI PREPAGO_YA_REGISTRADO = ProblemType.PREPAGO_YA_REGISTRADO.uri();
+	private static final URI PRACTICA_SIN_ARANCEL = ProblemType.PRACTICA_SIN_ARANCEL.uri();
 	private static final URI CAJA_NO_ABIERTA = ProblemType.CAJA_NO_ABIERTA.uri();
 	private static final URI CAJA_YA_ABIERTA = ProblemType.CAJA_YA_ABIERTA.uri();
 	private static final URI CAJA_CERRADA = ProblemType.CAJA_CERRADA.uri();
@@ -119,6 +124,8 @@ public class BillingProblemHandler {
 	private static final URI EGRESO_COMPROBANTE_DUPLICADO = ProblemType.EGRESO_COMPROBANTE_DUPLICADO.uri();
 	private static final URI PAGO_EGRESO_YA_ANULADO = ProblemType.PAGO_EGRESO_YA_ANULADO.uri();
 	private static final URI BENEFICIARIO_NO_VINCULADO = ProblemType.BENEFICIARIO_NO_VINCULADO.uri();
+	private static final URI ARCA_NO_CONFIGURADA = ProblemType.ARCA_NO_CONFIGURADA.uri();
+	private static final URI COBRO_NO_ANULADO = ProblemType.COBRO_NO_ANULADO.uri();
 
 	@ExceptionHandler(ConsultorioNoAccesibleException.class)
 	public ProblemDetail handleConsultorioNoAccesible(ConsultorioNoAccesibleException exception) {
@@ -246,6 +253,21 @@ public class BillingProblemHandler {
 		return problem;
 	}
 
+	/** V83: el cierre de una atencion individual cuya practica no tiene arancel. */
+	@ExceptionHandler(PracticaSinArancelException.class)
+	public ProblemDetail handlePracticaSinArancel(PracticaSinArancelException exception) {
+		log.info("Cierre bloqueado por practica sin arancel: practicaId={} dia={}",
+				exception.getPracticaId(), exception.getDia());
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+				"La práctica no tiene arancel cargado: sin él no se puede cobrar la atención. Cargá "
+						+ "el arancel en Coberturas y volvé a cerrar.");
+		problem.setType(PRACTICA_SIN_ARANCEL);
+		problem.setTitle("Práctica sin arancel");
+		problem.setProperty("practicaId", exception.getPracticaId());
+		problem.setProperty("dia", String.valueOf(exception.getDia()));
+		return problem;
+	}
+
 	@ExceptionHandler(PrepagoYaRegistradoException.class)
 	public ProblemDetail handlePrepagoYaRegistrado(PrepagoYaRegistradoException exception) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
@@ -255,6 +277,27 @@ public class BillingProblemHandler {
 		if (exception.getCobroId() != null) {
 			problem.setProperty("cobroId", exception.getCobroId());
 		}
+		return problem;
+	}
+
+	@ExceptionHandler(ComprobanteFiscalNotAccessibleException.class)
+	public ProblemDetail handleComprobanteFiscalNoAccesible(ComprobanteFiscalNotAccessibleException exception) {
+		return noEncontrado("El comprobante no existe o todavia no esta autorizado.");
+	}
+
+	@ExceptionHandler(ArcaNoConfiguradaException.class)
+	public ProblemDetail handleArcaNoConfigurada(ArcaNoConfiguradaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(ARCA_NO_CONFIGURADA);
+		problem.setTitle("ARCA no esta lista para facturar");
+		return problem;
+	}
+
+	@ExceptionHandler(CobroNoAnuladoException.class)
+	public ProblemDetail handleCobroNoAnulado(CobroNoAnuladoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(COBRO_NO_ANULADO);
+		problem.setTitle("El cobro esta vigente");
 		return problem;
 	}
 

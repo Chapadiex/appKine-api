@@ -19,7 +19,7 @@ import com.akine.encounter.domain.TipoDatoParametro;
 import com.akine.encounter.domain.TratamientoAplicado;
 import com.akine.encounter.domain.TratamientoEnmendado;
 import com.akine.encounter.domain.ValorMedido;
-import com.akine.encounter.domain.exception.EnmiendaCambiaPracticasException;
+import com.akine.encounter.domain.exception.PracticaNoEsTecnicaException;
 import com.akine.encounter.domain.exception.SesionCerradaException;
 import com.akine.encounter.domain.exception.SesionNotAccessibleException;
 import com.akine.encounter.support.EncounterFixtures;
@@ -175,11 +175,13 @@ class EnmiendaClinicaIT {
 	}
 
 	@Test
-	@DisplayName("una enmienda que cambia la practica es 409 y no deja nada a medias")
-	void cambiar_la_practica_es_409_y_se_deshace() {
+	@DisplayName("una enmienda que pone una practica general como tratamiento es 400 y no deja nada a medias")
+	void cambiar_la_tecnica_por_una_practica_es_400_y_se_deshace() {
 		Mundo mundo = fixtures.crearMundo();
 		long otraPractica = fixtures.crearPractica(mundo.organizationId(), mundo.especialidadId(),
 				"PR2-" + mundo.sufijo(), "Otra " + mundo.sufijo());
+		// Turno por practica (V83): una practica general se cobra por el turno, no se registra.
+		jdbc.update("UPDATE practica SET tipo = 'PRACTICA' WHERE id = ?", otraPractica);
 		long sesionId = fixtures.crearSesion(mundo);
 		TratamientoView tratamiento = tratamientoService.registrar(mundo.actor(),
 				mundo.consultorioId(), sesionId, aplicado(mundo.practicaId(), "Rodilla", null),
@@ -190,7 +192,7 @@ class EnmiendaClinicaIT {
 		assertThatThrownBy(() -> sesionService.enmendar(mundo.actor(), mundo.consultorioId(),
 				sesionId, contenido(), List.of(new TratamientoEnmendado(tratamiento.id(),
 						aplicado(otraPractica, "Rodilla", null))), null, MOTIVO, version))
-				.isInstanceOf(EnmiendaCambiaPracticasException.class);
+				.isInstanceOf(PracticaNoEsTecnicaException.class);
 
 		assertThat(jdbc.queryForObject("SELECT ultimo_numero_version FROM sesion WHERE id = ?",
 				Integer.class, sesionId)).as("la cabecera volvio atras").isEqualTo(1);

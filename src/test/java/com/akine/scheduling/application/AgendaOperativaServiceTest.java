@@ -238,7 +238,7 @@ class AgendaOperativaServiceTest {
 		return new TurnoDeCalendarioView(new TurnoDelDiaView(id, base.inicio(), base.fin(), base.estado(), base.personaId(),
 				base.personaNombre(), base.documento(), base.ofertaId(), base.ofertaNombre(), profesionalId, espacioId,
 				base.llegadaEn(), base.motivoCancelacion(), base.serieId(), base.coberturaId(), base.version(),
-				base.recepcion(), base.prepago(), base.operativo()), "Nombre");
+				base.recepcion(), base.prepago(), base.operativo(), base.practicaId(), base.practicaNombre()), "Nombre");
 	}
 
 	private static ConsultorioMembershipSnapshot membership(long id) {

@@ -48,8 +48,7 @@ class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 	public String descripcion() {
 		return "Devuelve los datos de una persona del padron por persona_id: nombre, documento enmascarado, "
 				+ "fecha de nacimiento, si es paciente, y sus coberturas vigentes (financiador, plan, afiliado "
-				+ "enmascarado, principal). No devuelve contacto ni datos clinicos. Necesita persona_id (usa "
-				+ "buscar_persona antes).";
+				+ "enmascarado, principal). No devuelve contacto ni datos clinicos.";
 	}
 
 	@Override
@@ -81,7 +80,7 @@ class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 		}
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("persona_id", persona.id());
-		fila.put("nombre", persona.apellido() + ", " + persona.nombre());
+		fila.put("persona", persona.apellido() + ", " + persona.nombre());
 		fila.put("documento", PersonasParaElAgente.enmascarado(persona.tipoDocumento(), persona.numeroDocumento()));
 		fila.put("fecha_nacimiento", persona.fechaNacimiento() == null ? null : persona.fechaNacimiento().toString());
 		if (persona.fechaNacimiento() != null) fila.put("dia_nacimiento", com.akine.assistant.spi.Periodo.dia(persona.fechaNacimiento()));
@@ -108,6 +107,6 @@ class DatosDePersonaParaElAgente implements HerramientaDelAgente {
 		fila.put("coberturas_vigentes", vigentes);
 		return new ResultadoDeHerramienta(List.of(fila), vigentes.isEmpty() && !existentes.isEmpty()
 				&& existentes.stream().allMatch(c -> c.vigenciaHasta() != null && c.vigenciaHasta().isBefore(ctx.hoy()))
-				? List.of("La persona solo tiene coberturas vencidas.") : List.of(), null, false);
+				? List.of("La persona solo tiene coberturas vencidas.") : List.of(), "/pacientes/" + persona.id(), false);
 	}
 }

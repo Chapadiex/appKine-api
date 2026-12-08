@@ -1,5 +1,6 @@
 package com.akine.organization.spi;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -55,4 +56,10 @@ public interface ConsultorioDirectory {
 	 * <p>Dice "dada de baja" y no "activa" a proposito: es la respuesta que corta la escritura.
 	 */
 	boolean inactivaBajoLockCompartido(long organizationId, long consultorioId);
+
+	/**
+	 * Las sedes activas de la organización, ordenadas por id. La usa el portal del paciente para
+	 * ofrecer una práctica del centro (V86) en cada sede donde se puede reservar.
+	 */
+	List<ConsultorioSnapshot> activas(long organizationId);
 }

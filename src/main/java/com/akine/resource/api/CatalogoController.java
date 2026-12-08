@@ -15,6 +15,7 @@ import com.akine.resource.application.VigenciaAltaCommand;
 import com.akine.resource.domain.CatalogoAlcanceFiltro;
 import com.akine.resource.domain.CatalogoEstadoFiltro;
 import com.akine.resource.domain.CatalogoTipo;
+import com.akine.resource.domain.TipoPractica;
 import com.akine.platform.spi.listado.ListadoEnMemoria;
 import com.akine.platform.spi.listado.OrdenDeListado;
 import com.akine.platform.spi.listado.TextoDeBusqueda;
@@ -236,7 +237,8 @@ public class CatalogoController {
 						request.especialidadId(),
 						null,
 						request.validFrom(),
-						request.validUntil()));
+						request.validUntil(),
+						request.tipoPractica()));
 
 		return ResponseEntity
 				.created(URI.create("/api/v1/catalogos/" + concepto.segmento() + "/" + creado.id()))
@@ -317,6 +319,11 @@ public class CatalogoController {
 					+ "tipos", example = "1")
 			@RequestParam(required = false) Long especialidadId,
 
+			@Parameter(description = "Solo practicas (PRACTICA, se cobran) o solo tecnicas "
+					+ "(TECNICA, se registran en la atencion). Sin valor, las dos. Ignorado en los "
+					+ "otros tipos")
+			@RequestParam(required = false) TipoPractica tipoPractica,
+
 			@Parameter(description = "Numero de pagina, base cero", example = "0")
 			@RequestParam(defaultValue = ApiPaging.PAGINA_POR_DEFECTO) int page,
 
@@ -334,7 +341,7 @@ public class CatalogoController {
 				catalogoService.buscar(
 						apiActor.current(),
 						CatalogoTipo.desdeRuta(tipo),
-						new CatalogoBusqueda(q, estado, alcance, especialidadId)),
+						new CatalogoBusqueda(q, estado, alcance, especialidadId, tipoPractica)),
 				concepto -> true,
 				orden,
 				ORDEN_DE_CONCEPTOS,

@@ -1,6 +1,7 @@
 package com.akine.organization;
 
 import com.akine.TestcontainersConfiguration;
+import com.akine.platform.spi.cifrado.FabricaDeCifradores;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,15 +22,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * V83 a V85 corridas sobre el estado que deja V82, en un esquema aparte: las restricciones de la credencial,
- * la secuencia de version y los datos de prueba (la organizacion 1 pasa a la IA con su propia clave).
+ * V87 y V88 a V90 corridas sobre el estado que deja V82, en un esquema aparte: las claves de V87 pasan a la
+ * credencial del centro y se siguen descifrando, las restricciones de la credencial, la secuencia de version y los
+ * datos de prueba (la organizacion 1 pasa a la IA con su propia clave).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
 @Import(TestcontainersConfiguration.class)
 class MigracionIaPorPlanIT {
 
+	private static final long ORG_CON_CLAVE = 987_654_321L;
+	private static final String CLAVE = "sk-ant-api03-claveSinteticaSoloParaTests_abcdefghijklmnopqrstuvwxyzW9xY";
+	/** {@link #CLAVE} cifrada con el codigo que escribia asistente_proveedor_del_centro, para {@link #ORG_CON_CLAVE}. */
+	private static final String CIFRADA = "v1:adBjwCzeH7YQNCe8:pIIjsWtqydomsiEr7ltak3lPKqJpkp6pvYRNMGrKgBR60K0L1ZGqGUYO+dl7KDYkaR0bR4cmt2sdQ3AggutyN2H1XX+Q6OXcIFh6xO2JzRaJOyUSO4az";
+
 	@Autowired DataSource dataSource;
+	@Autowired FabricaDeCifradores cifradores;
 
 	/** Lo minimo de organization y cuenta para las FK, y los adicionales como los deja V82. */
 	private static void estadoPrevio(JdbcTemplate t, boolean org1ConIa) {
@@ -42,7 +50,7 @@ class MigracionIaPorPlanIT {
 				    CONSTRAINT ck_subscription_adicional CHECK (adicional IN ('IA', 'IA_PROPIA')))""");
 		t.execute("CREATE UNIQUE INDEX uq_subscription_adicional_un_nivel_de_ia ON subscription_adicional "
 				+ "(organization_id) WHERE adicional IN ('IA', 'IA_PROPIA')");
-		for (long org : new long[] {1, 2}) {
+		for (long org : new long[] {1, 2, ORG_CON_CLAVE}) {
 			t.update("INSERT INTO organization (id) VALUES (?)", org);
 		}
 		t.update("INSERT INTO subscription_adicional (organization_id, adicional, created_at) VALUES (2, 'IA', now())");
@@ -64,9 +72,18 @@ class MigracionIaPorPlanIT {
 				c.createStatement().execute("SET search_path TO " + esquema);
 				JdbcTemplate t = new JdbcTemplate(new SingleConnectionDataSource(c, true));
 				estadoPrevio(t, org1ConIa);
-				for (String script : List.of("V83__ia_credencial_del_centro", "V84__ia_consumo_y_cupo",
-						"V85__datos_de_prueba_ia_propia")) {
-					ScriptUtils.executeSqlScript(c, new ClassPathResource("db/migration/" + script + ".sql"));
+				correr(c, "V87__asistente_proveedor_del_centro");
+				// Un centro con clave cargada y Claude elegido, y otro que solo eligio el modelo del servidor.
+				t.update("""
+						INSERT INTO asistente_proveedor_del_centro (organization_id, eleccion, clave_anthropic_cifrada,
+						    clave_ultimos4, clave_cargada_en, version, creado_en, actualizado_en)
+						VALUES (?, 'CLAUDE', ?, 'W9xY', now(), 3, now(), now())""", ORG_CON_CLAVE, CIFRADA);
+				t.update("""
+						INSERT INTO asistente_proveedor_del_centro (organization_id, eleccion, creado_en, actualizado_en)
+						VALUES (2, 'SERVIDOR', now(), now())""");
+				for (String script : List.of("V88__ia_credencial_del_centro", "V89__ia_consumo_y_cupo",
+						"V90__datos_de_prueba_ia_propia")) {
+					correr(c, script);
 				}
 				verificacion.verificar(t);
 			}
@@ -75,6 +92,10 @@ class MigracionIaPorPlanIT {
 				c.createStatement().execute("DROP SCHEMA " + esquema + " CASCADE");
 			}
 		}
+	}
+
+	private static void correr(Connection c, String script) {
+		ScriptUtils.executeSqlScript(c, new ClassPathResource("db/migration/" + script + ".sql"));
 	}
 
 	private static List<String> adicionales(JdbcTemplate t, long org) {
@@ -86,6 +107,21 @@ class MigracionIaPorPlanIT {
 				INSERT INTO ia_credencial_del_centro (organization_id, origen, clave_cifrada, clave_ultimos4, modelo,
 				    cargada_en, creado_en, actualizado_en)
 				VALUES (?, ?, 'v1:a:b', 'abcd', ?, now(), now(), now())""", org, origen, modelo);
+	}
+
+	@Test
+	void la_clave_de_v87_pasa_a_la_credencial_del_centro_se_descifra_y_la_tabla_vieja_desaparece() throws Exception {
+		conEsquemaAparte(false, t -> {
+			var fila = t.queryForMap("SELECT origen, clave_cifrada, clave_ultimos4, version FROM ia_credencial_del_centro "
+					+ "WHERE organization_id = ?", ORG_CON_CLAVE);
+			assertThat(fila).containsEntry("origen", "CENTRO").containsEntry("clave_ultimos4", "W9xY");
+			assertThat(cifradores.para("clave-de-prueba-ia", "akine-asistente-clave-anthropic")
+					.descifrar((String) fila.get("clave_cifrada"), "asistente_proveedor_del_centro:" + ORG_CON_CLAVE))
+					.isEqualTo(CLAVE);
+			assertThat(t.queryForObject("SELECT count(*) FROM ia_credencial_del_centro", Long.class))
+					.as("el centro sin clave no genera credencial").isEqualTo(1);
+			assertThat(t.queryForObject("SELECT to_regclass('asistente_proveedor_del_centro')::text", String.class)).isNull();
+		});
 	}
 
 	@Test

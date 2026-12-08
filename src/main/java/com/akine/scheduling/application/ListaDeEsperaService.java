@@ -115,7 +115,7 @@ public class ListaDeEsperaService {
 		PermissionDecision gestion = soporte.exigir(actor, PermissionCodes.TURNO_MANAGE, organizationId, consultorioId);
 		// Alcance propio: el PROFESIONAL anota solo para su agenda, con el mismo como profesional.
 		soporte.exigirPropio(gestion, actor, organizationId, command.profesionalId());
-		ofertas.find(organizationId, consultorioId, command.ofertaId())
+		OfertaSnapshot oferta = ofertas.find(organizationId, consultorioId, command.ofertaId())
 				.orElseThrow(() -> new OfertaNotAccessibleException(command.ofertaId()));
 		PacienteSnapshot paciente = pacientes.find(organizationId, command.personaId())
 				.orElseThrow(() -> new PersonaNotAccessibleException(command.personaId()));
@@ -126,11 +126,13 @@ public class ListaDeEsperaService {
 				organizationId, command.personaId(), command.ofertaId(), command.casoId(), command.planId());
 
 		Instant ahora = Instant.now();
-		EntradaDeListaDeEspera entrada = entradas.save(new EntradaDeListaDeEspera(
+		EntradaDeListaDeEspera nueva = new EntradaDeListaDeEspera(
 				organizationId, consultorioId, command.personaId(), command.ofertaId(), command.profesionalId(),
 				contexto.casoId(), contexto.planId(), command.fechaDesde(), command.fechaHasta(), command.dias(),
 				command.horaDesde(), command.horaHasta(), command.prioridad(), command.notas(),
-				actor.accountId(), ahora));
+				actor.accountId(), ahora);
+		nueva.fijarPractica(oferta.practicaId());
+		EntradaDeListaDeEspera entrada = entradas.save(nueva);
 		auditar(actor, entrada, "LISTA_DE_ESPERA_ALTA", null, null, ahora);
 		return componer(organizationId, consultorioId, List.of(entrada)).getFirst();
 	}
@@ -182,8 +184,7 @@ public class ListaDeEsperaService {
 					.orElseThrow(() -> new OfertaNotAccessibleException(ofertaId));
 			oferta = ofertaId;
 			desde = inicio;
-			hasta = inicio.plusSeconds(snapshot.duracionCon(
-					ofertas.duracionesPropias(organizationId, consultorioId, ofertaId), profesionalId) * 60L);
+			hasta = inicio.plusSeconds(snapshot.duracionMinutos() * 60L);
 			profesional = profesionalId;
 		}
 

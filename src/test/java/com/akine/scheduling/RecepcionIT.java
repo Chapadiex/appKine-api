@@ -3,7 +3,6 @@ package com.akine.scheduling;
 import com.akine.TestcontainersConfiguration;
 import com.akine.encounter.application.SesionService;
 import com.akine.encounter.application.SesionView;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.person.spi.CoberturaAplicable;
 import com.akine.person.spi.CoberturasAplicablesDirectory;
 import com.akine.person.spi.ElegibilidadAdministrativaDirectory;
@@ -43,7 +42,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,11 +56,10 @@ import static org.mockito.BDDMockito.given;
  * particular con motivo, cerrada con hora de cierre), el unique de una sola recepcion vigente por
  * turno, el {@code FOR UPDATE} y la version forzada del turno, y que el turno no cambie de estado.
  *
- * <p>Los tres {@code spi} de otros modulos que la validacion consulta —practica de la oferta,
- * coberturas aplicables y elegibilidad— son dobles: lo que se prueba aca es la recepcion, y lo que
- * decide un convenio o una cobertura ya tiene su IT en su modulo ({@code OfertaPracticaIT},
- * {@code CoberturasAplicablesDirectoryIT}). Sin configurar, responden "sin practica" y "sin
- * coberturas", que es el camino que lleva a Particular.
+ * <p>La practica sale del turno (V83). Los dos {@code spi} de otros modulos que la validacion
+ * consulta —coberturas aplicables y elegibilidad— son dobles: lo que se prueba aca es la recepcion,
+ * y lo que decide una cobertura ya tiene su IT en su modulo ({@code CoberturasAplicablesDirectoryIT}).
+ * Sin configurar, responden "sin coberturas", que es el camino que lleva a Particular.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
@@ -73,7 +70,8 @@ class RecepcionIT {
 	private static final LocalDate LUNES = LocalDate.of(2027, 3, 8);
 
 	private static final ZoneId ZONA = ZoneId.of(AgendaFixtures.ZONA);
-	private static final long PRACTICA = 33L;
+	/** La practica de la oferta del fixture (V83: toda oferta individual es una practica de la sede). */
+	private long practica;
 
 	@Autowired private TurnoService turnoService;
 	@Autowired private CicloDeTurnoService cicloService;
@@ -82,7 +80,6 @@ class RecepcionIT {
 	@Autowired private SesionService sesiones;
 	@Autowired private JdbcTemplate jdbc;
 
-	@MockitoBean private PracticasDeOfertaDirectory practicas;
 	@MockitoBean private CoberturasAplicablesDirectory coberturas;
 	@MockitoBean private ElegibilidadAdministrativaDirectory elegibilidad;
 
@@ -174,6 +171,8 @@ class RecepcionIT {
 	void camino_particular_completo() {
 		Fixture fixture = fixtures.crear(1);
 		TurnoView turno = reservar(fixture, fixture.personaA(), hora(9));
+		// Un turno sin practica (anterior a V83): hoy toda oferta individual la tiene.
+		jdbc.update("UPDATE turno SET practica_id = NULL WHERE id = ?", turno.id());
 		RecepcionView abierta = llegar(fixture, turno);
 
 		RecepcionView observada = recepcion.validar(
@@ -232,12 +231,12 @@ class RecepcionIT {
 				.turno();
 		conPractica(fixture);
 		given(coberturas.aplicables(fixture.organizationId(), fixture.consultorioId(),
-				fixture.personaA(), PRACTICA, fixture.ofertaId(), LUNES))
+				fixture.personaA(), practica, fixture.ofertaId(), LUNES))
 				.willReturn(List.of(
 						new CoberturaAplicable(412L, true, new ReferenciaCongelada(1L, "Financiador Sintetico", 2L, "Plan A"), null, false, null),
 						new CoberturaAplicable(413L, false, new ReferenciaCongelada(1L, "Financiador Sintetico", 3L, "Plan B"), null, false, null)));
 		given(elegibilidad.evaluar(eq(fixture.organizationId()), eq(fixture.consultorioId()),
-				eq(fixture.personaA()), eq(413L), eq(PRACTICA), eq(LUNES)))
+				eq(fixture.personaA()), eq(413L), eq(practica), eq(LUNES)))
 				.willReturn(new VeredictoDeElegibilidad(true, null, 9L, List.of()));
 		RecepcionView abierta = llegar(fixture, turno);
 
@@ -278,7 +277,7 @@ class RecepcionIT {
 		conPractica(fixture);
 		conCobertura(fixture, 412L);
 		given(elegibilidad.evaluar(eq(fixture.organizationId()), eq(fixture.consultorioId()),
-				eq(fixture.personaA()), eq(412L), eq(PRACTICA), eq(LUNES)))
+				eq(fixture.personaA()), eq(412L), eq(practica), eq(LUNES)))
 				.willReturn(new VeredictoDeElegibilidad(true, null, 9L, List.of()));
 		RecepcionView abierta = llegar(fixture, turno);
 
@@ -290,7 +289,7 @@ class RecepcionIT {
 		assertThat(jdbc.queryForMap(
 				"SELECT practica_id, cobertura_id, convenio_id, observacion FROM recepcion WHERE turno_id = ?",
 				turno.id()))
-				.containsEntry("practica_id", PRACTICA)
+				.containsEntry("practica_id", practica)
 				.containsEntry("cobertura_id", 412L)
 				.containsEntry("convenio_id", 9L)
 				.containsEntry("observacion", null);
@@ -567,7 +566,7 @@ class RecepcionIT {
 		conPractica(fixture);
 		conCobertura(fixture, 412L);
 		given(elegibilidad.evaluar(eq(fixture.organizationId()), eq(fixture.consultorioId()),
-				eq(fixture.personaA()), eq(412L), eq(PRACTICA), eq(LUNES)))
+				eq(fixture.personaA()), eq(412L), eq(practica), eq(LUNES)))
 				.willReturn(new VeredictoDeElegibilidad(true, null, 9L, List.of()));
 		RecepcionView abierta = llegar(fixture, turno);
 		RecepcionView validada = recepcion.validar(
@@ -728,13 +727,13 @@ class RecepcionIT {
 	}
 
 	private void conPractica(Fixture fixture) {
-		given(practicas.practicaPrincipal(fixture.organizationId(), fixture.consultorioId(), fixture.ofertaId()))
-				.willReturn(Optional.of(PRACTICA));
+		practica = jdbc.queryForObject(
+				"SELECT practica_id FROM oferta_servicio_consultorio WHERE id = ?", Long.class, fixture.ofertaId());
 	}
 
 	private void conCobertura(Fixture fixture, long coberturaId) {
 		given(coberturas.aplicables(fixture.organizationId(), fixture.consultorioId(),
-				fixture.personaA(), PRACTICA, fixture.ofertaId(), LUNES))
+				fixture.personaA(), practica, fixture.ofertaId(), LUNES))
 				.willReturn(List.of(new CoberturaAplicable(coberturaId, true,
 						new ReferenciaCongelada(1L, "Financiador Sintetico", 2L, "Plan Sintetico"),
 						null, false, null)));

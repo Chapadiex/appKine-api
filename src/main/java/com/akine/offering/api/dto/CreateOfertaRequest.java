@@ -2,7 +2,7 @@ package com.akine.offering.api.dto;
 
 import com.akine.offering.domain.Modalidad;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
+
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -27,19 +27,19 @@ import java.time.LocalDate;
 public record CreateOfertaRequest(
 
 		@Schema(
-				description = "Servicio del catalogo global que esta oferta presta. Tiene que "
-						+ "estar VIGENTE: sobre uno dado de baja responde 409 servicio-inactivo",
+				description = "Servicio del catalogo que esta actividad grupal presta. Obligatorio "
+						+ "sin practicaId y prohibido con practicaId. Tiene que estar VIGENTE: sobre "
+						+ "uno dado de baja responde 409 servicio-inactivo",
 				example = "12",
-				requiredMode = Schema.RequiredMode.REQUIRED)
-		@NotNull(message = "El servicio de la oferta es obligatorio")
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		Long servicioId,
 
 		@Schema(
 				description = "Como lo llama el centro. Unico entre las ofertas VIGENTES de esa "
-						+ "sede, comparado sin distinguir mayusculas ni acentos",
+						+ "sede, comparado sin distinguir mayusculas ni acentos. Obligatorio en las "
+						+ "actividades; en una práctica de la sede, si se omite, el nombre de la práctica",
 				example = "Kinesiologia - sesion de 45 minutos",
-				requiredMode = Schema.RequiredMode.REQUIRED)
-		@NotBlank(message = "El nombre comercial de la oferta es obligatorio")
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		@Size(max = 160, message = "El nombre comercial no puede superar los 160 caracteres")
 		String nombreComercial,
 
@@ -66,8 +66,7 @@ public record CreateOfertaRequest(
 						+ "modalidad, porque un box con dos camillas puede atender de a dos en "
 						+ "individual",
 				example = "1",
-				requiredMode = Schema.RequiredMode.REQUIRED)
-		@NotNull(message = "La capacidad de la oferta es obligatoria")
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
 		@Positive(message = "La capacidad tiene que ser mayor a cero")
 		Integer capacidad,
 
@@ -132,5 +131,16 @@ public record CreateOfertaRequest(
 				description = "Ultimo dia INCLUSIVE. Omitirlo = sin fin previsto, que es un "
 						+ "estado real y no un dato faltante",
 				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-		LocalDate vigenciaHasta) {
+		LocalDate vigenciaHasta,
+
+		@Schema(
+				description = "Práctica general del catálogo (tipo PRACTICA). Presente = práctica del "
+						+ "centro (V86): vale en todas las sedes, no lleva sede propia y exige "
+						+ "consultorio:manage de toda la organización. Sólo cuentan la duración, la vigencia y el nombre; el servidor fija "
+						+ "lo demás (sin box ni profesionales propios, sin cobro previo propio, admite "
+						+ "obra social). Una técnica responde 400; una práctica ya cargada en el centro, "
+						+ "409 practica-ya-habilitada-en-sede",
+				example = "4",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+		Long practicaId) {
 }

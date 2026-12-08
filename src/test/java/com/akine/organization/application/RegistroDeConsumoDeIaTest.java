@@ -55,6 +55,16 @@ class RegistroDeConsumoDeIaTest {
 	}
 
 	@Test
+	void la_cache_escrita_con_ttl_de_una_hora_se_cobra_al_doble_de_la_entrada() {
+		// De 1M escrita, 400k a 1 hora (2 x 2.00) y 600k a 5 minutos (1,25 x 2.00).
+		registro.registrar(7, "asistente", "claude-sonnet-5-5", 0, 0, 0, 1_000_000, 400_000);
+
+		var costo = ArgumentCaptor.forClass(BigDecimal.class);
+		verify(consumo).sumar(eq(7L), any(), any(), any(), eq(0L), eq(0L), eq(0L), eq(1_000_000L), costo.capture(), any());
+		assertThat(costo.getValue()).isEqualByComparingTo("3.10");
+	}
+
+	@Test
 	void registra_con_el_dia_utc_la_funcion_el_modelo_y_el_costo() {
 		registro.registrar(7, "asistente", "claude-haiku-5-5", 1_000_000, 0, 0, 0);
 

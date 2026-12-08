@@ -172,7 +172,7 @@ abstract class TurnosParaElAgente implements HerramientaDelAgente {
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("turno_id", turno.id());
 		fila.put("persona_id", turno.personaId());
-		fila.put("paciente", turno.personaNombre());
+		fila.put("persona", turno.personaNombre());
 		fila.put("inicio", Periodo.horaLocal(turno.inicio(), zona));
 		fila.put("hora", turno.inicio().atZone(zona).toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")));
 		fila.put("dia", Periodo.dia(turno.inicio().atZone(zona).toLocalDate()));
@@ -251,17 +251,15 @@ abstract class TurnosParaElAgente implements HerramientaDelAgente {
 		public String esquemaEntrada() {
 			return "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{"
 					+ "\"orden\":{\"type\":\"string\",\"enum\":[\"proximo\",\"ultimo\"],\"description\":\"Turno más cercano futuro o pasado\"},"
-					+ "\"persona_id\":{\"type\":\"integer\",\"description\":\"Solo los turnos de esta persona\"},"
+					+ "\"persona_id\":{\"type\":\"integer\"},"
 					+ "\"profesional_id\":{\"type\":\"integer\",\"description\":\"ID de la membresía del profesional obtenido de otra herramienta\"},"
-					+ "\"profesional\":{\"type\":\"string\",\"description\":\"Nombre del profesional, si no tenés su id (p. ej. Diego Paz)\"},"
+					+ "\"profesional\":{\"type\":\"string\",\"description\":\"Nombre del profesional, si no tenés su id\"},"
 					+ "\"oferta_id\":{\"type\":\"integer\",\"description\":\"ID de la oferta obtenido de otra herramienta\"},"
-					+ "\"desde\":" + fecha("Primer dia del periodo") + ","
-					+ "\"hasta\":" + fecha("Ultimo dia del periodo, inclusive") + ","
+					+ "\"desde\":{\"type\":\"string\",\"description\":\"Primer dia del periodo\"},"
+					+ "\"hasta\":{\"type\":\"string\",\"description\":\"Ultimo dia del periodo, inclusive\"},"
 					+ "\"estado\":{\"type\":\"string\",\"enum\":[\"RESERVADO\",\"CONFIRMADO\",\"PRESENTE\","
-					+ "\"EN_ATENCION\",\"ATENDIDO\",\"AUSENTE\",\"RETIRADO\",\"CANCELADO\"],"
-					+ "\"description\":\"Filtra por estado operativo\"},"
-					+ "\"vinieron\":{\"type\":\"boolean\",\"description\":\"true: solo los que llegaron "
-					+ "(PRESENTE, EN_ATENCION o ATENDIDO); no se combina con estado\"}}}";
+					+ "\"EN_ATENCION\",\"ATENDIDO\",\"AUSENTE\",\"RETIRADO\",\"CANCELADO\"]},"
+					+ "\"vinieron\":{\"type\":\"boolean\",\"description\":\"No se combina con estado\"}}}";
 		}
 
 		@Override

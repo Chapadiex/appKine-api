@@ -512,10 +512,9 @@ public class SesionController {
 
 					**Tratamientos y mediciones tambien se enmiendan (C-6)**, con `tratamientos` \
 					y `mediciones`: listas completas de lo que tiene que quedar. La version nueva \
-					lleva la foto de lo que quedo y la anterior conserva lo que habia. Lo que no \
-					se puede cambiar es **el conjunto de practicas realizadas**: eligieron al \
-					cierre que autorizacion se consumio, y cambiarlas es una compensacion en \
-					M17 (409 `enmienda-cambia-practicas`).
+					lleva la foto de lo que quedo y la anterior conserva lo que habia. Los \
+					tratamientos son tecnicas (400 `practica-no-es-tecnica`): no se cobran ni \
+					consumen autorizaciones, que salen de la practica del turno.
 
 					**Es un reemplazo completo, no un parche.** Un campo ausente significa "queda \
 					vacio", no "dejalo como estaba": la pantalla manda el formulario entero. La \
@@ -549,8 +548,7 @@ public class SesionController {
 					responseCode = "409",
 					description = "La sesion todavia esta abierta (`sesion-no-cerrada`: se guarda, "
 							+ "no se enmienda), la atiende otro profesional, la version quedo vieja, "
-							+ "la enmienda cambiaria las practicas realizadas "
-							+ "(`enmienda-cambia-practicas`), o paso la ventana de la organizacion "
+							+ "o paso la ventana de la organizacion "
 							+ "(`enmienda-fuera-de-ventana`)",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(

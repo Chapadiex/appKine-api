@@ -20,6 +20,11 @@ class FichaPractica extends FichaCompuesta {
 	}
 
 	@Override
+	public boolean diferida() {
+		return true;
+	}
+
+	@Override
 	public String nombre() {
 		return "ficha_practica";
 	}
@@ -53,7 +58,7 @@ class FichaPractica extends FichaCompuesta {
 		if (personaId != null) {
 			arancel.put("persona_id", personaId);
 		}
-		partes.llamar("arancel_vigente", arancel);
+		partes.llamarConResumenDeLaFicha("arancel_vigente", arancel);
 		return partes.resultado();
 	}
 }

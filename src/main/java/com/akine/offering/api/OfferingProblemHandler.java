@@ -8,6 +8,7 @@ import com.akine.offering.domain.exception.OfertaNombreComercialTakenException;
 import com.akine.offering.domain.exception.OfertaNotAccessibleException;
 import com.akine.offering.domain.exception.PracticaNoElegibleException;
 import com.akine.offering.domain.exception.PracticaPrincipalInvalidaException;
+import com.akine.offering.domain.exception.PracticaYaHabilitadaEnSedeException;
 import com.akine.offering.domain.exception.HonorarioDeClaseInactivoException;
 import com.akine.offering.domain.exception.HonorarioDeClaseNoAccesibleException;
 import com.akine.offering.domain.exception.HonorarioDeClaseSolapadoException;
@@ -63,6 +64,8 @@ public class OfferingProblemHandler {
 			ProblemType.SERVICIO_ALREADY_INACTIVE.uri();
 	private static final URI OFERTA_NOMBRE_COMERCIAL_TAKEN =
 			ProblemType.OFERTA_NOMBRE_COMERCIAL_TAKEN.uri();
+	private static final URI PRACTICA_YA_HABILITADA_EN_SEDE =
+			ProblemType.PRACTICA_YA_HABILITADA_EN_SEDE.uri();
 	private static final URI OFERTA_INACTIVA = ProblemType.OFERTA_INACTIVA.uri();
 	private static final URI OFERTA_ALREADY_INACTIVE = ProblemType.OFERTA_ALREADY_INACTIVE.uri();
 	private static final URI CONSULTORIO_NO_OPERABLE = ProblemType.CONSULTORIO_NO_OPERABLE.uri();
@@ -234,6 +237,19 @@ public class OfferingProblemHandler {
 	// =================================================================================
 	// Invariantes de la oferta — 409
 	// =================================================================================
+
+	@ExceptionHandler(PracticaYaHabilitadaEnSedeException.class)
+	public ProblemDetail handlePracticaYaHabilitada(PracticaYaHabilitadaEnSedeException exception) {
+		log.debug("Práctica ya cargada en el centro: desdeSede={} practicaId={}",
+				exception.getConsultorioId(), exception.getPracticaId());
+		ProblemDetail problem = conflicto(
+				"Esta práctica ya está en el centro y vale en todas las sedes. Editá la que existe o dala de baja antes de "
+						+ "volver a cargarla.",
+				"Práctica ya cargada en el centro",
+				PRACTICA_YA_HABILITADA_EN_SEDE);
+		problem.setProperty("practicaId", exception.getPracticaId());
+		return problem;
+	}
 
 	@ExceptionHandler(OfertaNombreComercialTakenException.class)
 	public ProblemDetail handleNombreComercialTaken(

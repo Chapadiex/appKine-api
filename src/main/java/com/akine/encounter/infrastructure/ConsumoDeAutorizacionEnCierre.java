@@ -105,7 +105,9 @@ import java.util.Set;
  * autorizacion equivocada</b> —una unidad de fonoaudiologia por una sesion de kinesiologia—. Era
  * el limite que 04.05 declaro por escrito y delego en esta etapa.
  *
- * <p>Ahora {@code SesionCerrada.practicasRealizadas()} viaja con el hecho y acota la eleccion.
+ * <p>Ahora la practica viaja con el hecho y acota la eleccion. Desde el turno por practica (V83)
+ * es {@code SesionCerrada.practicaId()}, la practica del turno que se cobra; las tecnicas
+ * registradas en la atencion no consumen.
  * <b>La cantidad NO cambia</b>: sigue siendo una unidad por sesion aunque se hayan aplicado cinco
  * practicas. Cobrar una unidad por practica es una decision economica sin RF que la respalde, y
  * cambiarla de callado seria peor que el defecto que esta etapa corrige.
@@ -194,7 +196,9 @@ public class ConsumoDeAutorizacionEnCierre implements CierreDeSesionObserver {
 				cierre.cerradaPorCuentaId(),
 				// AKINE-06.04: acota contra que autorizaciones se puede imputar. Vacio conserva
 				// el comportamiento anterior — ver ConsumoPorSesion.
-				cierre.practicasRealizadas(),
+				// Turno por practica (V83): la autorizacion se consume por la practica que se cobra, no
+				// por las tecnicas registradas. Sin practica (clase, datos viejos) se conserva lo anterior.
+				cierre.practicaId() == null ? Set.of() : Set.of(cierre.practicaId()),
 				deOtroCaso));
 
 		for (ResultadoDeConsumo resultado : resultados) {

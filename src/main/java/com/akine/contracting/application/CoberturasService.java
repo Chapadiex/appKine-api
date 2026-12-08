@@ -27,8 +27,6 @@ import com.akine.contracting.spi.CoberturaResuelta.Origen;
 import com.akine.contracting.spi.ReglaDeCobertura;
 import com.akine.contracting.spi.ResolutorDeCobertura;
 import com.akine.contracting.spi.TipoDeCobertura;
-import com.akine.offering.spi.ServicioDirectory;
-import com.akine.offering.spi.ServicioDirectory.ServicioSnapshot;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.organization.spi.ConsultorioSnapshot;
 import com.akine.organization.spi.PermissionGuard;
@@ -102,7 +100,6 @@ public class CoberturasService {
 	private final ReglaCoberturaRepositoryPort reglas;
 	private final PracticaArancelRepositoryPort aranceles;
 	private final CoberturaPorReglasDirectory coberturas;
-	private final ServicioDirectory servicios;
 	private final CatalogoDirectory catalogo;
 	private final ConsultorioDirectory consultorios;
 	private final ZonaDeOrganizacion zona;
@@ -117,7 +114,6 @@ public class CoberturasService {
 			ReglaCoberturaRepositoryPort reglas,
 			PracticaArancelRepositoryPort aranceles,
 			CoberturaPorReglasDirectory coberturas,
-			ServicioDirectory servicios,
 			CatalogoDirectory catalogo,
 			ConsultorioDirectory consultorios,
 			ZonaDeOrganizacion zona,
@@ -130,7 +126,6 @@ public class CoberturasService {
 		this.reglas = reglas;
 		this.aranceles = aranceles;
 		this.coberturas = coberturas;
-		this.servicios = servicios;
 		this.catalogo = catalogo;
 		this.consultorios = consultorios;
 		this.zona = zona;
@@ -200,6 +195,8 @@ public class CoberturasService {
 		return coberturas.resolverTodas(organizationId, financiadorId, planId, consultorioId, dia).stream()
 				// Una practica dada de baja deja de ofrecerse aunque conserve su arancel (V77).
 				.filter(practica -> nombres.vigente(practica.practicaId()))
+				// V83: las tecnicas no se cobran; solo se ofrecen las practicas.
+				.filter(practica -> nombres.esPractica(practica.practicaId()))
 				.map(practica -> practicaView(practica, nombres, dia))
 				.sorted(Comparator.comparing(PracticaView::nombre, String.CASE_INSENSITIVE_ORDER))
 				.toList();
@@ -229,7 +226,7 @@ public class CoberturasService {
 
 	/**
 	 * "Así queda": la frase y un ejemplo con la practica de la regla o, si vale para todas, con la
-	 * primera del servicio que tenga arancel. No guarda nada. Valida lo mismo que el alta, menos el
+	 * primera que tenga arancel. No guarda nada. Valida lo mismo que el alta, menos el
 	 * solapamiento, que solo tiene sentido al guardar.
 	 */
 	@Transactional(readOnly = true)
@@ -243,10 +240,7 @@ public class CoberturasService {
 
 		Optional<PracticaArancel> ejemplo = command.practicaId() != null
 				? aranceles.findByPractica(organizationId, command.practicaId())
-				: aranceles.findAllByOrganizacion(organizationId).stream()
-						.filter(arancel -> command.servicioId() == null
-								|| command.servicioId().equals(arancel.getServicioId()))
-						.findFirst();
+				: aranceles.findAllByOrganizacion(organizationId).stream().findFirst();
 
 		String frase = frase(financiador.getNombre(), alcance, command.tipo(), valor);
 		if (ejemplo.isEmpty()) {
@@ -254,7 +248,7 @@ public class CoberturasService {
 		}
 		PracticaArancel arancel = ejemplo.get();
 		CoberturaResuelta resultado = ResolutorDeCobertura.conRegla(
-				new ReglaDeCobertura(0L, command.planId(), command.servicioId(), command.practicaId(),
+				new ReglaDeCobertura(0L, command.planId(), command.practicaId(),
 						command.consultorioId(), command.tipo(), valor, vigencia.desde(), vigencia.hasta()),
 				arancel.getImporte());
 		return new SimulacionView(
@@ -274,7 +268,7 @@ public class CoberturasService {
 			cargarFinanciador(organizationId, financiadorId);
 			validar(organizationId, financiadorId, command);
 			ReglaCobertura regla = new ReglaCobertura(
-					organizationId, financiadorId, command.planId(), command.servicioId(),
+					organizationId, financiadorId, command.planId(),
 					command.practicaId(), command.consultorioId(), command.tipo(), command.valor(),
 					command.vigenciaDesde(), command.vigenciaHasta());
 
@@ -311,7 +305,7 @@ public class CoberturasService {
 						"La regla de cobertura fue modificada por otra operacion");
 			}
 			String antes = descripcion(regla).toString();
-			regla.definir(command.planId(), command.servicioId(), command.practicaId(),
+			regla.definir(command.planId(), command.practicaId(),
 					command.consultorioId(), command.tipo(), command.valor(), command.vigenciaDesde(),
 					command.vigenciaHasta());
 			exigirSinSolapamiento(organizationId, financiadorId, regla, reglaId);
@@ -330,23 +324,19 @@ public class CoberturasService {
 	// =================================================================================
 
 	/**
-	 * Define el arancel de una practica y el servicio al que pertenece. Si la practica todavia no
+	 * Define el arancel de una practica. Si la practica todavia no
 	 * tenia arancel, la suma a la pantalla.
 	 *
-	 * @param servicioId      {@code null} = no cambia (obligatorio la primera vez)
 	 * @param expectedVersion version leida; {@code null} solo si la practica no tenia arancel
 	 */
 	@Transactional
 	public PracticaView definirArancel(
-			OperatingActor actor, long practicaId, Long servicioId, BigDecimal importe,
+			OperatingActor actor, long practicaId, BigDecimal importe,
 			Long expectedVersion) {
 
 		long organizationId = exigirGestion(actor, "Definir el arancel de una práctica");
 		catalogo.findPractica(organizationId, practicaId, Instant.now())
 				.orElseThrow(() -> new PracticaNoAccesibleException(practicaId));
-		if (servicioId != null) {
-			exigirServicio(organizationId, servicioId);
-		}
 
 		Optional<PracticaArancel> existente = aranceles.findByPractica(organizationId, practicaId);
 		PracticaArancel arancel;
@@ -358,15 +348,11 @@ public class CoberturasService {
 				throw new OptimisticLockingFailureException(
 						"El arancel fue modificado por otra operacion");
 			}
-			Long servicio = servicioId == null ? arancel.getServicioId() : servicioId;
-			if (arancel.getServicioId() != null && !arancel.getServicioId().equals(servicio)) {
-				exigirSinReglasDeLaPractica(organizationId, practicaId);
-			}
 			detalles.put("importe", arancel.getImporte() + " -> " + importe);
-			arancel.definir(servicio, importe);
+			arancel.definir(importe);
 		}
 		else {
-			arancel = new PracticaArancel(organizationId, practicaId, servicioId, importe);
+			arancel = new PracticaArancel(organizationId, practicaId, importe);
 			detalles.put("importe", String.valueOf(importe));
 		}
 		PracticaArancel guardado = aranceles.saveAndFlush(arancel);
@@ -374,7 +360,7 @@ public class CoberturasService {
 				actor, detalles);
 
 		CoberturaDePractica particular = new CoberturaDePractica(
-				practicaId, guardado.getServicioId(), guardado.getMoneda(), guardado.getVersion(),
+				practicaId, guardado.getMoneda(), guardado.getVersion(),
 				ResolutorDeCobertura.particular(guardado.getImporte()));
 		return practicaView(particular, new Nombres(organizationId, null), zona.hoy(organizationId));
 	}
@@ -390,21 +376,16 @@ public class CoberturasService {
 		}
 		String plan = command.planId() == null ? null
 				: exigirPlanDelFinanciador(organizationId, financiadorId, command.planId()).getNombre();
-		String servicio = command.servicioId() == null ? null
-				: exigirServicio(organizationId, command.servicioId()).nombre();
 		String practica = null;
 		if (command.practicaId() != null) {
 			PracticaArancel arancel = aranceles.findByPractica(organizationId, command.practicaId())
 					.orElseThrow(() -> new IllegalArgumentException(
 							"La práctica todavía no tiene arancel: cargalo antes de darle reglas"));
-			if (command.servicioId() != null && !command.servicioId().equals(arancel.getServicioId())) {
-				throw new IllegalArgumentException("La práctica no pertenece al servicio elegido");
-			}
 			practica = nombreDePractica(organizationId, arancel.getPracticaId());
 		}
 		String sede = command.consultorioId() == null ? null
 				: exigirSede(organizationId, command.consultorioId()).name();
-		return new Alcance(plan, servicio, practica, sede);
+		return new Alcance(plan, practica, sede);
 	}
 
 	/** Se llama SIEMPRE con el lock del financiador tomado. */
@@ -414,23 +395,13 @@ public class CoberturasService {
 		reglas.findAllByFinanciador(organizationId, financiadorId).stream()
 				.filter(existente -> !existente.getId().equals(excluirId))
 				.filter(existente -> existente.comoRegla().mismaCombinacionQue(regla.getPlanId(),
-						regla.getServicioId(), regla.getPracticaId(), regla.getConsultorioId()))
+						regla.getPracticaId(), regla.getConsultorioId()))
 				.filter(existente -> existente.vigencia().seSolapaCon(regla.vigencia()))
 				.findFirst()
 				.ifPresent(choque -> {
 					throw new ReglaCoberturaSolapadaException(
 							choque.getId(), choque.vigencia().toString());
 				});
-	}
-
-	/** Mover una practica de servicio dejaria sus reglas puntuales apuntando a un servicio que ya no es el suyo. */
-	private void exigirSinReglasDeLaPractica(long organizationId, long practicaId) {
-		boolean tieneReglas = reglas.findAllByOrganizacion(organizationId).stream()
-				.anyMatch(regla -> Long.valueOf(practicaId).equals(regla.getPracticaId()));
-		if (tieneReglas) {
-			throw new IllegalArgumentException(
-					"La práctica tiene reglas de cobertura propias: no se la puede cambiar de servicio");
-		}
 	}
 
 	private void bloquear(long organizationId, long financiadorId) {
@@ -454,11 +425,6 @@ public class CoberturasService {
 						"El plan no pertenece a esa obra social"));
 	}
 
-	private ServicioSnapshot exigirServicio(long organizationId, long servicioId) {
-		return servicios.find(organizationId, servicioId)
-				.orElseThrow(() -> new IllegalArgumentException("El servicio no existe"));
-	}
-
 	private ConsultorioSnapshot exigirSede(long organizationId, long consultorioId) {
 		return consultorios.find(organizationId, consultorioId)
 				.orElseThrow(() -> new SedeNoAccesibleException(consultorioId));
@@ -468,7 +434,7 @@ public class CoberturasService {
 	// Nombres y textos
 	// =================================================================================
 
-	private record Alcance(String plan, String servicio, String practica, String sede) {
+	private record Alcance(String plan, String practica, String sede) {
 	}
 
 	/** Los nombres que hacen legible una regla, leidos una vez por pedido. */
@@ -479,7 +445,6 @@ public class CoberturasService {
 		private final Map<Long, String> planes;
 		private final Map<Long, CatalogoSnapshot> practicas;
 		private final Set<Long> vigentes;
-		private final Map<Long, String> serviciosVistos = new HashMap<>();
 		private final Map<Long, String> sedesVistas = new HashMap<>();
 
 		Nombres(long organizationId, Long financiadorId) {
@@ -499,6 +464,11 @@ public class CoberturasService {
 			return vigentes.contains(practicaId);
 		}
 
+		/** V83: una tecnica se registra en la atencion y nunca se cobra. */
+		boolean esPractica(long practicaId) {
+			return practica(practicaId).map(p -> !p.tecnica()).orElse(true);
+		}
+
 		String plan(Long planId) {
 			return planId == null ? null : planes.getOrDefault(planId, "Plan " + planId);
 		}
@@ -510,14 +480,6 @@ public class CoberturasService {
 			}
 			return Optional.ofNullable(practicas.computeIfAbsent(practicaId, id ->
 					catalogo.findPractica(organizationId, id, Instant.now()).orElse(null)));
-		}
-
-		String servicio(Long servicioId) {
-			if (servicioId == null) {
-				return null;
-			}
-			return serviciosVistos.computeIfAbsent(servicioId, id -> servicios.find(organizationId, id)
-					.map(ServicioSnapshot::nombre).orElse("Servicio " + id));
 		}
 
 		String sede(Long consultorioId) {
@@ -542,8 +504,6 @@ public class CoberturasService {
 				catalogada.map(CatalogoSnapshot::codigo).orElse(""),
 				catalogada.map(CatalogoSnapshot::name).orElse("Práctica " + practica.practicaId()),
 				catalogada.map(c -> !c.esGlobal()).orElse(false),
-				practica.servicioId(),
-				nombres.servicio(practica.servicioId()),
 				cobertura.arancel(),
 				practica.moneda(),
 				practica.arancelVersion(),
@@ -570,7 +530,6 @@ public class CoberturasService {
 		return new ReglaView(
 				regla.id(), financiadorId,
 				regla.planId(), nombres.plan(regla.planId()),
-				regla.servicioId(), nombres.servicio(regla.servicioId()),
 				regla.practicaId(),
 				nombres.practica(regla.practicaId()).map(CatalogoSnapshot::name).orElse(null),
 				regla.consultorioId(), nombres.sede(regla.consultorioId()),
@@ -599,9 +558,7 @@ public class CoberturasService {
 		String quien = financiador
 				+ (alcance.plan() == null ? " (todos los planes)" : " plan " + alcance.plan());
 		String donde = (alcance.practica() == null
-				? (alcance.servicio() == null
-						? "en todas las prácticas"
-						: "en todas las prácticas de " + alcance.servicio())
+				? "en todas las prácticas"
 				: "en " + alcance.practica())
 				+ (alcance.sede() == null ? "" : ", solo en sede " + alcance.sede());
 		return switch (tipo) {
@@ -624,7 +581,6 @@ public class CoberturasService {
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("financiadorId", String.valueOf(regla.getFinanciadorId()));
 		detalles.put("planId", String.valueOf(regla.getPlanId()));
-		detalles.put("servicioId", String.valueOf(regla.getServicioId()));
 		detalles.put("practicaId", String.valueOf(regla.getPracticaId()));
 		detalles.put("consultorioId", String.valueOf(regla.getConsultorioId()));
 		detalles.put("tipo", regla.getTipo().name());

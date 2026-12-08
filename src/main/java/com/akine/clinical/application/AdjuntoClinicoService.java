@@ -796,7 +796,7 @@ public class AdjuntoClinicoService {
 			log.info("Adjunto clinico rechazado por tipo: declarado={}",
 					command.contentTypeDeclarado());
 			throw new ArchivoClinicoNoAceptadoException(MOTIVO_TIPO,
-					"El contenido del archivo no es de un tipo permitido. Se aceptan: "
+					"Se acepta "
 							+ TipoDeContenidoClinico.permitidos() + ".");
 		}
 		return detectado;

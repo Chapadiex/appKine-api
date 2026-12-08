@@ -1,17 +1,19 @@
 ---
 id: catalogo-de-servicios
 titulo: Catálogo de servicios
-grupo: Actividades y prácticas
+grupo: Prácticas y clases
 rutas: ["/servicios/catalogo"]
 permisos: []
 relacionadas: [actividades-de-la-sede, catalogo-clinico, espacios-y-boxes]
-palabras: [servicio, servicios, catálogo, categoría, precargado, alta de servicio, kinesiología, pilates, yoga, naturaleza, modalidad, servicio propio]
+palabras: [servicio, servicios, catálogo, categoría, precargado, alta de servicio, actividad grupal, pilates, yoga, naturaleza, modalidad, servicio propio]
 ---
 
 ## Para qué sirve
 
-Es la lista de **lo que existe como servicio**: kinesiología respiratoria, pilates terapéutico,
-yoga. Acá no se pone precio ni horario: eso lo define cada sede en sus actividades.
+Es la lista de **lo que existe como servicio** para las actividades grupales: pilates terapéutico,
+yoga, gimnasia para adultos mayores. Acá no se pone precio ni horario: eso lo define cada sede en
+sus actividades. Las atenciones individuales (kinesiología, evaluaciones) no son servicios: son
+prácticas del catálogo clínico.
 
 > [!importante]
 > Un **servicio** no es una **actividad**. El servicio dice *qué existe*; la actividad dice *cómo
@@ -21,13 +23,13 @@ yoga. Acá no se pone precio ni horario: eso lo define cada sede en sus activida
 Hay dos clases de servicios en la tabla, según la columna **Origen**:
 
 - **AKINE**: el catálogo común. Lo ven todos los centros y lo mantiene la plataforma. Viene
-  precargado con cientos de actividades y prestaciones de kinesiología, agrupadas por **Categoría**.
+  precargado con actividades grupales, agrupadas por **Categoría**.
 - **Del centro**: los dio de alta tu centro y los ve solo tu organización.
 
 > [!consejo]
 > El catálogo ya no está en el menú del centro. Para usar un servicio no hace falta abrirlo: lo
-> elegís de la lista al publicar una actividad, en :icono[servicios]: **Actividades y prácticas →
-> Actividades**. La pantalla queda en la consola de la plataforma, en **Catálogos → Catálogo de
+> elegís de la lista al publicar una clase grupal, en :icono[servicios]: **Prácticas y clases →
+> Clases grupales**. La pantalla queda en la consola de la plataforma, en **Catálogos → Catálogo de
 > servicios**.
 
 ## Tareas
@@ -95,4 +97,4 @@ Lo único que se impide es crear actividades nuevas sobre ese servicio.
   Buscalo con **Mostrar → Todos**: puede estar dado de baja.
 - **Una fila dice «La mantiene AKINE.»**: es del catálogo común y no se da de baja desde tu centro.
 - **Creé el servicio y no aparece en la agenda**: falta publicarlo en la sede. Hacelo desde
-  **Actividades y prácticas → Actividades**.
+  **Prácticas y clases → Clases grupales**.

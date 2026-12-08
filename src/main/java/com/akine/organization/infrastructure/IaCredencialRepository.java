@@ -19,8 +19,8 @@ import java.util.Optional;
  * {@code ia_credencial_del_centro} por JDBC. La clave se cifra con la organizacion como dato asociado: un
  * cifrado copiado a la fila de otro centro no se descifra.
  *
- * <p>El proposito y el dato asociado son los de V81 ({@code asistente_proveedor_del_centro}) y no se
- * cambian: V82 copio el cifrado tal cual y las claves que ya estaban cargadas tienen que seguir
+ * <p>El proposito y el dato asociado son los de V87 ({@code asistente_proveedor_del_centro}) y no se
+ * cambian: V88 copia el cifrado tal cual y las claves que ya estaban cargadas tienen que seguir
  * descifrandose.
  *
  * <p>El cifrador no es un bean: es propio de este repositorio, y no se confunde con el de Telegram. Cifra con
@@ -167,7 +167,7 @@ class IaCredencialRepository implements IaCredencialRepositoryPort {
 				organizationId, modelo, elegidoPor, Timestamp.from(ahora));
 	}
 
-	/** Conserva el nombre de la tabla de V81: asi se cifraron las claves que ya estaban cargadas. */
+	/** Conserva el nombre de la tabla de V87: asi se cifraron las claves que ya estaban cargadas. */
 	private static String asociado(long organizationId) {
 		return "asistente_proveedor_del_centro:" + organizationId;
 	}

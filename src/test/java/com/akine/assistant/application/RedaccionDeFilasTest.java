@@ -17,7 +17,7 @@ class RedaccionDeFilasTest {
 		f.put("turno_id", 9);
 		f.put("dia", "sábado 05/12");
 		f.put("inicio", inicio);
-		f.put("paciente", "Gómez, Juan");
+		f.put("persona", "Gómez, Juan");
 		f.put("servicio", "Kinesiología");
 		f.put("profesional", "Ana Díaz");
 		f.put("estado", estado);
@@ -34,6 +34,13 @@ class RedaccionDeFilasTest {
 				.endsWith("turno reservado sin llegada registrada.");
 		assertThat(RedaccionDeFilas.redactar(turno("RESERVADO", "2026-12-07 08:00"), AHORA)).endsWith("turno reservado.")
 				.doesNotContain("9");
+	}
+
+	@Test
+	void cada_deuda_dice_su_fecha() {
+		assertThat(RedaccionDeFilas.redactar(Map.of("fila", "DEUDA", "concepto", "Sesión de kinesiología",
+				"dia", "martes 01/12", "saldo", "15000.00", "estado", "PENDIENTE"), AHORA))
+				.isEqualTo("Sesión de kinesiología del martes 01/12: saldo $ 15.000 (pendiente).");
 	}
 
 	@Test
@@ -71,7 +78,7 @@ class RedaccionDeFilasTest {
 	@Test
 	void datos_de_persona_sin_cobertura_es_particular() {
 		Map<String, Object> f = new LinkedHashMap<>();
-		f.put("nombre", "Gómez, Juan");
+		f.put("persona", "Gómez, Juan");
 		f.put("documento", "DNI ***002");
 		f.put("es_paciente", true);
 		f.put("coberturas_vigentes", List.of());
@@ -123,8 +130,8 @@ class RedaccionDeFilasTest {
 				Map.of("persona_id", 2, "estado", "ACTIVO", "fecha", "2026-01-02 09:00", "dia", "viernes"),
 				Map.of("numero_caso", 4, "estado", "ABIERTO", "oferta", "Sesión"),
 				Map.of("seccion", "Caja", "indicador", "Ingresos", "valor", 500),
-				Map.of("nombre", "Ada", "total_adeudado", 1200, "deudas_abiertas", 2),
-				Map.of("fila", "TOTAL_DEUDORES", "total_adeudado", 1200, "deudores", 2),
+				Map.of("persona", "Ada", "total_adeudado", 1200, "deudas_abiertas", 2),
+				Map.of("total_adeudado_ars", 1200, "deudores_ars", 2),
 				Map.of("clase_id", 9, "clase", "Estiramiento", "estado_clase", "PROGRAMADA"));
 		List<String> comienzos = List.of("Autorización:", "Orden:", "Caja:", "Movimiento de caja:", "Cobro:",
 				"Catálogo:", "Catálogo:", "Práctica:", "Producto:", "Disponibilidad:", "Profesional:",
@@ -134,14 +141,14 @@ class RedaccionDeFilasTest {
 			assertThat(RedaccionDeFilas.redactar(filas.get(i), AHORA)).startsWith(comienzos.get(i));
 		assertThat(RedaccionDeFilas.redactar(filas.get(0), AHORA)).contains("saldo 3", "autorizadas 5");
 		assertThat(RedaccionDeFilas.redactar(filas.get(3), AHORA)).contains("monto $ 450");
-		assertThat(RedaccionDeFilas.redactar(Map.of("clase_id", 9, "clase", "Yoga", "participante", "Ada"), AHORA))
+		assertThat(RedaccionDeFilas.redactar(Map.of("clase_id", 9, "clase", "Yoga", "persona", "Ada"), AHORA))
 				.startsWith("Ada: Yoga");
 	}
 
 	@Test
 	void datos_de_persona_nombra_sus_coberturas_vigentes() {
 		Map<String, Object> f = new java.util.LinkedHashMap<>();
-		f.put("nombre", "Ferro, Elvira"); f.put("documento", "DNI ***009"); f.put("es_paciente", true);
+		f.put("persona", "Ferro, Elvira"); f.put("documento", "DNI ***009"); f.put("es_paciente", true);
 		f.put("coberturas_vigentes", List.of(Map.of("financiador", "Mutual Uno", "plan", "Plan A", "afiliado", "***45")));
 		assertThat(RedaccionDeFilas.redactar(f, null)).isEqualTo("Ferro, Elvira (DNI ***009): cobertura Mutual Uno Plan A, afiliado ***45.");
 	}
@@ -149,5 +156,106 @@ class RedaccionDeFilasTest {
 	void un_codigo_con_guiones_bajos_se_lee_en_castellano() {
 		assertThat(RedaccionDeFilas.redactar(java.util.Map.of("persona_id", 66, "fecha", "2026-12-05", "estado", "SIN_INVITAR"), null))
 				.contains("sin invitar").doesNotContain("SIN_INVITAR");
+	}
+
+	@Test
+	void resumen_de_deudores_por_moneda() {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("deudores_ars", 3L);
+		r.put("total_adeudado_ars", "45000.00");
+		assertThat(RedaccionDeFilas.redactar(r, AHORA)).isEqualTo("En total deben $ 45.000 entre 3 personas.");
+		r.put("deudores_usd", 1L);
+		r.put("total_adeudado_usd", "50");
+		assertThat(RedaccionDeFilas.redactar(r, AHORA))
+				.isEqualTo("En total deben $ 45.000 entre 3 personas. En total se deben $ 50 USD, de 1 persona.");
+	}
+
+	@Test
+	void deuda_de_una_persona_en_varias_monedas() {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("deuda_abierta_ars", "30000.00");
+		r.put("deudas_abiertas_ars", 2);
+		r.put("saldo_a_favor_ars", 0);
+		r.put("neto_a_pagar_ars", "30000.00");
+		r.put("deuda_abierta_usd", 0);
+		r.put("deudas_abiertas_usd", 0);
+		r.put("saldo_a_favor_usd", "20");
+		r.put("neto_a_pagar_usd", 0);
+		assertThat(RedaccionDeFilas.redactar(r, AHORA))
+				.isEqualTo("En ARS: debe $ 30.000 (2 deudas abiertas). En USD: no tiene deuda; tiene $ 20 USD a favor.");
+	}
+
+	@Test
+	void resumen_del_precio_particular_sin_repetir_la_actividad() {
+		assertThat(RedaccionDeFilas.redactar(Map.of("precio_particular", "15000.00", "moneda", "ARS",
+				"admite_obra_social", true), AHORA)).isEqualTo("Precio particular $ 15.000; admite obra social.");
+		// Sin precio vigente la clave no viaja: el resumen descarta los nulos.
+		assertThat(RedaccionDeFilas.redactar(Map.of("moneda", "ARS", "admite_obra_social", false), AHORA))
+				.isEqualTo("Sin precio particular cargado.");
+	}
+
+	@Test
+	void resumen_de_egresos_por_estado_y_moneda() {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("importe_confirmado_ars", "20000.00");
+		r.put("saldo_pendiente_confirmado_ars", "5000.00");
+		r.put("importe_pagado_usd", "100");
+		r.put("saldo_pendiente_pagado_usd", 0);
+		assertThat(RedaccionDeFilas.redactar(r, AHORA)).isEqualTo("Total de egresos: en estado confirmado, importe "
+				+ "$ 20.000 y saldo pendiente $ 5.000; en estado pagado, importe $ 100 USD y saldo pendiente $ 0 USD.");
+	}
+
+	@Test
+	void la_cuenta_del_financiador_no_afirma_una_moneda() {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("presentado", "100000.00");
+		r.put("debitado", "2500.50");
+		r.put("retenido", 0);
+		r.put("cobrado", "60000");
+		r.put("saldo", "37499.50");
+		r.put("sin_presentar", "8000");
+		r.put("prestaciones_sin_presentar", 4);
+		assertThat(RedaccionDeFilas.redactar(r, AHORA)).isEqualTo("Estado de cuenta del financiador: presentado 100.000, "
+				+ "debitado 2.500,50, retenido 0, cobrado 60.000, saldo 37.499,50, sin presentar 8.000 "
+				+ "(prestaciones sin presentar: 4).").doesNotContain("$", "ARS");
+	}
+
+	/** Una fila por plantilla, con la forma que emite la herramienta: cada una elige la suya y no otra. */
+	@Test
+	void despues_de_unificar_persona_cada_fila_sigue_eligiendo_su_plantilla() {
+		assertThat(redactada("turno_id", 9, "persona_id", 2, "persona", "Ada Sol", "inicio", "2026-12-05 08:00",
+				"dia", "sábado 05/12", "estado", "ATENDIDO", "servicio", "Kinesio", "profesional", "Nora"))
+				.isEqualTo("Ada Sol: sábado 05/12 a las 08:00, Kinesio, con Nora: vino y fue atendido.");
+		assertThat(redactada("persona_id", 2, "persona", "Ada Sol", "inicio", "2026-12-05 08:00", "dia", "sábado 05/12",
+				"estado", "CERRADA", "con_turno", true))
+				.isEqualTo("Ada Sol: se atendió el sábado 05/12 con turno (sesión cerrada).");
+		assertThat(redactada("persona_id", 2, "persona", "Ada Sol", "practica", "TENS", "dia", "lunes 04/05"))
+				.isEqualTo("Ada Sol: TENS, el lunes 04/05.");
+		assertThat(redactada("clase_id", 9, "clase", "Yoga", "actividad", "Yoga", "inicio", "2026-12-05 08:00",
+				"dia", "sábado 05/12", "estado_clase", "REALIZADA", "persona", "Ada Sol", "resultado", "PRESENTE"))
+				.isEqualTo("Ada Sol: Yoga, sábado 05/12: presente.");
+		assertThat(redactada("clase_id", 9, "clase", "Yoga", "estado_clase", "REALIZADA")).startsWith("Clase: ");
+		assertThat(redactada("persona_id", 2, "persona", "Ada Sol", "documento", "DNI ***456"))
+				.isEqualTo("Ada Sol (DNI ***456).");
+		assertThat(redactada("persona_id", 2, "persona", "Ada Sol", "documento", "DNI ***456", "es_paciente", false,
+				"estado", "ACTIVO", "coberturas_vigentes", List.of()))
+				.isEqualTo("Ada Sol (DNI ***456): sin cobertura vigente (particular).");
+		assertThat(redactada("persona_id", 2, "sede_id", 3, "persona", "Ada Sol", "total_adeudado", 1200,
+				"deudas_abiertas", 2, "moneda", "ARS"))
+				.isEqualTo("Deuda: nombre Ada Sol, debe $ 1.200, deudas abiertas 2.");
+		assertThat(redactada("nombre", "Kinesio", "precio_particular", 9000))
+				.isEqualTo("Kinesio: precio particular $ 9.000.");
+		assertThat(redactada("financiador_id", 4, "nombre", "Mutual Uno", "activo", true))
+				.isEqualTo("Catálogo: nombre Mutual Uno, activo sí.");
+		assertThat(redactada("codigo", "P1", "nombre", "TENS", "activa", true))
+				.isEqualTo("Práctica: nombre TENS, codigo P1, activa sí.");
+		assertThat(redactada("nombre", "Pack", "precio", 1500, "creditos", 4, "vigencia_dias", 30))
+				.startsWith("Producto: nombre Pack, precio $ 1.500");
+	}
+
+	private static String redactada(Object... pares) {
+		Map<String, Object> fila = new LinkedHashMap<>();
+		for (int i = 0; i < pares.length; i += 2) fila.put((String) pares[i], pares[i + 1]);
+		return RedaccionDeFilas.redactar(fila, AHORA);
 	}
 }

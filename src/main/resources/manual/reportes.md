@@ -31,7 +31,7 @@ dónde sale y con qué fecha se cortó.
 
 Antes de generar, **Este reporte trae** te dice qué secciones vas a ver y cuáles no por falta de
 permiso. Los reportes disponibles son **Operativo de la sede**, **Turnos**, **Actividad clínica**,
-**Economico**, **Financiadores**, **Clases**, **Continuidad del circuito de salud**, **Ingresos
+**Económico**, **Financiadores**, **Clases**, **Continuidad del circuito de salud**, **Ingresos
 por servicio** y **Pases**.
 
 ### Leer un indicador

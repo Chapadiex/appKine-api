@@ -15,7 +15,6 @@ import com.akine.encounter.application.SesionService;
 import com.akine.encounter.domain.Asistencia;
 import com.akine.encounter.domain.CierreDeSesion;
 import com.akine.offering.application.OfertaService;
-import com.akine.offering.application.OfertaView;
 import com.akine.scheduling.application.CicloDeRecepcionService;
 import com.akine.scheduling.application.PrepagoView;
 import com.akine.scheduling.application.RecepcionService;
@@ -99,12 +98,13 @@ class PrepagoDeRecepcionIT {
 	void de_punta_a_punta_en_efectivo() {
 		Fixture f = crearFixture(false);
 
-		// La politica se configura por la oferta (M27), con su propio recurso.
+		// V83: la oferta individual es una practica de la sede y no tiene cobro previo propio; manda
+		// el del centro (organization_recepcion, AVISO en la fixture). Pedirselo a la oferta se rechaza.
 		long version = jdbc.queryForObject(
 				"SELECT version FROM oferta_servicio_consultorio WHERE id = ?", Long.class, f.ofertaId());
-		OfertaView oferta = ofertaService.cambiarPoliticaDePrepago(
-				f.ofertaActor(), f.organizationId(), f.consultorioId(), f.ofertaId(), true, version);
-		assertThat(oferta.exigePrepago()).isTrue();
+		assertThatThrownBy(() -> ofertaService.cambiarPoliticaDePrepago(
+				f.ofertaActor(), f.organizationId(), f.consultorioId(), f.ofertaId(), true, version))
+				.isInstanceOf(IllegalArgumentException.class);
 
 		long turno = insertarTurno(f);
 		RecepcionView llegada = recepcion.registrarLlegada(f.agendaActor(), f.consultorioId(), turno).recepcion();
@@ -480,7 +480,8 @@ class PrepagoDeRecepcionIT {
 			long profesionalMembershipId,
 			long personaId,
 			long historiaClinicaId,
-			long ofertaId) {
+			long ofertaId,
+			long practicaId) {
 
 		OperatingActor billingActor() {
 			return new OperatingActor(adminCuentaId, false, organizationId, consultorioId);
@@ -526,22 +527,20 @@ class PrepagoDeRecepcionIT {
 				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, persona, profesional);
 
-		long servicio = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "E6-" + s.toUpperCase(), "Servicio " + s);
+		// V83: la oferta individual es la practica de la sede, y el precio particular es el arancel
+		// de esa practica (el precio_base de la oferta ya no interviene en el cierre).
+		long practica = PracticaDeSedeSql.practica(jdbc, org, "E6-" + s.toUpperCase());
+		PracticaDeSedeSql.arancel(jdbc, org, practica, "8500.00");
 		long oferta = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        exige_prepago, requiere_caso_clinico, genera_registro_clinico,
 				        requiere_profesional, requiere_espacio, vigencia_desde, active, version,
 				        created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, CAST(? AS boolean), false, false, true, false,
+				VALUES (?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, CAST(? AS boolean), false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, servicio, "Oferta " + s, exigePrepago ? 1 : 0);
+				""", org, practica, "Oferta " + s, exigePrepago ? 1 : 0);
 
 		// El cobro previo es del centro (V60): la politica de la oferta ya no decide. En AVISO se
 		// comporta como el prepago de E-6: avisa y no bloquea.
@@ -559,19 +558,20 @@ class PrepagoDeRecepcionIT {
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, sede, LocalDate.now(ZoneId.of(ZONA)).toString(), admin);
 
-		return new Fixture(org, sede, admin, profesional, membership, persona, historia, oferta);
+		return new Fixture(org, sede, admin, profesional, membership, persona, historia, oferta,
+				practica);
 	}
 
 	private long insertarTurno(Fixture f) {
 		return insertar("""
-				INSERT INTO turno (organization_id, consultorio_id, oferta_id, persona_id,
+				INSERT INTO turno (organization_id, consultorio_id, oferta_id, practica_id, persona_id,
 				                   profesional_membership_id, inicio, fin, estado,
 				                   reservado_por_cuenta_id, reservado_en, version,
 				                   created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, (CURRENT_TIMESTAMP + INTERVAL '1 hours'),
+				VALUES (?, ?, ?, ?, ?, ?, (CURRENT_TIMESTAMP + INTERVAL '1 hours'),
 				        (CURRENT_TIMESTAMP + INTERVAL '2 hours'), 'RESERVADO', ?,
 				        CURRENT_TIMESTAMP, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", f.organizationId(), f.consultorioId(), f.ofertaId(), f.personaId(),
+				""", f.organizationId(), f.consultorioId(), f.ofertaId(), f.practicaId(), f.personaId(),
 				f.profesionalMembershipId(), f.adminCuentaId());
 	}
 

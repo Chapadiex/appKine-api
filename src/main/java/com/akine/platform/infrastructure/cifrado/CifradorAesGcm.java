@@ -13,8 +13,9 @@ import java.util.Base64;
 
 /**
  * {@link CifradorDeSecretos} con AES-256-GCM. La clave es el SHA-256 del proposito y la clave del
- * despliegue; cada cifrado lleva su IV aleatorio delante ({@code v1:<iv>:<cifrado>}). Este formato es el
- * que ya hay guardado (tokens de Telegram, claves de Anthropic): no se cambia.
+ * despliegue; cada cifrado lleva su IV aleatorio delante ({@code v1:<iv>:<cifrado>}). Con un dato asociado
+ * (por ejemplo, la organizacion), solo se descifra con el mismo dato. Este formato es el que ya hay guardado
+ * (tokens de Telegram, claves de Anthropic): no se cambia.
  */
 final class CifradorAesGcm implements CifradorDeSecretos {
 

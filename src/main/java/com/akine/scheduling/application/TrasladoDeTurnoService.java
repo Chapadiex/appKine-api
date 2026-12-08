@@ -271,8 +271,7 @@ public class TrasladoDeTurnoService {
 				OrigenDeCancelacion.INSTITUCION, ahora, false, operacion);
 
 		// 2. Reservar en el destino, con la revalidacion entera.
-		Instant fin = inicio.plusSeconds(oferta.duracionCon(
-				ofertas.duracionesPropias(organizationId, destino.id(), oferta.id()), command.profesionalId()) * 60L);
+		Instant fin = inicio.plusSeconds(oferta.duracionMinutos() * 60L);
 		RevalidadorDeSlot.Asignacion asignacion = revalidador.revalidar(new RevalidadorDeSlot.Pedido(
 				organizationId, destino.id(), destino, oferta, inicio, fin,
 				command.profesionalId(), null, command.espacioId(), false));
@@ -281,6 +280,7 @@ public class TrasladoDeTurnoService {
 				asignacion.profesionalId(), asignacion.espacioId(), inicio, fin,
 				actor.accountId(), ahora, null, null);
 		nuevo.declararOrigen(OrigenDeTurno.TURNO_ANTERIOR);
+		nuevo.fijarPractica(oferta.practicaId());
 		nuevo.trasladadoDesde(original.getId());
 		// La cobertura elegida es de la persona, no de la sede: viaja si sigue vigente ese dia.
 		if (original.getCoberturaId() != null && coberturas.vigenteDeLaPersona(

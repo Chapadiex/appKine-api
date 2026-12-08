@@ -85,7 +85,7 @@ class PersonaParaElAgenteTest {
 		assertThat(herramienta.nombre()).isEqualTo("buscar_persona");
 		assertThat(herramienta.descripcion()).isNotBlank();
 		assertThat(herramienta.esquemaEntrada()).contains("texto");
-		assertThat(r.filas().getFirst()).containsEntry("persona_id", 20L).containsEntry("nombre", "Quiroga, Pedro")
+		assertThat(r.filas().getFirst()).containsEntry("persona_id", 20L).containsEntry("persona", "Quiroga, Pedro")
 				.containsEntry("documento", "DNI ***456");
 		assertThat(r.filas().get(1)).containsEntry("documento", null);
 		assertThat(r.advertencias()).singleElement().asString().startsWith("Hay 12 resultados");
@@ -131,7 +131,7 @@ class PersonaParaElAgenteTest {
 		assertThat(herramienta.descripcion()).isNotBlank();
 		assertThat(herramienta.esquemaEntrada()).contains("persona_id");
 		Map<String, Object> fila = r.filas().getFirst();
-		assertThat(fila).containsEntry("nombre", "Quiroga, Pedro").containsEntry("documento", "DNI ***456")
+		assertThat(fila).containsEntry("persona", "Quiroga, Pedro").containsEntry("documento", "DNI ***456")
 				.containsEntry("es_paciente", true);
 		assertThat((List<?>) fila.get("coberturas_vigentes")).singleElement()
 				.satisfies(c -> assertThat(((Map<?, ?>) c).get("afiliado")).isEqualTo("···7665"));

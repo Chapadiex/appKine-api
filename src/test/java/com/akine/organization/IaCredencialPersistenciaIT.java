@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * {@code ia_credencial_del_centro} contra PostgreSQL: la clave cifrada y atada a su centro, las reglas que viven
- * en los CHECK, la version que no se repite nunca y que lo cifrado antes del 07/12/2026 (V81) sigue
+ * en los CHECK, la version que no se repite nunca y que lo cifrado antes del 07/12/2026 (V87) sigue
  * descifrandose.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
@@ -30,9 +30,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class IaCredencialPersistenciaIT {
 
 	private static final String CLAVE = "sk-ant-api03-claveSinteticaSoloParaTests_abcdefghijklmnopqrstuvwxyzW9xY";
-	/** Cifrada con el codigo de V81 (CifradorDeTokens, proposito y dato asociado de asistente_proveedor_del_centro). */
-	private static final long ORG_DE_V81 = 987_654_321L;
-	private static final String CIFRADA_EN_V81 = "v1:adBjwCzeH7YQNCe8:pIIjsWtqydomsiEr7ltak3lPKqJpkp6pvYRNMGrKgBR60K0L1ZGqGUYO+dl7KDYkaR0bR4cmt2sdQ3AggutyN2H1XX+Q6OXcIFh6xO2JzRaJOyUSO4az";
+	/** Cifrada con el codigo de la tabla de V87 (CifradorDeTokens, proposito y dato asociado de asistente_proveedor_del_centro). */
+	private static final long ORG_DE_V87 = 987_654_321L;
+	private static final String CIFRADA_EN_V87 = "v1:adBjwCzeH7YQNCe8:pIIjsWtqydomsiEr7ltak3lPKqJpkp6pvYRNMGrKgBR60K0L1ZGqGUYO+dl7KDYkaR0bR4cmt2sdQ3AggutyN2H1XX+Q6OXcIFh6xO2JzRaJOyUSO4az";
 
 	@Autowired JdbcTemplate jdbc;
 	@Autowired IaCredencialRepositoryPort credenciales;
@@ -196,24 +196,24 @@ class IaCredencialPersistenciaIT {
 	}
 
 	/**
-	 * Lo que V82 copia de V81 sin tocar: el proposito y el dato asociado no cambiaron, asi que una clave que un
+	 * Lo que V88 copia de V87 sin tocar: el proposito y el dato asociado no cambiaron, asi que una clave que un
 	 * centro cargo antes de la IA por plan se descifra con el repositorio nuevo.
 	 */
 	@Test
 	void una_clave_cifrada_antes_de_la_ia_por_plan_sigue_descifrandose() {
 		jdbc.update("""
 				INSERT INTO organization (id, name, slug, timezone, active, version, created_at, updated_at)
-				VALUES (?, 'Centro de V81', 'ia-cred-it-v81', 'America/Argentina/Cordoba', true, 0, now(), now())
-				ON CONFLICT (id) DO NOTHING""", ORG_DE_V81);
-		jdbc.update("DELETE FROM ia_credencial_del_centro WHERE organization_id = ?", ORG_DE_V81);
+				VALUES (?, 'Centro de V87', 'ia-cred-it-v87', 'America/Argentina/Cordoba', true, 0, now(), now())
+				ON CONFLICT (id) DO NOTHING""", ORG_DE_V87);
+		jdbc.update("DELETE FROM ia_credencial_del_centro WHERE organization_id = ?", ORG_DE_V87);
 		jdbc.update("""
 				INSERT INTO ia_credencial_del_centro (organization_id, origen, clave_cifrada, clave_ultimos4, cargada_en,
 				                                      creado_en, actualizado_en)
-				VALUES (?, 'CENTRO', ?, 'W9xY', now(), now(), now())""", ORG_DE_V81, CIFRADA_EN_V81);
+				VALUES (?, 'CENTRO', ?, 'W9xY', now(), now(), now())""", ORG_DE_V87, CIFRADA_EN_V87);
 
-		IaCredencial leida = credenciales.buscar(ORG_DE_V81).orElseThrow();
+		IaCredencial leida = credenciales.buscar(ORG_DE_V87).orElseThrow();
 
 		assertThat(leida.clave()).isEqualTo(CLAVE);
-		jdbc.update("DELETE FROM ia_credencial_del_centro WHERE organization_id = ?", ORG_DE_V81);
+		jdbc.update("DELETE FROM ia_credencial_del_centro WHERE organization_id = ?", ORG_DE_V87);
 	}
 }

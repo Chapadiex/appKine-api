@@ -83,6 +83,29 @@ class PortalDelPacienteIT {
 	}
 
 	@Test
+	@DisplayName("los servicios traen direccion y coordenadas de la sede solo si la sede publica su direccion")
+	void ubicacion_de_la_sede() {
+		Usuario ana = s.pacienteConAcceso(admin, "ana", "30111225");
+		jdbc.update("UPDATE consultorio SET calle = 'Av. Colon', numero = '1234', latitud = -31.412345, "
+				+ "longitud = -64.191234, ubicacion_origen = 'MANUAL', direccion_publica = true WHERE id = ?",
+				admin.consultorioId());
+
+		Respuesta publica = s.get("/api/v1/portal/ofertas", ana.token());
+		assertThat(publica.status()).as(publica.body()).isEqualTo(200);
+		var oferta = publica.json().get(0);
+		assertThat(oferta.get("direccion").asString()).startsWith("Av. Colon 1234");
+		assertThat(oferta.get("latitud").decimalValue()).isEqualByComparingTo("-31.412345");
+		assertThat(oferta.get("longitud").decimalValue()).isEqualByComparingTo("-64.191234");
+
+		jdbc.update("UPDATE consultorio SET direccion_publica = false WHERE id = ?", admin.consultorioId());
+		var oculta = s.get("/api/v1/portal/ofertas", ana.token()).json().get(0);
+		// Los nulos no viajan (default-property-inclusion: non_null).
+		assertThat(oculta.has("latitud")).as("la sede eligio no publicar su ubicacion").isFalse();
+		assertThat(oculta.has("longitud")).isFalse();
+		assertThat(oculta.has("direccion")).isFalse();
+	}
+
+	@Test
 	@DisplayName("reserva: fuera de ventana es 409; la buena queda con origen PORTAL y otro paciente no la cancela")
 	void reservar_y_cancelar() {
 		Usuario ana = s.pacienteConAcceso(admin, "ana", "30111223");

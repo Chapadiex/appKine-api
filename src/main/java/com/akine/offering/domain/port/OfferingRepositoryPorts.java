@@ -1,9 +1,7 @@
 package com.akine.offering.domain.port;
 
-import com.akine.offering.domain.OfertaDuracionProfesional;
 import com.akine.offering.domain.OfertaEspacioHabilitado;
 import com.akine.offering.domain.OfertaHonorarioClase;
-import com.akine.offering.domain.OfertaPractica;
 import com.akine.offering.domain.OfertaPrecioParticular;
 import com.akine.offering.domain.OfertaProfesionalHabilitado;
 import com.akine.offering.domain.OfertaServicioConsultorio;
@@ -134,7 +132,9 @@ public final class OfferingRepositoryPorts {
 		OfertaServicioConsultorio saveAndFlush(OfertaServicioConsultorio oferta);
 
 		/**
-		 * Una oferta por id, acotada al tenant y a la sede, activa o no.
+		 * Una oferta por id, acotada al tenant y a la sede, activa o no. "De la sede" incluye la
+		 * práctica del centro (V86), que no tiene sede y vale en todas: lo mismo en toda consulta de
+		 * este puerto que recibe {@code consultorioId}.
 		 *
 		 * <p>Las tres columnas del filtro son necesarias y ninguna es redundante: sin
 		 * {@code organizationId} un id ajeno resuelve; sin {@code consultorioId} una oferta de
@@ -257,15 +257,6 @@ public final class OfferingRepositoryPorts {
 				Long organizationId, Long membershipId, boolean active);
 	}
 
-	/** Duracion propia de un profesional en una oferta (TURNO - Tecnico §47). */
-	public interface OfertaDuracionProfesionalRepositoryPort {
-
-		OfertaDuracionProfesional save(OfertaDuracionProfesional duracion);
-
-		List<OfertaDuracionProfesional> findAllByOrganizationIdAndOfertaIdAndActive(
-				Long organizationId, Long ofertaId, boolean active);
-	}
-
 	/** Habilitaciones de espacios por Oferta (AKINE-02.07). Mismo criterio de lectura. */
 	public interface OfertaEspacioHabilitadoRepositoryPort {
 
@@ -275,31 +266,6 @@ public final class OfferingRepositoryPorts {
 				Long organizationId, Long ofertaId);
 
 		List<OfertaEspacioHabilitado> findAllByOrganizationIdAndOfertaIdAndActive(
-				Long organizationId, Long ofertaId, boolean active);
-	}
-
-	/**
-	 * Practicas que puede prestar cada Oferta (A-9, DP-11).
-	 *
-	 * <p>Mismo criterio de lectura que las habilitaciones: la lista COMPLETA, activas e inactivas,
-	 * y filtra la aplicacion. Toda consulta lleva {@code organizationId}.
-	 *
-	 * <p>{@link #flush()} existe por el orden de escritura del reemplazo: Hibernate ejecuta los
-	 * INSERT antes que los UPDATE, asi que las bajas y el desmarcado de la principal anterior se
-	 * vuelcan antes de insertar o marcar la nueva. Sin eso, cambiar la principal a una practica
-	 * recien agregada choca contra {@code uk_oferta_practica_principal}. Ver
-	 * {@code OfertaPracticaService}.
-	 */
-	public interface OfertaPracticaRepositoryPort {
-
-		OfertaPractica save(OfertaPractica fila);
-
-		void flush();
-
-		List<OfertaPractica> findAllByOrganizationIdAndOfertaIdOrderByIdAsc(
-				Long organizationId, Long ofertaId);
-
-		List<OfertaPractica> findAllByOrganizationIdAndOfertaIdAndActiveOrderByIdAsc(
 				Long organizationId, Long ofertaId, boolean active);
 	}
 

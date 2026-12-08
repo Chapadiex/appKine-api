@@ -41,6 +41,12 @@ public class RegistroDeConsumoDeIa implements ObservadorDeConsumoDeIa {
 	@Override
 	public void registrar(long organizationId, String funcion, String modelo, long tokensEntrada, long tokensSalida,
 			long tokensCacheLeida, long tokensCacheEscrita) {
+		registrar(organizationId, funcion, modelo, tokensEntrada, tokensSalida, tokensCacheLeida, tokensCacheEscrita, 0);
+	}
+
+	@Override
+	public void registrar(long organizationId, String funcion, String modelo, long tokensEntrada, long tokensSalida,
+			long tokensCacheLeida, long tokensCacheEscrita, long tokensCacheEscrita1h) {
 		try {
 			long ent = Math.max(0, tokensEntrada), sal = Math.max(0, tokensSalida);
 			long leida = Math.max(0, tokensCacheLeida), escrita = Math.max(0, tokensCacheEscrita);
@@ -49,7 +55,8 @@ public class RegistroDeConsumoDeIa implements ObservadorDeConsumoDeIa {
 			}
 			String nombreModelo = modelo == null || modelo.isBlank() ? "desconocido" : modelo.strip();
 			String nombreFuncion = funcion == null || funcion.isBlank() ? "desconocida" : funcion.strip();
-			Optional<BigDecimal> costo = precios.costo(nombreModelo, ent, sal, leida, escrita);
+			Optional<BigDecimal> costo = precios.costo(nombreModelo, ent, sal, leida, escrita,
+					Math.min(escrita, Math.max(0, tokensCacheEscrita1h)));
 			if (costo.isEmpty()) {
 				log.warn("Modelo sin precio configurado ({}): el consumo del centro {} se registra sin costo estimado. "
 						+ "Cargalo en akine.ia.precios", nombreModelo, organizationId);

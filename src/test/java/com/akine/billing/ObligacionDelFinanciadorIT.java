@@ -78,7 +78,7 @@ class ObligacionDelFinanciadorIT {
 	void financiador_y_coseguro_con_snapshot() {
 		Fixture f = crearFixture(true);
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 
 		cerrar(f, sesion);
 
@@ -101,7 +101,10 @@ class ObligacionDelFinanciadorIT {
 
 		for (Map<String, Object> fila : filas) {
 			assertThat(((Number) fila.get("snapshot_convenio_id")).longValue()).isEqualTo(f.convenio());
-			assertThat(((Number) fila.get("snapshot_arancel_id")).longValue()).isEqualTo(f.arancel());
+			// V83: el arancel sale de practica_arancel y lo que paga la obra social de la regla; el
+			// snapshot apunta a la regla, no a un arancel de convenio.
+			assertThat(fila.get("snapshot_arancel_id")).isNull();
+			assertThat(((Number) fila.get("snapshot_regla_id")).longValue()).isEqualTo(f.regla());
 			assertThat(((Number) fila.get("snapshot_plan_id")).longValue()).isEqualTo(f.plan());
 			assertThat(((Number) fila.get("cobertura_id")).longValue()).isEqualTo(f.cobertura());
 			assertThat(((Number) fila.get("practica_id")).longValue()).isEqualTo(f.kine());
@@ -117,9 +120,9 @@ class ObligacionDelFinanciadorIT {
 			assertThat(fila.get("moneda")).isEqualTo("ARS");
 		}
 
-		// La copia no cambia aunque el convenio cambie despues (RN-M16-003).
-		jdbc.update("UPDATE convenio_arancel SET importe_total = 99999.00, importe_financiador = "
-				+ "99999.00, coseguro = 0 WHERE id = ?", f.arancel());
+		// La copia no cambia aunque el arancel y la regla cambien despues (RN-M16-003).
+		jdbc.update("UPDATE practica_arancel SET importe = 99999.00 WHERE id = ?", f.arancel());
+		jdbc.update("UPDATE regla_cobertura SET valor = 99999.00 WHERE id = ?", f.regla());
 		assertThat((BigDecimal) obligacionesDe(sesion).get(0).get("importe_original"))
 				.isEqualByComparingTo("7000.00");
 	}
@@ -129,7 +132,7 @@ class ObligacionDelFinanciadorIT {
 	void cuenta_corriente_del_paciente_solo_lo_suyo() {
 		Fixture f = crearFixture(true);
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 
 		cerrar(f, sesion);
 
@@ -144,13 +147,13 @@ class ObligacionDelFinanciadorIT {
 	}
 
 	@Test
-	@DisplayName("sin cobertura vigente: una sola obligacion particular por el precio de la oferta")
+	@DisplayName("sin cobertura vigente: una sola obligacion particular por el arancel de la practica")
 	void sin_cobertura_particular() {
 		Fixture f = crearFixture(true);
 		jdbc.update("UPDATE cobertura_paciente SET vigencia_hasta = CAST(? AS date) WHERE id = ?",
 				hoy().minusDays(1), f.cobertura());
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 
 		cerrar(f, sesion);
 
@@ -168,7 +171,7 @@ class ObligacionDelFinanciadorIT {
 	void oferta_sin_obra_social_particular() {
 		Fixture f = crearFixture(false);
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 
 		cerrar(f, sesion);
 
@@ -177,7 +180,7 @@ class ObligacionDelFinanciadorIT {
 	}
 
 	@Test
-	@DisplayName("sin tratamientos: se factura la practica principal de la oferta (DP-11)")
+	@DisplayName("sin tratamientos: se factura la practica de la oferta (V83)")
 	void sin_tratamientos_usa_la_principal() {
 		Fixture f = crearFixture(true);
 		long sesion = insertarSesion(f);
@@ -200,10 +203,10 @@ class ObligacionDelFinanciadorIT {
 		jdbc.update("UPDATE convenio SET limite_sesiones_mensual = 1 WHERE id = ?", f.convenio());
 
 		long primera = insertarSesion(f);
-		tratar(f, primera, f.kine());
+		tratar(f, primera, f.tecnica());
 		cerrar(f, primera);
 		long segunda = insertarSesion(f);
-		tratar(f, segunda, f.kine());
+		tratar(f, segunda, f.tecnica());
 		cerrar(f, segunda);
 
 		assertThat(obligacionesDe(primera)).extracting(fila -> fila.get("concepto"))
@@ -222,7 +225,7 @@ class ObligacionDelFinanciadorIT {
 	void redisparo_idempotente() {
 		Fixture f = crearFixture(true);
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 		cerrar(f, sesion);
 
 		// El cierre repetido sale temprano (RN-M14-005)...
@@ -241,7 +244,7 @@ class ObligacionDelFinanciadorIT {
 	void dos_cierres_concurrentes() {
 		Fixture f = crearFixture(true);
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 		long version = sesionService.ver(f.profesional(), f.consultorioId(), sesion).version();
 
 		List<Callable<?>> tareas = List.of(
@@ -263,7 +266,7 @@ class ObligacionDelFinanciadorIT {
 	void aparece_en_la_bandeja_y_se_presenta() {
 		Fixture f = crearFixture(true);
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 		cerrar(f, sesion);
 		long financiadorObligacion = ((Number) obligacionesDe(sesion).get(0).get("id")).longValue();
 
@@ -335,7 +338,7 @@ class ObligacionDelFinanciadorIT {
 	void elegibles_por_dia_de_la_sede() {
 		Fixture f = crearFixture(true);
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 		cerrar(f, sesion);
 		long financiadorObligacion = ((Number) obligacionesDe(sesion).get(0).get("id")).longValue();
 		LocalDate dia = LocalDate.of(2026, 10, 9);
@@ -370,7 +373,7 @@ class ObligacionDelFinanciadorIT {
 	void aparece_en_el_reporte_de_financiadores() {
 		Fixture f = crearFixture(true);
 		long sesion = insertarSesion(f);
-		tratar(f, sesion, f.kine());
+		tratar(f, sesion, f.tecnica());
 
 		AporteDeReporte antes = reporte(f);
 		assertThat(indicador(antes, "prestado")).isEqualByComparingTo("0");
@@ -398,7 +401,7 @@ class ObligacionDelFinanciadorIT {
 		Fixture a = crearFixture(true);
 		Fixture b = crearFixture(true);
 		long sesion = insertarSesion(a);
-		tratar(a, sesion, a.kine());
+		tratar(a, sesion, a.tecnica());
 		cerrar(a, sesion);
 
 		assertThatThrownBy(() -> presentacionService.elegibles(
@@ -498,7 +501,9 @@ class ObligacionDelFinanciadorIT {
 			long kine,
 			long convenio,
 			String convenioCodigo,
-			long arancel) {
+			long arancel,
+			long regla,
+			long tecnica) {
 
 		com.akine.encounter.application.OperatingActor profesional() {
 			return new com.akine.encounter.application.OperatingActor(
@@ -545,21 +550,20 @@ class ObligacionDelFinanciadorIT {
 				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, persona, profesional);
 
-		long servicio = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "F4-" + s.toUpperCase(), "Servicio " + s);
+		// V83: la oferta individual es la practica de la sede. Su arancel (8500) es el precio
+		// particular y la base del coseguro; la tecnica es lo que se registra como tratamiento.
+		long kine = PracticaDeSedeSql.practica(jdbc, org, "K-" + s);
+		long arancel = PracticaDeSedeSql.arancel(jdbc, org, kine, "8500.00");
+		long tecnica = tecnica(org, "T-" + s);
 		long oferta = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', CAST(? AS boolean), false, false, true, false,
+				VALUES (?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', CAST(? AS boolean), false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, servicio, "Oferta " + s, admiteObraSocial ? 1 : 0);
+				""", org, kine, "Oferta " + s, admiteObraSocial ? 1 : 0);
 
 		long financiador = insertar("""
 				INSERT INTO financiador (organization_id, codigo, nombre, tipo, active, version,
@@ -592,24 +596,8 @@ class ObligacionDelFinanciadorIT {
 				// fallaba solo a esa hora.
 				hoy().minusDays(1));
 
-		long especialidad = insertar("""
-				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
-				                          version, created_at, updated_at)
-				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, "E-" + s, "Especialidad " + s);
-		long kine = insertar("""
-				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, especialidad, "K-" + s, "Kinesiologia " + s);
-		jdbc.update("""
-				INSERT INTO oferta_practica (organization_id, consultorio_id, oferta_id, practica_id,
-				                             principal, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, true, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, oferta, kine);
-
+		// El convenio del plan aporta requisitos y tope; lo que paga la obra social sale de la regla
+		// (V83: el convenio ya no tiene aranceles).
 		String codigo = "CONV-" + s;
 		long convenio = insertar("""
 				INSERT INTO convenio (organization_id, consultorio_id, financiador_id, plan_id,
@@ -619,17 +607,26 @@ class ObligacionDelFinanciadorIT {
 				VALUES (?, ?, ?, ?, ?, ?, 'POR_PRESTACION', '2020-01-01', 'ARS', true, false, true, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, sede, financiador, plan, codigo, "Convenio " + s);
-		long arancel = insertar("""
-				INSERT INTO convenio_arancel (organization_id, consultorio_id, convenio_id,
-				                              practica_id, importe_total, importe_financiador,
-				                              coseguro, moneda, vigencia_desde, active, version,
-				                              created_at, updated_at)
-				VALUES (?, ?, ?, ?, 8500.00, 7000.00, 1500.00, 'ARS', '2020-01-01', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, convenio, kine);
+		// Arancel 8500, la obra social paga 7000: coseguro 1500.
+		long regla = PracticaDeSedeSql.regla(jdbc, org, financiador, plan, kine, "MONTO", "7000.00");
 
 		return new Fixture(org, sede, profesional, membership, admin, persona, historia, oferta,
-				financiador, plan, cobertura, kine, convenio, codigo, arancel);
+				financiador, plan, cobertura, kine, convenio, codigo, arancel, regla, tecnica);
+	}
+
+	/** Una tecnica (V83): lo que se registra como tratamiento realizado; no se cobra. */
+	private long tecnica(long org, String codigo) {
+		long especialidad = insertar("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, codigo, "Especialidad " + codigo);
+		return insertar("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
+				                      active, tipo, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 'TECNICA', 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, especialidad, codigo, "Tecnica " + codigo);
 	}
 
 	private long cuenta(String prefijo) {

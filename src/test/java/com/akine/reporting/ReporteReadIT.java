@@ -410,21 +410,28 @@ class ReporteReadIT {
 		long cuentaB = crearCuenta("prof-b");
 		long membershipB = membership(organizationId, consultorioId, cuentaB, "PROFESIONAL");
 
-		long servicioId = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
+		// V83: la oferta individual es una practica de la sede (practica_id, sin servicio).
+		long especialidadId = insertar("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, "E-" + sufijo, "Especialidad " + sufijo);
+		long practicaId = insertar("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
 				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "REP-" + sufijo.toUpperCase(), "Servicio " + sufijo);
+				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, especialidadId, "REP-" + sufijo.toUpperCase(), "Practica " + sufijo);
 		long ofertaId = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 1000.00, 'ARS', false, false, false, true, false,
+				VALUES (?, ?, ?, 'INDIVIDUAL', 60, 1, 1000.00, 'ARS', false, false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", organizationId, consultorioId, servicioId, "Oferta " + sufijo);
+				""", organizationId, practicaId, "Oferta " + sufijo);
 
 		String apellido = "Paciente" + sufijo;
 		long personaId = insertar("""

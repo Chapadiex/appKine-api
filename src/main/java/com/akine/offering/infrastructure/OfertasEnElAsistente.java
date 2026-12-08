@@ -8,7 +8,6 @@ import com.akine.assistant.spi.ResultadoDeHerramienta;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
 import com.akine.offering.spi.PrecioDeOferta;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.resource.spi.CatalogoDirectory;
 import com.akine.resource.spi.CatalogoSnapshot;
 import com.akine.organization.spi.PermissionGuard;
@@ -29,6 +28,10 @@ import java.util.Map;
  * <p>La lectura de ofertas del modulo ({@code OfertaService}) exige {@code consultorio:manage}, que es de
  * quien configura la sede; aca se pide {@code turno:read}, el permiso de quien busca un turno contra la
  * oferta.
+ *
+ * <p>No declara "Periodo consultado" a proposito: informa lo vigente hoy y no un rango, y el agente descarta un
+ * resultado cuyo periodo declarado no cubra el de la pregunta ("que ofertas hay esta semana?"). Declara en cambio
+ * "Datos vigentes al", con la fecha contra la que se evaluan el precio y las practicas.
  */
 @Component
 class OfertasEnElAsistente implements HerramientaDelAgente {
@@ -37,18 +40,21 @@ class OfertasEnElAsistente implements HerramientaDelAgente {
 	private static final int TOPE = 50;
 
 	private final OfertaDirectory ofertas;
-	private final PracticasDeOfertaDirectory practicas;
 	private final CatalogoDirectory catalogo;
 	private final PermissionGuard permissionGuard;
 	private final PermissionEvaluator evaluador;
 
 	OfertasEnElAsistente(OfertaDirectory ofertas, PermissionGuard permissionGuard, PermissionEvaluator evaluador,
-			PracticasDeOfertaDirectory practicas, CatalogoDirectory catalogo) {
-		this.practicas = practicas;
+			CatalogoDirectory catalogo) {
 		this.catalogo = catalogo;
 		this.ofertas = ofertas;
 		this.permissionGuard = permissionGuard;
 		this.evaluador = evaluador;
+	}
+
+	@Override
+	public boolean diferida() {
+		return true;
 	}
 
 	@Override
@@ -88,8 +94,8 @@ class OfertasEnElAsistente implements HerramientaDelAgente {
 					.stream().filter(p -> TextoDeBusqueda.plegar(p.name()).contains(buscado)
 							|| TextoDeBusqueda.plegar(p.codigo()).contains(buscado)).toList();
 			for (OfertaSnapshot o : ofertas.activasDeLaSede(org, sede)) {
-				var ids = practicas.practicasHabilitadas(org, sede, o.id()).stream().map(p -> p.practicaId()).toList();
-				String nombres = catalogadas.stream().filter(p -> ids.contains(p.id())).map(CatalogoSnapshot::name)
+				if (o.practicaId() == null) continue;
+				String nombres = catalogadas.stream().filter(p -> p.id() == o.practicaId()).map(CatalogoSnapshot::name)
 						.collect(java.util.stream.Collectors.joining(", "));
 				if (!nombres.isEmpty()) coincidencias.put(o.id(), nombres);
 			}
@@ -113,6 +119,7 @@ class OfertasEnElAsistente implements HerramientaDelAgente {
 			fila.put("admite_obra_social", precio != null && precio.admiteObraSocial());
 			return fila;
 		}).toList();
-		return new ResultadoDeHerramienta(filas, avisos, null, false);
+		avisos.add("Datos vigentes al " + ctx.hoy() + ".");
+		return new ResultadoDeHerramienta(filas, avisos, "/servicios/ofertas", false);
 	}
 }

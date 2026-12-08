@@ -27,14 +27,18 @@ Desde acá también se **registra** cualquier ingreso o egreso, con un solo bot�
 1. Entrá a :icono[economia]: **Economía → Movimientos** y tocá :icono[agregar]: **Registrar**.
 2. Elegí **Ingreso** o **Egreso**.
 3. Elegí de qué se trata. Los campos cambian según lo que elijas:
-   - **De una obra social**: elegí la obra social, el medio y la fecha, y repartí el importe entre
-     sus liquidaciones pendientes. Lo repartido tiene que sumar lo que ingresó.
-   - **De un paciente**: buscá al paciente y tocá **Ir a cobrar**. El cobro se termina en su
-     pantalla de Pagos y saldos.
+   - **Pago de una obra social**: elegí la obra social, el medio y la fecha, y repartí el importe
+     entre sus liquidaciones pendientes. El total del ingreso es la suma de lo que repartís.
+   - **Cobro a un paciente**: buscalo con **Buscar** y tocá su nombre en la lista. Se abre su
+     cobro, con lo que debe a la vista.
    - **Otro ingreso**: importe, medio y concepto.
    - **Factura o deuda a pagar**: el egreso a un colaborador o proveedor, que se paga después.
+     Tocá **Cargar la factura**.
    - **Gasto pagado en el acto**: importe, medio y concepto.
 4. Tocá el botón de registrar del formulario.
+
+**Pago de una obra social** y **Cobro a un paciente** aparecen sólo si tenés el permiso para
+registrar cobros.
 
 ### Ver lo que entró y salió
 
@@ -44,8 +48,9 @@ Desde acá también se **registra** cualquier ingreso o egreso, con un solo bot�
 
 ## Problemas comunes
 
-- **«La caja está cerrada»** al cargar otro ingreso o un gasto en efectivo: abrí la caja en **Caja
-  diaria** o elegí otro medio.
-- **No puedo registrar el ingreso de la obra social**: lo repartido entre liquidaciones no suma lo
-  ingresado, o una parte supera el saldo de su liquidación.
+- **«La caja está cerrada»** al cargar otro ingreso o un gasto suelto: con la caja cerrada no se
+  registra ninguno, sea cual sea el medio. Abrí la caja en **Caja diaria**.
+- **No puedo registrar el ingreso de la obra social**: mirá qué te pide el aviso. **«Marcá a qué
+  liquidaciones corresponde el ingreso.»**, **«Falta el importe de la liquidación N.º…»**, **«A la
+  liquidación N.º… no se le puede imputar más que su saldo.»** o **«Falta la fecha del pago.»**
 - **Un egreso no aparece en la lista**: todavía no tiene pagos. Buscalo en **Egresos por pagar**.

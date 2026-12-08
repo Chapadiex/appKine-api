@@ -59,4 +59,10 @@ class CatalogoParaElAgenteTest {
   var lista=herramienta.ejecutar(actor,Map.of("tipo","practicas"),ctx.conPregunta("¿Qué prácticas tenemos?"));
   assertTrue(lista.advertencias().stream().noneMatch(a -> a.startsWith(ResultadoDeHerramienta.REDIRIGE)));
  }
+ @Test void elFinanciadorSigueViajandoComoNombre() {
+  conceder();
+  var f=mock(FinanciadorView.class); when(f.nombre()).thenReturn("Mutual Uno"); when(f.estado()).thenReturn("ACTIVO");
+  when(financiadores.buscar(any(),any())).thenReturn(List.of(f));
+  assertEquals("Mutual Uno",herramienta.ejecutar(actor,Map.of("tipo","financiadores"),ctx).filas().getFirst().get("nombre"));
+ }
 }

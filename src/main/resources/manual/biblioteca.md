@@ -27,7 +27,7 @@ dónde sacó cada respuesta, con el servicio de inteligencia artificial del plan
 
 1. Entrá a :icono[chispa]: **Inteligencia artificial → Bibliografía de la IA** y tocá **Subir
    libro**.
-2. Arrastrá el PDF al recuadro, o tocá el recuadro para elegirlo.
+2. En el recuadro **Elegí el PDF o arrastralo acá**, arrastrá el PDF o tocalo para elegirlo.
 3. Escribí el **Título**. Si querés, completá **Autores**, **Edición** y **Área**.
 4. Marcá **Declaro que el centro tiene derecho a usar este material**.
 5. Tocá **Subir**.

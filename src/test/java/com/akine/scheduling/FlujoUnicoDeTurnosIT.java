@@ -291,85 +291,6 @@ class FlujoUnicoDeTurnosIT {
 	}
 
 	@Test
-	@DisplayName("con duracion propia, lo que se ofrece dura eso, la reserva lo acepta y el turno queda con ese fin; el otro profesional sigue con la de la oferta")
-	void duracion_propia_del_profesional() {
-		// La oferta del fixture dura 60. Carla la hace en 30: las 09:30 existen para ella y no para el otro.
-		long carla = fixtures.agregarProfesional(fixture);
-		long otro = fixture.profesionalMembershipId();
-		conSuscripcion();
-		fijarDuraciones(Map.of(carla, 30));
-
-		var horarios = disponibilidad.buscar(fixture.actor(), fixture.consultorioId(), busqueda(null, 50)).horarios();
-		assertThat(horarios).filteredOn(horario -> Long.valueOf(carla).equals(horario.profesionalId()))
-				.extracting("desde", "hasta")
-				.startsWith(tuple(hora(9), minutos(9, 30)), tuple(minutos(9, 30), hora(10)));
-		assertThat(horarios).filteredOn(horario -> Long.valueOf(otro).equals(horario.profesionalId()))
-				.extracting("desde", "hasta")
-				.startsWith(tuple(hora(9), hora(10)), tuple(hora(10), hora(11)));
-
-		TurnoView suyo = reservar(fixture.personaA(), minutos(9, 30), carla);
-		assertThat(suyo.fin()).isEqualTo(hora(10));
-		assertThat(jdbc.queryForObject("SELECT CAST(EXTRACT(EPOCH FROM fin - inicio) / 60 AS integer) FROM turno WHERE id = ?", Integer.class, suyo.id()))
-				.isEqualTo(30);
-		assertThat(reservar(fixture.personaB(), hora(9), otro).fin()).isEqualTo(hora(10));
-
-		// Con "cualquier profesional" cada uno se evalua con lo suyo: a las 12:30 Carla entra y el otro,
-		// cuya franja termina a las 13:00, no. Con uno solo libre, el fin es el de ese.
-		var cualquiera = disponibilidad.validar(fixture.actor(), fixture.consultorioId(), new ValidacionDeHorarioCommand(
-				fixture.ofertaId(), minutos(12, 30), null, null, fixture.personaC(), null, null, null));
-		assertThat(cualquiera.estado()).isEqualTo("DISPONIBLE");
-		assertThat(cualquiera.profesionales()).extracting("id", "duracionPropiaMinutos").containsExactly(tuple(carla, 30));
-		assertThat(cualquiera.fin()).isEqualTo(hora(13));
-
-		// Moverlo sin decir quien atiende conserva a Carla y su duracion; pasarselo al otro le cambia el fin.
-		TurnoView movido = ciclo.reprogramar(fixture.actor(), fixture.consultorioId(), suyo.id(),
-				new ReprogramacionCommand(hora(11), null, "Cambio de horario", suyo.version()));
-		assertThat(movido.fin()).isEqualTo(minutos(11, 30));
-		assertThat(ciclo.reprogramar(fixture.actor(), fixture.consultorioId(), movido.id(),
-				new ReprogramacionCommand(hora(11), otro, "Cambio de profesional", movido.version())).fin())
-				.isEqualTo(hora(12));
-
-		// Una serie va con la duracion de su profesional, en la revision y en el alta.
-		ReglaDeRecurrencia regla = new ReglaDeRecurrencia(Set.of(DayOfWeek.MONDAY), LocalTime.of(9, 0), LUNES.plusWeeks(1), null, 1);
-		AltaDeSerieCommand serie = new AltaDeSerieCommand(fixture.ofertaId(), fixture.personaC(), carla, regla, null);
-		Instant inicioDeLaSerie = LUNES.plusWeeks(1).atTime(9, 0).atZone(ZONA).toInstant();
-		assertThat(previsualizacion.previsualizar(fixture.actor(), fixture.consultorioId(), serie).ocurrencias().getFirst().fin())
-				.isEqualTo(inicioDeLaSerie.plus(30, ChronoUnit.MINUTES));
-		assertThat(series.crear(fixture.actor(), fixture.consultorioId(), serie).serie().turnos().getFirst().fin())
-				.isEqualTo(inicioDeLaSerie.plus(30, ChronoUnit.MINUTES));
-
-		// Sin la duracion propia vuelve a la de la oferta: el turno ya dado conserva su fin.
-		fijarDuraciones(Map.of());
-		assertThat(habilitaciones.leer(actorDeOffering(), fixture.organizationId(), fixture.consultorioId(), fixture.ofertaId())
-				.duracionesPropias()).isEmpty();
-		assertThat(disponibilidad.buscar(fixture.actor(), fixture.consultorioId(), new BusquedaDeDisponibilidad(
-				fixture.ofertaId(), carla, LUNES.plusWeeks(2), LUNES.plusWeeks(2).plusDays(1), null, null, null, 1)).horarios())
-				.singleElement()
-				.satisfies(horario -> assertThat(java.time.Duration.between(horario.desde(), horario.hasta())).hasMinutes(60));
-		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM oferta_duracion_profesional WHERE oferta_id = ? AND active = false",
-				Long.class, fixture.ofertaId())).as("quitarla es baja logica").isEqualTo(1L);
-	}
-
-	@Test
-	@DisplayName("las duraciones usan la version de la oferta: quien guarda con una vieja choca, y con la devuelta encadena")
-	void duraciones_con_la_version_de_la_oferta() {
-		conSuscripcion();
-		long leida = habilitaciones.leer(actorDeOffering(), fixture.organizationId(), fixture.consultorioId(), fixture.ofertaId()).ofertaVersion();
-		long profesional = fixture.profesionalMembershipId();
-
-		long siguiente = habilitaciones.reemplazarDuraciones(actorDeOffering(), fixture.organizationId(), fixture.consultorioId(),
-				fixture.ofertaId(), Map.of(profesional, 30), leida).ofertaVersion();
-		habilitaciones.reemplazarDuraciones(actorDeOffering(), fixture.organizationId(), fixture.consultorioId(),
-				fixture.ofertaId(), Map.of(profesional, 20), siguiente);
-
-		assertThatThrownBy(() -> habilitaciones.reemplazarDuraciones(actorDeOffering(), fixture.organizationId(), fixture.consultorioId(),
-				fixture.ofertaId(), Map.of(profesional, 40), leida))
-				.isInstanceOf(OptimisticLockingFailureException.class);
-		assertThat(jdbc.queryForObject("SELECT duracion_minutos FROM oferta_duracion_profesional WHERE oferta_id = ? AND active = true",
-				Integer.class, fixture.ofertaId())).isEqualTo(20);
-	}
-
-	@Test
 	@DisplayName("la previsualizacion no crea nada y sugiere; el alta reserva exactamente lo revisado")
 	void serie_revisada() {
 		reservar(fixture.personaA(), LUNES.plusWeeks(1).atTime(9, 0).atZone(ZONA).toInstant(), fixture.profesionalMembershipId());
@@ -695,12 +616,5 @@ class FlujoUnicoDeTurnosIT {
 				SELECT ?, id, 'ACTIVA', CURRENT_TIMESTAMP, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 				FROM plan WHERE code = 'BASE'
 				""", fixture.organizationId());
-	}
-
-	private void fijarDuraciones(Map<Long, Integer> duraciones) {
-		long version = habilitaciones.leer(actorDeOffering(), fixture.organizationId(), fixture.consultorioId(), fixture.ofertaId())
-				.ofertaVersion();
-		habilitaciones.reemplazarDuraciones(actorDeOffering(), fixture.organizationId(), fixture.consultorioId(),
-				fixture.ofertaId(), duraciones, version);
 	}
 }

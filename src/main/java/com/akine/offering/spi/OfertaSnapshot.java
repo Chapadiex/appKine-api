@@ -1,7 +1,6 @@
 package com.akine.offering.spi;
 
 import java.time.LocalDate;
-import java.util.Map;
 
 /**
  * Lo que otro modulo necesita saber de una Oferta sin depender de su entidad.
@@ -11,7 +10,7 @@ import java.util.Map;
  * y ese acoplamiento tiene que ser explicito y no llegar de arrastre por este record.
  *
  * @param duracionMinutos duracion de UN turno de esta oferta. Es lo que determina el tamano del
- *                        slot, salvo para un profesional con duracion propia: ver {@link #duracionCon}
+ *                        slot. Es la misma para todos los profesionales (V83)
  * @param capacidad       cuantos pacientes admite un turno. 1 individual, mas grupal
  * @param grupal          la modalidad de la oferta es {@code GRUPAL}. <b>No es derivable de
  *                        {@link #capacidad}</b>: {@code V24} obliga a que una GRUPAL tenga
@@ -32,13 +31,16 @@ import java.util.Map;
  *                              CA-M09-007-06 pide exactamente eso, que una asistencia a Yoga quede
  *                              fuera del timeline clinico. La Oferta manda sobre el default del
  *                              Servicio (V24)
+ * @param consultorioId   sede de la actividad grupal; {@code null} en la práctica del centro
+ *                        (V86), que vale en todas las sedes. Para "en qué sede se usa", ver
+ *                        {@link #sedeVistaDesde(long)}
  * @param vigenciaHasta   {@code null} = sin vencimiento
  */
 public record OfertaSnapshot(
 		long id,
 		long organizationId,
-		long consultorioId,
-		long servicioId,
+		Long consultorioId,
+		Long servicioId,
 		String nombreComercial,
 		int duracionMinutos,
 		int capacidad,
@@ -49,20 +51,35 @@ public record OfertaSnapshot(
 		boolean generaRegistroClinico,
 		LocalDate vigenciaDesde,
 		LocalDate vigenciaHasta,
-		boolean active) {
+		boolean active,
+		Long practicaId) {
 
 	/**
-	 * Cuanto dura un turno de esta oferta con ese profesional (TURNO - Tecnico §47): su duracion propia
-	 * si la tiene, y si no la de la oferta. Sin profesional —una oferta que no lo requiere, o porque
-	 * todavia no se eligio— es la de la oferta.
-	 *
-	 * @param propias lo que devolvio {@link OfertaDirectory#duracionesPropias}
+	 * Forma anterior a V83, para los llamadores que todavía no distinguen práctica de servicio.
+	 * {@code practicaId} queda nulo.
 	 */
-	public int duracionCon(Map<Long, Integer> propias, Long membershipId) {
-		if (!requiereProfesional || membershipId == null) {
-			return duracionMinutos;
-		}
-		return propias.getOrDefault(membershipId, duracionMinutos);
+	public OfertaSnapshot(
+			long id, long organizationId, long consultorioId, long servicioId, String nombreComercial,
+			int duracionMinutos, int capacidad, boolean grupal, boolean requiereProfesional,
+			boolean requiereEspacio, boolean requiereCasoClinico, boolean generaRegistroClinico,
+			LocalDate vigenciaDesde, LocalDate vigenciaHasta, boolean active) {
+		this(id, organizationId, consultorioId, (Long) servicioId, nombreComercial, duracionMinutos,
+				capacidad, grupal, requiereProfesional, requiereEspacio, requiereCasoClinico,
+				generaRegistroClinico, vigenciaDesde, vigenciaHasta, active, null);
+	}
+
+	/** {@code true} si es una práctica del centro (V86): sin sede propia, vale en todas. */
+	public boolean delCentro() {
+		return consultorioId == null;
+	}
+
+	/**
+	 * La sede en la que se usa la oferta vista desde {@code sedeDelContexto}: la suya si es una
+	 * actividad grupal, la del contexto si es una práctica del centro. Es lo que va a una columna
+	 * {@code oferta_consultorio_id} NOT NULL, a una zona horaria o a un "hoy".
+	 */
+	public long sedeVistaDesde(long sedeDelContexto) {
+		return consultorioId == null ? sedeDelContexto : consultorioId;
 	}
 
 	/**

@@ -105,6 +105,26 @@ class PrepagoDeRecepcionTest {
 	}
 
 	@Test
+	@DisplayName("Particular de un turno de practica: el arancel de la practica, no el precio de la oferta (V83)")
+	void particular_de_un_turno_de_practica_cobra_el_arancel() {
+		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.AVISO);
+		given(ofertas.precioDe(ORG, SEDE, 42L))
+				.willReturn(Optional.of(new PrecioDeOferta(42L, null, "ARS", true, false)));
+		Turno turno = turno(301L);
+		ReflectionTestUtils.setField(turno, "practicaId", 3L);
+		given(importes.particular(ORG, SEDE, 3L, turno.getInicio()))
+				.willReturn(Optional.of(new ImporteDeRecepcion(new BigDecimal("20000.00"), "ARS", true,
+						new BigDecimal("20000.00"), null)));
+
+		PrepagoView vista = prepago.de(ORG, SEDE, turno, particular(turno));
+
+		assertThat(vista.estado()).isEqualTo(PrepagoView.PENDIENTE);
+		assertThat(vista.importeSugerido()).isEqualByComparingTo("20000.00");
+		assertThat(vista.importeTotal()).isEqualByComparingTo("20000.00");
+		assertThat(vista.concepto()).isEqualTo(PrepagoView.PARTICULAR);
+	}
+
+	@Test
 	@DisplayName("OBLIGATORIO y con cobertura: PENDIENTE con el coseguro cotizado por billing")
 	void obligatorio_con_cobertura() {
 		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.OBLIGATORIO);
@@ -163,6 +183,30 @@ class PrepagoDeRecepcionTest {
 		assertThat(vista.estado()).isEqualTo(PrepagoView.REGISTRADO);
 		assertThat(vista.cobroId()).isEqualTo(88L);
 		assertThat(vista.obligatorio()).isFalse();
+	}
+
+	@Test
+	@DisplayName("con el coseguro ya cobrado la cuenta viaja igual: el cierre muestra arancel y obra social")
+	void registrado_con_cobertura_trae_la_cuenta() {
+		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.AVISO);
+		given(prepagos.prepagosDe(eq(ORG), any())).willReturn(Map.of(301L,
+				new PrepagoDeTurno(301L, 153L, new BigDecimal("6600.00"), BigDecimal.ZERO, "ARS")));
+		Turno turno = turno(301L);
+		given(importes.conCobertura(ORG, SEDE, 128L, 42L, 412L, turno.getInicio()))
+				.willReturn(Optional.of(new ImporteDeRecepcion(new BigDecimal("6600.00"), "ARS", false,
+						new BigDecimal("22000.00"), new BigDecimal("15400.00"))));
+
+		PrepagoView vista = prepago.de(ORG, SEDE, turno, conCobertura(turno));
+		PrepagoView enElLote = prepago.de(ORG, SEDE, List.of(turno), Map.of(301L, conCobertura(turno)))
+				.get(301L);
+
+		for (PrepagoView v : List.of(vista, enElLote)) {
+			assertThat(v.estado()).isEqualTo(PrepagoView.REGISTRADO);
+			assertThat(v.cobroId()).isEqualTo(153L);
+			assertThat(v.importeSugerido()).isNull();
+			assertThat(v.importeTotal()).isEqualByComparingTo("22000.00");
+			assertThat(v.importeCobertura()).isEqualByComparingTo("15400.00");
+		}
 	}
 
 	@Test

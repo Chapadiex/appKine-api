@@ -34,7 +34,7 @@ class AsistentePorSedeIT {
 	private long org;
 	private long sedeA;
 	private long sedeB;
-	private long servicio;
+	private long practica;
 	private long ofertaA;
 	private long ofertaB;
 	private long persona;
@@ -71,11 +71,16 @@ class AsistentePorSedeIT {
 				+ "VALUES (?, 'Organizacion sintetica', ?, 'UTC',now(),now())", org, "org-" + org);
 		sedeA = sede("Sede A");
 		sedeB = sede("Sede B");
-		servicio = id("INSERT INTO servicio(codigo,nombre,naturaleza,modalidad_default,"
-				+ "requiere_caso_clinico_default,genera_registro_clinico_default,active,version,created_at,updated_at) "
-				+ "VALUES (?,?,'CLINICO','INDIVIDUAL',false,false,true,0,now(),now())", "S" + org, "Servicio sintetico " + org);
-		ofertaA = oferta(sedeA, servicio);
-		ofertaB = oferta(sedeB, servicio);
+		// V86: la oferta individual es una practica del centro (practica_id, sin servicio ni sede). La misma
+		// oferta vale en las dos sedes.
+		long especialidad = id("INSERT INTO especialidad(organization_id,codigo,name,valid_from,active,version,"
+				+ "created_at,updated_at) VALUES (?,?,'Especialidad sintetica','2020-01-01',true,0,now(),now())",
+				org, "E" + org);
+		practica = id("INSERT INTO practica(organization_id,especialidad_id,codigo,name,valid_from,active,version,"
+				+ "created_at,updated_at) VALUES (?,?,?,'Practica sintetica','2020-01-01',true,0,now(),now())",
+				org, especialidad, "P" + org);
+		ofertaA = oferta(sedeA, practica);
+		ofertaB = oferta(sedeB, practica);
 		persona = id("INSERT INTO persona(organization_id,tipo_documento,numero_documento,documento_clave,"
 				+ "apellido,nombre,apellido_clave,nombre_clave,created_at,updated_at) "
 				+ "VALUES (?,'DNI',?,?,'Sintetica','Paciente','SINTETICA','PACIENTE',now(),now())",
@@ -143,7 +148,7 @@ class AsistentePorSedeIT {
 		long sede = sede("Con turno");
 		long turno = id("INSERT INTO turno(organization_id,consultorio_id,oferta_id,persona_id,inicio,fin,"
 				+ "estado,reservado_por_cuenta_id,reservado_en) "
-				+ "VALUES (?,?,?,?,now(),now()+interval '1 hour','RESERVADO',1,now())", org, sede, oferta(sede, servicio), persona);
+				+ "VALUES (?,?,?,?,now(),now()+interval '1 hour','RESERVADO',1,now())", org, sede, oferta(sede, practica), persona);
 		assertThat(leer("SELECT * FROM clinico_antecedentes", sede)).hasSize(1);
 		jdbc.update("UPDATE turno SET estado='CANCELADO',cancelado_en=now(),cancelado_por_cuenta_id=1,"
 				+ "motivo_cancelacion='Prueba' WHERE id=?", turno);
@@ -160,7 +165,7 @@ class AsistentePorSedeIT {
 		long sede = sede("Con sesion");
 		long sesion = id("INSERT INTO sesion(organization_id,consultorio_id,historia_clinica_id,oferta_id,"
 				+ "profesional_membership_id,estado,iniciada_en,iniciada_por_cuenta_id) "
-				+ "VALUES (?,?,?,?,1,'BORRADOR',now(),1)", org, sede, historia, oferta(sede, servicio));
+				+ "VALUES (?,?,?,?,1,'BORRADOR',now(),1)", org, sede, historia, oferta(sede, practica));
 		assertThat(leer("SELECT * FROM clinico_antecedentes", sede)).hasSize(1);
 		jdbc.update("UPDATE sesion SET deleted_at=now() WHERE id=?", sesion);
 		assertThat(leer("SELECT * FROM clinico_antecedentes", sede)).isEmpty();
@@ -205,12 +210,18 @@ class AsistentePorSedeIT {
 				+ "VALUES (?,?,'UTC',true,0,now(),now())", org, nombre);
 	}
 
-	private long oferta(long sede, long servicio) {
-		return id("INSERT INTO oferta_servicio_consultorio(organization_id,consultorio_id,servicio_id,nombre_comercial,"
+	/** V86: la práctica es del centro, sin sede; la misma oferta sirve a todas las sedes. */
+	private long oferta(long sede, long practica) {
+		List<Long> existente = jdbc.queryForList("SELECT id FROM oferta_servicio_consultorio WHERE organization_id=? "
+				+ "AND practica_id=? AND consultorio_id IS NULL AND active", Long.class, org, practica);
+		if (!existente.isEmpty()) {
+			return existente.getFirst();
+		}
+		return id("INSERT INTO oferta_servicio_consultorio(organization_id,practica_id,nombre_comercial,"
 				+ "modalidad,duracion_minutos,capacidad,precio_base,moneda,admite_obra_social,requiere_caso_clinico,"
 				+ "genera_registro_clinico,requiere_profesional,requiere_espacio,vigencia_desde,active,version,created_at,updated_at) "
-				+ "VALUES (?,?,?,'Oferta sintetica','INDIVIDUAL',60,1,100,'ARS',false,false,false,true,false,"
-				+ "CURRENT_DATE,true,0,now(),now())", org, sede, servicio);
+				+ "VALUES (?,?,'Oferta sintetica','INDIVIDUAL',60,1,100,'ARS',false,false,false,true,false,"
+				+ "CURRENT_DATE,true,0,now(),now())", org, practica);
 	}
 
 	private long caso(long sede, long oferta, int numero) {

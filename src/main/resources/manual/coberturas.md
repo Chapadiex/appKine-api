@@ -5,8 +5,8 @@ grupo: Coberturas
 rutas: ["/contratacion/coberturas", "/contratacion/coberturas/aranceles", "/contratacion/coberturas/carga-masiva"]
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
-relacionadas: [financiadores, catalogo-clinico, actividades-de-la-sede]
-palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, aranceles y coseguro, copago, cuánto paga el paciente, autorización, sesiones autorizadas, precios del plan, convenio, importar aranceles, planilla, nomenclador]
+relacionadas: [financiadores, catalogo-clinico, practicas-de-la-sede]
+palabras: [coberturas, coseguro, arancel, cuánto paga la obra social, regla de cobertura, porcentaje, monto fijo, cubre todo, no se atiende, excepción, plan, particular, vigencia, cargar aranceles, aranceles y coseguro, copago, cuánto paga el paciente, autorización, sesiones autorizadas, precios del plan, convenio, planilla, nomenclador, precio de la práctica]
 ---
 
 ## Para qué sirve
@@ -15,8 +15,13 @@ Muestra **cuánto paga cada obra social y cuánto el paciente** por cada prácti
 cargan esas reglas. La cuenta es siempre la misma: **arancel − lo que paga la obra social =
 coseguro**, que paga el paciente.
 
-El **arancel** es lo que vale la práctica para el centro, igual en todas las sedes y sin importar
-en qué actividad se haga. Las **reglas** dicen cuánto paga cada obra social.
+El **arancel** es lo que vale la práctica para el centro, igual en todas las sedes. Es el único
+lugar donde se carga el precio de una práctica: el turno es de una práctica y se cobra su arancel.
+Las **reglas** dicen cuánto paga cada obra social.
+
+Acá sólo aparecen las **prácticas**. Las técnicas que se registran en la atención no se cobran, y
+las actividades grupales (clases) se cobran como particular, con el precio de la actividad: nunca a
+una obra social.
 
 > [!importante]
 > Una regla vale para **todos** los planes, prácticas y sedes salvo que elijas algo puntual. Cargá
@@ -26,8 +31,7 @@ en qué actividad se haga. Las **reglas** dicen cuánto paga cada obra social.
 
 ### Ver cuánto paga una obra social
 
-1. Entrá a :icono[contratacion]: **Coberturas → Aranceles**. La pantalla se llama **Aranceles y
-   coseguro**.
+1. Entrá a :icono[contratacion]: **Coberturas → Aranceles y coseguro**.
 2. En **Obra social**, arriba, escribí el nombre de la obra social o de un plan y elegila de la
    lista.
 3. Tocá el **Plan** que querés ver. Si el centro tiene más de una sede, elegí también la **Sede**.
@@ -41,8 +45,7 @@ Con **Buscar por práctica o código** filtrás la tabla.
 ### Agregar una obra social que no está en la lista
 
 1. Tocá :icono[agregar]: **Agregar obra social**, arriba a la derecha.
-2. Se abre **Obras sociales y planes**: dala de alta ahí con sus planes y volvé a **Coberturas →
-   Aranceles** para cargarle las reglas.
+2. Se abre **Obras sociales y planes**: dala de alta ahí con sus planes y volvé a **Coberturas → Aranceles y coseguro** para cargarle las reglas.
 
 ### Cargar una regla
 
@@ -53,7 +56,8 @@ Con **Buscar por práctica o código** filtrás la tabla.
 3. En **¿Cuánto paga la obra social?** elegí **Porcentaje**, **Monto fijo**, **Cubre todo** o
    **No se atiende**, y cargá el valor si hace falta.
 4. Completá **Vigente desde** y, si la regla termina, **Vigente hasta (opcional)**.
-5. Revisá **Así queda**, que muestra la regla de corrido y un ejemplo con su coseguro.
+5. Revisá **Así queda**, que muestra la regla de corrido y un ejemplo con su coseguro. Si el monto
+   fijo supera el arancel, avisa que la obra social paga hasta el arancel.
 6. Tocá **Guardar regla**.
 
 ### Cambiar lo que paga una obra social por una práctica
@@ -100,7 +104,8 @@ particular.
   calendario en rojo y no se usa.
 - Si alguna regla que coincide dice **No se atiende**, gana siempre.
 - Si no, gana la más puntual: un plan pesa más que una práctica, y una práctica más que una sede.
-- Sin ninguna regla, la atención se cobra como particular.
+- Sin ninguna regla, la atención se cobra como particular. En la columna **Regla** dice **Sin
+  regla cargada**.
 - Un **monto fijo** mayor que el arancel se paga sólo hasta el arancel.
 
 ## Cuántas sesiones cubre
@@ -113,13 +118,21 @@ autorización nueva en la ficha del paciente.
 
 ## Problemas frecuentes
 
+**No veo Nueva regla, Editar ni Cargar aranceles.** Hace falta el permiso para administrar
+convenios. Sin él podés consultar la pantalla, pero no cambiar nada.
+
 **"Se superpone con otra regla".** Ya hay una regla del mismo plan, práctica y sede en esas
 fechas. Cambiá su valor desde **Cargar aranceles** en lugar de cargar otra.
 
 **Una práctica no aparece.** En la tabla aparece cuando tiene arancel: cargáselo
-con **Cargar aranceles**. El catálogo trae diez prácticas de kinesiología y
-fisioterapia; las que se dieron de baja no aparecen aunque hayan tenido arancel. Una práctica
-propia del centro se agrega en el catálogo clínico.
+con **Cargar aranceles**. El catálogo trae veinte prácticas generales de kinesiología y de otras
+disciplinas; las que se dieron de baja no aparecen aunque hayan tenido arancel. Una práctica
+propia del centro se agrega en el catálogo clínico. Las técnicas (masoterapia, TENS) no aparecen
+nunca, porque no se cobran.
+
+**La recepción dice «Cargá el arancel en Coberturas».** La práctica del turno no tiene arancel, y
+sin arancel no hay con qué cobrar. Cargáselo con **Cargar aranceles**, eligiendo **Particular (sin
+cobertura)**.
 
 **"Falta el precio particular".** Con una obra social elegida, una práctica sin arancel particular
 no admite lo que paga la obra social, porque el coseguro sale de la diferencia. Elegí **Particular

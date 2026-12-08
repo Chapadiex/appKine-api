@@ -25,6 +25,11 @@ class CatalogoParaElAgente implements HerramientaDelAgente {
    "\\b(precio|precios|valor|valores|arancel|aranceles|coseguro|cuesta|cuestan|monto|tope|topes|por mes|limite mensual|sesiones mensuales"
    + "|cuanto (cobra|cobran|paga|pagan|abona|cubre|reconoce|sale|vale)|cuantas sesiones|que (nos )?reconoce|como se arma|como se calcula)\\b");
  private static String plegar(String texto) { return texto == null ? "" : TextoDeBusqueda.plegar(texto); }
+ @Override
+ public boolean diferida() {
+     return true;
+ }
+
  public String nombre() { return "catalogo"; }
  public String descripcion() { return "Consulta financiadores, planes, prácticas y productos. No consulta personas ni aranceles o cobertura de prácticas."; }
  public String esquemaEntrada() { return "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"tipo\"],\"properties\":{" 
@@ -58,7 +63,9 @@ class CatalogoParaElAgente implements HerramientaDelAgente {
   else if ("planes".equals(tipo) || "financiadores".equals(tipo))
    avisos.add("Para precio, coseguro, cobertura o tope mensual de sesiones de un plan, consultá arancel_vigente.");
   if (filas.size()>30) avisos.add("Hay " + filas.size() + " resultados; muestro los primeros 30.");
-  return new ResultadoDeHerramienta(filas.subList(0,Math.min(30,filas.size())),avisos,null,false);
+   // Practicas y productos se ven en otras pantallas, con otros permisos.
+  String enlace="financiadores".equals(tipo) || "planes".equals(tipo) ? "/contratacion/financiadores" : null;
+  return new ResultadoDeHerramienta(filas.subList(0,Math.min(30,filas.size())),avisos,enlace,false);
  }
  private static boolean coincide(String texto,String valor) {
   return texto==null || texto.isBlank() || (valor!=null && TextoDeBusqueda.plegar(valor).contains(TextoDeBusqueda.plegar(texto.strip())));

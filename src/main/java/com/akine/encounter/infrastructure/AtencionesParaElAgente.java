@@ -37,7 +37,7 @@ class AtencionesParaElAgente implements HerramientaDelAgente {
  public String descripcion() { return "Lista sesiones iniciadas en la sede, con o sin turno, para saber quién fue atendido. No muestra prácticas ni datos clínicos."; }
  public String esquemaEntrada() { return "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{" 
    + "\"persona_id\":{\"type\":\"integer\",\"description\":\"ID de persona obtenido de otra herramienta\"},\"desde\":{\"type\":\"string\",\"description\":\"Primer día del período\"},\"hasta\":{\"type\":\"string\",\"description\":\"Último día del período inclusive\"},"
-   + "\"estado\":{\"type\":\"string\",\"enum\":[\"BORRADOR\",\"CERRADA\"],\"description\":\"Estado de la sesión\"},\"con_turno\":{\"type\":\"boolean\",\"description\":\"Filtra sesiones con o sin turno\"}}}"; }
+   + "\"estado\":{\"type\":\"string\",\"enum\":[\"BORRADOR\",\"CERRADA\"]},\"con_turno\":{\"type\":\"boolean\"}}}"; }
  @Transactional(readOnly=true)
  public ResultadoDeHerramienta ejecutar(ActorDelAsistente actor, Map<String,Object> entrada, ContextoDeConsulta ctx) {
   if (actor.organizationId()==null || actor.consultorioId()==null) return ResultadoDeHerramienta.denegado();

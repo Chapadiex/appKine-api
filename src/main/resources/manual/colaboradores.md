@@ -19,7 +19,23 @@ Hay tres formas de sumar a alguien:
 - **Vincular colaborador**: para alguien que **ya** tiene cuenta. Queda vinculado en el acto.
 - **Alta manual**: cargás sus datos personales y profesionales, y le llega la invitación al final.
 
+## Roles
+
+- **Administrador de la organización**: administra el centro, las sedes y el equipo, ve la
+  auditoría y maneja turnos, cobros y caja en todas las sedes.
+- **Administrador de sede**: administra su sede y su equipo, ve la auditoría y maneja turnos,
+  cobros y caja.
+- **Profesional**: ve la agenda, atiende y escribe en la historia clínica. De entrada, los turnos
+  que puede dar o mover son los de su propia agenda.
+- **Administrativo** (en **Permisos por rol** se llama **Secretaría**): da turnos, carga pacientes,
+  cobra y opera la caja. De entrada no ve la historia clínica.
+
+Los permisos de **Profesional** y **Administrativo** se pueden ajustar en **Permisos por rol**.
+
 ## Tareas
+
+Para invitar, vincular, dar de alta, cambiar roles, dar permisos, suspender o revocar hace falta el
+permiso para administrar colaboradores.
 
 ### Invitar a alguien al equipo
 
@@ -119,11 +135,11 @@ el motivo y confirmá. **Revocar** no: es definitivo.
   está suspendida, reactivala desde ahí en vez de vincularla de nuevo.
 - **Al vincular dice que la cuenta no existe**: la persona todavía no se registró en AKINE. Mandale
   una invitación.
-- **Dice que llegaste al tope del plan**: ya tenés todos los profesionales que tu plan admite. Pasá
-  a la persona a otro rol, revocá a un profesional que ya no trabaje con vos o pedí un cambio de
-  plan. Suspender no libera el lugar.
-- **No le llegó el correo de invitación**: mirá la pestaña **Notificaciones**. Si el envío falló,
-  tocá **Reintentar**.
+- **«La organización llegó al tope de profesionales de su plan…»**: ya tenés todos los
+  profesionales que tu plan admite. Pasá a la persona a otro rol, revocá a un profesional que ya
+  no trabaje con vos o pedí un cambio de plan. Suspender no libera el lugar.
+- **No le llegó el correo de invitación**: mirá la pestaña **Notificaciones**. Si el envío falló y
+  la fila tiene el botón **Reintentar**, tocalo.
 - **No veo las pestañas Invitaciones ni Notificaciones, ni los botones para sumar gente**: hace
   falta el permiso para administrar colaboradores.
 - **Le di un permiso y no le funciona**: si dice **No vigente con el rol actual**, el rol de la

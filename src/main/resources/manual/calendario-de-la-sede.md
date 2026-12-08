@@ -75,4 +75,6 @@ Si la sede no cierra los feriados, la lista es sólo informativa.
   política de feriados.
 - **El feriado no aparece en la lista**: un feriado que cae justo en la fecha **Hasta** no se
   incluye.
-- **No veo los botones para guardar**: tu cuenta sólo puede consultar el calendario.
+- **No veo los botones para guardar**: para el horario general y los feriados hace falta el permiso
+  para administrar sedes. Para los sobreturnos, el permiso para cargar horarios de toda la sede (el
+  que sirve solo para tu agenda no alcanza).

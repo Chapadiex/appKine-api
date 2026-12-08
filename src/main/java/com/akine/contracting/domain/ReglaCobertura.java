@@ -47,10 +47,6 @@ public class ReglaCobertura extends MarcaTemporal {
 	@Column(name = "plan_id")
 	private Long planId;
 
-	/** {@code null} = cualquier practica (todas las reglas nuevas desde V76). */
-	@Column(name = "servicio_id")
-	private Long servicioId;
-
 	/** {@code null} = todas las practicas. */
 	@Column(name = "practica_id")
 	private Long practicaId;
@@ -87,7 +83,6 @@ public class ReglaCobertura extends MarcaTemporal {
 			long organizationId,
 			long financiadorId,
 			Long planId,
-			Long servicioId,
 			Long practicaId,
 			Long consultorioId,
 			TipoDeCobertura tipo,
@@ -97,14 +92,13 @@ public class ReglaCobertura extends MarcaTemporal {
 
 		this.organizationId = organizationId;
 		this.financiadorId = financiadorId;
-		definir(planId, servicioId, practicaId, consultorioId, tipo, valor, vigenciaDesde, vigenciaHasta);
+		definir(planId, practicaId, consultorioId, tipo, valor, vigenciaDesde, vigenciaHasta);
 	}
 
 	/** Reemplaza todo menos el financiador: una regla no se muda de obra social. */
 	@SuppressWarnings("java:S107")
 	public void definir(
 			Long planId,
-			Long servicioId,
 			Long practicaId,
 			Long consultorioId,
 			TipoDeCobertura tipo,
@@ -117,7 +111,6 @@ public class ReglaCobertura extends MarcaTemporal {
 		}
 		Vigencia vigencia = new Vigencia(vigenciaDesde, vigenciaHasta);
 		this.planId = planId;
-		this.servicioId = servicioId;
 		this.practicaId = practicaId;
 		this.consultorioId = consultorioId;
 		this.tipo = tipo;
@@ -161,7 +154,7 @@ public class ReglaCobertura extends MarcaTemporal {
 	/** La forma que consume el resolutor. */
 	public ReglaDeCobertura comoRegla() {
 		return new ReglaDeCobertura(
-				id == null ? 0L : id, planId, servicioId, practicaId, consultorioId, tipo, valor,
+				id == null ? 0L : id, planId, practicaId, consultorioId, tipo, valor,
 				vigenciaDesde, vigenciaHasta);
 	}
 
@@ -179,10 +172,6 @@ public class ReglaCobertura extends MarcaTemporal {
 
 	public Long getPlanId() {
 		return planId;
-	}
-
-	public Long getServicioId() {
-		return servicioId;
 	}
 
 	public Long getPracticaId() {

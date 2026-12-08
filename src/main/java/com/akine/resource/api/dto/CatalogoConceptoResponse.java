@@ -99,7 +99,12 @@ public record CatalogoConceptoResponse(
 		String deactivationReason,
 
 		@Schema(description = "Version a reenviar para editar", example = "0")
-		long version) {
+		long version,
+
+		@Schema(description = "Solo en practicas: PRACTICA (se reserva y se cobra) o TECNICA "
+				+ "(se registra en la atencion y no se cobra)",
+				allowableValues = {"PRACTICA", "TECNICA"})
+		String tipoPractica) {
 
 	public static CatalogoConceptoResponse from(CatalogoConceptoView view) {
 		return new CatalogoConceptoResponse(
@@ -120,6 +125,7 @@ public record CatalogoConceptoResponse(
 				view.vigente(),
 				view.deletedAt(),
 				view.deactivationReason(),
-				view.version());
+				view.version(),
+				view.tipoPractica());
 	}
 }

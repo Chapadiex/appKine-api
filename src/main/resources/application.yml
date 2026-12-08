@@ -57,10 +57,10 @@ spring:
     multipart:
       # Adjuntos administrativos (M25, AKINE-03.02) y biblioteca de libros (M30): el tope del
       # contenedor es el del PDF mas grande (100 MB + margen). Los limites propios de person y
-      # clinical siguen en 10 MB y se aplican en su capa de aplicacion.
+      # clinical son de 25 MB y se aplican en su capa de aplicacion.
       #
       # ESTOS TOPES SON DEL CONTENEDOR Y TIENEN QUE QUEDAR POR ENCIMA del tope de la aplicacion
-      # (akine.person.adjuntos.max-bytes, 10 MB por defecto). Si el mas chico fuera el de aca, el
+      # (akine.person.adjuntos.max-bytes, 25 MB por defecto). Si el mas chico fuera el de aca, el
       # rechazo llegaria como MaxUploadSizeExceededException —un error de plataforma— y el
       # operador recibiria un 500 generico en vez del 400 archivo-no-aceptado que le explica que
       # su archivo pesa demasiado. El margen tambien cubre el overhead del propio multipart:
@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.222.0
+    version: 0.230.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -272,6 +272,22 @@ akine:
     # Clave del despliegue para cifrar las claves de Anthropic que carga cada centro
     # (docs/diseno/AKINE-ia-con-key-propia.md). Vacia, se deriva de AKINE_JWT_SECRET.
     clave-cifrado: ${AKINE_IA_CLAVE:}
+    # Palancas de costo, para comparar corridas sin recompilar. Con los valores por defecto el pedido
+    # al modelo no cambia.
+    cache:
+      # TTL del cache de prompts de Claude: 5m | 1h. La escritura de 1h cuesta mas: conviene a partir
+      # de unas 2 preguntas por hora.
+      ttl: ${AKINE_ASISTENTE_CACHE_TTL:5m}
+    resultado:
+      # false: el resultado de cada herramienta va al modelo sin "filas", solo con "referencias".
+      filas-al-modelo: ${AKINE_ASISTENTE_RESULTADO_FILAS_AL_MODELO:true}
+    prompt:
+      # Texto que se agrega al final del system: classpath:... o un archivo en disco. Vacio, ninguno.
+      # Hechos del dominio que el modelo no puede deducir de los resultados; se agrega al final del
+      # system, asi no invalida el cache de las herramientas. Medido: +2 respuestas correctas de 179
+      # en tres pares apareados, por 299 tokens. El mas importante es que los datos NO tienen filtro
+      # por profesional, y sin saberlo el modelo descartaba filas y escondia pacientes.
+      conocimiento: ${AKINE_ASISTENTE_PROMPT_CONOCIMIENTO:classpath:asistente/conocimiento.txt}
     # Agente con herramientas (docs/diseno/AKINE-asistente-agente.md). Desde la IA por plan el asistente
     # no usa estos proveedores: Claude con la clave que le corresponde a cada centro, sin respaldo. Siguen
     # para el estado del motor y para los tests de integracion (proveedor=prueba).
@@ -279,7 +295,10 @@ akine:
       # claude | prueba
       proveedor: ${AKINE_ASISTENTE_AGENTE_PROVEEDOR:claude}
       alternativo: ${AKINE_ASISTENTE_AGENTE_ALTERNATIVO:}
-      effort: ${AKINE_ASISTENTE_AGENTE_EFFORT:medium}
+      # Medido sobre 179 preguntas: low acierta mas que medium y high (172/170/168), cuesta 17 %
+      # menos y responde 22 % mas rapido en el p90. Mas deliberacion produce mas texto, y en una
+      # tarea de salida restringida (todo valor va con marcador) mas texto son mas chances de romperla.
+      effort: ${AKINE_ASISTENTE_AGENTE_EFFORT:low}
       max-vueltas: ${AKINE_ASISTENTE_AGENTE_MAX_VUELTAS:8}
       plazo-total-segundos: ${AKINE_ASISTENTE_AGENTE_PLAZO_SEGUNDOS:30}
       claude:
@@ -379,8 +398,8 @@ akine:
     # Con que se atiende la IA de cada centro segun su plan (docs/diseno/AKINE-ia-con-key-propia.md). Ninguno
     # de los dos es por centro: el modelo de una credencial de plataforma, si lo trae, manda sobre este.
     modelo: ${AKINE_IA_MODELO:claude-sonnet-5-5}
-    # output_config.effort de Claude: low, medium, high, xhigh o max.
-    effort: ${AKINE_IA_EFFORT:medium}
+    # output_config.effort de Claude: low, medium, high, xhigh o max. low por defecto: medido en #276.
+    effort: ${AKINE_IA_EFFORT:low}
     # Modelos que el administrador de plataforma puede asignar a un centro con IA integrada (lista cerrada).
     modelos-permitidos: ${AKINE_IA_MODELOS_PERMITIDOS:claude-sonnet-5-5,claude-haiku-5-5}
     # Cupo mensual en dolares de un centro con IA integrada al que la plataforma no le fijo uno. Al llegar el
@@ -419,7 +438,7 @@ akine:
       # fuera el mas chico, el rechazo llegaria como error de plataforma y el profesional
       # recibiria un 500 generico en vez del 400 que explica que su archivo pesa demasiado.
       # Subir de aca exige subir primero el del contenedor, que afecta tambien a M07/M25.
-      max-bytes: ${AKINE_CLINICAL_ADJUNTOS_MAX_BYTES:10485760}
+      max-bytes: ${AKINE_CLINICAL_ADJUNTOS_MAX_BYTES:26214400}
 
   geo:
     # Geocodificacion de direcciones para ubicar sedes (M03, V140). NOMINATIM | NINGUNO.
@@ -444,6 +463,13 @@ akine:
       # Identificacion de la aplicacion con un contacto. Nominatim bloquea a los User-Agent
       # genericos; en produccion poner el contacto real del despliegue.
       user-agent: ${AKINE_GEO_NOMINATIM_USER_AGENT:AKINE/0.1 (akine-tesis; contacto@akine.app)}
+
+  arca:
+    # Factura electronica con ARCA (07/12/2026, docs/diseno/AKINE-arca.md). El ambiente lo elige
+    # cada centro y por defecto es SIMULADO, que no sale a la red. Las URL de WSAA y WSFEv1 tienen
+    # default (ArcaProperties). Clave para cifrar la clave privada del certificado y el ticket de
+    # acceso; vacia, se deriva de AKINE_JWT_SECRET.
+    clave-cifrado: ${AKINE_ARCA_CLAVE:}
 
   pago:
     mercadopago:

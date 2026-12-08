@@ -1,7 +1,7 @@
 # IA en tres niveles: sin IA, con tu key, integrada
 
-Fecha: 06/12/2026 (venta) y 07/12/2026 (uso). Migraciones **V82** (venta), **V83** (credencial, workspace y
-modelo), **V84** (consumo, cupo y costo oficial) y **V85** (datos de prueba); contrato **0.222.0**. Repos:
+Fecha: 06/12/2026 (venta) y 07/12/2026 (uso). Migraciones **V82** (venta), **V88** (credencial, workspace y
+modelo), **V89** (consumo, cupo y costo oficial) y **V90** (datos de prueba); contrato **0.230.0**. Repos:
 `appKine-api` y `appKine-web`. Consumo y cupo: [`AKINE-ia-consumo-y-cupo.md`](AKINE-ia-consumo-y-cupo.md).
 
 **Estado: implementado**, la venta y el uso.
@@ -15,6 +15,21 @@ modelo), **V84** (consumo, cupo y costo oficial) y **V85** (datos de prueba); co
 - **Sin respaldo nunca**, en ningún nivel.
 - **Qwen/Ollama se retira.** La transcripción del dictado (Whisper) y los embeddings de la biblioteca siguen
   en el servidor.
+
+## 0. Relación con #276 (merge del 08/12/2026)
+
+**Se conserva** todo lo de #276 sobre cómo trabaja el agente: herramientas diferidas con tool search, `persona`
+siempre, vigencia de los datos, marcadores formateados, verificador sin palabras vacías, respuesta de respaldo sin
+contar filas, effort `low`, bloque de conocimiento al final del system y las banderas de costo
+(`akine.asistente.cache.ttl`, `akine.asistente.resultado.filas-al-modelo`, `akine.asistente.prompt.conocimiento`).
+El TTL vale también para los clientes de cada centro, y las escrituras de caché a 1 hora se estiman al doble de la
+entrada. La auditoría conserva el desglose por TTL, los modelos y el effort.
+
+**Se reemplaza** la versión anterior de la clave del centro que traía
+([`AKINE-asistente-clave-anthropic.md`](AKINE-asistente-clave-anthropic.md)): la elección SERVIDOR/CLAUDE, el
+respaldo al modelo del servidor, los endpoints `/ia/asistente/proveedor*` (los reemplazan `/ia/servicio*` y los de
+plataforma) y la tabla `asistente_proveedor_del_centro` (V87). V88 copia sus claves a
+`ia_credencial_del_centro` como origen `CENTRO`, sin volver a cifrarlas, y borra la tabla.
 
 ## 1. Intención
 
@@ -64,7 +79,7 @@ de `IA` (que pasa a significar "integrada"). El cambio en el contrato es aditivo
 2. Si hay precio vigente de `IA`, inserta `ADICIONAL / IA_PROPIA` en **5,00** con el mismo
    `vigente_desde` y `cargado_por`, para que la tanda vigente siga completa. Es la única semilla de
    precio: la regla "los precios los carga la plataforma" sigue para los demás.
-3. La credencial del centro no es de V82: ver §9 (V83).
+3. La credencial del centro no es de V82: ver §9 (V88).
 
 ## 5. Quién genera: diseño
 
@@ -72,7 +87,7 @@ de `IA` (que pasa a significar "integrada"). El cambio en el contrato es aditivo
 |---|---|---|
 | `Adicional.IA`, `Adicional.IA_PROPIA` | organization (spi) | Los dos adicionales de IA. `Adicional.conIa`: cualquiera de los dos habilita las funciones de IA (`FuncionesIaService.iaContratada`, `ServicioContratadoInterceptor`) |
 | `NivelIa`, `IaDelCentro`, `CredencialDeIa` | organization (spi) | `nivel(orgId)` y `resolver(orgId)`: nivel, estado, proveedor, clave en claro, modelo, effort y versión. `toString` redactado |
-| `ia_credencial_del_centro` (V83) | organization | Una fila por centro, origen `PLATAFORMA` o `CENTRO`. Propietaria: organization |
+| `ia_credencial_del_centro` (V88) | organization | Una fila por centro, origen `PLATAFORMA` o `CENTRO`. Propietaria: organization |
 | `IaDelCentroService` | organization | INTEGRADA → credencial de origen PLATAFORMA; PROPIA → origen CENTRO; NINGUNA → vacío. Una credencial del otro origen no cuenta |
 | `ServicioDeIaService` / `ServicioDeIaController` | organization | `GET /ia/servicio`, `PUT/DELETE /ia/servicio/clave`, `POST /ia/servicio/clave/prueba` |
 | `CifradorDeSecretos` / `FabricaDeCifradores` | platform (spi) | Cifrado AES-256-GCM con propósito y dato asociado. Antes `CifradorDeTokens` de assistant |
@@ -82,7 +97,7 @@ de `IA` (que pasa a significar "integrada"). El cambio en el contrato es aditivo
 ### Resolución
 
 - **Modelo**: el de la credencial (`modelo`, solo de plataforma) o `akine.ia.modelo`, por defecto
-  `claude-sonnet-5-5`. **Effort**: `akine.ia.effort`, por defecto `medium`; un valor inválido no deja
+  `claude-sonnet-5-5`. **Effort**: `akine.ia.effort`, por defecto `low` (el medido en #276); un valor inválido no deja
   arrancar. Ninguno de los dos es por centro.
 - **Estados** (`CredencialDeIa.Estado`): `DISPONIBLE`, `SIN_IA`, `SIN_CREDENCIAL` (falta la del origen
   que corresponde) y `CREDENCIAL_INUTILIZABLE` (no se descifra: cambió `AKINE_IA_CLAVE`).
@@ -220,9 +235,9 @@ propiedades `akine.*.modelo.tipo|url|keep-alive|concurrencia`, el servicio `olla
 
 ## 9. Migraciones y ownership
 
-`organization` es propietario de todas: V83 `ia_credencial_del_centro`, `ia_workspace_del_centro`,
-`ia_modelo_del_centro`; V84 `ia_consumo_diario`, `ia_cupo_del_centro`, `ia_costo_oficial_diario`,
-`ia_tarea_lock`; V85 pasa la organización 1, si tiene `IA`, a `IA_PROPIA`. `assistant`, `knowledge` y
+`organization` es propietario de todas: V88 `ia_credencial_del_centro`, `ia_workspace_del_centro`,
+`ia_modelo_del_centro`; V89 `ia_consumo_diario`, `ia_cupo_del_centro`, `ia_costo_oficial_diario`,
+`ia_tarea_lock`; V90 pasa la organización 1, si tiene `IA`, a `IA_PROPIA`. `assistant`, `knowledge` y
 `encounter` piden la credencial o el modelo por `spi`. Un secreto borrado se borra de verdad: la historia queda
 en la auditoría.
 

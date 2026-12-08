@@ -23,7 +23,6 @@ public final class CoberturaViews {
 	/** Datos para cargar una regla. {@code null} en plan, practica o sede = todos. */
 	public record ReglaCommand(
 			Long planId,
-			Long servicioId,
 			Long practicaId,
 			Long consultorioId,
 			TipoDeCobertura tipo,
@@ -38,8 +37,6 @@ public final class CoberturaViews {
 			long financiadorId,
 			Long planId,
 			String planNombre,
-			Long servicioId,
-			String servicioNombre,
 			Long practicaId,
 			String practicaNombre,
 			Long consultorioId,
@@ -65,8 +62,6 @@ public final class CoberturaViews {
 			String codigo,
 			String nombre,
 			boolean propia,
-			Long servicioId,
-			String servicioNombre,
 			BigDecimal arancel,
 			String moneda,
 			long arancelVersion,

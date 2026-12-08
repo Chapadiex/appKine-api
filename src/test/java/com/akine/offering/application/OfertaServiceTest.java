@@ -9,6 +9,9 @@ import com.akine.offering.domain.exception.ConsultorioNoAccesibleException;
 import com.akine.offering.domain.exception.OfertaInactivaException;
 import com.akine.offering.domain.exception.OfertaNombreComercialTakenException;
 import com.akine.offering.domain.exception.OfertaNotAccessibleException;
+import com.akine.offering.domain.exception.PracticaYaHabilitadaEnSedeException;
+import com.akine.resource.spi.CatalogoDirectory;
+import com.akine.resource.spi.CatalogoSnapshot;
 import com.akine.offering.domain.exception.ServicioInactivoException;
 import com.akine.offering.domain.port.OfferingRepositoryPorts.OfertaRepositoryPort;
 import com.akine.offering.domain.port.OfferingRepositoryPorts.ServicioRepositoryPort;
@@ -110,6 +113,11 @@ class OfertaServiceTest {
 	@Mock
 	private AuditTrail auditTrail;
 
+	@Mock
+	private CatalogoDirectory catalogo;
+
+	private static final long PRACTICA_ID = 4L;
+
 	private OfertaService service;
 
 	/** Administra la sede 20 de la organizacion 10, con contexto revalidado en este request. */
@@ -124,7 +132,7 @@ class OfertaServiceTest {
 	void setUp() {
 		service = new OfertaService(
 				ofertas, servicios, consultorioDirectory, accountContextDirectory,
-				permissionGuard, auditTrail);
+				permissionGuard, auditTrail, catalogo);
 
 		given(consultorioDirectory.find(ORG, SEDE)).willReturn(Optional.of(sede(ORG, SEDE, true)));
 		given(consultorioDirectory.find(OTRA_ORG, OTRA_SEDE))
@@ -155,7 +163,7 @@ class OfertaServiceTest {
 				SERVICIO_ID, "Pilates Reformer grupal", "Clase grupal en reformer",
 				Modalidad.GRUPAL, 60, 6,
 				BigDecimal.valueOf(9000), "ars", new EsquemaCobro("POR_SESION"),
-				true, false, false, true, true,
+				false, false, false, true, true,
 				LocalDate.of(2026, 3, 1), null));
 
 		// Sede B: MISMO servicio, atencion individual de 45 minutos, mas cara, sin obra social y
@@ -164,8 +172,8 @@ class OfertaServiceTest {
 		given(consultorioDirectory.find(ORG, 21L)).willReturn(Optional.of(sede(ORG, 21L, true)));
 
 		OfertaView enLaSedeB = service.crear(adminDeB, ORG, 21L, new OfertaAltaCommand(
-				SERVICIO_ID, "Pilates Reformer individual", "Sesion uno a uno",
-				Modalidad.INDIVIDUAL, 45, 1,
+				SERVICIO_ID, "Pilates Reformer reducido", "Grupo chico",
+				Modalidad.GRUPAL, 45, 3,
 				BigDecimal.valueOf(15000), "ARS", new EsquemaCobro("POR_SESION"),
 				false, true, true, true, true,
 				LocalDate.of(2026, 4, 15), LocalDate.of(2026, 12, 31)));
@@ -180,21 +188,22 @@ class OfertaServiceTest {
 		assertThat(enLaSedeA.consultorioId()).isEqualTo(SEDE);
 		assertThat(enLaSedeB.consultorioId()).isEqualTo(21L);
 		assertThat(enLaSedeA.modalidad()).isEqualTo("GRUPAL");
-		assertThat(enLaSedeB.modalidad()).isEqualTo("INDIVIDUAL");
+		assertThat(enLaSedeB.modalidad()).isEqualTo("GRUPAL");
 		assertThat(enLaSedeA.duracionMinutos()).isEqualTo(60);
 		assertThat(enLaSedeB.duracionMinutos()).isEqualTo(45);
 		assertThat(enLaSedeA.capacidad()).isEqualTo(6);
-		assertThat(enLaSedeB.capacidad()).isEqualTo(1);
+		assertThat(enLaSedeB.capacidad()).isEqualTo(3);
 		assertThat(enLaSedeA.precioBase()).isEqualByComparingTo(BigDecimal.valueOf(9000));
 		assertThat(enLaSedeB.precioBase()).isEqualByComparingTo(BigDecimal.valueOf(15000));
-		assertThat(enLaSedeA.admiteObraSocial()).isTrue();
+		// Las actividades nunca se cobran a obras sociales (V83).
+		assertThat(enLaSedeA.admiteObraSocial()).isFalse();
 		assertThat(enLaSedeB.admiteObraSocial()).isFalse();
 		assertThat(enLaSedeA.generaRegistroClinico()).isFalse();
 		assertThat(enLaSedeB.generaRegistroClinico()).isTrue();
 		assertThat(enLaSedeA.vigenciaHasta()).isNull();
 		assertThat(enLaSedeB.vigenciaHasta()).isEqualTo(LocalDate.of(2026, 12, 31));
 		assertThat(enLaSedeA.nombreComercial()).isEqualTo("Pilates Reformer grupal");
-		assertThat(enLaSedeB.nombreComercial()).isEqualTo("Pilates Reformer individual");
+		assertThat(enLaSedeB.nombreComercial()).isEqualTo("Pilates Reformer reducido");
 
 		// Y el Servicio global no cambio en nada por haber sido ofertado dos veces: es un concepto,
 		// no un acumulador de la configuracion de quien lo presta.
@@ -215,10 +224,11 @@ class OfertaServiceTest {
 		// Servicio. requiereProfesional y requiereEspacio NO tienen default y quedan en false.
 		OfertaView creada = service.crear(admin, ORG, SEDE, new OfertaAltaCommand(
 				SERVICIO_ID, "Kinesiologia deportiva", null,
-				null, 30, 1, null, null, null,
+				null, 30, 6, null, null, null,
 				null, null, null, null, null, null, null));
 
-		assertThat(creada.modalidad()).isEqualTo("INDIVIDUAL");
+		// Sin práctica, la oferta es una actividad: GRUPAL aunque el servicio diga otra cosa (V83).
+		assertThat(creada.modalidad()).isEqualTo("GRUPAL");
 		assertThat(creada.requiereCasoClinico()).isTrue();
 		assertThat(creada.generaRegistroClinico()).isTrue();
 		assertThat(creada.requiereProfesional()).isFalse();
@@ -445,17 +455,112 @@ class OfertaServiceTest {
 		// otra. Queda anotado en el reporte de la tarea.
 		verify(ofertas, never()).saveAndFlush(any());
 
-		// Bajar el cupo a 1 SI se puede si al mismo tiempo deja de ser grupal: la coherencia se
-		// evalua sobre los DOS campos ya resueltos, no sobre el que vino en el comando. Se usa una
-		// oferta nueva justamente por la trampa de arriba.
+		// Desde V83 una actividad no se convierte en individual: una individual es una práctica de
+		// la sede, con práctica y sin servicio. Se usa una oferta nueva por la trampa de arriba.
 		OfertaServicioConsultorio otraGrupal = ofertaGrupal();
 		given(ofertas.findByIdAndOrganizationIdAndConsultorioId(OFERTA_ID, ORG, SEDE))
 				.willReturn(Optional.of(otraGrupal));
 
-		OfertaView pasadaAIndividual = service.editar(admin, ORG, SEDE, OFERTA_ID,
-				edicionDeModalidadYCapacidad(Modalidad.INDIVIDUAL, 1));
-		assertThat(pasadaAIndividual.capacidad()).isEqualTo(1);
-		assertThat(pasadaAIndividual.modalidad()).isEqualTo("INDIVIDUAL");
+		assertThatThrownBy(() -> service.editar(admin, ORG, SEDE, OFERTA_ID,
+				edicionDeModalidadYCapacidad(Modalidad.INDIVIDUAL, 1)))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("práctica de la sede");
+	}
+
+	// =================================================================================
+	// Práctica de la sede (V83)
+	// =================================================================================
+
+	@Test
+	@DisplayName("Una oferta individual sin práctica es 400, nunca un 500 contra el CHECK")
+	void alta_individual_sin_practica_es_400() {
+		assertThatThrownBy(() -> service.crear(admin, ORG, SEDE, new OfertaAltaCommand(
+				SERVICIO_ID, "Kinesiologia", null,
+				Modalidad.INDIVIDUAL, 45, 1, null, null, null,
+				null, null, null, null, null, null, null)))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("práctica");
+
+		verify(ofertas, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("Una técnica del catálogo no puede ser práctica de la sede: 400")
+	void alta_individual_con_tecnica_es_400() {
+		given(catalogo.findPractica(eq(ORG), eq(PRACTICA_ID), any()))
+				.willReturn(Optional.of(practica("Láser", true)));
+
+		assertThatThrownBy(() -> service.crear(admin, ORG, SEDE, altaDePractica()))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("técnica");
+
+		verify(ofertas, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("Una actividad grupal con obra social es 400: las clases no se cobran a financiadores")
+	void alta_grupal_con_obra_social_es_400() {
+		assertThatThrownBy(() -> service.crear(admin, ORG, SEDE, new OfertaAltaCommand(
+				SERVICIO_ID, "Yoga", null,
+				Modalidad.GRUPAL, 60, 8, null, null, null,
+				true, null, null, null, null, null, null)))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("obras sociales");
+
+		verify(ofertas, never()).saveAndFlush(any());
+	}
+
+	@Test
+	@DisplayName("Sin nombre, la práctica de la sede toma el nombre de la práctica del catálogo")
+	void alta_individual_toma_el_nombre_de_la_practica() {
+		given(catalogo.findPractica(eq(ORG), eq(PRACTICA_ID), any()))
+				.willReturn(Optional.of(practica("Sesión de kinesiología", false)));
+
+		OfertaView creada = service.crear(admin, ORG, SEDE, altaDePractica());
+
+		assertThat(creada.nombreComercial()).isEqualTo("Sesión de kinesiología");
+		assertThat(creada.practicaId()).isEqualTo(PRACTICA_ID);
+		assertThat(creada.servicioId()).isNull();
+		assertThat(creada.modalidad()).isEqualTo("INDIVIDUAL");
+		assertThat(creada.duracionMinutos()).isEqualTo(45);
+		// V86: la práctica es del centro, sin sede, y darla de alta exige gestionar el centro
+		// entero (consultorio:manage pedido sin sede), no sólo la sede del contexto.
+		assertThat(creada.consultorioId()).isNull();
+		ArgumentCaptor<PermissionQuery> consultas = ArgumentCaptor.forClass(PermissionQuery.class);
+		verify(permissionGuard, org.mockito.Mockito.times(2)).requirePermission(consultas.capture());
+		assertThat(consultas.getAllValues()).extracting(PermissionQuery::consultorioId)
+				.containsExactly(SEDE, null);
+	}
+
+	@Test
+	@DisplayName("La práctica de la sede no lleva box ni cobro previo propio y admite obra social")
+	void alta_individual_no_requiere_box_ni_prepago() {
+		given(catalogo.findPractica(eq(ORG), eq(PRACTICA_ID), any()))
+				.willReturn(Optional.of(practica("Sesión de kinesiología", false)));
+
+		OfertaView creada = service.crear(admin, ORG, SEDE, altaDePractica());
+
+		assertThat(creada.requiereEspacio()).isFalse();
+		assertThat(creada.exigePrepago()).isFalse();
+		assertThat(creada.requiereProfesional()).isTrue();
+		assertThat(creada.admiteObraSocial()).isTrue();
+		assertThat(creada.capacidad()).isEqualTo(1);
+		assertThat(creada.requiereCasoClinico()).isFalse();
+		assertThat(creada.generaRegistroClinico()).isTrue();
+	}
+
+	@Test
+	@DisplayName("La misma práctica dos veces en el centro es 409 practica-ya-habilitada-en-sede")
+	void la_misma_practica_dos_veces_en_el_centro_es_409() {
+		given(catalogo.findPractica(eq(ORG), eq(PRACTICA_ID), any()))
+				.willReturn(Optional.of(practica("Sesión de kinesiología", false)));
+		willThrow(new DataIntegrityViolationException(
+				"duplicate key value violates unique constraint \"uk_oferta_practica_centro\""))
+				.given(ofertas).saveAndFlush(any());
+
+		assertThatThrownBy(() -> service.crear(admin, ORG, SEDE, altaDePractica()))
+				.isInstanceOf(PracticaYaHabilitadaEnSedeException.class);
+		verifyNoInteractions(auditTrail);
 	}
 
 	// =================================================================================
@@ -520,7 +625,7 @@ class OfertaServiceTest {
 		assertThat(baja.deactivationReason()).isEqualTo("se discontinua el turno tarde");
 		assertThat(baja.nombreComercial()).isEqualTo("Kinesiologia deportiva");
 		assertThat(baja.duracionMinutos()).isEqualTo(45);
-		assertThat(baja.capacidad()).isEqualTo(1);
+		assertThat(baja.capacidad()).isEqualTo(6);
 		assertThat(baja.precioBase()).isEqualByComparingTo(BigDecimal.valueOf(8500));
 		assertThat(baja.servicioId()).isEqualTo(SERVICIO_ID);
 		assertThat(oferta.isActive()).isFalse();
@@ -610,10 +715,21 @@ class OfertaServiceTest {
 	private static OfertaAltaCommand altaValida() {
 		return new OfertaAltaCommand(
 				SERVICIO_ID, "Kinesiologia deportiva", "Rehabilitacion de lesiones",
-				Modalidad.INDIVIDUAL, 45, 1,
+				Modalidad.GRUPAL, 45, 6,
 				BigDecimal.valueOf(8500), "ARS", new EsquemaCobro("POR_SESION"),
-				true, true, true, true, true,
+				false, true, true, true, true,
 				LocalDate.of(2026, 1, 1), null);
+	}
+
+	private static OfertaAltaCommand altaDePractica() {
+		return new OfertaAltaCommand(
+				null, null, null, null, 45, null, null, null, null,
+				null, null, null, null, null, null, null, PRACTICA_ID);
+	}
+
+	private static CatalogoSnapshot practica(String nombre, boolean tecnica) {
+		return new CatalogoSnapshot(PRACTICA_ID, null, "KIN_SESION", nombre,
+				Instant.parse("2026-01-01T00:00:00Z"), null, true, true, null, null, 0L, tecnica);
 	}
 
 	private static OfertaEdicionCommand edicion() {
@@ -658,9 +774,9 @@ class OfertaServiceTest {
 	private OfertaServicioConsultorio ofertaVigente() {
 		return conId(new OfertaServicioConsultorio(
 				ORG, SEDE, SERVICIO_ID, "Kinesiologia deportiva", "Rehabilitacion de lesiones",
-				Modalidad.INDIVIDUAL, 45, 1,
+				Modalidad.GRUPAL, 45, 6,
 				BigDecimal.valueOf(8500), "ARS", new EsquemaCobro("POR_SESION"),
-				true, true, true, true, true,
+				false, true, true, true, true,
 				LocalDate.of(2026, 1, 1), null));
 	}
 

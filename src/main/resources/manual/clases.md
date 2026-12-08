@@ -1,7 +1,7 @@
 ---
 id: clases
 titulo: Clases
-grupo: Actividades
+grupo: Clases
 rutas: ["/clases", "/clases/nueva", "/clases/:claseId"]
 permisos: [clase:read]
 servicio: ACTIVIDADES
@@ -22,7 +22,7 @@ color, el mismo en todos sus días, y las canceladas se ven tachadas.
 
 ### Ver las clases de la semana
 
-1. Entrá a :icono[actividades]: **Actividades → Clases**.
+1. Entrá a :icono[actividades]: **Clases → Clases de la semana**.
 2. Con :icono[chevron-izquierda]: y :icono[chevron-derecha]: pasás de semana; **Hoy** te trae de
    vuelta a la actual. Tocando la fecha elegís cualquier día en el calendario.
 3. Cambiá la vista con **Semana**, **Lista** o **Mes**. En **Mes**, tocar un día abre su semana.
@@ -117,7 +117,11 @@ no ocupa agenda: la clase solo bloquea el horario del principal.
 
 1. Abrí la clase y tocá **Tomar asistencia** en la cabecera: se abre la lista de la clase.
 2. Si un participante que vino fue derivado a un caso, en **Participantes** tocá **Atención
-   clínica** para abrir su atención.
+   clínica**: se abre el panel de la clase, donde abrís la atención de cada participante que estuvo
+   y fue derivado.
+
+**Tomar asistencia** aparece si tenés el permiso para ver las inscripciones. **Atención clínica**
+pide además el permiso para registrar sesiones.
 
 ## Qué significa cada estado
 
@@ -132,11 +136,14 @@ Cada inscripción también tiene su estado: **Reservada**, **Confirmada**, **En 
 ## Problemas comunes
 
 - **«Esta sede todavía no tiene actividades grupales»**: falta cargar el lugar (un box con su
-  capacidad) y publicar una actividad grupal en **Actividades y prácticas → Actividades**.
+  capacidad) y publicar una actividad grupal en **Prácticas y clases → Clases grupales**.
 - **«Ese horario no está libre»**: el box o el profesional ya tienen un turno u otra clase que se
   cruza. Elegí otro horario, otro box u otro profesional.
 - **«Ese cupo no se puede usar»**: el cupo no puede superar la capacidad de la actividad ni la del
   box, ni quedar por debajo de los ya inscriptos.
-- **«La clase no tiene lugar»**: está completa. Anotá a la persona en la lista de espera.
+- **«La clase no tiene lugares disponibles.»**: está completa. Anotá a la persona en la lista de
+  espera.
 - **No veo Programar clase ni Reprogramar**: hace falta el permiso para gestionar clases. Pedíselo
   a quien administra el centro.
+- **No veo Inscribir a una persona, Confirmar ni Dar de baja**: hace falta el permiso para
+  gestionar inscripciones. Pedíselo a quien administra el centro.

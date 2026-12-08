@@ -194,10 +194,7 @@ public class AgendaService {
 
 		ZoneId zona = ZoneId.of(sede.timezone());
 		// Una lectura para toda la ventana: cada profesional corta sus franjas con la suya (TURNO -
-		// Tecnico §47), asi que dos profesionales de la misma oferta pueden tener grillas distintas.
-		Map<Long, Integer> duracionesPropias = oferta.requiereProfesional()
-				? ofertas.duracionesPropias(organizationId, consultorioId, ofertaId)
-				: Map.of();
+		// Tecnico §47), asi que dos profesionales de la misma oferta pueden tener grillas distintas.
 
 		List<HabilitacionSnapshot> profesionales = oferta.requiereProfesional()
 				? filtrarPorProfesional(
@@ -226,7 +223,7 @@ public class AgendaService {
 		List<DiaDeAgenda> dias = new ArrayList<>();
 		for (LocalDate fecha = desde; fecha.isBefore(hasta); fecha = fecha.plusDays(1)) {
 			DiaDeSlots dia = resolver(
-					fecha, oferta, zona, duracionesPropias, profesionales, espaciosHabilitados,
+					fecha, oferta, zona, profesionales, espaciosHabilitados,
 					porProfesional, organizationId, consultorioId, ahora);
 			dias.add(proyectar(dia, fecha, zona));
 		}
@@ -236,9 +233,9 @@ public class AgendaService {
 
 		return new AgendaView(
 				oferta.id(),
-				oferta.consultorioId(),
+				consultorioId,
 				oferta.nombreComercial(),
-				oferta.duracionCon(duracionesPropias, profesionalId),
+				oferta.duracionMinutos(),
 				zona.getId(),
 				dias);
 	}
@@ -281,8 +278,7 @@ public class AgendaService {
 	private DiaDeSlots resolver(
 			LocalDate fecha,
 			OfertaSnapshot oferta,
-			ZoneId zona,
-			Map<Long, Integer> duracionesPropias,
+			ZoneId zona,
 			List<HabilitacionSnapshot> profesionales,
 			List<HabilitacionSnapshot> espaciosHabilitados,
 			Map<Long, Map<LocalDate, DiaDisponible>> porProfesional,
@@ -358,7 +354,7 @@ public class AgendaService {
 				continue;
 			}
 			huboFranjas = true;
-			Duration duracion = Duration.ofMinutes(oferta.duracionCon(duracionesPropias, habilitacion.recursoId()));
+			Duration duracion = Duration.ofMinutes(oferta.duracionMinutos());
 			for (Slot slot : cortar(dia, habilitacion.recursoId(), oferta, duracion, zona, fecha)) {
 				huboCortes = true;
 				Instant inicio = fecha.atTime(slot.desde()).atZone(zona).toInstant();

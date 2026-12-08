@@ -1,7 +1,7 @@
 ---
 id: asistencia
 titulo: Asistencia a clases
-grupo: Actividades
+grupo: Clases
 rutas: ["/asistencia", "/asistencia/:claseId"]
 permisos: [inscripcion:read]
 servicio: ACTIVIDADES
@@ -22,7 +22,7 @@ clase, genera la deuda de esa clase.
 
 ### Elegir la clase del día
 
-1. Entrá a :icono[actividades]: **Actividades → Asistencia**.
+1. Entrá a :icono[actividades]: **Clases → Asistencia**.
 2. Si no es hoy, cambiá la fecha. Va en la zona horaria de la sede.
 3. Buscá la clase en la tabla (o escribí en **Buscar...**) y tocá **Tomar asistencia**.
 
@@ -90,5 +90,7 @@ corrección (P presente, T tarde, A ausente).
   asistencia quedó registrada igual.
 - **«La clase no tiene inscriptos»**: se inscribe desde el detalle de la clase, en **Clases**.
 - **No puedo ver otra página de participantes**: guardá o descartá los cambios primero.
+- **No veo Iniciar clase o no puedo marcar la asistencia**: iniciar pide el permiso para
+  gestionar clases y marcar, el de registrar asistencia. Pedíselos a quien administra el centro.
 - **No veo Cerrar clase**: cerrar pide permiso para gestionar la clase, la asistencia y las
   inscripciones. Pedíselo a quien administra el centro.

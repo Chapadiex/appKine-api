@@ -12,8 +12,7 @@ public record DisponibilidadDeTurnosResponse(
 
 		@Schema(example = "42") long ofertaId,
 		@Schema(example = "Kinesiologia - sesion individual") String ofertaNombre,
-		@Schema(description = "La del profesional si se pidio uno, y si no la de la prestacion. Un profesional "
-				+ "con duracion propia tiene otra: cada horario trae su `hasta`.", example = "45")
+		@Schema(description = "La de la prestacion, igual para todos los profesionales.", example = "45")
 		int duracionMinutos,
 		@Schema(description = "`true` si el turno ocupa un box") boolean requiereEspacio,
 		@Schema(example = "America/Argentina/Cordoba") String timezone,

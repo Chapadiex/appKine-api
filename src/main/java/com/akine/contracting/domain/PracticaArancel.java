@@ -36,10 +36,6 @@ public class PracticaArancel extends MarcaTemporal {
 	@Column(name = "practica_id", nullable = false, updatable = false)
 	private Long practicaId;
 
-	/** {@code null} desde V76: el arancel es de la practica y el servicio ya no se pide. */
-	@Column(name = "servicio_id")
-	private Long servicioId;
-
 	@Column(name = "importe", nullable = false, precision = 12, scale = 2)
 	private BigDecimal importe;
 
@@ -54,13 +50,13 @@ public class PracticaArancel extends MarcaTemporal {
 		// Requerido por JPA.
 	}
 
-	public PracticaArancel(long organizationId, long practicaId, Long servicioId, BigDecimal importe) {
+	public PracticaArancel(long organizationId, long practicaId, BigDecimal importe) {
 		this.organizationId = organizationId;
 		this.practicaId = practicaId;
-		definir(servicioId, importe);
+		definir(importe);
 	}
 
-	public void definir(Long servicioId, BigDecimal importe) {
+	public void definir(BigDecimal importe) {
 		if (importe == null) {
 			throw new IllegalArgumentException("El arancel de la práctica es obligatorio");
 		}
@@ -70,7 +66,6 @@ public class PracticaArancel extends MarcaTemporal {
 		if (importe.stripTrailingZeros().scale() > DECIMALES) {
 			throw new IllegalArgumentException("El arancel admite hasta 2 decimales");
 		}
-		this.servicioId = servicioId;
 		this.importe = importe;
 	}
 
@@ -84,10 +79,6 @@ public class PracticaArancel extends MarcaTemporal {
 
 	public Long getPracticaId() {
 		return practicaId;
-	}
-
-	public Long getServicioId() {
-		return servicioId;
 	}
 
 	public BigDecimal getImporte() {

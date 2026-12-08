@@ -1,6 +1,6 @@
 # IA: consumo, cupo mensual y costo oficial
 
-Estado: implementado (contrato 0.222.0, migración V84). Continúa
+Estado: implementado (contrato 0.230.0, migración V89). Continúa
 `AKINE-ia-con-key-propia.md` §7 («Fuera de alcance: cupo y consumo»).
 
 ## 1. Decisiones
@@ -18,12 +18,12 @@ Estado: implementado (contrato 0.222.0, migración V84). Continúa
 
 | Pieza | Módulo | Qué hace |
 |---|---|---|
-| `ObservadorDeConsumoDeIa` | platform (spi) | `registrar(org, función, modelo, tokensEntrada, tokensSalida, cacheLeída, cacheEscrita)`. Cada llamada es **una consulta**. Lo llaman las funciones de IA (asistente, biblioteca, sugerencias y dictado) |
+| `ObservadorDeConsumoDeIa` | platform (spi) | `registrar(org, función, modelo, tokensEntrada, tokensSalida, cacheLeída, cacheEscrita[, cacheEscrita1h])`. Cada llamada es **una consulta**. Lo llaman las funciones de IA (asistente, biblioteca, sugerencias y dictado) |
 | `RegistroDeConsumoDeIa` | organization | Implementación real: estima el costo con `PreciosDeIa` y suma con upsert atómico. Nunca lanza |
-| `PreciosDeIa` / `IaProperties` | organization | `akine.ia.precios.<modelo>.{entrada,salida,cache-leida,cache-escrita}` en USD por millón. Caché escrita sin precio: 1,25 × entrada; caché leída sin precio: 0,10 × entrada. Modelo sin precio: costo `NULL` y WARN |
-| `ia_consumo_diario` (V84) | organization | Una fila por centro, día, función y modelo: consultas, tokens, costo estimado |
-| `ia_cupo_del_centro` (V84) | organization | Historia del cupo (solo se agregan filas; rige la más reciente con `vigente_desde <= ahora`) |
-| `ia_costo_oficial_diario`, `ia_tarea_lock` (V84) | organization | Costo oficial por centro y día; lease de la tarea |
+| `PreciosDeIa` / `IaProperties` | organization | `akine.ia.precios.<modelo>.{entrada,salida,cache-leida,cache-escrita}` en USD por millón. Caché escrita sin precio: 1,25 × entrada (con TTL de 1 hora, siempre 2 × entrada); caché leída sin precio: 0,10 × entrada. Modelo sin precio: costo `NULL` y WARN |
+| `ia_consumo_diario` (V89) | organization | Una fila por centro, día, función y modelo: consultas, tokens, costo estimado |
+| `ia_cupo_del_centro` (V89) | organization | Historia del cupo (solo se agregan filas; rige la más reciente con `vigente_desde <= ahora`) |
+| `ia_costo_oficial_diario`, `ia_tarea_lock` (V89) | organization | Costo oficial por centro y día; lease de la tarea |
 | `IaConsumoService` | organization | Corte (`exigirDisponible`), fijar cupo, mes en curso, historial, pantalla de consumo |
 | `SincronizacionDeCostoOficial` + worker | organization | Cada hora, solo con `AKINE_ANTHROPIC_ADMIN_KEY`, un nodo a la vez |
 | `AdminDeAnthropic.costoPorWorkspace` | platform (spi) | `GET /v1/organizations/analytics/cost`, header `anthropic-beta: analytics-usage-cost-2026-08-24`, agrupado por `workspace_id`, buckets diarios, ventana de 31 días |

@@ -1,14 +1,15 @@
 package com.akine.person.application;
 
 import com.akine.contracting.spi.ArancelDirectory;
+import com.akine.contracting.spi.CoberturaPorReglasDirectory;
+import com.akine.contracting.spi.CoberturaDePractica;
+import com.akine.contracting.spi.CoberturaResuelta;
 import com.akine.contracting.spi.ArancelVigente;
 import com.akine.contracting.spi.MotivoSinArancel;
 import com.akine.contracting.spi.ReferenciaDeCobertura;
 import com.akine.contracting.spi.ResolucionDeArancel;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
-import com.akine.offering.spi.PracticaDeOferta;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.offering.spi.PrecioDeOferta;
 import com.akine.person.application.CoberturaParaOferta.Condicion;
 import com.akine.person.application.CoberturaParaOferta.Motivo;
@@ -27,7 +28,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -60,7 +60,7 @@ class CoberturaParaOfertaServiceTest {
 	private CoberturaPacienteRepositoryPort coberturas;
 	private ArancelDirectory aranceles;
 	private OfertaDirectory ofertas;
-	private PracticasDeOfertaDirectory practicas;
+	private CoberturaPorReglasDirectory reglas;
 	private CoberturaParaOfertaService servicio;
 
 	@BeforeEach
@@ -68,20 +68,18 @@ class CoberturaParaOfertaServiceTest {
 		coberturas = mock(CoberturaPacienteRepositoryPort.class);
 		aranceles = mock(ArancelDirectory.class);
 		ofertas = mock(OfertaDirectory.class);
-		practicas = mock(PracticasDeOfertaDirectory.class);
+		reglas = mock(CoberturaPorReglasDirectory.class);
 		PersonaRepositoryPort personas = mock(PersonaRepositoryPort.class);
 		given(personas.findByIdAndOrganizationId(PERSONA, ORG))
 				.willReturn(Optional.of(mock(Persona.class)));
 		servicio = new CoberturaParaOfertaService(personas,
-				new CoberturasAplicablesService(coberturas, aranceles), ofertas, practicas,
+				new CoberturasAplicablesService(coberturas, aranceles), ofertas,
 				mock(com.akine.organization.spi.PermissionGuard.class),
-				mock(com.akine.organization.spi.ConsultorioDirectory.class));
+				mock(com.akine.organization.spi.ConsultorioDirectory.class),
+				reglas);
 
-		given(ofertas.find(ORG, SEDE, OFERTA)).willReturn(Optional.of(new OfertaSnapshot(
-				OFERTA, ORG, SEDE, 5L, "Kinesio", 45, 1, false, true, false, false, true,
-				LocalDate.of(2027, 1, 1), null, true)));
 		precio(true);
-		declarar(KINE);
+		practicaDeLaSede(KINE);
 		given(coberturas.activasDe(ORG, PERSONA)).willReturn(List.of(
 				financiada(1L, 88L, 901L, true), financiada(2L, 89L, 902L, false)));
 		given(aranceles.resolver(anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), any(), any()))
@@ -125,9 +123,9 @@ class CoberturaParaOfertaServiceTest {
 	}
 
 	@Test
-	@DisplayName("oferta sin practicas declaradas: no hay contra que resolver -> OFERTA_SIN_PRACTICAS")
+	@DisplayName("oferta sin practica (grupal): no hay contra que resolver -> OFERTA_SIN_PRACTICAS")
 	void oferta_sin_practicas() {
-		declarar();
+		practicaDeLaSede(null);
 
 		CoberturaParaOferta r = servicio.resolver(actor, PERSONA, OFERTA, HOY);
 
@@ -137,31 +135,24 @@ class CoberturaParaOfertaServiceTest {
 	}
 
 	@Test
-	@DisplayName("oferta con varias practicas: la principal primero; si no resuelve, aplica con la "
-			+ "siguiente y el detalle explica las dos")
-	void varias_practicas_principal_primero() {
-		// La principal es FONO aunque KINE se declaro antes: el orden es DP-11, no el de alta.
-		given(practicas.practicasHabilitadas(ORG, SEDE, OFERTA)).willReturn(List.of(
-				new PracticaDeOferta(KINE, false), new PracticaDeOferta(FONO, true)));
-		convenio(88L, 901L, KINE, 5L);
-		given(aranceles.resolver(ORG, SEDE, 88L, 901L, FONO, OFERTA, HOY))
-				.willReturn(ResolucionDeArancel.sinArancel(MotivoSinArancel.SIN_ARANCEL_VIGENTE));
+	@DisplayName("resuelve con la practica de la sede (V83), no con otra")
+	void resuelve_con_la_practica_de_la_sede() {
+		practicaDeLaSede(FONO);
+		convenio(88L, 901L, FONO, 5L);
 
 		CoberturaParaOferta r = servicio.resolver(actor, PERSONA, OFERTA, HOY);
 
 		assertThat(r.aplicables()).singleElement().satisfies(a -> {
-			assertThat(a.practicaId()).isEqualTo(KINE);
+			assertThat(a.practicaId()).isEqualTo(FONO);
 			assertThat(a.practicas()).extracting(CoberturaParaOferta.Practica::practicaId)
-					.containsExactly(FONO, KINE);
-			assertThat(a.practicas().getFirst().motivo()).isEqualTo(Motivo.SIN_ARANCEL_VIGENTE);
+					.containsExactly(FONO);
 		});
 	}
 
 	@Test
-	@DisplayName("ninguna aplica -> PARTICULAR con el precio del dia; sin precio, null")
+	@DisplayName("ninguna aplica -> PARTICULAR; la practica sin arancel no tiene precio particular")
 	void ninguna_aplica() {
-		given(ofertas.precioVigenteEl(ORG, SEDE, OFERTA, HOY))
-				.willReturn(Optional.of(new PrecioDeOferta(OFERTA, null, null, true)));
+		given(reglas.resolver(ORG, null, null, KINE, SEDE, HOY)).willReturn(Optional.empty());
 
 		CoberturaParaOferta r = servicio.resolver(actor, PERSONA, OFERTA, HOY);
 
@@ -220,9 +211,17 @@ class CoberturaParaOfertaServiceTest {
 				new PrecioDeOferta(OFERTA, new BigDecimal("8500.00"), "ARS", admiteObraSocial)));
 	}
 
-	private void declarar(long... ids) {
-		given(practicas.practicasHabilitadas(ORG, SEDE, OFERTA)).willReturn(Arrays.stream(ids)
-				.mapToObj(id -> new PracticaDeOferta(id, id == ids[0])).toList());
+	private void practicaDeLaSede(Long practicaId) {
+		given(ofertas.find(ORG, SEDE, OFERTA)).willReturn(Optional.of(new OfertaSnapshot(
+				OFERTA, ORG, SEDE, null, "Kinesio", 45, 1, practicaId == null, true, false, false,
+				true, LocalDate.of(2027, 1, 1), null, true, practicaId)));
+		if (practicaId != null) {
+			// V83: lo particular de la practica de la sede es su arancel.
+			BigDecimal arancel = new BigDecimal("8500.00");
+			given(reglas.resolver(ORG, null, null, practicaId, SEDE, HOY)).willReturn(Optional.of(
+					new CoberturaDePractica(practicaId, "ARS", 0L, new CoberturaResuelta(arancel, BigDecimal.ZERO,
+							arancel, BigDecimal.ZERO, CoberturaResuelta.Origen.PARTICULAR, null))));
+		}
 	}
 
 	private void convenio(long financiadorId, long planId, long practicaId, long arancelId) {

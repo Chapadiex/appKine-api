@@ -216,7 +216,7 @@ class OfertaPrecioParticularServiceTest {
 				.isEqualTo(new BigDecimal("7000.00"));
 		assertThat(julio).get().extracting(PrecioDeOferta::precioBase)
 				.isEqualTo(new BigDecimal("18000.00"));
-		assertThat(julio.get().admiteObraSocial()).isTrue();
+		assertThat(julio.get().admiteObraSocial()).isFalse();
 	}
 
 	@Test
@@ -238,9 +238,9 @@ class OfertaPrecioParticularServiceTest {
 
 	private static OfertaServicioConsultorio oferta() {
 		OfertaServicioConsultorio oferta = new OfertaServicioConsultorio(
-				ORG, SEDE, 1L, "Kinesiologia", null, Modalidad.INDIVIDUAL, 45, 1,
+				ORG, SEDE, 1L, "Kinesiologia", null, Modalidad.GRUPAL, 45, 6,
 				new BigDecimal("18000.00"), "ARS", new EsquemaCobro("POR_SESION"),
-				true, false, true, true, true, LocalDate.now().minusDays(1), null);
+				false, false, true, true, true, LocalDate.now().minusDays(1), null);
 		ReflectionTestUtils.setField(oferta, "id", OFERTA_ID);
 		return oferta;
 	}

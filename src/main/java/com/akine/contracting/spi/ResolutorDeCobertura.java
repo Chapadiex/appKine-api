@@ -49,7 +49,6 @@ public final class ResolutorDeCobertura {
 	public static CoberturaResuelta resolver(
 			Collection<ReglaDeCobertura> reglas,
 			Long planId,
-			Long servicioId,
 			long practicaId,
 			Long consultorioId,
 			LocalDate fecha,
@@ -57,7 +56,7 @@ public final class ResolutorDeCobertura {
 
 		List<ReglaDeCobertura> candidatas = reglas.stream()
 				.filter(regla -> regla.vigenteEl(fecha))
-				.filter(regla -> regla.coincideCon(planId, servicioId, practicaId, consultorioId))
+				.filter(regla -> regla.coincideCon(planId, practicaId, consultorioId))
 				.toList();
 		if (candidatas.isEmpty()) {
 			return sinCobertura(arancel, Origen.SIN_REGLA, null);

@@ -220,27 +220,38 @@ class CierreConcurrenteIT {
 				new Object[]{organizationId, personaId, cuentaId},
 				new Object[]{organizationId, personaId});
 
-		long servicioId = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "SELECT id FROM servicio WHERE codigo = ?",
-				new Object[]{"CIERRE-" + sufijo.toUpperCase(), "Servicio " + sufijo},
-				new Object[]{"CIERRE-" + sufijo.toUpperCase()});
+		// V83: la oferta INDIVIDUAL es una practica de la sede (tipo PRACTICA, sin servicio), y el
+		// cierre cobra el arancel de esa practica: 8500, el importe que antes salia de la oferta.
+		long especialidadId = InsertarConId.insertar(jdbc, """
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active, version,
+				                          created_at, updated_at)
+				VALUES (?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, "ESP-" + sufijo, "Especialidad " + sufijo);
+		long practicaId = InsertarConId.insertar(jdbc, """
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active,
+				                      tipo, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 'PRACTICA', 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, especialidadId, "PS-" + sufijo, "Practica de sede " + sufijo);
+		jdbc.update("""
+				INSERT INTO practica_arancel (organization_id, practica_id, importe, moneda, version,
+				                              created_at, updated_at)
+				VALUES (?, ?, 8500.00, 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, practicaId);
 
 		long ofertaId = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, true, false,
+				VALUES (?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", """
 				SELECT id FROM oferta_servicio_consultorio
 				 WHERE organization_id = ? AND nombre_comercial = ?
-				""", new Object[]{organizationId, consultorioId, servicioId, "Oferta " + sufijo},
+				""", new Object[]{organizationId, practicaId, "Oferta " + sufijo},
 				new Object[]{organizationId, "Oferta " + sufijo});
 
 		return new Fixture(

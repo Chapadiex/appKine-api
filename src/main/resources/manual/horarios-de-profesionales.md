@@ -69,6 +69,9 @@ menú :icono[mas]: del bloque) no se deshace y se usa sólo para borrar un error
 1. Elegí al profesional.
 2. Tocá **Ver agenda** para abrir su agenda, o **Nuevo turno** para reservarle un turno.
 
+**Ver agenda** aparece si tenés el permiso para ver turnos, y **Nuevo turno**, si tenés el de
+gestionar turnos.
+
 ### Ver cuándo atiende de verdad en unas fechas
 
 1. Abrí la pestaña **Horario efectivo**.
@@ -99,5 +102,5 @@ turnos**.
   en el horario general. Revisalo en **Calendario de la sede**.
 - **Cargué el horario y no salen turnos un día**: mirá **Horario efectivo**; ahí dice si hay un
   feriado o un cierre que lo tapa.
-- **No veo Agregar horario**: estás mirando la agenda de otro profesional sin permiso para
-  administrarla.
+- **No veo Agregar horario**: tu permiso para cargar horarios sirve solo para tu propia agenda y
+  estás mirando la de otro profesional. O no tenés ese permiso.

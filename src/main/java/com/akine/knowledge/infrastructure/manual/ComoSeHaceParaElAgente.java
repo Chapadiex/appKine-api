@@ -57,7 +57,7 @@ class ComoSeHaceParaElAgente implements HerramientaDelAgente {
 	@Override
 	public String descripcion() {
 		return "Busca en el manual de usuario de AKINE como se hace una tarea o que significa un termino, y devuelve "
-				+ "los pasajes textuales con su pantalla. Citalos tal cual; si ninguno responde, decilo. "
+				+ "los pasajes textuales con su pantalla. "
 				+ "No sirve para montos (cuánto o cómo se cobra, lo que paga un afiliado, coseguro): usá arancel_vigente.";
 	}
 

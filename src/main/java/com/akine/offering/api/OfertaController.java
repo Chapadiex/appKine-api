@@ -187,6 +187,10 @@ public class OfertaController {
 					Declara que esta sede presta un servicio del catalogo global, y en que \
 					condiciones. Exige consultorio:manage sobre esa sede.
 
+					Con practicaId se da de alta una práctica del CENTRO (V86): vale en todas \
+					las sedes y exige consultorio:manage de toda la organización. La sede \
+					de la ruta es sólo el contexto.
+
 					El servicio tiene que estar VIGENTE: sobre uno dado de baja responde 409 \
 					servicio-inactivo. Es el unico efecto que la baja de un servicio global \
 					tiene sobre los centros; las ofertas que ya existian siguen operando.
@@ -271,7 +275,8 @@ public class OfertaController {
 						request.requiereProfesional(),
 						request.requiereEspacio(),
 						request.vigenciaDesde(),
-						request.vigenciaHasta()));
+						request.vigenciaHasta(),
+						request.practicaId()));
 
 		return ResponseEntity
 				.created(URI.create(
@@ -284,7 +289,8 @@ public class OfertaController {
 			operationId = "updateOferta",
 			summary = "Editar una oferta de la sede",
 			description = """
-					Exige consultorio:manage sobre esa sede.
+					Exige consultorio:manage sobre esa sede; una práctica del centro (V86) \
+					exige además consultorio:manage de toda la organización.
 
 					El servicio NO se puede cambiar y por eso no esta en el cuerpo: cambiarlo \
 					convertiria esta oferta en otra cosa mientras conserva su id y sus \
@@ -386,6 +392,8 @@ public class OfertaController {
 			summary = "Dar de baja una oferta de la sede",
 			description = """
 					Baja LOGICA con motivo obligatorio. Exige consultorio:manage sobre esa sede.
+					Una práctica del centro (V86) exige consultorio:manage de toda la \
+					organización: la baja vale en todas las sedes.
 
 					RN-M27-007: la oferta deja de admitir reservas nuevas y CONSERVA sus \
 					historicos. RF-M27-002 prohibe el borrado fisico cuando hay referencias.

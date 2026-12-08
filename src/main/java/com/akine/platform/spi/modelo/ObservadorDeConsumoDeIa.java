@@ -19,4 +19,13 @@ public interface ObservadorDeConsumoDeIa {
 	 */
 	void registrar(long organizationId, String funcion, String modelo, long tokensEntrada, long tokensSalida,
 			long tokensCacheLeida, long tokensCacheEscrita);
+
+	/**
+	 * Como el anterior, sabiendo que parte de {@code tokensCacheEscrita} se escribio con TTL de 1 hora, que
+	 * cuesta mas ({@code akine.asistente.cache.ttl}). Quien no estima costos la ignora.
+	 */
+	default void registrar(long organizationId, String funcion, String modelo, long tokensEntrada, long tokensSalida,
+			long tokensCacheLeida, long tokensCacheEscrita, long tokensCacheEscrita1h) {
+		registrar(organizationId, funcion, modelo, tokensEntrada, tokensSalida, tokensCacheLeida, tokensCacheEscrita);
+	}
 }

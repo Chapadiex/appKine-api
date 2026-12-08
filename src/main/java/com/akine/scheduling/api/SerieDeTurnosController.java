@@ -8,9 +8,11 @@ import com.akine.scheduling.api.dto.SerieDeTurnosPageResponse;
 import com.akine.scheduling.api.dto.SerieDeTurnosResponse;
 import com.akine.scheduling.api.dto.PrevisualizacionDeSerieResponse;
 import com.akine.scheduling.application.AltaDeSerieCommand;
+import com.akine.scheduling.application.NombresDeAgenda;
 import com.akine.scheduling.application.PrevisualizacionDeSerieService;
 import com.akine.scheduling.application.OperacionDeSerieCommand;
 import com.akine.scheduling.application.SerieDeTurnosService;
+import com.akine.scheduling.application.SerieView;
 import com.akine.scheduling.domain.AlcanceDeSerie;
 import com.akine.scheduling.domain.EstadoDeSerie;
 import com.akine.scheduling.domain.ReglaDeRecurrencia;
@@ -58,14 +60,17 @@ public class SerieDeTurnosController {
 	private final SerieDeTurnosService service;
 	private final PrevisualizacionDeSerieService previsualizacion;
 	private final SchedulingApiActor apiActor;
+	private final NombresDeAgenda nombres;
 
 	public SerieDeTurnosController(
 			SerieDeTurnosService service,
 			PrevisualizacionDeSerieService previsualizacion,
-			SchedulingApiActor apiActor) {
+			SchedulingApiActor apiActor,
+			NombresDeAgenda nombres) {
 		this.service = service;
 		this.previsualizacion = previsualizacion;
 		this.apiActor = apiActor;
+		this.nombres = nombres;
 	}
 
 	@PostMapping("/previsualizacion")
@@ -164,7 +169,7 @@ public class SerieDeTurnosController {
 
 		var resultado = service.crear(apiActor.current(), consultorioId, comando(request));
 
-		SerieDeTurnosResponse cuerpo = SerieDeTurnosResponse.de(resultado.serie());
+		SerieDeTurnosResponse cuerpo = respuesta(resultado.serie());
 		if (!resultado.creada()) {
 			return ResponseEntity.ok(cuerpo);
 		}
@@ -255,7 +260,7 @@ public class SerieDeTurnosController {
 			@PathVariable long consultorioId,
 			@PathVariable long serieId) {
 
-		return ResponseEntity.ok(SerieDeTurnosResponse.de(
+		return ResponseEntity.ok(respuesta(
 				service.ver(apiActor.current(), consultorioId, serieId)));
 	}
 
@@ -395,5 +400,15 @@ public class SerieDeTurnosController {
 				new OperacionDeSerieCommand(
 						request.alcance(), request.turnoId(), request.motivo(),
 						request.cantidadConfirmada(), request.inicio(), request.profesionalId()))));
+	}
+
+	/** La serie con el nombre de su practica y de la de cada turno: una consulta al catalogo. */
+	private SerieDeTurnosResponse respuesta(SerieView vista) {
+		Long organizationId = apiActor.current().contextOrganizationId();
+		if (organizationId == null) {
+			return SerieDeTurnosResponse.de(vista);
+		}
+		return SerieDeTurnosResponse.de(
+				vista.conNombresDePractica(nombres.practicas(organizationId, vista.practicaIds())));
 	}
 }

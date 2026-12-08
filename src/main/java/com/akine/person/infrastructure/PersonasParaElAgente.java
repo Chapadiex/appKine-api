@@ -50,7 +50,7 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 	public String esquemaEntrada() {
 		return """
 				{"type":"object","additionalProperties":false,"properties":{
-				"texto":{"type":"string","description":"Nombre, apellido o documento de la persona a buscar"}},
+				"texto":{"type":"string"}},
 				"required":["texto"]}""";
 	}
 
@@ -91,7 +91,7 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 				? List.of("Hay " + total + " resultados; muestro los primeros " + filas.size()
 						+ ". Afiná la búsqueda.")
 				: List.of();
-		return new ResultadoDeHerramienta(filas, advertencias, null, false);
+		return new ResultadoDeHerramienta(filas, advertencias, "/pacientes", false);
 	}
 
 	private static boolean contieneTodas(PersonaView persona, String[] palabras) {
@@ -102,7 +102,7 @@ class PersonasParaElAgente implements HerramientaDelAgente {
 	private static Map<String, Object> fila(PersonaView persona) {
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("persona_id", persona.id());
-		fila.put("nombre", persona.apellido() + ", " + persona.nombre());
+		fila.put("persona", persona.apellido() + ", " + persona.nombre());
 		fila.put("documento", enmascarado(persona.tipoDocumento(), persona.numeroDocumento()));
 		return fila;
 	}

@@ -570,7 +570,7 @@ repregunta < 3 s.
 |---|---|---|
 | `AKINE_BIBLIOTECA_CONSULTA_ENABLED` | Enciende la consulta | `false` |
 | `AKINE_IA_MODELO` | Modelo de Claude de las credenciales sin modelo propio | `claude-sonnet-5-5` |
-| `AKINE_IA_EFFORT` | `output_config.effort` (low, medium, high, xhigh, max) | `medium` |
+| `AKINE_IA_EFFORT` | `output_config.effort` (low, medium, high, xhigh, max) | `low` |
 
 **Si el centro no tiene IA o su clave no sirve:** la consulta (y las sugerencias y el dictado)
 responden 503 `asistente-sin-servicio`, o lo devuelven por el stream; la busqueda y el resto de la

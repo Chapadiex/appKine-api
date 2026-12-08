@@ -25,6 +25,7 @@ import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,6 +86,7 @@ public class CobroPosteriorService {
 	private final CajaAcceso acceso;
 	private final PermissionGuard permissionGuard;
 	private final AuditTrail auditTrail;
+	private final ApplicationEventPublisher eventos;
 
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	public CobroPosteriorService(
@@ -96,7 +98,8 @@ public class CobroPosteriorService {
 			CajaDeCobro caja,
 			CajaAcceso acceso,
 			PermissionGuard permissionGuard,
-			AuditTrail auditTrail) {
+			AuditTrail auditTrail,
+			ApplicationEventPublisher eventos) {
 
 		this.cobros = cobros;
 		this.obligaciones = obligaciones;
@@ -107,6 +110,7 @@ public class CobroPosteriorService {
 		this.acceso = acceso;
 		this.permissionGuard = permissionGuard;
 		this.auditTrail = auditTrail;
+		this.eventos = eventos;
 	}
 
 	/**
@@ -253,6 +257,8 @@ public class CobroPosteriorService {
 				cobroId, cobro.getComprobanteNumero(), cobro.getImputaciones().size(),
 				ingresos.size(), motivo);
 
+		// Si tenia factura, la nota de credito sale despues del commit (FacturacionAutomatica).
+		eventos.publishEvent(new CobroAnulado(organizationId, consultorioId, cobroId, actor.accountId()));
 		return CobroView.de(cobro);
 	}
 
