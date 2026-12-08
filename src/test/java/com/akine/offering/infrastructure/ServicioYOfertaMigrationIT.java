@@ -116,7 +116,7 @@ class ServicioYOfertaMigrationIT {
 		// tenant no pase inadvertido.
 		List<Map<String, Object>> primeraColumnaPorIndice = jdbc().queryForList("""
 				SELECT s.index_name, s.column_name
-				  FROM (SELECT n.nspname AS table_schema, t.relname AS table_name, CASE WHEN ix.indisprimary THEN 'PRIMARY' ELSE i.relname END AS index_name, k.ord AS seq_in_index, a.attname AS column_name, CASE WHEN ix.indisunique THEN 0 ELSE 1 END AS non_unique FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace CROSS JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum) s
+				  FROM (SELECT n.nspname AS table_schema, t.relname AS table_name, CASE WHEN ix.indisprimary THEN 'PRIMARY' ELSE i.relname END AS index_name, k.ord AS seq_in_index, a.attname AS column_name, CASE WHEN ix.indisunique THEN 0 ELSE 1 END AS non_unique, ix.indnatts AS columnas, ix.indisunique AS es_unique FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class t ON t.oid = ix.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace CROSS JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum) s
 				 WHERE s.table_schema = current_schema()
 				   AND s.table_name = 'oferta_servicio_consultorio'
 				   AND s.index_name <> 'PRIMARY'
@@ -127,14 +127,28 @@ class ServicioYOfertaMigrationIT {
 				          AND tc.table_name = s.table_name
 				          AND tc.constraint_name = s.index_name
 				          AND tc.constraint_type = 'FOREIGN KEY')
+				   -- V83: PostgreSQL no crea indice para una FK; el de soporte se declara a mano
+				   -- (ix_oferta_practica sobre practica_id, igual que ix_practica_arancel_practica en
+				   -- V65). Se reconoce por el catalogo: no unique, una sola columna y esa columna es
+				   -- la de una FOREIGN KEY de la tabla.
+				   AND NOT (NOT s.es_unique AND s.columnas = 1 AND EXISTS (
+				       SELECT 1 FROM information_schema.table_constraints tc
+				         JOIN information_schema.key_column_usage kcu
+				           ON kcu.constraint_schema = tc.constraint_schema
+				          AND kcu.constraint_name = tc.constraint_name
+				        WHERE tc.table_schema = s.table_schema
+				          AND tc.table_name = s.table_name
+				          AND tc.constraint_type = 'FOREIGN KEY'
+				          AND kcu.column_name = s.column_name))
 				""");
 
-		// El unique de nombre comercial y los dos indices de listado. Si el filtro de FK se pasara
-		// de largo y vaciara la lista, el for de abajo no verificaria nada.
+		// El unique de nombre comercial, el de practica por sede (V83) y los dos indices de
+		// listado. Si el filtro de FK se pasara de largo y vaciara la lista, el for de abajo no
+		// verificaria nada.
 		assertThat(primeraColumnaPorIndice)
-				.as("la tabla tiene que tener el unique de nombre comercial y sus dos indices de "
-						+ "listado ademas de la PK")
-				.hasSize(3);
+				.as("la tabla tiene que tener el unique de nombre comercial, el de practica por sede "
+						+ "y sus dos indices de listado ademas de la PK")
+				.hasSize(4);
 
 		for (Map<String, Object> fila : primeraColumnaPorIndice) {
 			assertThat(fila.get("column_name"))
@@ -366,24 +380,53 @@ class ServicioYOfertaMigrationIT {
 				                      requiere_caso_clinico_default,
 				                      genera_registro_clinico_default,
 				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'Servicio sintetico de prueba', 'CLINICO', 'INDIVIDUAL', true, true,
+				VALUES (?, ?, 'Servicio sintetico de prueba', 'CLINICO', 'GRUPAL', true, true,
 				        true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", codigo, "Servicio Sintetico " + sufijo);
 		return jdbc().queryForObject(
 				"SELECT id FROM servicio WHERE codigo = ?", Long.class, codigo);
 	}
 
+	/**
+	 * V83: una practica nueva del catalogo de la organizacion (tipo PRACTICA). Cada oferta
+	 * INDIVIDUAL apunta a una practica y no a un servicio, y una practica va una sola vez por sede
+	 * (uk_oferta_practica_sede): por eso cada oferta individual del test lleva la suya.
+	 */
+	private long insertarPractica(Fixture fixture) {
+		String codigo = "PS-" + UUID.randomUUID().toString().substring(0, 8);
+		jdbc().update("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active, version,
+				                          created_at, updated_at)
+				VALUES (?, ?, ?, CURRENT_TIMESTAMP, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", fixture.organizationId(), codigo, "Especialidad " + codigo);
+		long especialidadId = jdbc().queryForObject(
+				"SELECT id FROM especialidad WHERE organization_id = ? AND codigo = ?",
+				Long.class, fixture.organizationId(), codigo);
+		jdbc().update("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active,
+				                      tipo, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, true, 'PRACTICA', 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", fixture.organizationId(), especialidadId, codigo, "Practica " + codigo);
+		return jdbc().queryForObject(
+				"SELECT id FROM practica WHERE organization_id = ? AND codigo = ?",
+				Long.class, fixture.organizationId(), codigo);
+	}
+
+	/** V83: la GRUPAL lleva el servicio de la actividad; la INDIVIDUAL, una practica propia. */
 	private void insertarOferta(Fixture fixture, String nombreComercial, String modalidad,
 			int capacidad) {
+		boolean grupal = "GRUPAL".equals(modalidad);
 		jdbc().update("""
 				INSERT INTO oferta_servicio_consultorio
-				    (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
-				     duracion_minutos, capacidad, admite_obra_social, requiere_caso_clinico,
+				    (organization_id, consultorio_id, servicio_id, practica_id, nombre_comercial,
+				     modalidad, duracion_minutos, capacidad, admite_obra_social, requiere_caso_clinico,
 				     genera_registro_clinico, requiere_profesional, requiere_espacio,
 				     vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, 45, ?, false, true, true, true, true, CURRENT_DATE, true, 0,
+				VALUES (?, ?, ?, ?, ?, ?, 45, ?, false, true, true, true, true, CURRENT_DATE, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", fixture.organizationId(), fixture.consultorioId(), fixture.servicioId(),
+				""", fixture.organizationId(), fixture.consultorioId(),
+				grupal ? fixture.servicioId() : null, grupal ? null : insertarPractica(fixture),
 				nombreComercial, modalidad, capacidad);
 	}
 
@@ -391,27 +434,27 @@ class ServicioYOfertaMigrationIT {
 			java.math.BigDecimal precioBase, String moneda) {
 		jdbc().update("""
 				INSERT INTO oferta_servicio_consultorio
-				    (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				    (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
 				     duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				     requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				     requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
 				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 45, 1, CAST(? AS numeric), ?, false, true, true, true, true, CURRENT_DATE, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", fixture.organizationId(), fixture.consultorioId(), fixture.servicioId(),
+				""", fixture.organizationId(), fixture.consultorioId(), insertarPractica(fixture),
 				nombreComercial, precioBase, moneda);
 	}
 
 	private void insertarOfertaConVigencia(Fixture fixture, String nombreComercial, int diasHasta) {
 		jdbc().update("""
 				INSERT INTO oferta_servicio_consultorio
-				    (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				    (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
 				     duracion_minutos, capacidad, admite_obra_social, requiere_caso_clinico,
 				     genera_registro_clinico, requiere_profesional, requiere_espacio,
 				     vigencia_desde, vigencia_hasta, active, version, created_at, updated_at)
 				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 45, 1, false, true, true, true, true,
 				        CURRENT_DATE, (CURRENT_DATE + make_interval(days => ?)), true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", fixture.organizationId(), fixture.consultorioId(), fixture.servicioId(),
+				""", fixture.organizationId(), fixture.consultorioId(), insertarPractica(fixture),
 				nombreComercial, diasHasta);
 	}
 
