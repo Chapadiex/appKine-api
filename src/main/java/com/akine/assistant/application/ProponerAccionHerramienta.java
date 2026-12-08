@@ -103,12 +103,9 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 		String tipos = TIPOS.stream().map(t -> "\"" + t + "\"").collect(Collectors.joining(","));
 		return """
 				{"type":"object","additionalProperties":false,"properties":{\
-				"tipo":{"type":"string","enum":[%s],"description":"ASISTENCIA_CLASE: presentes y ausentes de \
-				una clase de hoy; PAGO: un cobro a un paciente; ATENCION: la sesion de hoy de un paciente; \
-				PACIENTE_ALTA: una persona nueva; PACIENTE_EDICION: un cambio en sus datos"},\
-				"persona_id":{"type":"integer","description":"De buscar_persona; para PAGO, ATENCION y PACIENTE_EDICION"},\
-				"persona":{"type":"string","description":"Nombre o documento dicho, si no tenés persona_id; \
-				se busca en el padrón"},\
+				"tipo":{"type":"string","enum":[%s]},\
+				"persona_id":{"type":"integer"},\
+				"persona":{"type":"string"},\
 				"clase":{"type":"string","description":"Nombre de la actividad de la clase (ASISTENCIA_CLASE)"},\
 				"modo_asistencia":{"type":"string","enum":["TODOS_MENOS","SOLO"],"description":"TODOS_MENOS: \
 				vinieron todos menos los nombrados; SOLO: vinieron solo los nombrados"},\
@@ -191,7 +188,7 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 						+ " en el padron: buscala con buscar_persona.");
 			}
 			else {
-				Object nombre = persona.filas().getFirst().get("nombre");
+				Object nombre = persona.filas().getFirst().get(ClavesDeFila.PERSONA);
 				personaNombre = nombre == null ? null : String.valueOf(nombre);
 			}
 		}
@@ -227,7 +224,7 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 			if (!(id instanceof Number n) || opciones.stream().anyMatch(o -> o.personaId() == n.longValue())) {
 				continue;
 			}
-			Object nombre = fila.get(ClavesDeFila.NOMBRE);
+			Object nombre = fila.get(ClavesDeFila.PERSONA);
 			Object documento = fila.get(ClavesDeFila.DOCUMENTO);
 			opciones.add(new OpcionDePersona(n.longValue(),
 					(nombre == null ? "Persona " + n.longValue() : String.valueOf(nombre))

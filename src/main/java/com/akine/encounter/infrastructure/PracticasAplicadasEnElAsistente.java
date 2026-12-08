@@ -79,10 +79,10 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 	public String esquemaEntrada() {
 		return """
 				{"type":"object","additionalProperties":false,"properties":{
-				"practica":{"type":"string","description":"Nombre o código de la práctica, sin importar tildes ni mayúsculas (p. ej. TENS)"},
-				"persona_id":{"type":"integer","description":"Id de la persona, de buscar_persona"},
-				"desde":{"type":"string","description":"YYYY-MM-DD o hoy, ayer, esta_semana, semana_pasada, este_mes, mes_pasado"},
-				"hasta":{"type":"string","description":"YYYY-MM-DD o hoy, ayer, esta_semana, semana_pasada, este_mes, mes_pasado"}}}""";
+				"practica":{"type":"string","description":"Nombre o código de la práctica, sin importar tildes ni mayúsculas"},
+				"persona_id":{"type":"integer","description":"Id de la persona"},
+				"desde":{"type":"string","description":"Primer día del período"},
+				"hasta":{"type":"string","description":"Último día del período, inclusive"}}}""";
 	}
 
 	@Override
@@ -100,9 +100,7 @@ class PracticasAplicadasEnElAsistente implements HerramientaDelAgente {
 				Periodo.ultimosDias(ctx.hoy(), 30));
 
 		List<String> advertencias = new ArrayList<>();
-		boolean porDefecto = entrada.get("desde") == null && entrada.get("hasta") == null;
-		advertencias.add("Período consultado: " + (porDefecto ? "últimos 30 días, " : "") + "del " + periodo.desde()
-				+ " al " + periodo.hasta() + ".");
+		advertencias.add("Período consultado: del " + periodo.desde() + " al " + periodo.hasta() + ".");
 		if (personaId != null && personas.find(actor.organizationId(), personaId).isEmpty()) {
 			return new ResultadoDeHerramienta(List.of(), List.of(SIN_PERSONA), null, false);
 		}

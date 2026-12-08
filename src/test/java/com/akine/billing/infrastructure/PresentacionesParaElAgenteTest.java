@@ -34,9 +34,12 @@ class PresentacionesParaElAgenteTest {
   when(cuentas.estadoDeCuenta(any(), eq(18L), eq(41L))).thenReturn(new LiquidacionService.EstadoDeCuenta(41, "Financiador sintético", valor, valor, valor, valor, valor, valor, 3,
    List.of(new LiquidacionService.TramoDeAntiguedad("MAS_DE_90", valor, 2)), List.of(), List.of()));
   var r = herramienta.ejecutar(actor, Map.of("tipo", "estado_cuenta", "financiador_id", 41), ctx);
-  assertThat(r.filas()).hasSize(2);
-  assertThat(r.filas().get(0)).containsEntry("retenido", valor).containsEntry("prestaciones_sin_presentar", 3).containsEntry("alcance", "organización");
-  assertThat(r.filas().get(1)).containsEntry("tramo", "MAS_DE_90").containsEntry("saldo", valor);
+  assertThat(r.resumen()).containsOnlyKeys("presentado", "debitado", "retenido", "cobrado", "saldo", "sin_presentar", "prestaciones_sin_presentar")
+   .containsEntry("retenido", valor).containsEntry("prestaciones_sin_presentar", 3);
+  assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("tramo", "MAS_DE_90").containsEntry("saldo", valor)
+   .containsEntry("financiador", "Financiador sintético"));
+  assertThat(r.advertencias()).contains("El estado de cuenta comprende toda la organización, al 2026-04-08.",
+   "El estado de cuenta no distingue moneda: si el financiador opera en más de una, las cifras las suman juntas.");
   verify(cuentas).estadoDeCuenta(argThat(a -> a.contextOrganizationId().equals(12L)), eq(18L), eq(41L));
   assertThatThrownBy(() -> herramienta.ejecutar(actor, Map.of("tipo", "estado_cuenta", "financiador_id", 41, "desde", "hoy"), ctx)).isInstanceOf(IllegalArgumentException.class);
  }

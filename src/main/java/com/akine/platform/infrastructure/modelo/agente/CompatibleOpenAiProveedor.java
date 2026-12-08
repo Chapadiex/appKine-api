@@ -198,7 +198,7 @@ public class CompatibleOpenAiProveedor implements ProveedorDeAgente {
 			}
 			JsonNode usage = raiz.path("usage");
 			UsoDelModelo uso = new UsoDelModelo(usage.path("prompt_tokens").asLong(0),
-					usage.path("completion_tokens").asLong(0), 0);
+					usage.path("completion_tokens").asLong(0), 0, 0, 0, 0, modelo, null);
 			JsonNode contenido = mensaje.path("content");
 			String texto = contenido.isString() ? contenido.asString() : "";
 			if ("length".equals(raiz.path("choices").path(0).path("finish_reason").asString(""))) {

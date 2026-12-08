@@ -178,4 +178,21 @@ class ClasesParaElAgenteTest {
 		assertThat(ClasesParaElAgente.actividadNombrada("esta_semana", "¿y quién faltó en la otra sede?")).isFalse();
 		assertThat(ClasesParaElAgente.actividadNombrada("zumba", "¿quién faltó a yoga?")).isFalse();
 	}
+
+	@Test
+	void la_fila_de_un_participante_nombra_a_la_persona() {
+		var servicio = mock(ClaseService.class);
+		when(servicio.listar(any(), eq(3L), any(), any())).thenReturn(List.of(semana.get(0)));
+		var participante = mock(com.akine.activity.application.ParticipanteOperativoView.class);
+		when(participante.apellido()).thenReturn("Quiroga");
+		when(participante.nombre()).thenReturn("Pedro");
+		var detalle = mock(DetalleOperativoView.class);
+		when(detalle.contenido()).thenReturn(List.of(participante));
+		var asistencia = mock(AsistenciaService.class);
+		when(asistencia.detalleOperativo(any(), eq(3L), eq(1L), eq(0), anyInt())).thenReturn(detalle);
+		var r = new ClasesParaElAgente(servicio, asistencia, concedido(), mock(InscripcionClaseRepository.class)).ejecutar(
+				new ActorDelAsistente(11L, false, 7L, 3L, "ADMINISTRATIVO"), Map.of(),
+				new ContextoDeConsulta(LocalDate.of(2026, 11, 11), ZoneId.of("UTC"), null, null));
+		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f.get("persona")).isEqualTo("Quiroga, Pedro"));
+	}
 }

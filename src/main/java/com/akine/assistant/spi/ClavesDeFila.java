@@ -12,6 +12,9 @@ public final class ClavesDeFila {
 
 	// --- BUSCAR_PERSONA ---
 	public static final String PERSONA_ID = "personaId";
+	/** La persona de la fila, sea paciente, participante o deudor. */
+	public static final String PERSONA = "persona";
+	/** El nombre de una cosa (producto, financiador, practica, oferta), nunca de una persona. */
 	public static final String NOMBRE = "nombre";
 	/** Ya enmascarado por la herramienta: nunca el numero entero. */
 	public static final String DOCUMENTO = "documento";
@@ -23,14 +26,12 @@ public final class ClavesDeFila {
 	public static final String ESTADO = "estado";
 	public static final String OFERTA = "oferta";
 	public static final String PROFESIONAL = "profesional";
-	public static final String PACIENTE = "paciente";
 	public static final String SESION_ID = "sesionId";
 
 	// --- ASISTENTES_CLASE ---
 	public static final String CLASE_ID = "claseId";
 	public static final String CLASE = "clase";
 	public static final String ESTADO_CLASE = "estadoClase";
-	public static final String PARTICIPANTE = "participante";
 	/** PRESENTE, PRESENTE_TARDE, AUSENTE, o null si todavia no se registro. */
 	public static final String RESULTADO = "resultado";
 

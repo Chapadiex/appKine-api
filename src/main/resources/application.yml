@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.228.0
+    version: 0.229.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -283,13 +283,35 @@ akine:
     acciones:
       enabled: ${AKINE_ASISTENTE_ACCIONES_ENABLED:false}
       vigencia-minutos: ${AKINE_ASISTENTE_ACCIONES_VIGENCIA_MINUTOS:15}
+    # Clave del despliegue para cifrar las claves de Anthropic que carga cada centro
+    # (docs/diseno/AKINE-asistente-clave-anthropic.md). Vacia, se deriva de AKINE_JWT_SECRET.
+    clave-cifrado: ${AKINE_IA_CLAVE:}
+    # Palancas de costo, para comparar corridas sin recompilar. Con los valores por defecto el pedido
+    # al modelo no cambia.
+    cache:
+      # TTL del cache de prompts de Claude: 5m | 1h. La escritura de 1h cuesta mas: conviene a partir
+      # de unas 2 preguntas por hora.
+      ttl: ${AKINE_ASISTENTE_CACHE_TTL:5m}
+    resultado:
+      # false: el resultado de cada herramienta va al modelo sin "filas", solo con "referencias".
+      filas-al-modelo: ${AKINE_ASISTENTE_RESULTADO_FILAS_AL_MODELO:true}
+    prompt:
+      # Texto que se agrega al final del system: classpath:... o un archivo en disco. Vacio, ninguno.
+      # Hechos del dominio que el modelo no puede deducir de los resultados; se agrega al final del
+      # system, asi no invalida el cache de las herramientas. Medido: +2 respuestas correctas de 179
+      # en tres pares apareados, por 299 tokens. El mas importante es que los datos NO tienen filtro
+      # por profesional, y sin saberlo el modelo descartaba filas y escondia pacientes.
+      conocimiento: ${AKINE_ASISTENTE_PROMPT_CONOCIMIENTO:classpath:asistente/conocimiento.txt}
     # Agente con herramientas (docs/diseno/AKINE-asistente-agente.md). Sin key de Anthropic el
     # proveedor claude no responde y se usa el alternativo, si hay.
     agente:
       # claude | compatible | prueba
       proveedor: ${AKINE_ASISTENTE_AGENTE_PROVEEDOR:claude}
       alternativo: ${AKINE_ASISTENTE_AGENTE_ALTERNATIVO:}
-      effort: ${AKINE_ASISTENTE_AGENTE_EFFORT:medium}
+      # Medido sobre 179 preguntas: low acierta mas que medium y high (172/170/168), cuesta 17 %
+      # menos y responde 22 % mas rapido en el p90. Mas deliberacion produce mas texto, y en una
+      # tarea de salida restringida (todo valor va con marcador) mas texto son mas chances de romperla.
+      effort: ${AKINE_ASISTENTE_AGENTE_EFFORT:low}
       max-vueltas: ${AKINE_ASISTENTE_AGENTE_MAX_VUELTAS:8}
       plazo-total-segundos: ${AKINE_ASISTENTE_AGENTE_PLAZO_SEGUNDOS:30}
       claude:

@@ -14,6 +14,11 @@ class NotificacionesParaElAgente implements HerramientaDelAgente {
 	private final PermissionEvaluator permisos;
 	private final ConsultaDeNotificacionesService notificaciones;
 	NotificacionesParaElAgente(PermissionEvaluator permisos, ConsultaDeNotificacionesService notificaciones) { this.permisos = permisos; this.notificaciones = notificaciones; }
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "notificaciones"; }
 	public String descripcion() { return "Lista envíos de la organización por fecha y estado; por defecto consulta hoy. No muestra contenido ni credenciales."; }
 	public String esquemaEntrada() { return "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"desde\":{\"type\":\"string\"},\"hasta\":{\"type\":\"string\"},\"estado\":{\"type\":\"string\",\"enum\":[\"PENDIENTE\",\"PROCESANDO\",\"ENVIADA\",\"FALLIDA\",\"REINTENTABLE\",\"AGOTADA\"]}}}"; }

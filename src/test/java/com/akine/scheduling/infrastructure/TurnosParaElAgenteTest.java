@@ -280,4 +280,13 @@ class TurnosParaElAgenteTest {
 		assertThat(turnos.ejecutar(profesional, Map.of("vinieron", false), sede).advertencias()).doesNotContain(TurnosParaElAgente.Turnos.SOLO_LOS_TUYOS);
 		assertThat(turnos.ejecutar(ACTOR, Map.of("vinieron", false), mio).advertencias()).doesNotContain(TurnosParaElAgente.Turnos.SOLO_LOS_TUYOS);
 	}
+
+	@Test
+	void la_fila_nombra_a_la_persona() {
+		TurnoDelDiaView turno = mock(TurnoDelDiaView.class);
+		when(turno.inicio()).thenReturn(Instant.parse("2026-12-03T18:30:00Z"));
+		when(turno.personaNombre()).thenReturn("Quiroga, Pedro");
+		assertThat(TurnosParaElAgente.fila(new TurnoDeCalendarioView(turno, "Profesional"), CTX.zona()))
+				.containsEntry("persona", "Quiroga, Pedro");
+	}
 }

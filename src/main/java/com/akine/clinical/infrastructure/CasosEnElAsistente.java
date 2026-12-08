@@ -38,6 +38,11 @@ class CasosEnElAsistente implements HerramientaDelAgente {
 	}
 
 	@Override
+	public boolean diferida() {
+		return true;
+	}
+
+	@Override
 	public String nombre() {
 		return "casos_persona";
 	}
@@ -83,7 +88,7 @@ class CasosEnElAsistente implements HerramientaDelAgente {
 				? List.of("Hay " + vistas.size() + " resultados; muestro los primeros " + TOPE)
 				: List.of();
 		List<Map<String, Object>> filas = vistas.stream().limit(TOPE).map(c -> fila(c, ctx)).toList();
-		return new ResultadoDeHerramienta(filas, avisos, null, false);
+		return new ResultadoDeHerramienta(filas, avisos, "/historia-clinica/personas/" + personaId, false);
 	}
 
 	private static Map<String, Object> fila(CasoClinicoView caso, ContextoDeConsulta ctx) {

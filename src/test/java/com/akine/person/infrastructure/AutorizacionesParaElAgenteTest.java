@@ -1,5 +1,6 @@
 package com.akine.person.infrastructure;
 
+import com.akine.assistant.application.PeriodoDeLaPregunta;
 import com.akine.assistant.spi.*;
 import com.akine.organization.spi.*;
 import com.akine.person.application.*;
@@ -56,8 +57,22 @@ class AutorizacionesParaElAgenteTest {
 				.containsEntry("saldo", 5).containsEntry("cantidad_consumida", 3).containsEntry("vigencia_desde", "2026-12-01"));
 		assertThat(r.advertencias()).contains("Hay 1 documentos no vigentes o inactivos que no se muestran.").anyMatch(a -> a.contains("vigentes=false"));
 		assertThat(r.filas().getFirst()).containsEntry("persona_id", 19L);
+		assertThat(r.enlace()).isEqualTo("/pacientes/19/autorizaciones");
+		// Es el estado actual, no un rango: declarar periodo haria que el agente descarte el resultado.
+		assertThat(r.advertencias()).noneMatch(a -> a.startsWith("Período consultado:"));
 		verifyNoInteractions(ordenes);
 		assertThat(herramienta.ejecutar(actor, Map.of("persona_id", 19, "vigentes", false, "tipo", "autorizacion"), ctx).filas()).hasSize(2);
+	}
+	@Test void declara_la_vigencia_y_un_rango_futuro_o_amplio_no_descarta_las_filas() {
+		conceder();
+		var vigente = autorizacion(true);
+		when(autorizaciones.listar(any(), eq(19L), any(), eq(ctx.hoy()))).thenReturn(List.of(vigente));
+		Map<String, Object> entrada = Map.of("persona_id", 19, "tipo", "autorizacion");
+		var r = herramienta.ejecutar(actor, entrada, ctx);
+		assertThat(r.advertencias()).contains("Datos vigentes al 2026-12-05.");
+		assertThat(r.advertencias()).map(PeriodoDeLaPregunta::vigencia).contains(ctx.hoy());
+		for (String pregunta : List.of("Juan viene mañana, ¿tiene autorización?", "¿qué autorizaciones tuvo este mes?"))
+			assertThat(PeriodoDeLaPregunta.cobertura(pregunta, entrada, r, ctx.hoy()).descartaLasFilas()).as(pregunta).isFalse();
 	}
 	@Test void ordenes_y_vacio() {
 		conceder();
@@ -79,7 +94,7 @@ class AutorizacionesParaElAgenteTest {
 		when(autorizaciones.listar(any(), eq(19L), any(), eq(ctx.hoy()))).thenReturn(Collections.nCopies(31, vigente));
 		var r = herramienta.ejecutar(actor, Map.of("persona_id", 19, "tipo", "autorizacion"), ctx);
 		assertThat(r.filas()).hasSize(30);
-		assertThat(r.advertencias()).singleElement().asString().contains("31").contains("30");
+		assertThat(r.advertencias()).hasSize(2).first().asString().contains("31").contains("30");
 	}
 	@Test void una_pregunta_por_el_tope_del_plan_se_redirige_al_arancel() {
 		conceder();

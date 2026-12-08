@@ -28,6 +28,10 @@ import java.util.Map;
  * <p>La lectura de ofertas del modulo ({@code OfertaService}) exige {@code consultorio:manage}, que es de
  * quien configura la sede; aca se pide {@code turno:read}, el permiso de quien busca un turno contra la
  * oferta.
+ *
+ * <p>No declara "Periodo consultado" a proposito: informa lo vigente hoy y no un rango, y el agente descarta un
+ * resultado cuyo periodo declarado no cubra el de la pregunta ("que ofertas hay esta semana?"). Declara en cambio
+ * "Datos vigentes al", con la fecha contra la que se evaluan el precio y las practicas.
  */
 @Component
 class OfertasEnElAsistente implements HerramientaDelAgente {
@@ -46,6 +50,11 @@ class OfertasEnElAsistente implements HerramientaDelAgente {
 		this.ofertas = ofertas;
 		this.permissionGuard = permissionGuard;
 		this.evaluador = evaluador;
+	}
+
+	@Override
+	public boolean diferida() {
+		return true;
 	}
 
 	@Override
@@ -110,6 +119,7 @@ class OfertasEnElAsistente implements HerramientaDelAgente {
 			fila.put("admite_obra_social", precio != null && precio.admiteObraSocial());
 			return fila;
 		}).toList();
-		return new ResultadoDeHerramienta(filas, avisos, null, false);
+		avisos.add("Datos vigentes al " + ctx.hoy() + ".");
+		return new ResultadoDeHerramienta(filas, avisos, "/servicios/ofertas", false);
 	}
 }

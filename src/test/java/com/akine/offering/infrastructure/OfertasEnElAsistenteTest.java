@@ -1,5 +1,6 @@
 package com.akine.offering.infrastructure;
 
+import com.akine.assistant.application.PeriodoDeLaPregunta;
 import com.akine.assistant.spi.*;
 import com.akine.offering.spi.*;
 import com.akine.organization.spi.*;
@@ -28,8 +29,17 @@ class OfertasEnElAsistenteTest {
         var herramienta = new OfertasEnElAsistente(ofertas, mock(PermissionGuard.class), evaluador, catalogo);
         for (String texto : List.of("termica", "abc7")) {
             var r = herramienta.ejecutar(actor, Map.of("texto", texto), ctx);
-            assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("incluye_practica", "Terapia térmica"));
+            assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f)
+                    .containsEntry("incluye_practica", "Terapia térmica").containsEntry("nombre", "Movimiento"));
             assertThat(r.advertencias()).anyMatch(a -> a.contains("arancel_vigente"));
+            assertThat(r.enlace()).isEqualTo("/servicios/ofertas");
+            // Es lo vigente hoy, no un rango: declarar periodo haria que el agente descarte el resultado.
+            assertThat(r.advertencias()).noneMatch(a -> a.startsWith("Período consultado:"));
+            assertThat(r.advertencias()).contains("Datos vigentes al 2026-03-01.");
+            assertThat(r.advertencias()).map(PeriodoDeLaPregunta::vigencia).contains(hoy);
+            for (String pregunta : List.of("¿cuánto sale mañana?", "¿qué ofertas hay este mes?"))
+                assertThat(PeriodoDeLaPregunta.cobertura(pregunta, Map.of("texto", texto), r, hoy).descartaLasFilas())
+                        .as(pregunta).isFalse();
         }
         assertThat(herramienta.descripcion()).contains("afiliado", "arancel_vigente").hasSizeLessThanOrEqualTo(300);
     }

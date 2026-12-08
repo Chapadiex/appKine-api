@@ -15,6 +15,13 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * {@code autorizaciones}: ordenes y sesiones autorizadas de una persona, con su estado actual.
+ *
+ * <p>No declara "Periodo consultado" a proposito: informa el estado de hoy y no un rango, y el agente descarta
+ * un resultado cuyo periodo declarado no cubra el de la pregunta ("viene manana, tiene autorizacion?"). Declara en
+ * cambio "Datos vigentes al", con la fecha contra la que se evalua la vigencia.
+ */
 @Component
 class AutorizacionesParaElAgente implements HerramientaDelAgente {
 	private static final int MAXIMO = 30;
@@ -36,6 +43,11 @@ class AutorizacionesParaElAgente implements HerramientaDelAgente {
 	/** La pregunta es por el tope mensual del plan o por un cobro particular: lo responde arancel_vigente. */
 	private static final java.util.regex.Pattern PIDE_TOPE = java.util.regex.Pattern.compile(
 			"\\b(tope|topes|limite mensual|limite de sesiones|sesiones del mes|cobro particular|cobraron particular|cobro como particular)\\b");
+
+	@Override
+	public boolean diferida() {
+		return true;
+	}
 
 	public String nombre() { return "autorizaciones"; }
 	public String descripcion() {
@@ -95,7 +107,9 @@ class AutorizacionesParaElAgente implements HerramientaDelAgente {
 			if (ctx.pregunta() != null && PIDE_TOPE.matcher(com.akine.platform.spi.listado.TextoDeBusqueda.plegar(ctx.pregunta())).find())
 				avisos.add(ResultadoDeHerramienta.REDIRIGE + "arancel_vigente.");
 			if (ocultos > 0) { avisos.add("Hay " + ocultos + " documentos no vigentes o inactivos que no se muestran."); avisos.add("Para verlos, consultá autorizaciones con vigentes=false."); }
-			return new ResultadoDeHerramienta(filas.subList(0, Math.min(total, MAXIMO)), avisos, null, false);
+			avisos.add("Datos vigentes al " + ctx.hoy() + ".");
+			return new ResultadoDeHerramienta(filas.subList(0, Math.min(total, MAXIMO)), avisos,
+					"/pacientes/" + personaId + "/autorizaciones", false);
 		} catch (AccessDeniedException e) {
 			return ResultadoDeHerramienta.denegado();
 		} catch (PersonaNotAccessibleException e) {

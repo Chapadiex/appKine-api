@@ -19,6 +19,11 @@ class HorariosParaElAgente implements HerramientaDelAgente {
 		this.disponibilidad = disponibilidad; this.excepciones = excepciones;
 		this.calendario = calendario; this.permisos = permisos;
 	}
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "horarios"; }
 	public String descripcion() { return "Consulta horarios semanales de un profesional, excepciones de sede o profesional y feriados de la sede; no son turnos disponibles."; }
 	public String esquemaEntrada() {
@@ -48,12 +53,17 @@ class HorariosParaElAgente implements HerramientaDelAgente {
 			case "excepciones" -> excepciones.listar(operador, actor.consultorioId(), periodo.desde(), periodo.hastaExclusivo(), profesional)
 					.forEach(e -> { var f = new LinkedHashMap<String, Object>(); f.put("alcance", e.membershipId() == null ? "SEDE" : "PROFESIONAL"); if (e.membershipId() != null) f.put("profesional_id", e.membershipId()); f.put("tipo", e.tipo()); f.put("motivo", e.motivo()); f.put("desde", e.fechaDesde().toString()); f.put("hasta_exclusivo", e.fechaHasta().toString()); if (e.horaDesde() != null) { f.put("hora_desde", e.horaDesde().toString()); f.put("hora_hasta", e.horaHasta().toString()); } else f.put("horario", "DIA COMPLETO"); filas.add(f); });
 			case "feriados" -> { var c = calendario.ver(operador, actor.consultorioId(), periodo.desde(), periodo.hastaExclusivo());
-				c.feriados().forEach(d -> { var f = new LinkedHashMap<String, Object>(); f.put("fecha", d.fecha().toString()); f.put("feriado", d.nombre()); f.put("tipo", d.tipo()); f.put("cierra_por_feriado", c.cierraPorFeriado()); filas.add(f); }); }
+				c.feriados().forEach(d -> { var f = new LinkedHashMap<String, Object>(); f.put("fecha", d.fecha().toString()); f.put("dia", Periodo.dia(d.fecha())); f.put("feriado", d.nombre()); f.put("tipo", d.tipo()); f.put("cierra_por_feriado", c.cierraPorFeriado()); filas.add(f); }); }
 		}
 		List<String> avisos = new ArrayList<>();
 		avisos.add("Período consultado: del " + periodo.desde() + " al " + periodo.hasta() + ".");
 		if ("semanal".equals(tipo)) avisos.add("Los bloques semanales no incluyen el efecto de excepciones, feriados ni horario general de la sede.");
 		if (filas.size() > 30) avisos.add("Hay " + filas.size() + " resultados; muestro los primeros 30.");
-		return new ResultadoDeHerramienta(filas.stream().limit(30).toList(), avisos, null, false);
+		String enlace = switch (tipo) {
+			case "excepciones" -> "/horarios/excepciones";
+			case "feriados" -> "/horarios/calendario/feriados";
+			default -> "/horarios";
+		};
+		return new ResultadoDeHerramienta(filas.stream().limit(30).toList(), avisos, enlace, false);
 	}
 }

@@ -44,7 +44,8 @@ class ClaudeProveedorTest {
 			   {"type":"tool_use","id":"toolu_1","name":"turnos_del_dia","input":{"fecha":"2026-11-23"}}],
 			 "stop_reason":"tool_use","stop_sequence":null,
 			 "usage":{"input_tokens":120,"output_tokens":40,"cache_read_input_tokens":900,
-			          "cache_creation_input_tokens":0}}""";
+			          "cache_creation_input_tokens":300,
+			          "cache_creation":{"ephemeral_5m_input_tokens":200,"ephemeral_1h_input_tokens":100}}}""";
 
 	@Test
 	void armaLosParametrosConPrefijoCacheadoYElTurnoAnteriorIntacto() throws Exception {
@@ -107,7 +108,7 @@ class ClaudeProveedorTest {
 	void traduceLaRespuestaConLlamadasYUso() throws Exception {
 		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA);
 
-		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta);
+		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta, "medium");
 
 		assertThat(turno.texto()).isEqualTo("Miro la agenda.");
 		assertThat(turno.terminado()).isFalse();
@@ -121,6 +122,11 @@ class ClaudeProveedorTest {
 		assertThat(turno.uso().entrada()).isEqualTo(120);
 		assertThat(turno.uso().salida()).isEqualTo(40);
 		assertThat(turno.uso().cacheLeida()).isEqualTo(900);
+		assertThat(turno.uso().cacheEscrita()).isEqualTo(300);
+		assertThat(turno.uso().cacheEscrita5m()).isEqualTo(200);
+		assertThat(turno.uso().cacheEscrita1h()).isEqualTo(100);
+		assertThat(turno.uso().modelo()).isEqualTo("claude-opus-5-5");
+		assertThat(turno.uso().variante()).isEqualTo("medium");
 	}
 
 	@Test
@@ -128,7 +134,7 @@ class ClaudeProveedorTest {
 		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA.replace("\"stop_reason\":\"tool_use\"",
 				"\"stop_reason\":\"refusal\""));
 
-		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta);
+		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta, "medium");
 
 		assertThat(turno.texto()).isEqualTo(ClaudeProveedor.TEXTO_RECHAZO);
 		assertThat(turno.terminado()).isTrue();
@@ -141,7 +147,7 @@ class ClaudeProveedorTest {
 		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA.replace("\"stop_reason\":\"tool_use\"",
 				"\"stop_reason\":\"max_tokens\""));
 
-		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta);
+		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta, "medium");
 
 		assertThat(turno.texto()).startsWith("Miro la agenda.").endsWith(ClaudeProveedor.ADVERTENCIA_CORTADA);
 		assertThat(turno.terminado()).isTrue();
@@ -200,5 +206,122 @@ class ClaudeProveedorTest {
 
 	private static BetaMessage mensaje(String json) throws Exception {
 		return ObjectMappers.jsonMapper().readValue(json, BetaMessage.class);
+	}
+
+	@org.junit.jupiter.api.Test
+	void sin_credito_pasa_al_alternativo_y_otro_400_no() {
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(400,
+				"400: Your credit balance is too low to access the Anthropic API.")).isTrue();
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(400, "400: messages: field required"))
+				.isFalse();
+		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(500, "credit balance")).isFalse();
+	}
+
+	@Test
+	void lasDiferidasViajanConDeferLoadingYLaBusquedaYUnaFijaNo() throws Exception {
+		// La ultima por orden alfabetico es diferida: el cache_control tiene que ir en la ultima FIJA.
+		var pedido = pedidoCon(new DefinicionDeHerramienta("turnos", "t", ESQUEMA, false),
+				new DefinicionDeHerramienta("reporte", "r", ESQUEMA, true),
+				new DefinicionDeHerramienta("zonas", "z", ESQUEMA, true));
+
+		JsonNode tools = cuerpo(new ClaudeProveedor(PROPS, null).parametros(pedido)).path("tools");
+
+		assertThat(tools).extracting(t -> t.path("name").asText())
+				.containsExactly("tool_search_tool_regex", "reporte", "turnos", "zonas");
+		assertThat(tools.get(0).path("type").asText()).isEqualTo("tool_search_tool_regex_20251119");
+		assertThat(tools.get(0).has("defer_loading")).isFalse();
+		assertThat(tools).extracting(t -> t.path("defer_loading").asBoolean(false))
+				.containsExactly(false, true, false, true);
+		assertThat(tools).extracting(t -> t.has("cache_control")).containsExactly(false, false, true, false);
+	}
+
+	@Test
+	void sinNingunaFijaNoSeDifiereNada() throws Exception {
+		var pedido = pedidoCon(new DefinicionDeHerramienta("reporte", "r", ESQUEMA, true));
+
+		JsonNode tools = cuerpo(new ClaudeProveedor(PROPS, null).parametros(pedido)).path("tools");
+
+		assertThat(tools).singleElement().satisfies(t -> {
+			assertThat(t.path("name").asText()).isEqualTo("reporte");
+			assertThat(t.has("defer_loading")).isFalse();
+		});
+	}
+
+	@Test
+	void lasHerramientasSerializadasSonIdenticasEntreDosVueltas() throws Exception {
+		var turnos = new DefinicionDeHerramienta("turnos", "t", ESQUEMA, false);
+		var reporte = new DefinicionDeHerramienta("reporte", "r", ESQUEMA_CON_OPCIONAL, true);
+		var caja = new DefinicionDeHerramienta("caja", "c", ESQUEMA, false);
+		var proveedor = new ClaudeProveedor(PROPS, null);
+		var primera = pedidoCon(turnos, reporte, caja);
+		// La segunda vuelta trae mas mensajes y la lista en otro orden.
+		var segunda = new PedidoAlAgente("s", List.of(caja, turnos, reporte),
+				List.of(new MensajeDelAgente.DelUsuario("hola"),
+						new MensajeDelAgente.DelModelo(ClaudeProveedor.turnoDe(mensaje(RESPUESTA_CON_LLAMADA), "medium")),
+						new MensajeDelAgente.Resultados(List.of(new ResultadoDeLlamada("toolu_1", "{}", false)))),
+				Duration.ofSeconds(5));
+
+		assertThat(cuerpo(proveedor.parametros(segunda)).path("tools").toString())
+				.isEqualTo(cuerpo(proveedor.parametros(primera)).path("tools").toString());
+	}
+
+	@Test
+	void elSystemConConocimientoEsIdenticoEntreDosVueltas() throws Exception {
+		var proveedor = new ClaudeProveedor(PROPS, null);
+		String system = "Sos el asistente.\n\nConocimiento del centro:\n- uno\n";
+		var primera = new PedidoAlAgente(system, List.of(), List.of(new MensajeDelAgente.DelUsuario("hola")),
+				Duration.ofSeconds(5));
+		var segunda = new PedidoAlAgente(system, List.of(),
+				List.of(new MensajeDelAgente.DelUsuario("hola"),
+						new MensajeDelAgente.DelModelo(ClaudeProveedor.turnoDe(mensaje(RESPUESTA_CON_LLAMADA), "medium")),
+						new MensajeDelAgente.Resultados(List.of(new ResultadoDeLlamada("toolu_1", "{}", false)))),
+				Duration.ofSeconds(5));
+
+		assertThat(cuerpo(proveedor.parametros(segunda)).path("system").toString())
+				.isEqualTo(cuerpo(proveedor.parametros(primera)).path("system").toString());
+	}
+
+	@Test
+	void elTtlDeUnaHoraVaEnLosTresPuntosDeCache() throws Exception {
+		var pedido = pedidoCon(new DefinicionDeHerramienta("turnos", "t", ESQUEMA));
+
+		JsonNode cuerpo = cuerpo(new ClaudeProveedor(PROPS, null, "1h").parametros(pedido));
+		assertThat(cuerpo.path("cache_control").path("ttl").asText()).isEqualTo("1h");
+		assertThat(cuerpo.path("system").get(0).path("cache_control").path("ttl").asText()).isEqualTo("1h");
+		assertThat(cuerpo.path("tools").get(0).path("cache_control").path("ttl").asText()).isEqualTo("1h");
+
+		assertThat(cuerpo(new ClaudeProveedor(PROPS, null, "5m").parametros(pedido)).toString()).doesNotContain("ttl");
+		assertThatThrownBy(() -> new ClaudeProveedor(PROPS, null, "2h")).hasMessageContaining("5m, 1h");
+	}
+
+	@Test
+	void elTurnoConBusquedaSeReenviaEnteroYLaBusquedaNoEsUnaLlamada() throws Exception {
+		BetaMessage respuesta = mensaje(RESPUESTA_CON_LLAMADA.replace(
+				"{\"type\":\"text\",\"text\":\"Miro la agenda.\"},",
+				"""
+						{"type":"server_tool_use","id":"srvtoolu_1","name":"tool_search_tool_regex",
+						 "input":{"pattern":"turnos"},"caller":{"type":"direct"}},
+						{"type":"tool_search_tool_result","tool_use_id":"srvtoolu_1",
+						 "content":{"type":"tool_search_tool_search_result",
+						  "tool_references":[{"type":"tool_reference","tool_name":"turnos_del_dia"}]}},"""));
+
+		TurnoDelAgente turno = ClaudeProveedor.turnoDe(respuesta, "medium");
+		assertThat(turno.llamadas()).extracting(LlamadaAHerramienta::nombre).containsExactly("turnos_del_dia");
+
+		var pedido = new PedidoAlAgente("s", List.of(), List.of(new MensajeDelAgente.DelUsuario("hola"),
+				new MensajeDelAgente.DelModelo(turno),
+				new MensajeDelAgente.Resultados(List.of(new ResultadoDeLlamada("toolu_1", "{}", false)))),
+				Duration.ofSeconds(5));
+		JsonNode contenido = cuerpo(new ClaudeProveedor(PROPS, null).parametros(pedido))
+				.path("messages").get(1).path("content");
+		assertThat(contenido).extracting(b -> b.path("type").asText())
+				.containsExactly("thinking", "server_tool_use", "tool_search_tool_result", "tool_use");
+		assertThat(contenido.get(2).path("content").path("tool_references").get(0).path("tool_name").asText())
+				.isEqualTo("turnos_del_dia");
+	}
+
+	private static PedidoAlAgente pedidoCon(DefinicionDeHerramienta... herramientas) {
+		return new PedidoAlAgente("s", List.of(herramientas), List.of(new MensajeDelAgente.DelUsuario("hola")),
+				Duration.ofSeconds(5));
 	}
 }

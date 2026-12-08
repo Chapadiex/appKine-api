@@ -17,6 +17,6 @@ class PersonasParaElAgenteTest {
   when(personas.buscar(any(), any(), eq(0), eq(50))).thenReturn(new PersonaPagina(Collections.nCopies(50, p), 52));
   when(personas.buscar(any(), any(), eq(1), eq(50))).thenReturn(new PersonaPagina(List.of(p, p), 52));
   var r = new PersonasParaElAgente(personas, permisos).ejecutar(new ActorDelAsistente(1, false, 2L, 3L, "ADMIN"), Map.of("texto", "Alba Solar"), new ContextoDeConsulta(LocalDate.of(2026, 1, 1), ZoneId.of("UTC"), null));
-  assertThat(r.filas()).hasSize(10); assertThat(r.advertencias()).anyMatch(a -> a.contains("52") && a.contains("10"));
+  assertThat(r.filas()).hasSize(10); assertThat(r.filas().getFirst().get("persona")).isEqualTo("Solar, Alba"); assertThat(r.advertencias()).anyMatch(a -> a.contains("52") && a.contains("10"));
  }
 }

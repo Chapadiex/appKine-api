@@ -13,6 +13,11 @@ class PortalParaElAgente implements HerramientaDelAgente {
 	private final PermissionEvaluator permisos;
 	private final AccesoAlPortalService acceso;
 	PortalParaElAgente(PermissionEvaluator permisos, AccesoAlPortalService acceso) { this.permisos = permisos; this.acceso = acceso; }
+	@Override
+	public boolean diferida() {
+		return true;
+	}
+
 	public String nombre() { return "portal"; }
 	public String descripcion() { return "Consulta el estado de acceso al portal de una persona por persona_id. No consulta turnos ni muestra credenciales."; }
 	public String esquemaEntrada() { return "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"persona_id\":{\"type\":\"integer\"}},\"required\":[\"persona_id\"]}"; }
@@ -30,6 +35,9 @@ class PortalParaElAgente implements HerramientaDelAgente {
 		fila.put("persona_id", id); fila.put("estado", vista.estado().name());
 		fila.put("fecha", fecha == null ? null : Periodo.horaLocal(fecha, ctx.zona()));
 		if (fecha != null) fila.put("dia", Periodo.dia(fecha.atZone(ctx.zona()).toLocalDate()));
-		return new ResultadoDeHerramienta(List.of(fila), List.of(), null, false);
+		// La configuracion del portal exige tenant:update; sin el, la ficha de la persona muestra su acceso.
+		boolean configura = permisos.evaluate(new PermissionQuery(actor.accountId(), "tenant:update", actor.organizationId(),
+				actor.consultorioId(), null, Instant.now())).granted();
+		return new ResultadoDeHerramienta(List.of(fila), List.of(), configura ? "/organizacion/portal" : "/pacientes/" + id, false);
 	}
 }

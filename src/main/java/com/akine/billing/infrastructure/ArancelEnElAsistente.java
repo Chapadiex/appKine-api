@@ -43,6 +43,10 @@ import java.util.Set;
  * particular y lo que paga cada plan con convenio en la sede; con persona, la {@link Cotizacion} de
  * {@link CotizadorDeAtencion}, que es la misma regla con la que el cierre devenga.
  *
+ * <p>Con una sola actividad consultada el precio particular es la cifra de toda la consulta y va en el
+ * {@code resumen}; con varias, cada una es una fila. Declara {@code Datos vigentes al AAAA-MM-DD.} con el dia
+ * con el que cotizo, que puede no ser el pedido. No es un {@code Período consultado:} porque no hay rango.
+ *
  * <p>Exige {@code convenio:read} (la lectura del catalogo economico, la de
  * {@code contracting.ArancelService}) y, con persona, {@code paciente:read}. Los dos se evaluan con
  * la sede del contexto, igual que en la pantalla.
@@ -96,13 +100,13 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 		return """
 				{"type":"object","additionalProperties":false,
 				 "properties":{
-				  "oferta":{"type":"string","description":"Nombre de la actividad, por ejemplo Kinesiología"},
-				  "practica":{"type":"string","description":"Nombre o código de la práctica, por ejemplo TENS"},
+				  "oferta":{"type":"string","description":"Nombre de la actividad"},
+				  "practica":{"type":"string","description":"Nombre o código de la práctica"},
 				  "plan":{"type":"string","description":"Nombre del plan o de la obra social"},
 				  "oferta_id":{"type":"integer","description":"Id de la actividad, si ya se conoce"},
 				  "persona_id":{"type":"integer","description":"Id de la persona para calcular su caso con su cobertura"},
 				  "cobertura_id":{"type":"integer","description":"Cobertura elegida de la persona; si falta, la principal"},
-				  "fecha":{"type":"string","description":"YYYY-MM-DD o hoy, ayer, esta_semana, semana_pasada, este_mes, mes_pasado"}
+				  "fecha":{"type":"string","description":"Fecha a cotizar; por defecto hoy"}
 				 }}""";
 	}
 
@@ -181,6 +185,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 						|| (clave(plan).contains(clave(p.nombre())) && clave(plan).contains(clave(p.financiadorNombre()))))
 				.toList();
 		String enlace = null;
+		Map<String, Object> resumen = new LinkedHashMap<>();
 		for (OfertaSnapshot o : seleccionadas) {
 			if (practica != null && !esDeLaPractica(o, practica)) continue;
 			practicaHabilitada = true;
@@ -196,6 +201,11 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 			} else resultado = sinPersona(org, sede, o, fecha, precios, practica, plan, planes);
 			for (Map<String, Object> f : resultado.filas()) {
 				if (todas && plan != null && "PARTICULAR".equals(f.get("fila"))) continue;
+				if (seleccionadas.size() == 1 && "PARTICULAR".equals(f.get("fila"))) {
+					for (String cifra : List.of("precio_particular", "moneda", "admite_obra_social"))
+						resumen.put(cifra, f.get(cifra));
+					continue;
+				}
 				if (practica != null) f.put("practica", practica.name());
 				if (++total <= TOPE) filas.add(f);
 			}
@@ -211,7 +221,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 		else if (todas && practica == null) {
 			// Recorridas todas, los avisos de cada actividad sin convenio con el plan no aportan: se dice el resultado.
 			avisos.removeIf(a -> a.startsWith("Sin arancel vigente para ") || a.startsWith("La actividad no "));
-			avisos.add(filas.isEmpty() ? "Ninguna actividad de la sede tiene arancel o tope vigente para ese plan."
+			avisos.add(filas.isEmpty() && resumen.isEmpty() ? "Ninguna actividad de la sede tiene arancel o tope vigente para ese plan."
 					: "No se indicó la actividad: se muestran las de la sede con ese plan.");
 		}
 		if (total > TOPE) avisos.add("Hay " + total + " resultados; muestro los primeros " + TOPE);
@@ -220,7 +230,8 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 			avisos.add("La práctica no está habilitada en las ofertas seleccionadas de la sede.");
 		}
 		else if (plan != null && planes.isEmpty()) avisos.add("No encontré un plan para '" + plan + "'.");
-		return new ResultadoDeHerramienta(filas, avisos, seleccionadas.size() == 1 ? enlace : null, false);
+		avisos.add("Datos vigentes al " + fecha + ".");
+		return new ResultadoDeHerramienta(filas, avisos, seleccionadas.size() == 1 ? enlace : null, false, resumen);
 	}
 
 	private boolean ningunaActividad(long org, long sede, String texto, LocalDate fecha) {

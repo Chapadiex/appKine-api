@@ -134,7 +134,7 @@ public class AgenteDelAsistente {
 	private com.akine.platform.spi.identity.AccountIdentityDirectory identidades;
 	private com.akine.assistant.spi.NombresDePersonasDeOrganizacion nombresPersonas;
 	private com.akine.organization.spi.CuentasDeOrganizacionParaVerificacion cuentasOrganizacion;
-	private final ProveedoresDelAgente proveedores;
+	private final ProveedoresPorCentro proveedores;
 	private final CatalogoDeHerramientas catalogo;
 	private final AuditoriaDelAsistente auditoria;
 	private final String system;
@@ -143,7 +143,22 @@ public class AgenteDelAsistente {
 	private final Clock clock;
 	private final JsonMapper json = JsonMapper.builder().build();
 
+	/** {@code akine.asistente.resultado.filas-al-modelo}: en {@code false} el modelo solo ve las referencias. */
+	private boolean filasAlModelo = true;
+
+	/** Solo cambia el JSON que lee el modelo: verificador, redaccion, auditoria y acciones ven las filas. */
+	public void filasAlModelo(boolean enviar) {
+		this.filasAlModelo = enviar;
+	}
+
+	/** Con los mismos proveedores para todos los centros. */
 	public AgenteDelAsistente(ProveedoresDelAgente proveedores, CatalogoDeHerramientas catalogo,
+			AuditoriaDelAsistente auditoria, String system, int maxVueltas, Duration plazoTotal, Clock clock) {
+		this(ProveedoresPorCentro.fijos(proveedores), catalogo, auditoria, system, maxVueltas, plazoTotal, clock);
+	}
+
+	/** Con los proveedores que eligio cada centro (Claude con su clave, o el modelo del servidor). */
+	public AgenteDelAsistente(ProveedoresPorCentro proveedores, CatalogoDeHerramientas catalogo,
 			AuditoriaDelAsistente auditoria, String system, int maxVueltas, Duration plazoTotal, Clock clock) {
 		this.proveedores = Objects.requireNonNull(proveedores, "proveedores");
 		this.catalogo = Objects.requireNonNull(catalogo, "catalogo");
@@ -295,7 +310,7 @@ public class AgenteDelAsistente {
 		private PasosDeLaConsulta pasos = PasosDeLaConsulta.NINGUNO;
 		/** Se consultó algo acotado a la sede activa (turnos, atenciones, casos...), con o sin filas. */
 		private boolean datosDeLaSede;
-		private final ProveedoresDelAgente.Conversacion conversacion = proveedores.conversacion();
+		private final ProveedoresDelAgente.Conversacion conversacion;
 		private final List<LlamadaRegistrada> registradas = new ArrayList<>();
 		private final Set<String> advertencias = new LinkedHashSet<>();
 		private final Map<Long, String> etiquetas = new LinkedHashMap<>();
@@ -327,6 +342,10 @@ public class AgenteDelAsistente {
 		private boolean ultimaFueElManual;
 		/** Filas de todas las herramientas de datos con resultados, salvo buscar_persona (para la respuesta segura). */
 		private final List<Map<String, Object>> filasAcumuladas = new ArrayList<>();
+		/** Las herramientas de datos (sin buscar_persona) cuyas filas se acumularon: de que son las filas. */
+		private final Set<String> herramientasConFilas = new java.util.HashSet<>();
+		/** Se descartaron filas por el tope: lo acumulado ya no es todo, no se puede contar. */
+		private boolean filasRecortadas;
 		/** Las del ultimo buscar_persona: con una sola, nombra a la persona en la respuesta segura. */
 		private List<Map<String, Object>> filasDePersona = List.of();
 		/** La persona que la pregunta nombra sin ambigüedad (padrón), para decir de quién es una respuesta armada. */
@@ -334,6 +353,11 @@ public class AgenteDelAsistente {
 		private List<Long> candidatas = List.of();
 		/** Alguna herramienta de datos volvio sin permiso. */
 		private boolean huboSinPermiso;
+		/**
+		 * Las que volvieron sin permiso: no se redirige hacia ellas. Siguen en la lista de herramientas, que es
+		 * parte del prefijo cacheado; que no las vuelva a llamar se le dice en su resultado.
+		 */
+		private final Set<String> denegadas = new java.util.HashSet<>();
 		/** Nombres de las cuentas de la organización (profesionales y equipo), para reconocerlos en buscar_persona. */
 		private final List<String> equipo = new ArrayList<>();
 		/** Apellido, nombre de cada persona del padrón, cargado solo si el rol puede ver personas de la organización. */
@@ -342,18 +366,31 @@ public class AgenteDelAsistente {
 		private final Set<String> categoriasRechazo = new LinkedHashSet<>();
 		private final Map<String, Set<String>> idsRespaldados = new LinkedHashMap<>();
 		private boolean reintento;
+		/** Los marcadores de cada resultado, resumidos, para nombrarlos al pedir una correccion. */
+		private final List<String> marcadores = new ArrayList<>();
+		/** Alguna herramienta de datos (no buscar_persona ni el manual) respondio, con o sin filas. */
+		private boolean datosConsultados;
 		private final PeriodoDeLaPregunta periodoPedido;
 		private boolean periodoIncorrecto;
 		private boolean periodoCubierto;
 		private boolean periodoCubiertoConFilas;
+		/** Lo que se acepto cubriendo solo una parte: va siempre en el texto que lee el usuario. */
+		private final Set<String> coberturasParciales = new LinkedHashSet<>();
 		private final VerificadorDeRespuesta verificador = new VerificadorDeRespuesta();
 		private int vueltas;
 		private long tokensEntrada;
 		private long tokensSalida;
 		private long tokensCache;
+		private long tokensCacheEscrita;
+		private long tokensCacheEscrita5m;
+		private long tokensCacheEscrita1h;
+		/** Mas de uno si la consulta paso al alternativo o el proveedor cayo a otro modelo. */
+		private final Set<String> modelos = new LinkedHashSet<>();
+		private final Set<String> variantes = new LinkedHashSet<>();
 
 		Corrida(ActorDelAsistente actor, ContextoDeConsulta ctx, String pregunta, List<TurnoPrevio> historial, Long personaElegida) {
 			this.actor = actor;
+			this.conversacion = proveedores.para(actor.organizationId()).conversacion();
 			this.ctx = ctx;
 			this.pregunta = pregunta == null ? "" : pregunta.strip();
 			this.historial = historial;
@@ -384,6 +421,7 @@ public class AgenteDelAsistente {
 			}
 			List<MensajeDelAgente> mensajes = new ArrayList<>(iniciales);
 			verificador.agregarContexto(periodoPedido == null ? null : pregunta, ctx.hoy());
+			verificador.agregarPregunta(pregunta);
 			if (periodoPedido != null) verificador.agregarPeriodo(periodoPedido.desde(), periodoPedido.hasta(), ctx.hoy());
 			if (actor.organizationId() != null && nombresPersonas != null && cuentasOrganizacion != null
 					&& identidades != null) {
@@ -478,6 +516,11 @@ public class AgenteDelAsistente {
 				}
 				vueltas++;
 				sumar(turno.uso());
+				// Diagnostico: las lineas "DIAG" en INFO miden y quedan prendidas en produccion, asi que nunca llevan
+				// contenido (pregunta, textos, filas, nombres). El contenido va en "DIAG contenido", solo en DEBUG.
+				log.info("DIAG vuelta n={} terminado={} llamadas={}", vueltas, turno.terminado(), turno.llamadas().size());
+				if (log.isDebugEnabled()) log.debug("DIAG contenido vuelta n={} llamadas={} pregunta={}", vueltas,
+						turno.llamadas().stream().map(l -> l.nombre() + l.entradaJson()).toList(), pregunta);
 				if (turno.texto() != null && !turno.texto().isBlank()) {
 					ultimoTexto = turno.texto().strip();
 				}
@@ -489,7 +532,7 @@ public class AgenteDelAsistente {
 								.map(id -> new OpcionDePersona(id, etiquetas.get(id))).toList();
 						if (opciones.size() > 1) return respuesta("¿A qué persona te referís?", Resultado.ACLARACION, opciones);
 					}
-					if (periodoIncorrecto && !periodoCubierto) {
+					if (periodoIncorrecto && !periodoCubierto && coberturasParciales.isEmpty()) {
 						rechazo = true;
 						categoriasRechazo.add("periodo");
 						if (!reintento && vueltas < maxVueltas) {
@@ -538,10 +581,20 @@ public class AgenteDelAsistente {
 					if (!faltaBusqueda && verificacion.error() == null && repiteLaAnterior(verificacion.texto())) {
 						verificacion = new VerificadorDeRespuesta.Resultado(texto, "repetiste la respuesta anterior", "repetida");
 					}
+					// Lo único que consultó volvió sin permiso: no hay nada que corregir. Pedirle otra vuelta al modelo
+					// terminaba igual en este mismo texto, dos vueltas después.
+					if (faltaBusqueda && huboSinPermiso && filasAcumuladas.isEmpty()) {
+						return respuesta(segura(), resultadoFinal(), List.of());
+					}
 					if (faltaBusqueda || verificacion.error() != null) {
 						rechazo = true;
 						if (verificacion.categoria() != null) categoriasRechazo.add(verificacion.categoria());
 						log.debug("Respuesta rechazada ({}): {}", verificacion.categoria(), texto);
+						// El error del verificador cita el fragmento rechazado (un nombre, un monto): es contenido.
+						log.info("DIAG rechazo n={} categoria={} faltaBusqueda={} pasosSinManual={} reintentoPrevio={}", vueltas,
+								verificacion.categoria(), faltaBusqueda, pasosSinManual, reintento);
+						if (log.isDebugEnabled()) log.debug("DIAG contenido rechazo n={} error={} texto={}", vueltas,
+								verificacion.error(), texto);
 						if (!reintento && vueltas < maxVueltas) {
 							reintento = true;
 							avisar(PasosDeLaConsulta.CORRIGIENDO);
@@ -555,11 +608,7 @@ public class AgenteDelAsistente {
 									: pasosSinManual
 											? "Respuesta rechazada: explicaste pasos de pantalla sin consultar el manual. Para cómo se usa AKINE, "
 													+ "consultá como_se_hace y citá el pasaje; si la pregunta pide datos, respondé solo con los datos."
-									: "Respuesta rechazada: " + verificacion.error() + ". Usá solo marcadores válidos y texto de enlace sencillo."
-											+ (!buscoDatos && filasDelManual != null
-													? " El manual no trae datos de la sede (montos, personas, fechas): si la pregunta los pide, "
-															+ "consultá la herramienta de datos que corresponda; si es de uso del sistema, citá el pasaje textual."
-													: "")));
+									: pedidoDeCorreccion(verificacion.error())));
 							continue;
 						}
 						if ("repetida".equals(verificacion.categoria())) {
@@ -620,6 +669,51 @@ public class AgenteDelAsistente {
 			advertencias.add(AVISO_TOPE);
 			return respuesta(conAvisoDePeriodo(TOPE + segura()), Resultado.RESPONDIDA,
 					List.of());
+		}
+
+		/**
+		 * El rechazo de un borrador. Con los datos ya consultados se dice que no vuelva a consultar: sin eso el
+		 * modelo lo leia como "falta consultar" y repetia la misma herramienta.
+		 */
+		private String pedidoDeCorreccion(String error) {
+			String rechazado = "Respuesta rechazada: " + error + ". ";
+			if (!buscoDatos && filasDelManual != null) {
+				return rechazado + "Usá solo marcadores válidos y texto de enlace sencillo. El manual no trae datos de "
+						+ "la sede (montos, personas, fechas): si la pregunta los pide, consultá la herramienta de datos que "
+						+ "corresponda; si es de uso del sistema, citá el pasaje textual.";
+			}
+			// Con una redireccion pendiente o solo la busqueda de la persona, todavia puede faltar el dato.
+			String consultas = datosConsultados && redirigeA == null
+					? "Los datos ya están en los resultados de arriba: no vuelvas a llamar ninguna herramienta."
+					: "No repitas consultas ya hechas.";
+			return rechazado + consultas + " Solo reescribí la respuesta: cada nombre, número, fecha o estado va con su "
+					+ "marcador o no va."
+					+ (marcadores.isEmpty() ? "" : " Marcadores disponibles: " + String.join(". ", marcadores) + ".");
+		}
+
+		/** "{{r1.total}}, {{r1.f1}} a {{r1.f8}}, campos como {{r1.f1.persona}}: persona, dia": sin repetir cada fila. */
+		private void recordarMarcadores(Map<String, String> referencias) {
+			List<String> sueltos = new ArrayList<>();
+			List<String> filas = new ArrayList<>();
+			Map<String, String> campos = new LinkedHashMap<>();
+			for (String clave : referencias.keySet()) {
+				String[] partes = clave.split("\\.");
+				if (partes.length == 2) {
+					if (partes[1].matches("f[0-9]+")) filas.add(clave);
+					else sueltos.add("{{" + clave + "}}");
+				}
+				else if (!esClaveId(partes[2]) && !partes[2].equalsIgnoreCase("id")) {
+					campos.putIfAbsent(partes[2], clave);
+				}
+			}
+			if (!filas.isEmpty()) {
+				sueltos.add("{{" + filas.getFirst() + "}}" + (filas.size() > 1 ? " a {{" + filas.getLast() + "}}" : ""));
+			}
+			if (!campos.isEmpty()) {
+				sueltos.add("campos de una fila, como {{" + campos.values().iterator().next() + "}}: "
+						+ String.join(", ", campos.keySet()));
+			}
+			if (!sueltos.isEmpty()) marcadores.add(String.join(", ", sueltos));
 		}
 
 		/** Si todas las herramientas que llamo fueron rechazadas, la consulta termino sin permiso. */
@@ -696,15 +790,17 @@ public class AgenteDelAsistente {
 			}
 			registradas.add(new LlamadaRegistrada(llamada.nombre(), entrada, resultado.sinPermiso(),
 					resultado.filas().size()));
-			PeriodoDeLaPregunta consultado = PeriodoDeLaPregunta.consultado(entrada, resultado.advertencias(), ctx.hoy());
-			if (!resultado.sinPermiso() && periodoPedido != null && consultado != null && !consultado.cubre(periodoPedido)) {
+			PeriodoDeLaPregunta.Cobertura cobertura = PeriodoDeLaPregunta.cobertura(pregunta, entrada, resultado, ctx.hoy());
+			PeriodoDeLaPregunta consultado = cobertura.consultado();
+			coberturasParciales.addAll(cobertura.limites());
+			if (cobertura.descartaLasFilas()) {
 				periodoIncorrecto = true;
 				return error(llamada, "El período consultado no cubre " + periodoPedido.descripcion() + ". Volvé a consultar el período pedido.");
 			}
-			if (!resultado.sinPermiso() && consultado != null && periodoPedido != null && consultado.cubre(periodoPedido)) {
+			if (cobertura.cubreLoPedido()) {
 				periodoCubierto = true;
-				periodoCubiertoConFilas |= !resultado.filas().isEmpty();
-				if (resultado.filas().isEmpty()) {
+				periodoCubiertoConFilas |= !resultado.filasConResumen().isEmpty();
+				if (resultado.filasConResumen().isEmpty()) {
 					herramientaDelPeriodo = llamada.nombre();
 					personaDelPeriodo = comoId(entrada.get("persona_id"));
 				}
@@ -720,24 +816,26 @@ public class AgenteDelAsistente {
 								+ "consultá turnos pasando su nombre en profesional.")).toList(), resultado.enlace(), false);
 			}
 			advertencias.addAll(resultado.advertencias());
+			if (!resultado.sinPermiso() && consultado != null) verificador.agregarPeriodoConsultado(consultado.desde(), consultado.hasta());
 			if (resultado.enlace() != null) {
 				enlace = resultado.enlace();
 			}
+			if (resultado.sinPermiso()) denegadas.add(llamada.nombre());
 			recordarPersonas(resultado.filas());
 			if (!resultado.sinPermiso()) registrarIds(resultado.filas());
 			if (llamada.nombre().equals(redirigeA)) redirigeA = null;
 			if (ARANCEL.equals(llamada.nombre())) consultoArancel = true;
 			// Tope o cobro particular: lo explica arancel_vigente, empiece el modelo por donde empiece.
-			if (redirigeA == null && !consultoArancel && PIDE_TOPE_O_PARTICULAR.matcher(TextoDeBusqueda.plegar(pregunta == null ? "" : pregunta)).find()
+			if (redirigeA == null && !consultoArancel && !denegadas.contains(ARANCEL) && PIDE_TOPE_O_PARTICULAR.matcher(TextoDeBusqueda.plegar(pregunta == null ? "" : pregunta)).find()
 					&& catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(ARANCEL)))
 				redirigeA = ARANCEL;
 			resultado.advertencias().stream().filter(a -> a.startsWith(ResultadoDeHerramienta.REDIRIGE))
 					.map(a -> a.substring(ResultadoDeHerramienta.REDIRIGE.length()).split("[.\\s]")[0])
-					.filter(n -> !n.equals(llamada.nombre()) && catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(n))).findFirst()
+					.filter(n -> !n.equals(llamada.nombre()) && !denegadas.contains(n) && catalogo.disponiblesPara(actor).stream().anyMatch(d -> d.nombre().equals(n))).findFirst()
 					.ifPresent(n -> redirigeA = n);
 			if (!resultado.sinPermiso()) {
-				List<Map<String, Object>> filas = resultado.filas().size() > MAX_FILAS
-						? resultado.filas().subList(0, MAX_FILAS) : resultado.filas();
+				List<Map<String, Object>> conResumen = resultado.filasConResumen();
+				List<Map<String, Object>> filas = conResumen.size() > MAX_FILAS ? conResumen.subList(0, MAX_FILAS) : conResumen;
 				ultimaFueElManual = COMO_SE_HACE.equals(llamada.nombre());
 				if (COMO_SE_HACE.equals(llamada.nombre())) {
 					filasDelManual = filas;
@@ -753,7 +851,7 @@ public class AgenteDelAsistente {
 					// También sin filas: "no registra turnos" es cierto solo para la sede activa (otra sede puede tenerlos).
 					if (DE_LA_SEDE.contains(llamada.nombre())) datosDeLaSede = true;
 					if (!BUSCAR_PERSONA.equals(llamada.nombre()) && !filas.isEmpty()) {
-						if (resultado.advertencias().stream().noneMatch(a -> a.startsWith("Período consultado: del ")))
+						if (resultado.advertencias().stream().noneMatch(a -> PeriodoDeLaPregunta.delAviso(a) != null || vigenteEnLoPedido(a)))
 							huboFilasSinPeriodo = true;
 						if (ultimaPersona == null) huboFilasSinPersona = true;
 						else personasConFilas.add(ultimaPersona);
@@ -765,8 +863,12 @@ public class AgenteDelAsistente {
 					}
 					else if (!filas.isEmpty()) {
 						candidatas = List.of();
+						herramientasConFilas.add(llamada.nombre());
+						if (conResumen.size() > MAX_FILAS) filasRecortadas = true;
 						for (Map<String, Object> f : filas) {
-							if (filasAcumuladas.size() < MAX_FILAS && !filasAcumuladas.contains(f)) filasAcumuladas.add(f);
+							if (filasAcumuladas.contains(f)) continue;
+							if (filasAcumuladas.size() < MAX_FILAS) filasAcumuladas.add(f);
+							else filasRecortadas = true;
 						}
 					}
 				}
@@ -776,8 +878,18 @@ public class AgenteDelAsistente {
 			}
 			Map<String, String> referencias = resultado.sinPermiso() ? Map.of()
 					: verificador.registrar(resultado.filas().size() > MAX_FILAS
-							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size());
-			return new ResultadoDeLlamada(llamada.id(), serializarConReferencias(resultado, referencias), false);
+							? resultado.filas().subList(0, MAX_FILAS) : resultado.filas(), resultado.filas().size(), resultado.enlace(),
+							resultado.advertencias(), nombreSede, resultado.resumen());
+			recordarMarcadores(referencias);
+			if (!resultado.sinPermiso() && !COMO_SE_HACE.equals(llamada.nombre()) && !BUSCAR_PERSONA.equals(llamada.nombre())) {
+				datosConsultados = true;
+			}
+			String serializado = serializarConReferencias(resultado, referencias);
+			log.info("DIAG herramienta n={} nombre={} sinPermiso={} filas={}", vueltas, llamada.nombre(),
+					resultado.sinPermiso(), resultado.filas().size());
+			if (log.isDebugEnabled()) log.debug("DIAG contenido herramienta n={} resultado={}", vueltas,
+					serializado.length() > 6000 ? serializado.substring(0, 6000) : serializado);
+			return new ResultadoDeLlamada(llamada.id(), serializado, false);
 		}
 
 		private boolean esDelEquipo(String buscado) {
@@ -840,7 +952,7 @@ public class AgenteDelAsistente {
 		/**
 		 * Las personas que devolvio alguna herramienta: lo unico que una aclaracion puede ofrecer. Una fila
 		 * es una persona si trae id ({@code persona_id}, o {@code personaId} de las claves viejas) y
-		 * {@code nombre}; las fichas anidan las filas de cada seccion en {@code filas}.
+		 * {@code persona}; las fichas anidan las filas de cada seccion en {@code filas}.
 		 */
 		private void recordarPersonas(List<?> filas) {
 			recordarPersonas(filas, 0);
@@ -855,10 +967,12 @@ public class AgenteDelAsistente {
 					continue;
 				}
 				Object id = fila.get(PERSONA_ID) != null ? fila.get(PERSONA_ID) : fila.get(ClavesDeFila.PERSONA_ID);
-				Object nombre = fila.get(ClavesDeFila.NOMBRE);
+				Object nombre = fila.get(ClavesDeFila.PERSONA);
 				if (id instanceof Number n && nombre != null) {
 					Object documento = fila.get(ClavesDeFila.DOCUMENTO);
-					etiquetas.putIfAbsent(n.longValue(), nombre + (documento == null ? "" : " · " + documento));
+					// La etiqueta con documento distingue homonimos: gana aunque antes haya llegado un turno.
+					if (documento == null) etiquetas.putIfAbsent(n.longValue(), String.valueOf(nombre));
+					else etiquetas.put(n.longValue(), nombre + " · " + documento);
 				}
 				if (fila.get("filas") instanceof List<?> anidadas) {
 					recordarPersonas(anidadas, profundidad + 1);
@@ -936,10 +1050,19 @@ public class AgenteDelAsistente {
 		}
 
 		private RespuestaDelAsistente respuesta(String texto, Resultado resultado, List<OpcionDePersona> opciones) {
+			// El limite se agrega aca, por donde sale toda respuesta: no depende de que el modelo lo repita.
+			if (resultado == Resultado.RESPONDIDA && texto != null) {
+				for (String limite : coberturasParciales) {
+					if (!texto.contains(limite)) texto = texto + "\n" + limite;
+				}
+			}
 			// Los pacientes salen de consultas acotadas a la sede activa (#254): la respuesta dice cuál.
 			if (resultado == Resultado.RESPONDIDA && datosDeLaSede && nombreSede != null && texto != null
 					&& !texto.contains("Sede consultada:"))
 				texto = texto + "\nSede consultada: " + nombreSede + ".";
+			log.info("DIAG final vueltas={} resultado={} rechazo={} reintento={} categorias={}", vueltas, resultado,
+					rechazo, reintento, categoriasRechazo);
+			if (log.isDebugEnabled()) log.debug("DIAG contenido final texto={}", texto);
 			return new RespuestaDelAsistente(texto, Interpretacion.FUERA_DE_ALCANCE,
 					filasDelManual != null ? filasDelManual : filasDeDatos, opciones, enlace,
 					advertencias.stream().filter(a -> !paraElModelo(a)).toList(), resultado, consulta, null, registradas);
@@ -971,6 +1094,12 @@ public class AgenteDelAsistente {
 			return texto + "\nParte de lo pedido no se muestra: no tenés permiso para verlo.";
 		}
 
+		/** Un estado a una fecha del periodo pedido responde por ese periodo: no se aclara que no se pudo filtrar. */
+		private boolean vigenteEnLoPedido(String aviso) {
+			java.time.LocalDate fecha = PeriodoDeLaPregunta.vigencia(aviso);
+			return fecha != null && periodoPedido != null && periodoPedido.incluye(fecha);
+		}
+
 		private String conAvisoDePeriodo(String texto) {
 			if (texto == null || periodoPedido == null || periodoIncorrecto || !huboFilasSinPeriodo || filasAcumuladas.isEmpty()
 					|| texto.contains("no se pueden filtrar por")) return texto;
@@ -987,7 +1116,8 @@ public class AgenteDelAsistente {
 		/** Agrega los avisos para el usuario (recortes por rol, otra sede, truncamiento); no el período ni las indicaciones al modelo. */
 		private String conAvisos(String texto) {
 			String avisos = advertencias.stream()
-					.filter(a -> !a.startsWith("Período consultado: del ") && !paraElModelo(a))
+					.filter(a -> PeriodoDeLaPregunta.delAviso(a) == null && !paraElModelo(a))
+					.map(PeriodoDeLaPregunta::paraElUsuario)
 					.distinct().collect(Collectors.joining("\n"));
 			return avisos.isEmpty() ? texto : texto + "\n" + avisos;
 		}
@@ -1043,6 +1173,25 @@ public class AgenteDelAsistente {
 			return "Según el manual (" + fila.getOrDefault("titulo", "") + "):\n" + texto;
 		}
 
+		/**
+		 * El encabezado de la lista armada por codigo. Solo lleva un numero cuando el codigo sabe de que es: todas las
+		 * filas son turnos, o todas atenciones, y estan completas. Con consultas mezcladas, filas de otra forma o
+		 * recortadas, la cantidad de filas no contesta nada ("¿cuántos vinieron?" no son 17 registros).
+		 */
+		private String encabezado(List<Map<String, Object>> filas) {
+			String que = herramientasConFilas.size() == 1 ? herramientasConFilas.iterator().next() : null;
+			boolean contable = ("turnos".equals(que) || "atenciones".equals(que)) && !filasRecortadas
+					&& advertencias.stream().noneMatch(a -> a.contains("muestro los primeros") || a.contains("muestro hasta"))
+					// Un resumen de la consulta viaja como una fila mas: no es un turno ni una atencion.
+					&& filas.stream().allMatch(f -> f.containsKey("persona") && f.containsKey("estado") && f.containsKey("inicio"));
+			if (!contable) return "Encontré esto:\n";
+			List<Object> ids = filas.stream().map(f -> f.get(PERSONA_ID) != null ? f.get(PERSONA_ID) : f.get(ClavesDeFila.PERSONA_ID))
+					.toList();
+			// Las personas se cuentan por id: dos homonimos no son una. Sin id en alguna fila, no se dice.
+			long personas = ids.contains(null) ? 0 : ids.stream().map(String::valueOf).distinct().count();
+			return "Encontré " + filas.size() + " " + que + (personas > 1 ? " de " + personas + " personas" : "") + ":\n";
+		}
+
 		private String segura() {
 			// Sin filas en el período pedido y sin filas de ninguna otra herramienta: lo que no se encontró.
 			// Si otra herramienta trajo filas, esas se muestran (no se niegan) más abajo.
@@ -1053,10 +1202,10 @@ public class AgenteDelAsistente {
 						: quien + " no registra " + que + " para " + periodoPedido.descripcion() + ".");
 			}
 			// Con una consulta denegada, "no encontré datos" ocultaría la falta de permiso: eso lo dice más abajo.
-			if (filasAcumuladas.isEmpty() && !huboSinPermiso && ((periodoIncorrecto && !periodoCubierto) || (periodoCubierto && !periodoCubiertoConFilas)))
+			if (filasAcumuladas.isEmpty() && !huboSinPermiso && ((periodoIncorrecto && !periodoCubierto && coberturasParciales.isEmpty()) || (periodoCubierto && !periodoCubiertoConFilas)))
 				return conAvisos("No encontré datos para " + periodoPedido.descripcion() + ".");
-			String periodos = advertencias.stream().filter(a -> a.startsWith("Período consultado: del "))
-					.map(a -> a.replaceFirst("^Período consultado: del ", "Busqué del "))
+			String periodos = advertencias.stream().filter(a -> PeriodoDeLaPregunta.delAviso(a) != null)
+					.map(a -> a.replaceFirst("^Período consultado:.*?\\bdel (?=\\d)", "Busqué del "))
 					.collect(Collectors.joining("\n"));
 			String texto;
 			// Las filas de todas las herramientas de datos; sin ellas, las de la ultima (p. ej. solo buscar_persona).
@@ -1078,9 +1227,7 @@ public class AgenteDelAsistente {
 				java.time.LocalDateTime ahora = ctx.zona() == null ? null : java.time.LocalDateTime.now(clock.withZone(ctx.zona()));
 				List<String> lineas = filas.stream().map(f -> RedaccionDeFilas.redactar(f, ahora)).toList();
 				texto = lineas.size() == 1 ? lineas.getFirst()
-						: (advertencias.stream().anyMatch(a -> a.contains("muestro los primeros")) ? "Encontré esto:\n"
-								// La cantidad sale de las filas, no del modelo: "¿cuántas veces vino?" queda respondido.
-								: "Encontré " + lineas.size() + " registros:\n") + lineas.stream().map(l -> "- " + l).collect(Collectors.joining("\n"));
+						: encabezado(filas) + lineas.stream().map(l -> "- " + l).collect(Collectors.joining("\n"));
 				// Lo pedido para el período no tuvo filas: se dice primero, y lo demás queda como dato aparte.
 				if (periodoCubierto && !periodoCubiertoConFilas && herramientaDelPeriodo != null) {
 					String quien = nombreDe(personaDelPeriodo);
@@ -1110,10 +1257,20 @@ public class AgenteDelAsistente {
 				tokensEntrada += uso.entrada();
 				tokensSalida += uso.salida();
 				tokensCache += uso.cacheLeida();
+				tokensCacheEscrita += uso.cacheEscrita();
+				tokensCacheEscrita5m += uso.cacheEscrita5m();
+				tokensCacheEscrita1h += uso.cacheEscrita1h();
+				if (uso.modelo() != null && !uso.modelo().isBlank()) modelos.add(uso.modelo());
+				if (uso.variante() != null) variantes.add(uso.variante());
 			}
 		}
 
-		/** Sin la pregunta ni las entradas (pueden traer nombres): herramientas, resultado y consumo. */
+		/**
+		 * Sin la pregunta ni las entradas (pueden traer nombres): herramientas, resultado y consumo.
+		 *
+		 * <p>{@code vueltas} es la cantidad de llamadas al modelo que respondieron. Una vuelta puede costar dos
+		 * intentos cuando el principal cae y sigue el alternativo; el intento fallido no informa consumo.
+		 */
 		void auditar(String resultado, String error) {
 			Map<String, String> detalles = new LinkedHashMap<>();
 			detalles.put("resultado", resultado);
@@ -1123,9 +1280,15 @@ public class AgenteDelAsistente {
 					: registradas.stream().map(LlamadaRegistrada::herramienta).collect(Collectors.joining(",")));
 			detalles.put("vueltas", String.valueOf(vueltas));
 			detalles.put("proveedor", conversacion.nombre());
-			detalles.put("tokensEntrada", String.valueOf(tokensEntrada));
-			detalles.put("tokensSalida", String.valueOf(tokensSalida));
-			detalles.put("tokensCacheLeida", String.valueOf(tokensCache));
+			// "consumo_" y no "tokens": AuditTrailImpl redacta toda clave que contenga "token".
+			detalles.put("consumo_entrada", String.valueOf(tokensEntrada));
+			detalles.put("consumo_salida", String.valueOf(tokensSalida));
+			detalles.put("consumo_cache_leida", String.valueOf(tokensCache));
+			detalles.put("consumo_cache_escrita", String.valueOf(tokensCacheEscrita));
+			detalles.put("consumo_cache_escrita_5m", String.valueOf(tokensCacheEscrita5m));
+			detalles.put("consumo_cache_escrita_1h", String.valueOf(tokensCacheEscrita1h));
+			if (!modelos.isEmpty()) detalles.put("modelo", String.join(",", modelos));
+			if (!variantes.isEmpty()) detalles.put("effort", String.join(",", variantes));
 			if (error != null) {
 				detalles.put("error", error);
 			}
@@ -1195,6 +1358,9 @@ public class AgenteDelAsistente {
 
 	String serializarConReferencias(ResultadoDeHerramienta resultado, Map<String, String> referencias) {
 		Map<String, Object> cuerpo = json.readValue(serializar(resultado), MAPA);
+		if (!filasAlModelo) {
+			cuerpo.remove("filas");
+		}
 		cuerpo.put("referencias", referencias);
 		return json.writeValueAsString(cuerpo);
 	}
@@ -1215,7 +1381,8 @@ public class AgenteDelAsistente {
 		cuerpo.put("sin_permiso", resultado.sinPermiso());
 		if (resultado.sinPermiso()) {
 			// Un modelo chico lee "filas vacías" como "no hay datos" y lo dice así: el motivo va en palabras.
-			avisos.add("No tenés permiso para ver este dato.");
+			// Va aca y no sacandola de la lista de herramientas: cambiar la lista invalida la cache del prefijo.
+			avisos.add("No tenés permiso para ver este dato. No vuelvas a llamar esta herramienta en esta pregunta.");
 		}
 		return json.writeValueAsString(cuerpo);
 	}

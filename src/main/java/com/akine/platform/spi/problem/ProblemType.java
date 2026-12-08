@@ -1527,6 +1527,14 @@ public enum ProblemType {
 	/** El centro no conecto un bot de Telegram (409). */
 	TELEGRAM_SIN_BOT("telegram-sin-bot"),
 
+	// --- Modelo del asistente por centro (docs/diseno/AKINE-asistente-clave-anthropic.md) -------
+
+	/** Se eligio Claude y el centro no cargo una clave de Anthropic utilizable (409). */
+	ASISTENTE_SIN_CLAVE("asistente-sin-clave"),
+
+	/** No se pudo hablar con Anthropic para verificar la clave; no se guardo nada (503). */
+	CLAVE_NO_VERIFICADA("clave-no-verificada"),
+
 	// --- Sugerencias de evolucion (M31 fase 2) ------------------------------------------------
 
 	/** La misma cuenta ya tiene un pedido de sugerencias en curso en esta instancia (429). */

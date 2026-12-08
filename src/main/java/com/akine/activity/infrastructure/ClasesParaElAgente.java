@@ -55,6 +55,11 @@ class ClasesParaElAgente implements HerramientaDelAgente {
 	}
 
 	@Override
+	public boolean diferida() {
+		return true;
+	}
+
+	@Override
 	public String nombre() {
 		return "clases";
 	}
@@ -158,7 +163,7 @@ class ClasesParaElAgente implements HerramientaDelAgente {
 		fila.put("dia", Periodo.dia(clase.inicio().atZone(zona).toLocalDate()));
 		fila.put("estado_clase", clase.estado());
 		if (participante != null) {
-			fila.put("participante", participante.apellido() + ", " + participante.nombre());
+			fila.put("persona", participante.apellido() + ", " + participante.nombre());
 			fila.put("resultado", participante.asistencia() == null ? null : participante.asistencia().resultado());
 		}
 		return fila;

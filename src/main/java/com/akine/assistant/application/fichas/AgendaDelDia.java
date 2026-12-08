@@ -28,6 +28,11 @@ class AgendaDelDia extends FichaCompuesta {
 	}
 
 	@Override
+	public boolean diferida() {
+		return true;
+	}
+
+	@Override
 	public String nombre() {
 		return "agenda_del_dia";
 	}
