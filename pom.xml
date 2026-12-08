@@ -23,11 +23,11 @@
 		<jacoco.version>0.8.16</jacoco.version>
 		<maven-enforcer.version>3.7.0</maven-enforcer.version>
 		<bouncycastle.version>1.87</bouncycastle.version>
-		<greenmail.version>2.1.15</greenmail.version>
+		<greenmail.version>2.1.16</greenmail.version>
 		<dependency-check.version>12.2.2</dependency-check.version>
 		<pdfbox.version>3.0.8</pdfbox.version>
 		<langchain4j-embeddings.version>1.24.1-beta34</langchain4j-embeddings.version>
-		<anthropic-java.version>3.14.0</anthropic-java.version>
+		<anthropic-java.version>3.17.0</anthropic-java.version>
 		<akine.it.procesos>2</akine.it.procesos>
 		<!-- Reintentos de un test que falla (01/12/2026). En local 0: un flake se quiere ver. El CI
 		     pasa -Dakine.test.reintentos=2; el reporte lo marca como "Flakes", no lo esconde. -->
@@ -40,6 +40,7 @@
 		     versiones iguales o mayores, o quedan fijando una version vieja. -->
 		<tomcat.version>11.0.26</tomcat.version>
 		<jackson-bom.version>3.1.7</jackson-bom.version>
+		<zxing.version>3.5.3</zxing.version>
 		<jackson-2-bom.version>2.21.7</jackson-2-bom.version>
 		<!-- Version SemVer del contrato OpenAPI publicado. Se sube a mano en la etapa
 		     que cambie la API: minor para cambios aditivos, major para incompatibles. -->
@@ -159,6 +160,13 @@
 			<groupId>org.bouncycastle</groupId>
 			<artifactId>bcpkix-jdk18on</artifactId>
 			<version>${bouncycastle.version}</version>
+		</dependency>
+
+		<!-- QR de la factura electronica (RG 4892 de ARCA), modulo billing. Solo el nucleo: sin AWT. -->
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>core</artifactId>
+			<version>${zxing.version}</version>
 		</dependency>
 
 		<!-- ===== Correo saliente (AKINE-01.02b) =====

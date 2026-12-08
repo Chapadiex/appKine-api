@@ -529,9 +529,9 @@ class RelacionAsistencialIT {
 				VALUES (?, ?, 8500.00, 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", organizationId, practicaId);
 
-		long ofertaId = crearOferta(organizationId, sedeId, practicaId, "Oferta A " + sufijo);
-		long ofertaOtraSedeId =
-				crearOferta(organizationId, otraSedeId, practicaId, "Oferta B " + sufijo);
+		// Desde V86 la practica individual es una oferta del centro: la misma vale en las dos sedes.
+		long ofertaId = crearOferta(organizationId, practicaId, "Oferta " + sufijo);
+		long ofertaOtraSedeId = ofertaId;
 
 		return new Fixture(organizationId, sedeId, otraSedeId, cuentaId, membershipId,
 				otraCuentaId, otroMembershipId, cuentaOrgId, membershipOrgId, personaId,
@@ -586,8 +586,7 @@ class RelacionAsistencialIT {
 						active ? null : utc(ANCLA)});
 	}
 
-	private long crearOferta(long organizationId, long consultorioId, long practicaId,
-			String nombre) {
+	private long crearOferta(long organizationId, long practicaId, String nombre) {
 		return insertar("""
 				INSERT INTO oferta_servicio_consultorio
 				       (organization_id, practica_id, nombre_comercial, modalidad,
