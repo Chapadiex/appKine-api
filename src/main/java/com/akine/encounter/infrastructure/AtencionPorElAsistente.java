@@ -100,6 +100,8 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 
 	private static final String CANCELADO = "CANCELADO";
 	private static final String SIN_PERFIL_DE_PACIENTE = "PacienteSinPerfilVigenteException";
+	/** De billing, que depende de encounter: se reconoce por nombre para no cerrar un ciclo. */
+	private static final String PRACTICA_SIN_ARANCEL = "PracticaSinArancelException";
 	private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
 	private final SesionService sesionService;
@@ -583,6 +585,9 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 		}
 		if (fallo instanceof OfertaSinPrecioException) {
 			return "la oferta no tiene precio particular cargado para hoy";
+		}
+		if (PRACTICA_SIN_ARANCEL.equals(fallo.getClass().getSimpleName())) {
+			return "la práctica del turno no tiene arancel cargado";
 		}
 		if (fallo instanceof CierreIncompletoException) {
 			return "falta la nota de cierre";

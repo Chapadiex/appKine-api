@@ -605,32 +605,9 @@ public enum ProblemType {
 	CONVENIO_INACTIVO("convenio-inactivo"),
 	/** El convenio ya estaba dado de baja. No existe la reactivacion. */
 	CONVENIO_ALREADY_INACTIVE("convenio-already-inactive"),
-	/** Ya existe un arancel de esa practica en ese convenio cuyo periodo se pisa con el pedido. */
-	ARANCEL_SOLAPADO("arancel-solapado"),
-	/** El arancel esta dado de baja: no admite ediciones. */
-	ARANCEL_INACTIVO("arancel-inactivo"),
-	/** El arancel ya estaba dado de baja. */
-	ARANCEL_ALREADY_INACTIVE("arancel-already-inactive"),
 
 	/** Ya existe una regla de cobertura de la misma combinacion con vigencia superpuesta (V65). */
 	REGLA_COBERTURA_SOLAPADA("regla-cobertura-solapada"),
-	/**
-	 * B-3 (RF-M16-008): el arancel por oferta pide una practica que la oferta no declara (A-9,
-	 * DP-11). Ese arancel no resolveria nunca para lo que la oferta presta por defecto.
-	 */
-	PRACTICA_NO_HABILITADA_EN_OFERTA("practica-no-habilitada-en-oferta"),
-	/**
-	 * B-3 (RF-M16-008, RF-M08-006 paso 6): la oferta no admite obra social, asi que asociarla a un
-	 * convenio no tiene efecto: el devengo y la cobertura aplicable la cobran particular igual.
-	 */
-	OFERTA_SIN_OBRA_SOCIAL("oferta-sin-obra-social"),
-	/**
-	 * B-7 (RF-M16-007, CA-M16-007-04): la confirmacion de una importacion de aranceles encontro,
-	 * bajo el lock, al menos una fila que no entra. No se escribio ninguna. El cuerpo lleva
-	 * {@code filas} con el desenlace de cada una, y cada rechazo nombra el problem type que daria
-	 * el alta unitaria de esa fila.
-	 */
-	IMPORTACION_ARANCELES_RECHAZADA("importacion-aranceles-rechazada"),
 
 	// --- Ordenes, autorizaciones y documentacion administrativa (M17, AKINE-03.06) ---
 
