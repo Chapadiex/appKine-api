@@ -23,7 +23,8 @@ import org.springframework.stereotype.Component;
  * Calcula el cobro previo de la recepcion de un turno (AKINE E-6; por centro desde RQ-REC-04).
  *
  * <pre>
- *   hay anticipo vigente del turno                 -&gt; REGISTRADO (cualquiera sea el modo)
+ *   hay anticipo vigente del turno                 -&gt; REGISTRADO (cualquiera sea el modo),
+ *                                                     con la cuenta de abajo (08/12/2026)
  *   la recepcion esta anulada o cerrada            -&gt; NO_EXIGIDO
  *   el centro tiene el cobro previo APAGADO        -&gt; NO_EXIGIDO, con el importe informativo
  *                                                     si el paciente ya llego (05/12/2026)
@@ -36,7 +37,11 @@ import org.springframework.stereotype.Component;
  *
  * <p><b>Con cobertura se cotiza</b> (RQ-REC-02): el importe sale de la misma regla que el devengo
  * del cierre, por {@link ImporteDeRecepcionProbe}. Es una consulta por turno, y solo para los que
- * estan validados con cobertura y todavia no pagaron.
+ * estan validados con cobertura.
+ *
+ * <p><b>Con anticipo la cuenta viaja igual</b> (08/12/2026): {@code importeTotal} e
+ * {@code importeCobertura} se calculan como si no hubiera anticipo, para que el cierre de la
+ * atencion muestre "arancel − obra social = coseguro" aunque el coseguro ya se haya cobrado.
  *
  * <p><b>Con el cobro previo apagado igual se informa lo que le toca pagar</b> (05/12/2026): la
  * recepcion necesita saber el coseguro aunque el centro no lo exija antes de atender. Viaja como
@@ -70,18 +75,16 @@ public class PrepagoDeRecepcion {
 		PrepagoDeTurno registrado =
 				prepagos.prepagosDe(organizationId, List.of(turno.getId())).get(turno.getId());
 		ModoCobroPrevio modo = cobroPrevio.modo(organizationId);
-		if (registrado != null) {
-			return sinCotizar(registrado);
-		}
-		return conRecepcion(organizationId, consultorioId, modo, turno, recepcion,
+		PrepagoView cuenta = conRecepcion(organizationId, consultorioId, modo, turno, recepcion,
 				ofertas.precioDe(organizationId, consultorioId, turno.getOfertaId()));
+		return registrado != null ? registrado(registrado, cuenta) : cuenta;
 	}
 
 	/**
 	 * El cobro previo de CADA turno de un lote, por id de turno, haya llegado el paciente o no. Una
 	 * consulta a billing para los anticipos de todo el lote y una para los precios de todas sus
 	 * ofertas (docs/carga.md §6.4); la cotizacion con cobertura se pide solo para los turnos
-	 * validados con cobertura y sin anticipo.
+	 * validados con cobertura.
 	 *
 	 * <p>Para un turno con recepcion vigente el resultado es exactamente el de
 	 * {@link #de(long, long, Turno, Recepcion)}: la agenda del dia y {@code Recepcion.prepago} nunca
@@ -103,14 +106,15 @@ public class PrepagoDeRecepcion {
 		for (Turno turno : turnos) {
 			PrepagoDeTurno registrado = registrados.get(turno.getId());
 			Recepcion recepcion = recepcionDe.get(turno.getId());
-			if (registrado != null || (modo == ModoCobroPrevio.APAGADO && recepcion == null)) {
-				resultado.put(turno.getId(), sinCotizar(registrado));
+			if (registrado == null && modo == ModoCobroPrevio.APAGADO && recepcion == null) {
+				resultado.put(turno.getId(), PrepagoView.noExigido());
 				continue;
 			}
 			Optional<PrecioDeOferta> precio = Optional.ofNullable(precios.get(turno.getOfertaId()));
-			resultado.put(turno.getId(), recepcion != null
+			PrepagoView cuenta = recepcion != null
 					? conRecepcion(organizationId, consultorioId, modo, turno, recepcion, precio)
-					: antesDeLaLlegada(modo, precio, turno));
+					: antesDeLaLlegada(modo, precio, turno);
+			resultado.put(turno.getId(), registrado != null ? registrado(registrado, cuenta) : cuenta);
 		}
 		return resultado;
 	}
@@ -184,11 +188,10 @@ public class PrepagoDeRecepcion {
 				modo == ModoCobroPrevio.OBLIGATORIO);
 	}
 
-	/** Con anticipo vigente, REGISTRADO; si no (apagado y sin llegada), NO_EXIGIDO. */
-	private static PrepagoView sinCotizar(PrepagoDeTurno registrado) {
-		return registrado == null
-				? PrepagoView.noExigido()
-				: new PrepagoView(PrepagoView.REGISTRADO, null, registrado.moneda(),
-						registrado.cobroId(), registrado.importe(), registrado.saldoAFavor(), null, false);
+	/** Con anticipo vigente, REGISTRADO, con el total y la cobertura de la cuenta calculada. */
+	private static PrepagoView registrado(PrepagoDeTurno registrado, PrepagoView cuenta) {
+		return new PrepagoView(PrepagoView.REGISTRADO, null, registrado.moneda(),
+				registrado.cobroId(), registrado.importe(), registrado.saldoAFavor(), null, false,
+				cuenta.importeTotal(), cuenta.importeCobertura());
 	}
 }
