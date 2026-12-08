@@ -18,7 +18,8 @@ lo mismo, y confundirlos lleva a errores: por ejemplo, turno y sesión, o deuda,
 ### Turno
 
 Un horario reservado para que un paciente sea atendido por un profesional, en una sede y para una
-actividad. Es una **reserva**: que exista no prueba que la atención ocurrió.
+**práctica**. Es una **reserva**: que exista no prueba que la atención ocurrió. La práctica del
+turno es lo que se cobra.
 
 ### Sesión o atención
 
@@ -49,18 +50,37 @@ Un problema de salud concreto que se trata dentro de la historia clínica, por e
 
 ### Plan de tratamiento
 
-Lo que se planea hacer en un caso clínico: qué prácticas o actividades y cuántas sesiones. Se
-puede actualizar, y queda registrada cada versión.
+Lo que se planea hacer en un caso clínico: qué prácticas y cuántas sesiones. Se puede
+actualizar, y queda registrada cada versión.
 
-### Oferta o actividad
+### Práctica
 
-Lo que una sede ofrece concretamente: un servicio con su duración, su precio y sus profesionales.
-Se ve en **Actividades y prácticas → Actividades**.
+Una atención individual general que se reserva y se cobra, por ejemplo «Sesión de kinesiología»,
+«Evaluación kinésica» o «Fonoaudiología: sesión». Tiene un **arancel** y las obras sociales la
+reconocen. Están en el **Catálogo clínico**, pestaña **Prácticas**.
+
+### Práctica de la sede
+
+Una práctica que la sede atiende, con su duración: «Sesión de kinesiología · 45 min». Es lo que se
+elige al dar un turno. La atiende cualquier profesional de la sede. Se habilita en **Actividades y
+prácticas → Prácticas de la sede**.
+
+### Técnica
+
+Lo que el profesional aplica dentro de una sesión, por ejemplo masoterapia, TENS o ultrasonido. Se
+registra en la atención como tratamiento aplicado y **no se cobra**: se cobra la práctica del
+turno. Están en el **Catálogo clínico**, pestaña **Técnicas**.
+
+### Actividad
+
+Una actividad **grupal** que da la sede, como Pilates, Yoga o un taller, con su duración, su cupo
+y su precio. Sobre ella se programan las clases. **Nunca se cobra a una obra social**: se paga
+como particular, con pack o con abono. Se ve en **Actividades y prácticas → Actividades**.
 
 ### Servicio
 
-El tipo de prestación en general, por ejemplo «Kinesiología» o «Yoga». La **oferta** es ese
-servicio puesto a disposición en una sede.
+El tipo de actividad en general, por ejemplo «Yoga» o «Pilates». La **actividad** es ese servicio
+puesto a disposición en una sede.
 
 ### Disponibilidad
 
@@ -87,11 +107,11 @@ La variante de cobertura del financiador que tiene el paciente, por ejemplo «Pl
 
 ### Convenio
 
-El acuerdo del centro con un financiador: qué prácticas cubre, cuánto paga y con qué requisitos. Lo que paga se carga en **Coberturas → Aranceles**; los requisitos, en cada plan de **Coberturas → Obras sociales**.
+El acuerdo del centro con un financiador: qué prácticas cubre, cuánto paga y con qué requisitos. Lo que paga se carga como reglas en **Coberturas → Aranceles**; los requisitos, en cada plan de **Coberturas → Obras sociales**.
 
 ### Arancel
 
-El valor que el centro le fija a una práctica. Se carga en **Coberturas → Aranceles** y de ahí sale cuánto paga la obra social y cuánto el paciente.
+El valor que el centro le fija a una práctica, igual en todas las sedes. Es el único precio de la práctica: se carga en **Coberturas → Aranceles** y de ahí sale cuánto paga la obra social y cuánto el paciente.
 
 ### Coseguro
 

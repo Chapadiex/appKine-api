@@ -18,12 +18,12 @@ ocupa ni libera agenda: va directo a la **sesión**, y la atiende quien la inici
 
 ### Iniciar una atención sin turno
 
-![La pantalla Atender sin turno, con la búsqueda de la persona, la actividad, el motivo y el botón Iniciar atención marcados](captura:atender-sin-turno/iniciar)
+![La pantalla Atender sin turno, con la búsqueda de la persona, la práctica, el motivo y el botón Iniciar atención marcados](captura:atender-sin-turno/iniciar)
 
 1. Entrá a :icono[operacion]: **Atender sin turno**, en el menú. En **Documento, apellido, nombre
    o teléfono**, escribí y tocá **Buscar**. Elegí a la persona de la lista.
-2. Elegí la **Actividad**.
-3. Si la actividad lo pide, elegí el **Caso clínico**. Si no, es opcional.
+2. Elegí la **Práctica**: es la que se cobra, igual que en un turno.
+3. Si querés, elegí el **Caso clínico**.
 4. Escribí el **Motivo (obligatorio)**.
 5. Tocá **Iniciar atención**. Se abre la pantalla de la atención para registrar la sesión.
 
@@ -36,7 +36,7 @@ centro.
 
 ## Problemas comunes
 
-- **«El paciente no tiene casos activos»** y la actividad exige caso: tocá **Abrir un caso en su
+- **«El paciente no tiene casos activos»** y querés atenderlo dentro de un caso: tocá **Abrir un caso en su
   historia clínica**, crealo y volvé.
 - **«Nadie del padrón coincide con la búsqueda»**: probá con el documento o el apellido solo. Si es
   la primera vez que viene, dalo de alta en el padrón.

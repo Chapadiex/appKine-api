@@ -4,7 +4,7 @@ titulo: Agenda
 grupo: Agenda
 rutas: ["/agenda", "/agenda/turnos/:turnoId"]
 permisos: []
-relacionadas: [buscar-disponibilidad, recepcion-del-dia, series-de-turnos, lista-de-espera, horarios-de-profesionales, atencion]
+relacionadas: [buscar-disponibilidad, recepcion-del-dia, series-de-turnos, lista-de-espera, horarios-de-profesionales, practicas-de-la-sede, atencion]
 palabras: [dar turno, reservar turno, agenda del día, calendario de turnos, sobreturno, reprogramar turno, cancelar turno, bloquear agenda, turnos de la semana, grilla]
 ---
 
@@ -18,6 +18,10 @@ por profesional o por box. Desde acá das turnos, los movés, los cancelás y bl
 > aparte, en la pantalla de atención. Que un turno diga **Confirmado** no quiere decir que el
 > paciente vino ni que pagó.
 
+Cada turno individual es de una **práctica** de la sede, por ejemplo «Sesión de kinesiología · 45
+min», y esa práctica es lo que se cobra. Las clases grupales se programan aparte, en
+**Actividades → Clases**.
+
 ## Tareas
 
 ### Moverte por la agenda
@@ -28,7 +32,7 @@ por profesional o por box. Desde acá das turnos, los movés, los cancelás y bl
    **Mes**.
 2. Usá :icono[chevron-izquierda]: y :icono[chevron-derecha]: para ir para atrás o para adelante,
    **Hoy** para volver al día de hoy, o tocá la fecha :icono[calendario]: para elegir un día.
-3. Tocá :icono[filtro]: **Filtros** para ver solo un **Profesional**, una **Prestación** o un
+3. Tocá :icono[filtro]: **Filtros** para ver solo un **Profesional**, una **Práctica** o un
    **Estado**. **Limpiar** los saca todos.
 
 En la vista **Día** podés elegir columnas por profesional (:icono[pacientes]:) o por box
@@ -41,13 +45,15 @@ turnos del día, solo aparecen **Agenda** y **Disponibilidad**.
 
 ### Dar un turno a un paciente
 
-![El panel Nuevo turno, con el paciente, la prestación, los horarios disponibles y el botón Confirmar turno marcados](captura:agenda/nuevo-turno)
+![El panel Nuevo turno, con el paciente, la práctica, los horarios disponibles y el botón Confirmar turno marcados](captura:agenda/nuevo-turno)
 
 1. Tocá un horario libre de la grilla (al pasar el mouse dice **Dar turno**), o tocá
    :icono[agregar]: **Nuevo turno** arriba a la derecha.
 2. Buscá y elegí al paciente.
-3. Elegí la **Prestación** y, si hace falta, el **Profesional** (o dejá **Cualquier
-   profesional**).
+3. Elegí la **Práctica** (la lista muestra cada una con su duración, por ejemplo «Sesión de
+   kinesiología · 45 min») y, si hace falta, el **Profesional** (o dejá **Cualquier
+   profesional**). Cualquier profesional con horario en la sede atiende cualquier práctica de la
+   sede.
 4. Elegí un horario en **Horarios disponibles**, o tocá **Primer disponible**. Si tocaste una
    celda, el horario ya viene cargado.
 5. Tocá **Confirmar turno**.
@@ -63,7 +69,7 @@ Las observaciones se ven en la agenda: no escribas información clínica.
 
 ![El panel de un turno, con las secciones Seguimiento y Gestión y el botón Cancelar turno marcados](captura:agenda/detalle-de-turno)
 
-1. Tocá el turno en la grilla. Se abre su panel con el cuándo, la prestación, quién atiende y dónde.
+1. Tocá el turno en la grilla. Se abre su panel con el cuándo, la práctica, quién atiende y dónde.
 2. En **Seguimiento** están las acciones del momento: **Confirmar**, **Paciente presente**,
    **Iniciar atención** o **Marcar ausente**.
 3. En **Gestión** podés **Reprogramar**, **Cambiar de sede**, **Ver historial**, **Ver paciente** y,
@@ -127,7 +133,7 @@ sobre el bloqueo.
 2. Marcá los turnos (o la casilla de arriba para marcarlos todos).
 3. En **Qué hacer con los elegidos** elegí **Pasar a otro profesional** o **Cancelar**.
 4. Si los pasás, elegí en **A quién** un profesional o **Cualquiera con lugar**. Cada turno conserva
-   su hora y queda con alguien que atiende ese servicio y está libre.
+   su hora y su práctica, y queda con alguien de la sede que está libre.
 5. Elegí el **Motivo** y tocá **Pasar en lote** o **Cancelar en lote**.
 
 Cada fila muestra lo que pasó. **Sin lugar** quiere decir que nadie más puede a esa hora: ese turno
@@ -163,3 +169,7 @@ no se tocó y hay que moverlo de hora o cancelarlo.
   Pedíselo a quien administra el centro.
 - **«Este turno es de otro profesional»**: podés verlo, pero solo operás los turnos que atendés.
 - **No puedo crear un sobreturno**: hace falta un permiso propio. Una clase no admite sobreturno.
+- **La práctica que busco no aparece en Nuevo turno**: no está habilitada en esta sede. Se
+  habilita en **Actividades y prácticas → Prácticas de la sede**.
+- **El turno se dio con la práctica equivocada**: cambiala desde la recepción, antes de que se
+  cierre la atención.
