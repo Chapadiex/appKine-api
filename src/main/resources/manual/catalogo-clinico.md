@@ -45,7 +45,7 @@ La columna **De quien es** separa lo **De la plataforma** (lo mantiene AKINE, no
 Con **Vigente desde (opcional)** en una fecha futura, queda activa pero no aparece en los
 selectores hasta ese día.
 
-Una práctica nueva todavía no se puede reservar: habilitala en **Prácticas de la sede** y cargale
+Una práctica nueva todavía no se puede reservar: habilitala en **Prácticas del centro** y cargale
 el arancel en **Coberturas**. Una técnica nueva aparece directamente en la atención.
 
 ### Buscar una práctica o una técnica

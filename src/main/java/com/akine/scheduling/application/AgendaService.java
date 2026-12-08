@@ -233,7 +233,7 @@ public class AgendaService {
 
 		return new AgendaView(
 				oferta.id(),
-				oferta.consultorioId(),
+				consultorioId,
 				oferta.nombreComercial(),
 				oferta.duracionMinutos(),
 				zona.getId(),

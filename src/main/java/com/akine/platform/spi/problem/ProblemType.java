@@ -255,7 +255,7 @@ public enum ProblemType {
 	SERVICIO_ALREADY_INACTIVE("servicio-already-inactive"),
 	/** Ya existe una oferta VIGENTE con ese nombre comercial en esa sede. */
 	OFERTA_NOMBRE_COMERCIAL_TAKEN("oferta-nombre-comercial-taken"),
-	/** La sede ya tiene una práctica de la sede vigente con esa práctica del catálogo (V83). */
+	/** El centro ya tiene vigente esa práctica del catálogo (V83; del centro desde V86). */
 	PRACTICA_YA_HABILITADA_EN_SEDE("practica-ya-habilitada-en-sede"),
 	/** La oferta esta dada de baja: no admite ediciones. Sus historicos siguen resolviendo. */
 	OFERTA_INACTIVA("oferta-inactiva"),

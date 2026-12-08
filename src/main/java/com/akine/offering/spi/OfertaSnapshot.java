@@ -31,12 +31,15 @@ import java.time.LocalDate;
  *                              CA-M09-007-06 pide exactamente eso, que una asistencia a Yoga quede
  *                              fuera del timeline clinico. La Oferta manda sobre el default del
  *                              Servicio (V24)
+ * @param consultorioId   sede de la actividad grupal; {@code null} en la práctica del centro
+ *                        (V86), que vale en todas las sedes. Para "en qué sede se usa", ver
+ *                        {@link #sedeVistaDesde(long)}
  * @param vigenciaHasta   {@code null} = sin vencimiento
  */
 public record OfertaSnapshot(
 		long id,
 		long organizationId,
-		long consultorioId,
+		Long consultorioId,
 		Long servicioId,
 		String nombreComercial,
 		int duracionMinutos,
@@ -63,6 +66,20 @@ public record OfertaSnapshot(
 		this(id, organizationId, consultorioId, (Long) servicioId, nombreComercial, duracionMinutos,
 				capacidad, grupal, requiereProfesional, requiereEspacio, requiereCasoClinico,
 				generaRegistroClinico, vigenciaDesde, vigenciaHasta, active, null);
+	}
+
+	/** {@code true} si es una práctica del centro (V86): sin sede propia, vale en todas. */
+	public boolean delCentro() {
+		return consultorioId == null;
+	}
+
+	/**
+	 * La sede en la que se usa la oferta vista desde {@code sedeDelContexto}: la suya si es una
+	 * actividad grupal, la del contexto si es una práctica del centro. Es lo que va a una columna
+	 * {@code oferta_consultorio_id} NOT NULL, a una zona horaria o a un "hoy".
+	 */
+	public long sedeVistaDesde(long sedeDelContexto) {
+		return consultorioId == null ? sedeDelContexto : consultorioId;
 	}
 
 	/**

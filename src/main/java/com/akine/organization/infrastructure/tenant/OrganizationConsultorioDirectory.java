@@ -1,5 +1,7 @@
 package com.akine.organization.infrastructure.tenant;
 
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -45,6 +47,15 @@ public class OrganizationConsultorioDirectory implements ConsultorioDirectory {
 	 * {@code MANDATORY}: el lock compartido tiene que quedar en la transaccion del llamador. En una
 	 * propia se soltaria al volver de este metodo y no serializaria nada contra la baja.
 	 */
+	@Override
+	@Transactional(readOnly = true)
+	public List<ConsultorioSnapshot> activas(long organizationId) {
+		return consultorioRepository.findAllByOrganizationIdAndActiveTrue(organizationId).stream()
+				.sorted(Comparator.comparing(Consultorio::getId))
+				.map(OrganizationConsultorioDirectory::snapshotDe)
+				.toList();
+	}
+
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public boolean inactivaBajoLockCompartido(long organizationId, long consultorioId) {

@@ -31,7 +31,7 @@ import java.time.LocalDate;
 public record OfertaView(
 		long id,
 		long organizationId,
-		long consultorioId,
+		Long consultorioId,
 		Long servicioId,
 		Long practicaId,
 		String nombreComercial,

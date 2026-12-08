@@ -9,54 +9,62 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * Acceso a las Ofertas de servicio de una sede. Toda consulta filtra por
- * {@code organizationId} y por {@code consultorioId}: un id de otro tenant o de otra sede no
- * debe resolver nunca. No hay FK compuesta {@code (organization_id, consultorio_id)} en la
+ * {@code organizationId} y por {@code consultorioId}: un id de otro tenant o una actividad de
+ * otra sede no debe resolver nunca. La práctica del centro (V86) no tiene sede y la ve toda sede
+ * de su organización. No hay FK compuesta {@code (organization_id, consultorio_id)} en la
  * migracion V24 —mismo caso que {@code espacio}—, asi que esta garantia la sostienen
  * exclusivamente estas consultas, no el esquema. Ver el javadoc completo en
  * {@code OfertaRepositoryPort}.
  *
  * <p>{@code save} y {@code saveAndFlush} los satisface {@link JpaRepository} tal cual: las
- * firmas del puerto coinciden con las suyas. Las cuatro consultas restantes son derivadas: no
- * hay columnas generadas que consultar (a diferencia de {@code servicio} y del catalogo clinico)
- * y Spring Data valida sus nombres contra el esquema real al levantar el contexto — un typo aca
- * es un fallo de arranque, no un no-op silencioso.
+ * firmas del puerto coinciden con las suyas. Las consultas por sede llevan JPQL desde V86 (la sede
+ * o ninguna); un typo en ellas es un fallo de arranque, no un no-op silencioso.
  */
 public interface OfertaRepository
 		extends JpaRepository<OfertaServicioConsultorio, Long>, OfertaRepositoryPort {
 
+	/**
+	 * Lo que una sede ve: sus actividades y las prácticas del centro, que no tienen sede (V86).
+	 * Mismo filtro en todas las consultas por sede de este repositorio.
+	 */
+	String DE_LA_SEDE = "o.organizationId = :organizationId "
+			+ "AND (o.consultorioId = :consultorioId OR o.consultorioId IS NULL)";
+
 	@Override
+	@Query("SELECT o FROM OfertaServicioConsultorio o WHERE o.id = :id AND " + DE_LA_SEDE)
 	Optional<OfertaServicioConsultorio> findByIdAndOrganizationIdAndConsultorioId(
-			Long id, Long organizationId, Long consultorioId);
+			@Param("id") Long id,
+			@Param("organizationId") Long organizationId,
+			@Param("consultorioId") Long consultorioId);
 
 	/**
 	 * {@inheritDoc}
 	 *
-	 * <p>Es la MISMA consulta derivada que la de arriba y lo unico que la distingue es el
+	 * <p>Es la MISMA consulta que la de arriba y lo unico que la distingue es el
 	 * {@code OPTIMISTIC_FORCE_INCREMENT}: Hibernate le sube la version a la oferta al cerrar la
 	 * transaccion aunque el reemplazo no haya tocado ninguna de sus columnas. Sin eso el control
 	 * optimista de las habilitaciones no serializa nada. Ver el javadoc del puerto.
-	 *
-	 * <p><b>El nombre es derivable a proposito y no lleva {@code @Query}.</b> Spring Data ignora
-	 * el texto entre {@code find} y {@code By}, asi que {@code WithLock} documenta el metodo sin
-	 * cambiar la consulta. Un JPQL escrito a mano aca solo se valida al levantar el contexto —un
-	 * typo seria un fallo de arranque— mientras que el nombre derivado lo valida Spring Data
-	 * contra el esquema real, que es la misma garantia que ya tienen las otras cuatro consultas.
 	 */
 	@Override
 	@Lock(LockModeType.OPTIMISTIC_FORCE_INCREMENT)
+	@Query("SELECT o FROM OfertaServicioConsultorio o WHERE o.id = :id AND " + DE_LA_SEDE)
 	Optional<OfertaServicioConsultorio> findWithLockByIdAndOrganizationIdAndConsultorioId(
-			Long id, Long organizationId, Long consultorioId);
+			@Param("id") Long id,
+			@Param("organizationId") Long organizationId,
+			@Param("consultorioId") Long consultorioId);
 
-	/** {@inheritDoc} Las tres columnas en el {@code WHERE}, como el resto de este puerto. */
+	/** {@inheritDoc} Las tres columnas en el {@code WHERE}; la práctica del centro no tiene sede. */
 	@Override
 	@Query(value = """
 			SELECT version FROM oferta_servicio_consultorio
-			WHERE id = :id AND organization_id = :organizationId AND consultorio_id = :consultorioId
+			WHERE id = :id AND organization_id = :organizationId
+			  AND (consultorio_id = :consultorioId OR consultorio_id IS NULL)
 			FOR UPDATE
 			""", nativeQuery = true)
 	Optional<Long> bloquearParaConfigurar(
@@ -65,18 +73,33 @@ public interface OfertaRepository
 			@Param("consultorioId") Long consultorioId);
 
 	@Override
+	@Query("SELECT o FROM OfertaServicioConsultorio o WHERE o.id IN :ids AND " + DE_LA_SEDE)
+	List<OfertaServicioConsultorio> findAllByOrganizationIdAndConsultorioIdAndIdIn(
+			@Param("organizationId") Long organizationId,
+			@Param("consultorioId") Long consultorioId,
+			@Param("ids") Collection<Long> ids);
+
+	@Override
+	@Query("SELECT o FROM OfertaServicioConsultorio o WHERE " + DE_LA_SEDE
+			+ " ORDER BY o.nombreComercial ASC, o.id ASC")
 	List<OfertaServicioConsultorio> findAllByOrganizationIdAndConsultorioIdOrderByNombreComercialAsc(
-			Long organizationId, Long consultorioId);
+			@Param("organizationId") Long organizationId,
+			@Param("consultorioId") Long consultorioId);
 
 	@Override
 	List<OfertaServicioConsultorio> findAllByOrganizationIdAndActiveOrderByNombreComercialAsc(
 			Long organizationId, boolean active);
 
 	@Override
+	@Query("SELECT o FROM OfertaServicioConsultorio o WHERE " + DE_LA_SEDE
+			+ " AND o.active = :active ORDER BY o.nombreComercial ASC, o.id ASC")
 	List<OfertaServicioConsultorio>
 			findAllByOrganizationIdAndConsultorioIdAndActiveOrderByNombreComercialAsc(
-					Long organizationId, Long consultorioId, boolean active);
+					@Param("organizationId") Long organizationId,
+					@Param("consultorioId") Long consultorioId,
+					@Param("active") boolean active);
 
+	/** Solo actividades: el servicio es de las grupales, que siempre tienen sede. */
 	@Override
 	List<OfertaServicioConsultorio>
 			findAllByOrganizationIdAndConsultorioIdAndServicioIdOrderByNombreComercialAsc(

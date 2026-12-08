@@ -87,7 +87,7 @@ public class PortalController {
 			@ApiResponse(responseCode = "409", description = "portal-oferta-no-reservable",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
 	public List<PortalHorarioResponse> disponibilidad(@Valid @RequestBody PortalDisponibilidadRequest r) {
-		return turnos.disponibilidad(actor.current(), r.ofertaId(), r.desde(), r.hasta(), r.profesionalId())
+		return turnos.disponibilidad(actor.current(), r.ofertaId(), r.consultorioId(), r.desde(), r.hasta(), r.profesionalId())
 				.stream().map(PortalHorarioResponse::de).toList();
 	}
 
@@ -106,7 +106,7 @@ public class PortalController {
 			throw new PortalDatosInvalidosException("Falta el encabezado Idempotency-Key");
 		}
 		return ResponseEntity.status(HttpStatus.CREATED).body(PortalTurnoResponse.de(
-				turnos.reservar(actor.current(), r.ofertaId(), r.inicio(), r.profesionalId(), idempotencyKey)));
+				turnos.reservar(actor.current(), r.ofertaId(), r.consultorioId(), r.inicio(), r.profesionalId(), idempotencyKey)));
 	}
 
 	@PostMapping("/turnos/{turnoId}/cancelacion")

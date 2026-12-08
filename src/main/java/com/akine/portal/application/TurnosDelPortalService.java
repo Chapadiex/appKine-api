@@ -27,9 +27,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -97,7 +95,7 @@ public class TurnosDelPortalService {
 		Set<Long> reservables = politicas.ofertasReservables(t.organizationId());
 		List<ContextoClinicoDeAgenda.CasoAgendable> casos =
 				contextoClinico.casosActivosDe(t.organizationId(), t.personaId());
-		Map<Long, Optional<ConsultorioSnapshot>> sedes = new HashMap<>();
+		List<ConsultorioSnapshot> activas = consultorios.activas(t.organizationId());
 		List<OfertaDelPortal> resultado = new ArrayList<>();
 		for (OfertaSnapshot o : ofertas.activasDeLaOrganizacion(t.organizationId())) {
 			if (!reservables.contains(o.id()) || o.grupal()) {
@@ -106,20 +104,23 @@ public class TurnosDelPortalService {
 			if (o.requiereCasoClinico() && ReglasDelPortal.casoCompatible(casos, o.id()).isEmpty()) {
 				continue;
 			}
-			Optional<ConsultorioSnapshot> sede = sedes.computeIfAbsent(o.consultorioId(),
-					id -> consultorios.find(t.organizationId(), id).filter(ConsultorioSnapshot::active));
-			sede.ifPresent(s -> resultado.add(new OfertaDelPortal(o.id(), o.nombreComercial(), s.id(), s.name(),
-					s.direccionPublica(), s.latitud(), s.longitud(), s.timezone(), o.duracionMinutos())));
+			// La práctica del centro (V86) vale en todas las sedes: se ofrece una vez por sede activa,
+			// para que el paciente elija dónde atenderse.
+			for (ConsultorioSnapshot s : activas) {
+				if (o.delCentro() || o.consultorioId() == s.id()) {
+					resultado.add(new OfertaDelPortal(o.id(), o.nombreComercial(), s.id(), s.name(),
+							s.direccionPublica(), s.latitud(), s.longitud(), s.timezone(), o.duracionMinutos()));
+				}
+			}
 		}
 		return resultado;
 	}
 
-	public List<HorarioLibre> disponibilidad(OperatingActor actor, long ofertaId, LocalDate desde, LocalDate hasta,
+	public List<HorarioLibre> disponibilidad(OperatingActor actor, long ofertaId, Long consultorioId, LocalDate desde, LocalDate hasta,
 			Long profesionalId) {
 		Titular t = titular.exigir(actor);
 		OfertaSnapshot oferta = reservable(t, ofertaId);
-		ConsultorioSnapshot sede = consultorios.find(t.organizationId(), oferta.consultorioId())
-				.orElseThrow(() -> new PortalNoEncontradoException("La sede no existe"));
+		ConsultorioSnapshot sede = sedeDeLaReserva(t, oferta, consultorioId);
 		ZoneId zona = ZoneId.of(sede.timezone());
 		Instant ahora = Instant.now();
 		Instant primero = ReglasDelPortal.primerInicioReservable(ahora, t.politica());
@@ -131,7 +132,7 @@ public class TurnosDelPortalService {
 		if (d.isAfter(h)) {
 			return List.of();
 		}
-		return autogestion.horariosLibres(t.organizationId(), oferta.consultorioId(), ofertaId, profesionalId,
+		return autogestion.horariosLibres(t.organizationId(), sede.id(), ofertaId, profesionalId,
 						d, h.plusDays(1)).stream()
 				.filter(x -> !x.desde().isBefore(primero) && !x.desde().isAfter(ultimo))
 				.toList();
@@ -141,7 +142,7 @@ public class TurnosDelPortalService {
 	// Escrituras
 	// =================================================================================
 
-	public TurnoDelPortal reservar(OperatingActor actor, long ofertaId, Instant inicio, Long profesionalId,
+	public TurnoDelPortal reservar(OperatingActor actor, long ofertaId, Long consultorioId, Instant inicio, Long profesionalId,
 			String idempotencyKey) {
 		Titular t = titular.exigir(actor);
 		Instant ahora = Instant.now();
@@ -151,6 +152,7 @@ public class TurnosDelPortalService {
 			return conPlazo(reintento.get(), t.politica(), ahora);
 		}
 		OfertaSnapshot oferta = reservable(t, ofertaId);
+		ConsultorioSnapshot sede = sedeDeLaReserva(t, oferta, consultorioId);
 		ReglasDelPortal.exigirVentana(inicio, ahora, t.politica());
 
 		Optional<CasoParaReservar> caso = ReglasDelPortal.casoCompatible(
@@ -158,14 +160,14 @@ public class TurnosDelPortalService {
 		if (oferta.requiereCasoClinico() && caso.isEmpty()) {
 			throw noReservable();
 		}
-		Long coberturaId = coberturaPorDefecto(t, oferta, inicio);
+		Long coberturaId = coberturaPorDefecto(t, sede, oferta, inicio);
 		if (profesionalId == null && oferta.requiereProfesional()) {
 			// El horario elegido ya dice quien atiende: se toma de la misma grilla que se le mostro.
-			profesionalId = profesionalDelHorario(t, oferta, inicio);
+			profesionalId = profesionalDelHorario(t, sede, oferta, inicio);
 		}
 		try {
 			TurnoDelPaciente turno = autogestion.reservar(new ReservaDelPaciente(t.organizationId(),
-					oferta.consultorioId(), ofertaId, t.personaId(), t.accountId(), inicio, profesionalId, coberturaId,
+					sede.id(), ofertaId, t.personaId(), t.accountId(), inicio, profesionalId, coberturaId,
 					caso.map(CasoParaReservar::casoId).orElse(null), caso.map(CasoParaReservar::planId).orElse(null),
 					t.politica().getMaxTurnosFuturos(), idempotencyKey));
 			return conPlazo(turno, t.politica(), ahora);
@@ -211,13 +213,9 @@ public class TurnosDelPortalService {
 				.orElseThrow(TurnosDelPortalService::noReservable);
 	}
 
-	private Long profesionalDelHorario(Titular t, OfertaSnapshot oferta, Instant inicio) {
-		ConsultorioSnapshot sede = consultorios.find(t.organizationId(), oferta.consultorioId()).orElse(null);
-		if (sede == null) {
-			return null;
-		}
+	private Long profesionalDelHorario(Titular t, ConsultorioSnapshot sede, OfertaSnapshot oferta, Instant inicio) {
 		LocalDate dia = inicio.atZone(ZoneId.of(sede.timezone())).toLocalDate();
-		return autogestion.horariosLibres(t.organizationId(), oferta.consultorioId(), oferta.id(), null, dia,
+		return autogestion.horariosLibres(t.organizationId(), sede.id(), oferta.id(), null, dia,
 						dia.plusDays(1)).stream()
 				.filter(h -> h.desde().equals(inicio) && h.profesionalId() != null)
 				.map(HorarioLibre::profesionalId)
@@ -225,18 +223,37 @@ public class TurnosDelPortalService {
 				.orElse(null);
 	}
 
-	/** La primera cobertura aplicable para la practica de la sede; sin practica o sin cobertura, particular. */
-	private Long coberturaPorDefecto(Titular t, OfertaSnapshot oferta, Instant inicio) {
-		ConsultorioSnapshot sede = consultorios.find(t.organizationId(), oferta.consultorioId()).orElse(null);
-		if (sede == null) {
-			return null;
-		}
+	/** La primera cobertura aplicable para la practica en esa sede; sin practica o sin cobertura, particular. */
+	private Long coberturaPorDefecto(Titular t, ConsultorioSnapshot sede, OfertaSnapshot oferta, Instant inicio) {
 		LocalDate fecha = inicio.atZone(ZoneId.of(sede.timezone())).toLocalDate();
 		return Optional.ofNullable(oferta.practicaId())
-				.flatMap(practica -> coberturas.aplicables(t.organizationId(), oferta.consultorioId(), t.personaId(),
+				.flatMap(practica -> coberturas.aplicables(t.organizationId(), sede.id(), t.personaId(),
 						practica, oferta.id(), fecha).stream().findFirst())
 				.map(CoberturaAplicable::coberturaId)
 				.orElse(null);
+	}
+
+	/**
+	 * La sede donde se reserva. Una actividad con sede propia se reserva en la suya; la práctica del
+	 * centro (V86), en la que el paciente eligió del listado, que tiene que ser una sede activa del
+	 * centro.
+	 */
+	private ConsultorioSnapshot sedeDeLaReserva(Titular t, OfertaSnapshot oferta, Long consultorioId) {
+		if (oferta.delCentro() && consultorioId == null) {
+			// Con una sola sede no hay nada que elegir: el cliente viejo (sin consultorioId) sigue andando.
+			List<ConsultorioSnapshot> activas = consultorios.activas(t.organizationId());
+			if (activas.size() == 1) {
+				return activas.get(0);
+			}
+			throw new IllegalArgumentException("Elegí la sede donde querés atenderte");
+		}
+		if (!oferta.delCentro() && consultorioId != null && !consultorioId.equals(oferta.consultorioId())) {
+			throw new PortalNoEncontradoException("La sede no existe");
+		}
+		long id = oferta.delCentro() ? consultorioId : oferta.consultorioId();
+		return consultorios.find(t.organizationId(), id)
+				.filter(ConsultorioSnapshot::active)
+				.orElseThrow(() -> new PortalNoEncontradoException("La sede no existe"));
 	}
 
 	private static TurnoDelPortal conPlazo(TurnoDelPaciente turno, PortalPolitica p, Instant ahora) {
