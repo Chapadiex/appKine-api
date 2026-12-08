@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.223.0
+  version: 0.224.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -157,6 +157,8 @@ tags:
   name: Excepciones de disponibilidad
 - description: "Vinculos de las cuentas con la organizacion, sus roles y sus permisos"
   name: Colaboradores
+- description: Factura electronica de los cobros y su nota de credito (ARCA)
+  name: Facturas
 - description: Horario semanal de un profesional en una sede y su disponibilidad efectiva
   name: Disponibilidad profesional
 - description: "Especialidades, practicas, nomencladores y sus vigencias (M06)"
@@ -6377,6 +6379,188 @@ paths:
       summary: Anular un cobro
       tags:
       - Cobros
+  /api/v1/consultorios/{consultorioId}/cobros/{cobroId}/comprobantes:
+    get:
+      description: "Todos los comprobantes del cobro, del primero al ultimo, cancelados\
+        \ incluidos."
+      operationId: listarComprobantesDeCobro
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: cobroId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+          description: Los comprobantes del cobro; vacio si no se facturo
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `cobro:register` en esa sede, o sin contexto"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El cobro o la sede no existen, o son de otro tenant"
+      summary: Factura y nota de credito de un cobro
+      tags:
+      - Facturas
+  /api/v1/consultorios/{consultorioId}/cobros/{cobroId}/factura:
+    post:
+      description: |-
+        Pide a ARCA la factura del cobro (C o B segun la condicion del centro) a consumidor final, con el DNI del paciente si lo tiene. **Reintenta** la factura rechazada y no hace nada si ya esta autorizada: un doble click no factura dos veces.
+
+        Un rechazo de ARCA **no es un error HTTP**: la respuesta es 200 con la factura en `RECHAZADO` y su `detalleRechazo`. Devuelve todos los comprobantes del cobro.
+      operationId: facturarCobro
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: cobroId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+          description: Los comprobantes del cobro
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `cobro:register` en esa sede, o sin contexto"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El cobro o la sede no existen, o son de otro tenant"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Cobro anulado (`cobro-anulado`) o el centro no tiene ARCA lista
+            para facturar (`arca-no-configurada`)
+      summary: Facturar un cobro
+      tags:
+      - Facturas
+  /api/v1/consultorios/{consultorioId}/cobros/{cobroId}/factura/nota-de-credito:
+    post:
+      description: "La nota de credito sale sola al anular un cobro facturado; esto\
+        \ la **reintenta** si ARCA la rechazo. Si la factura nunca se autorizo, la\
+        \ cancela sin pedir nada a ARCA. Exige `cobro:register` y `caja:operate`,\
+        \ como la anulacion."
+      operationId: emitirNotaDeCreditoDeCobro
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: cobroId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+          description: Los comprobantes del cobro
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` o `caja:operate` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El cobro o la sede no existen, o son de otro tenant"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El cobro sigue vigente (`cobro-no-anulado`)
+      summary: Emitir la nota de credito de un cobro anulado
+      tags:
+      - Facturas
   /api/v1/consultorios/{consultorioId}/cobros/{cobroId}/imputaciones:
     post:
       description: |-
@@ -6535,6 +6719,114 @@ paths:
       summary: Reintegrar el saldo a favor de un cobro
       tags:
       - Cobros
+  /api/v1/consultorios/{consultorioId}/comprobantes-fiscales:
+    get:
+      description: "Facturas y notas de credito de la sede, del mas nuevo al mas viejo."
+      operationId: listarComprobantesFiscales
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Numero de pagina, base cero"
+        example: 0
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - description: Elementos por pagina. Se acota a 100
+        example: 20
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginaDeComprobantesFiscales"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaginaDeComprobantesFiscales"
+          description: Una pagina de comprobantes
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `cobro:register` en esa sede, o sin contexto"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+      summary: Comprobantes fiscales de la sede
+      tags:
+      - Facturas
+  /api/v1/consultorios/{consultorioId}/comprobantes-fiscales/{comprobanteId}/pdf:
+    get:
+      description: "Una pagina A4 con el emisor, el receptor, el importe, el CAE y\
+        \ el QR de ARCA (RG 4892). Los del ambiente simulado dicen que no tienen validez\
+        \ fiscal."
+      operationId: descargarComprobanteFiscal
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: comprobanteId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: El PDF
+        "403":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `cobro:register` en esa sede, o sin contexto"
+        "404":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, es de otra sede o todavia no esta autorizado"
+      summary: PDF de un comprobante autorizado
+      tags:
+      - Facturas
   /api/v1/consultorios/{consultorioId}/convenios:
     get:
       description: |-
@@ -39283,6 +39575,136 @@ components:
           description: Referencia publica de la compra; la pagina de resultado la
             consulta
           example: 3f6c2a9e-8b1d-4c7a-9e2f-1a2b3c4d5e6f
+    ComprobanteFiscal:
+      type: object
+      description: "Factura electronica de un cobro, o la nota de credito que la cancela"
+      properties:
+        ambiente:
+          type:
+          - string
+          - "null"
+          description: Ambiente de ARCA que lo autorizo; `SIMULADO` no tiene validez
+            fiscal
+          example: SIMULADO
+        cae:
+          type:
+          - string
+          - "null"
+          example: "70417054367476"
+        caeVence:
+          type:
+          - string
+          - "null"
+          format: date
+        clase:
+          type: string
+          enum:
+          - FACTURA
+          - NOTA_DE_CREDITO
+          example: FACTURA
+        cobroId:
+          type: integer
+          format: int64
+          description: Cobro que documenta
+          example: 345
+        comprobanteAsociadoId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "En la nota de credito, la factura que cancela"
+          example: 11
+        creadoEn:
+          type: string
+          format: date-time
+        cuitEmisor:
+          type:
+          - string
+          - "null"
+          example: "20123456786"
+        detalleRechazo:
+          type:
+          - string
+          - "null"
+          description: "Por que ARCA no lo autorizo, apto para mostrar"
+        estado:
+          type: string
+          description: "`PENDIENTE`: esperando a ARCA. `AUTORIZADO`: tiene CAE. `RECHAZADO`:\
+            \ ARCA no lo autorizo, se reintenta. `CANCELADO`: el cobro se anulo antes\
+            \ de autorizarlo"
+          enum:
+          - PENDIENTE
+          - AUTORIZADO
+          - RECHAZADO
+          - CANCELADO
+          example: AUTORIZADO
+        fecha:
+          type:
+          - string
+          - "null"
+          format: date
+          description: Fecha de emision
+        id:
+          type: integer
+          format: int64
+          example: 12
+        importe:
+          type: number
+          example: 8500.0
+        intentos:
+          type: integer
+          format: int32
+          description: Veces que se le pidio a ARCA
+          example: 1
+        letra:
+          type:
+          - string
+          - "null"
+          example: C
+        moneda:
+          type: string
+          example: ARS
+        numero:
+          type:
+          - string
+          - "null"
+          description: Punto de venta y numero
+          example: 00003-00000012
+        receptorDocNro:
+          type:
+          - integer
+          - "null"
+          format: int64
+          example: 30123456
+        receptorDocTipo:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "96 DNI, 99 consumidor final sin identificar"
+          example: 96
+        receptorNombre:
+          type:
+          - string
+          - "null"
+          example: "Gomez, Ana"
+        tipoComprobante:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Codigo de ARCA: 11 factura C, 6 factura B, 13 y 8 sus notas\
+            \ de credito"
+          example: 11
+      required:
+      - clase
+      - cobroId
+      - creadoEn
+      - estado
+      - id
+      - importe
+      - intentos
+      - moneda
     ConectarBotDeTelegram:
       type: object
       properties:
@@ -39353,6 +39775,11 @@ components:
           - LISTA
           - CERTIFICADO_VENCIDO
           example: LISTA
+        facturarCobrosAutomaticamente:
+          type: boolean
+          description: "true: cada cobro nuevo se factura solo; false: a demanda,\
+            \ con el boton Facturar"
+          example: false
         letraComprobante:
           type:
           - string
@@ -39402,6 +39829,7 @@ components:
       required:
       - ambiente
       - estado
+      - facturarCobrosAutomaticamente
       - organizationId
       - pedidoPendiente
       - version
@@ -49894,6 +50322,36 @@ components:
           format: int64
           description: Version para bloqueo optimista. Devolverla tal cual en el PATCH
           example: 0
+    PaginaDeComprobantesFiscales:
+      type: object
+      description: "Comprobantes de la sede, del mas nuevo al mas viejo. Misma forma\
+        \ que el resto de los listados paginados de la API."
+      properties:
+        content:
+          type: array
+          description: Comprobantes de esta pagina
+          items:
+            $ref: "#/components/schemas/ComprobanteFiscal"
+        page:
+          type: integer
+          format: int32
+          description: "Numero de pagina devuelta, base cero"
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Cantidad de elementos por pagina
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Cantidad total de comprobantes
+          example: 3
+        totalPages:
+          type: integer
+          format: int32
+          description: Cantidad total de paginas
+          example: 1
     PaginaDeMovimientosDePase:
       type: object
       description: "Una pagina del ledger de un pase, del movimiento mas viejo al\
@@ -52777,6 +53235,8 @@ components:
       - https://akine.app/problems/saldo-insuficiente
       - https://akine.app/problems/obligacion-no-cobrable
       - https://akine.app/problems/cobro-anulado
+      - https://akine.app/problems/arca-no-configurada
+      - https://akine.app/problems/cobro-no-anulado
       - https://akine.app/problems/cobro-con-reintegros
       - https://akine.app/problems/saldo-a-favor-insuficiente
       - https://akine.app/problems/prepago-no-admitido
@@ -59049,6 +59509,13 @@ components:
           example: 20-12345678-6
           maxLength: 13
           minLength: 0
+        facturarCobrosAutomaticamente:
+          type:
+          - boolean
+          - "null"
+          description: "true: cada cobro nuevo se factura apenas se registra; false:\
+            \ con el boton Facturar. Sin el campo no cambia"
+          example: false
         puntoVenta:
           type: integer
           format: int32

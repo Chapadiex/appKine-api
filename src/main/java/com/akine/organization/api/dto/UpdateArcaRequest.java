@@ -29,6 +29,10 @@ public record UpdateArcaRequest(
 		@Schema(description = "Ambiente", example = "SIMULADO")
 		@NotNull(message = "Indica el ambiente") AmbienteArca ambiente,
 
+		@Schema(description = "true: cada cobro nuevo se factura apenas se registra; false: con el boton Facturar. "
+				+ "Sin el campo no cambia", example = "false", nullable = true)
+		Boolean facturarCobrosAutomaticamente,
+
 		@Schema(description = "Version leida", example = "0")
 		@NotNull(message = "La version es obligatoria")
 		@PositiveOrZero(message = "La version no puede ser negativa") Long version) {

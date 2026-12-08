@@ -97,7 +97,7 @@ public class PlatformArcaController {
 			@Valid @RequestBody UpdateArcaRequest request) {
 		Long actor = exigirPlataforma(orgId);
 		return ResponseEntity.ok(ArcaResponse.from(servicio.actualizar(orgId, request.cuit(), request.condicionIva(),
-				request.puntoVenta(), request.ambiente(), request.version(), actor)));
+				request.puntoVenta(), request.ambiente(), request.facturarCobrosAutomaticamente(), request.version(), actor)));
 	}
 
 	@PostMapping(path = "/solicitud-certificado", consumes = MediaType.APPLICATION_JSON_VALUE)

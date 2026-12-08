@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -114,6 +115,31 @@ public class ArcaSoap implements ServicioArca {
 			throw new FallaDeArca("CONSULTA", "ARCA respondio sin numero de comprobante");
 		}
 		return Long.parseLong(numero.trim());
+	}
+
+	@Override
+	public Cae solicitarCae(AmbienteArca ambiente, Ticket ticket, String cuit, Comprobante c) {
+		DateTimeFormatter dia = DateTimeFormatter.BASIC_ISO_DATE;
+		String total = c.importe().setScale(2).toPlainString();
+		String asociado = c.asociado() == null ? "" : """
+				<ar:CbtesAsoc><ar:CbteAsoc><ar:Tipo>%d</ar:Tipo><ar:PtoVta>%d</ar:PtoVta><ar:Nro>%d</ar:Nro><ar:Cuit>%s</ar:Cuit><ar:CbteFch>%s</ar:CbteFch></ar:CbteAsoc></ar:CbtesAsoc>""".formatted(
+				c.asociado().tipoComprobante(), c.asociado().puntoVenta(), c.asociado().numero(),
+				c.asociado().cuit(), dia.format(c.asociado().fecha()));
+		String cuerpo = """
+				<ar:FECAESolicitar><ar:Auth><ar:Token>%s</ar:Token><ar:Sign>%s</ar:Sign><ar:Cuit>%s</ar:Cuit></ar:Auth><ar:FeCAEReq><ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>%d</ar:PtoVta><ar:CbteTipo>%d</ar:CbteTipo></ar:FeCabReq><ar:FeDetReq><ar:FECAEDetRequest><ar:Concepto>2</ar:Concepto><ar:DocTipo>%d</ar:DocTipo><ar:DocNro>%d</ar:DocNro><ar:CbteDesde>%d</ar:CbteDesde><ar:CbteHasta>%d</ar:CbteHasta><ar:CbteFch>%s</ar:CbteFch><ar:ImpTotal>%s</ar:ImpTotal><ar:ImpTotConc>0</ar:ImpTotConc><ar:ImpNeto>%s</ar:ImpNeto><ar:ImpOpEx>%s</ar:ImpOpEx><ar:ImpTrib>0</ar:ImpTrib><ar:ImpIVA>0</ar:ImpIVA><ar:FchServDesde>%s</ar:FchServDesde><ar:FchServHasta>%s</ar:FchServHasta><ar:FchVtoPago>%s</ar:FchVtoPago><ar:MonId>PES</ar:MonId><ar:MonCotiz>1</ar:MonCotiz><ar:CondicionIVAReceptorId>5</ar:CondicionIVAReceptorId>%s</ar:FECAEDetRequest></ar:FeDetReq></ar:FeCAEReq></ar:FECAESolicitar>""".formatted(
+				xml(ticket.token()), xml(ticket.sign()), cuit, c.puntoVenta(), c.tipoComprobante(), c.docTipo(),
+				c.docNro(), c.numero(), c.numero(), dia.format(c.fecha()), total, c.exento() ? "0" : total,
+				c.exento() ? total : "0", dia.format(c.servicioDesde()), dia.format(c.fecha()), dia.format(c.fecha()),
+				asociado);
+		Document respuesta = llamar("AUTORIZACION", wsfe(ambiente), WSFE_NS + "FECAESolicitar", sobreWsfe(cuerpo));
+		String cae = texto(respuesta, "CAE");
+		if (!"A".equals(texto(respuesta, "Resultado")) || cae == null || cae.isBlank()) {
+			String codigo = texto(respuesta, "Code");
+			String mensaje = texto(respuesta, "Msg");
+			throw new FallaDeArca("AUTORIZACION", "ARCA rechazo el comprobante"
+					+ (mensaje == null ? "" : ": " + (codigo == null ? "" : codigo + " ") + mensaje.trim()));
+		}
+		return new Cae(cae.trim(), LocalDate.parse(texto(respuesta, "CAEFchVto").trim(), dia));
 	}
 
 	/** TRA de WSAA para {@code wsfe}, valido diez minutos alrededor de ahora. */

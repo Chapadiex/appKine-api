@@ -168,6 +168,12 @@ class EsquemaMultiTenantIT {
 		EXCEPCIONES.put("plan_catalogo", new Excepcion(Forma.SIN_COLUMNA,
 				"Planes del catalogo global. La copia del centro vive en plan_cobertura, que si lleva "
 						+ "organization_id NOT NULL"));
+
+		// --- ARCA, fase 2 (V85) -------------------------------------------------------------
+		EXCEPCIONES.put("arca_simulada_numero", new Excepcion(Forma.SIN_COLUMNA,
+				"Registro de la ARCA simulada: el ultimo comprobante por CUIT, punto de venta y tipo, como "
+						+ "lo lleva ARCA. No es un dato del centro; sus comprobantes viven en comprobante_fiscal, "
+						+ "que si lleva organization_id NOT NULL"));
 	}
 
 	/** Tabla de Flyway. No es del dominio y no la escribe ninguna migracion nuestra. */

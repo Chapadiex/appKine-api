@@ -35,18 +35,21 @@ número de recibo interno por sede (`cobro.comprobante_numero`), que sigue igual
 la da `organization.spi.ArcaDelCentro` (nuevo), que conoce la configuración, el ticket y el numerador.
 `billing → organization.spi` ya existe: no hay arista nueva.
 
-**Tabla `comprobante_fiscal` (V85):** `organization_id`, `consultorio_id`, `cobro_id`, `tipo`
-(`FACTURA`/`NOTA_CREDITO`), `comprobante_asociado_id` (la factura que cancela la NC), `estado`
-(`PENDIENTE`/`AUTORIZADO`/`RECHAZADO`), `ambiente`, `cuit_emisor`, `punto_venta`, `tipo_comprobante`
+**Tabla `comprobante_fiscal` (V85):** `organization_id`, `consultorio_id`, `cobro_id`, `clase`
+(`FACTURA`/`NOTA_DE_CREDITO`), `comprobante_asociado_id` (la factura que cancela la NC), `estado`
+(`PENDIENTE`/`AUTORIZADO`/`RECHAZADO`/`CANCELADO`; `CANCELADO` es la factura que nunca se autorizó
+de un cobro que se anuló: no tiene número ni necesita NC), `ambiente`, `cuit_emisor`, `punto_venta`, `tipo_comprobante`
 (6/8/11/13), `numero`, `fecha`, `importe`, `moneda`, `receptor_doc_tipo` (96 DNI / 99 CF),
 `receptor_doc_nro`, `receptor_nombre`, `cae`, `cae_vence`, `detalle_rechazo`, `intentos`, versión y
-auditoría. Uniques: una factura viva por cobro; una NC por factura; `(organization_id, ambiente,
-punto_venta, tipo_comprobante, numero)` como respaldo del numerador.
+auditoría. Índices únicos parciales: una factura no cancelada por cobro; una NC por factura; `(organization_id,
+ambiente, cuit_emisor, punto_venta, tipo_comprobante, numero)` como respaldo del numerador. La fila
+nace con un `INSERT ... ON CONFLICT DO NOTHING` sobre el índice parcial, así el doble clic no choca.
 
 **Numeración.** ARCA numera por CUIT + punto de venta + tipo. Real: `FECompUltimoAutorizado + 1` bajo el
 lock de la fila `organization_arca` (`FOR UPDATE`), así dos emisiones del mismo centro se serializan.
-Simulado: `organization_arca_numero (organization_id, ambiente, punto_venta, tipo, ultimo)` con
-`UPDATE ... + 1`. El número se pide **dentro** de la autorización, nunca antes: un rechazo no consume número.
+Simulado: la ARCA simulada lleva su propio registro, `arca_simulada_numero (cuit, punto_venta,
+tipo_comprobante, ultimo)`, sin `organization_id` porque emula al servicio de ARCA, que numera por CUIT
+(exceptuada en `EsquemaMultiTenantIT`); el centro pide `ultimoAutorizado + 1` igual que en real. El número se pide **dentro** de la autorización, nunca antes: un rechazo no consume número.
 
 **CAE simulado:** 14 dígitos derivados del comprobante, vence a los 10 días. El PDF dice "Comprobante
 simulado — sin validez fiscal" en ese ambiente.
@@ -55,9 +58,16 @@ simulado — sin validez fiscal" en ese ambiente.
 así que `ImpOpEx = ImpTotal` y sin alícuotas. Concepto 2 (servicios), fechas de servicio y vencimiento =
 fecha del cobro. `CondicionIVAReceptorId = 5` (consumidor final, RG 5616).
 
-**Automática.** `organization_arca.facturar_cobros_automaticamente` (default falso). Al registrar un cobro,
-un `@TransactionalEventListener(AFTER_COMMIT)` en `billing` crea el comprobante y lo autoriza en una
-transacción propia. Al anular un cobro con factura `AUTORIZADO`, igual con la NC (siempre, sea la
+**Emisión.** Dos transacciones propias (`REQUIRES_NEW`): la primera asegura la fila `PENDIENTE`; la
+segunda, en `READ_COMMITTED`, toma el comprobante `FOR UPDATE`, relee el cobro (anulado → `CANCELADO`),
+pide la autorización (que toma `organization_arca` `FOR UPDATE`: orden comprobante → configuración) y
+guarda `AUTORIZADO` o `RECHAZADO`. `ArcaDelCentro.autorizar` devuelve un resultado sellado y no lanza,
+para no marcar la transacción como rollback-only. Corre sincrónica: no hay cola ni job.
+
+**Automática.** `organization_arca.facturar_cobros_automaticamente` (default falso). `CobroService` y
+`CobroPosteriorService` publican `CobroRegistrado` / `CobroAnulado` dentro de su transacción, y
+`FacturacionAutomatica` los escucha con `@TransactionalEventListener(AFTER_COMMIT)`; cualquier falla se
+loguea y no afecta al cobro, que ya está commiteado. Al anular un cobro con factura `AUTORIZADO`, igual con la NC (siempre, sea la
 facturación automática o no: una factura viva de un cobro anulado es el antiobjetivo).
 
 **Operaciones (contrato 0.224.0):**
@@ -67,22 +77,26 @@ facturación automática o no: una factura viva de un cobro anulado es el antiob
 - `GET /consultorios/{c}/comprobantes-fiscales/{id}/pdf` — PDF.
 - `GET /consultorios/{c}/comprobantes-fiscales` — listado paginado por fecha (para la caja y un futuro libro).
 - `facturarCobrosAutomaticamente` en `ConfiguracionArca` / `UpdateArcaRequest` (aditivo, opcional en el PUT).
+- Problem types nuevos: `arca-no-configurada` (409 al facturar sin ARCA lista) y `cobro-no-anulado`
+  (409 al pedir la NC de un cobro vigente). Un rechazo de ARCA **no** es error HTTP: 200 con la factura
+  `RECHAZADO` y su `detalleRechazo`.
 
 **PDF:** PDFBox (ya está), una página A4: emisor (razón social, CUIT, condición IVA, domicilio), letra
 y código, número `00003-00000012`, fecha, receptor, detalle "Prestaciones de salud" con el importe,
 total, CAE y vencimiento, y el QR (ZXing `core`, dependencia nueva) con
-`https://www.arca.gob.ar/fe/qr/?p=<base64 del JSON RG 4892>`.
+`https://www.afip.gob.ar/fe/qr/?p=<base64 del JSON RG 4892>` (la URL que publica la RG 4892).
 
 ## 5. Design challenge
 
-1. **Ownership** — `comprobante_fiscal` es de `billing`; `organization_arca_numero` de `organization`. Nadie más las toca.
+1. **Ownership** — `comprobante_fiscal` es de `billing`; `arca_simulada_numero` de `organization` (la ARCA simulada). Nadie más las toca.
 2. **Ciclos** — `billing → organization.spi` ya existe; `organization` no conoce `billing`.
-3. **Tenant** — las dos tablas llevan `organization_id`; los uniques lo incluyen.
+3. **Tenant** — `comprobante_fiscal` lleva `organization_id` y sus uniques lo incluyen. `arca_simulada_numero`
+   no: emula al servicio externo, que numera por CUIT; está exceptuada en `EsquemaMultiTenantIT`.
 4. **Reglas maestras** — Cobro ≠ factura ≠ caja: la factura documenta un cobro, no mueve caja ni deuda.
 5. **Baja lógica** — nada se borra; la factura se cancela con NC, nunca se anula ni se edita.
 6. **Contrato** — aditivo (operaciones nuevas, un campo opcional).
 7. **Ruta crítica** — se apoya en cobro (07.02) y en la fase 1. Completo.
 8. **El caso que rompe** — doble clic en "Facturar" mientras corre la automática: la segunda ve la
-   factura viva (unique por cobro) y devuelve la existente. Anulación del cobro mientras la factura está
-   `PENDIENTE`: la NC espera; al autorizarse la factura, si el cobro ya está anulado, se emite la NC en
-   la misma pasada. Rechazo a mitad de camino: el número no se consumió porque se pide dentro de la llamada.
+   factura viva (unique por cobro) y devuelve la existente. Anulación del cobro mientras la factura se
+   autoriza: el lock del comprobante serializa; si la anulación llega antes, la factura queda `CANCELADO`
+   sin número; si llega después, la NC sale contra la factura autorizada. Rechazo a mitad de camino: el número no se consumió porque se pide dentro de la llamada.

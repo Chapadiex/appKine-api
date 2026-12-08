@@ -72,7 +72,7 @@ public class ArcaService {
 		return arcaRepository.findByOrganizationId(organizationId)
 				.map(arca -> vista(arca, organizacion))
 				.orElseGet(() -> new ArcaView(organizationId, 0L, EstadoArca.SIN_CONFIGURAR, AmbienteArca.SIMULADO,
-						null, null, null, cuitSugerido(organizacion), null, null, false, null, null, null));
+						null, null, null, cuitSugerido(organizacion), null, null, false, null, null, null, false));
 	}
 
 	/**
@@ -83,7 +83,7 @@ public class ArcaService {
 	 */
 	@Transactional
 	public ArcaView actualizar(long organizationId, String cuit, CondicionIva condicionIva, int puntoVenta,
-			AmbienteArca ambiente, long versionEsperada, Long actorAccountId) {
+			AmbienteArca ambiente, Boolean facturarCobrosAutomaticamente, long versionEsperada, Long actorAccountId) {
 		Organization organizacion = exigirVigente(organizationId);
 		if (!Cuit.esValido(cuit)) {
 			throw new CampoInvalidoException("cuit", "El CUIT no es valido: revisa los 11 digitos");
@@ -91,6 +91,9 @@ public class ArcaService {
 		OrganizationArca arca = tomar(organizationId, versionEsperada);
 		AmbienteArca ambienteAnterior = arca.getAmbiente();
 		arca.cambiarDatos(Cuit.normalizar(cuit), condicionIva, puntoVenta, ambiente);
+		if (facturarCobrosAutomaticamente != null) {
+			arca.cambiarFacturacionAutomatica(facturarCobrosAutomaticamente);
+		}
 		OrganizationArca guardada = arcaRepository.saveAndFlush(arca);
 
 		Map<String, String> detalle = new HashMap<>();
@@ -98,6 +101,7 @@ public class ArcaService {
 		detalle.put("ambiente", ambiente.name());
 		detalle.put("condicionIva", condicionIva.name());
 		detalle.put("puntoVenta", Integer.toString(puntoVenta));
+		detalle.put("facturarCobrosAutomaticamente", Boolean.toString(guardada.isFacturarCobrosAutomaticamente()));
 		auditar(organizationId, actorAccountId, AuditEvents.ORGANIZATION_ARCA_UPDATED, detalle);
 		return vista(guardada, organizacion);
 	}
@@ -196,7 +200,7 @@ public class ArcaService {
 		return new ArcaPruebaView(ok, ambiente, etapa, detalle, tipo, ultimo, ahora, guardada.getVersion());
 	}
 
-	private void exigirListaParaProbar(OrganizationArca arca, Instant ahora) {
+	void exigirListaParaProbar(OrganizationArca arca, Instant ahora) {
 		if (!arca.datosCompletos()) {
 			throw new ServicioArca.FallaDeArca("DATOS",
 					"Faltan datos: carga el CUIT, la condicion frente al IVA y el punto de venta");
@@ -214,7 +218,7 @@ public class ArcaService {
 	}
 
 	/** El ticket guardado si sigue vigente; si no, uno nuevo de WSAA, que se guarda cifrado. */
-	private ServicioArca.Ticket ticket(OrganizationArca arca, ServicioArca servicio, Instant ahora) {
+	ServicioArca.Ticket ticket(OrganizationArca arca, ServicioArca servicio, Instant ahora) {
 		AmbienteArca ambiente = arca.getAmbiente();
 		if (!ambiente.real()) {
 			return servicio.acceder(ambiente, null);
@@ -230,7 +234,7 @@ public class ArcaService {
 		return nuevo;
 	}
 
-	private ServicioArca servicioPara(AmbienteArca ambiente) {
+	ServicioArca servicioPara(AmbienteArca ambiente) {
 		return servicios.stream().filter(s -> s.atiende(ambiente)).findFirst()
 				.orElseThrow(() -> new IllegalStateException("No hay servicio de ARCA para " + ambiente));
 	}
@@ -261,7 +265,8 @@ public class ArcaService {
 				arca.getCuit(), arca.getCondicionIva(), arca.getPuntoVenta(), cuitSugerido(organizacion),
 				arca.getCertificadoSujeto(), arca.getCertificadoVence(),
 				arca.getClavePrivadaCifrada() != null && arca.getCertificadoPem() == null,
-				arca.getUltimaPruebaEn(), arca.getUltimaPruebaOk(), arca.getUltimaPruebaDetalle());
+				arca.getUltimaPruebaEn(), arca.getUltimaPruebaOk(), arca.getUltimaPruebaDetalle(),
+				arca.isFacturarCobrosAutomaticamente());
 	}
 
 	static EstadoArca estado(OrganizationArca arca, Instant ahora) {

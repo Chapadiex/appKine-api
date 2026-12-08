@@ -65,7 +65,7 @@ class ArcaServiceTest {
 	void cuit_invalido() {
 		vigente();
 		assertThatThrownBy(() -> servicio.actualizar(ORG, "20123456789", CondicionIva.MONOTRIBUTO, 1,
-				AmbienteArca.SIMULADO, 0L, 42L))
+				AmbienteArca.SIMULADO, null, 0L, 42L))
 				.isInstanceOf(CampoInvalidoException.class)
 				.extracting("campo").isEqualTo("cuit");
 	}
@@ -77,7 +77,7 @@ class ArcaServiceTest {
 		given(filas.findByOrganizationId(ORG)).willReturn(Optional.of(fila(3L)));
 
 		assertThatThrownBy(() -> servicio.actualizar(ORG, CUIT, CondicionIva.MONOTRIBUTO, 1,
-				AmbienteArca.SIMULADO, 2L, 42L)).isInstanceOf(OptimisticLockingFailureException.class);
+				AmbienteArca.SIMULADO, null, 2L, 42L)).isInstanceOf(OptimisticLockingFailureException.class);
 		verify(filas, never()).saveAndFlush(any());
 	}
 
@@ -219,6 +219,11 @@ class ArcaServiceTest {
 		@Override
 		public long ultimoAutorizado(AmbienteArca ambiente, Ticket ticket, String cuit, int puntoVenta, int tipo) {
 			return 0L;
+		}
+
+		@Override
+		public Cae solicitarCae(AmbienteArca ambiente, Ticket ticket, String cuit, Comprobante comprobante) {
+			return new Cae("70000000000001", comprobante.fecha().plusDays(10));
 		}
 	}
 }

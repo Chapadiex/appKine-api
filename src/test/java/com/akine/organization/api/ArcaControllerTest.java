@@ -60,7 +60,7 @@ class ArcaControllerTest {
 
 	private static ArcaView lista(long version) {
 		return new ArcaView(7L, version, EstadoArca.LISTA, AmbienteArca.SIMULADO, "20123456786",
-				CondicionIva.MONOTRIBUTO, 1, "20123456786", null, null, false, null, null, null);
+				CondicionIva.MONOTRIBUTO, 1, "20123456786", null, null, false, null, null, null, false);
 	}
 
 	@Test
@@ -80,7 +80,7 @@ class ArcaControllerTest {
 	@Test
 	@DisplayName("Guardar pasa datos, version y actor")
 	void actualizar() throws Exception {
-		given(servicio.actualizar(7L, "20-12345678-6", CondicionIva.MONOTRIBUTO, 1, AmbienteArca.SIMULADO, 0L, 42L))
+		given(servicio.actualizar(7L, "20-12345678-6", CondicionIva.MONOTRIBUTO, 1, AmbienteArca.SIMULADO, null, 0L, 42L))
 				.willReturn(lista(1L));
 
 		mockMvc.perform(put(URL).with(ApiActors.miembro(42L)).contentType(MediaType.APPLICATION_JSON).content("""
@@ -96,7 +96,7 @@ class ArcaControllerTest {
 						{"cuit":"20123456786","condicionIva":"MONOTRIBUTO","puntoVenta":0,"ambiente":"SIMULADO","version":0}"""))
 				.andExpect(status().isBadRequest());
 
-		verify(servicio, never()).actualizar(anyLong(), any(), any(), any(Integer.class), any(), anyLong(), any());
+		verify(servicio, never()).actualizar(anyLong(), any(), any(), any(Integer.class), any(), any(), anyLong(), any());
 	}
 
 	@Test

@@ -5,7 +5,7 @@ grupo: Economía
 rutas: ["/pacientes/:personaId/cuenta-corriente", "/pacientes/:personaId/cuenta-corriente/cobrar", "/pacientes/:personaId/cuenta-corriente/cobros"]
 permisos: [cobro:register]
 relacionadas: [padron, caja-diaria, presentaciones, productos-de-pack, recepcion-del-dia]
-palabras: [pagos y saldos, cuenta corriente, deuda del paciente, cuánto debe, cobrar, registrar cobro, comprobante, anular cobro, saldo a favor, anticipo, reintegro, coseguro]
+palabras: [pagos y saldos, cuenta corriente, deuda del paciente, cuánto debe, cobrar, registrar cobro, comprobante, anular cobro, saldo a favor, anticipo, reintegro, coseguro, factura, facturar, factura electrónica, nota de crédito, cae, arca]
 ---
 
 ## Para qué sirve
@@ -65,6 +65,26 @@ Anular no borra el comprobante: queda **Anulado**. Cada deuda recupera su saldo 
 de caja se revierten **hoy**; si entró en efectivo, hace falta la caja abierta y la plata en el
 cajón.
 
+### Facturar un cobro
+
+1. En la pestaña **Pagos** de la persona, tocá **Cobros** en la segunda fila de pestañas.
+2. En la fila del cobro, tocá **Facturar**. AKINE pide la factura a ARCA y la fila muestra el
+   número y el **CAE**.
+3. Tocá **Ver factura** para abrir el PDF e imprimirlo o mandárselo al paciente.
+
+La factura sale a **consumidor final**, con el DNI del paciente si lo tiene cargado: **C** si el
+centro es monotributista o exento, **B** si es responsable inscripto. Si el centro eligió facturar
+automáticamente, cada cobro sale facturado y no hace falta tocar nada.
+
+Si ARCA la rechaza, la fila dice **Rechazada** con el motivo. Corregí lo que indica y tocá
+**Facturar** otra vez: no se factura dos veces.
+
+### Anular un cobro facturado
+
+Al anular un cobro que tiene factura, AKINE emite sola la **nota de crédito** que la deja sin
+efecto. Si no salió (por ejemplo, ARCA no respondió), en la fila del cobro anulado tocá
+:icono[mas]: y elegí **Emitir nota de crédito**.
+
 ### Anular una deuda
 
 1. En Pagos y saldos, tocá **Anular** en la fila de la deuda.
@@ -96,6 +116,7 @@ moneda. No mueve la caja.
 - **Anulada**: quedó sin efecto, con su motivo.
 - **Al día** / **Saldo pendiente**: si la persona debe algo, al lado del buscador.
 - **Vigente** / **Anulado**: el estado de cada cobro en **Cobros**.
+- **Facturado** / **Rechazada**: la factura del cobro salió con CAE, o ARCA la rechazó.
 
 ## Problemas comunes
 
@@ -108,3 +129,5 @@ moneda. No mueve la caja.
 - **La deuda ya no tiene el saldo que figuraba**: alguien cobró antes. Tocá **Recargar los saldos
   y volver a armar el cobro**.
 - **No veo Registrar un cobro**: hace falta el permiso para registrar cobros.
+- **«El centro no tiene ARCA lista para facturar»**: falta cargar el CUIT, la condición frente al
+  IVA o el punto de venta en **Configuración → Organización → ARCA**.
