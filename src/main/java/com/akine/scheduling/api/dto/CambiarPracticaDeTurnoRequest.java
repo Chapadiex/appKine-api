@@ -11,7 +11,7 @@ import jakarta.validation.constraints.NotNull;
 public record CambiarPracticaDeTurnoRequest(
 
 		@Schema(description = "Oferta individual de la misma sede (la practica habilitada en ella).", example = "12")
-		@NotNull(message = "La practica es obligatoria")
+		@NotNull(message = "La oferta (practica de la sede) es obligatoria")
 		Long ofertaId,
 
 		@Schema(description = "Version que devolvio la ultima lectura del turno.", example = "0")

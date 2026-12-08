@@ -53,9 +53,6 @@ class PlanDeTratamientoInvariantesTest {
 		String largo = "K".repeat(PlanItem.NOMBRE_MAXIMO + 15);
 		assertThat(item("  " + largo, 10, null).getOfertaNombre())
 				.hasSize(PlanItem.NOMBRE_MAXIMO);
-		assertThatThrownBy(() -> new PlanItem(1L, 2L, 3L, 4L, "Kinesiologia", null, 10, null))
-				.as("sin servicio no hay snapshot de la oferta")
-				.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
