@@ -349,6 +349,9 @@ public enum ProblemType {
 	 */
 	TURNO_CON_ATENCION("turno-con-atencion"),
 
+	/** La atencion del turno ya se cerro: la practica no se cambia (V83). */
+	TURNO_CON_ATENCION_CERRADA("turno-con-atencion-cerrada"),
+
 	// --- Recepcion (M13, E-4) ----------------------------------------------------------------
 	/**
 	 * La recepcion del turno no admite la transicion en su estado actual, o no hay ninguna

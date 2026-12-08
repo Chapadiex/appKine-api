@@ -12,10 +12,12 @@ import com.akine.scheduling.api.dto.TurnoDelDiaResponse;
 import com.akine.scheduling.api.dto.TurnoResponse;
 import com.akine.scheduling.api.dto.TurnosDeSedeResponse;
 import com.akine.scheduling.api.dto.ActualizarObservacionesDeTurnoRequest;
+import com.akine.scheduling.api.dto.CambiarPracticaDeTurnoRequest;
 import com.akine.scheduling.api.dto.CancelacionEnLoteResponse;
 import com.akine.scheduling.api.dto.CancelarTurnosEnLoteRequest;
 import com.akine.scheduling.api.dto.TrasladarTurnoRequest;
 import com.akine.scheduling.api.dto.TrasladoDeTurnoResponse;
+import com.akine.scheduling.application.CambioDePracticaDelTurnoService;
 import com.akine.scheduling.application.CancelacionEnLoteService;
 import com.akine.scheduling.application.CicloDeRecepcionService;
 import com.akine.scheduling.application.CicloDeTurnoService;
@@ -75,6 +77,7 @@ public class TurnoController {
 	private final CicloDeRecepcionService cicloDeRecepcion;
 	private final TrasladoDeTurnoService trasladoService;
 	private final CancelacionEnLoteService cancelacionEnLote;
+	private final CambioDePracticaDelTurnoService cambioDePractica;
 	private final SchedulingApiActor apiActor;
 
 	public TurnoController(
@@ -84,6 +87,7 @@ public class TurnoController {
 			CicloDeRecepcionService cicloDeRecepcion,
 			TrasladoDeTurnoService trasladoService,
 			CancelacionEnLoteService cancelacionEnLote,
+			CambioDePracticaDelTurnoService cambioDePractica,
 			SchedulingApiActor apiActor) {
 
 		this.turnoService = turnoService;
@@ -92,6 +96,7 @@ public class TurnoController {
 		this.cicloDeRecepcion = cicloDeRecepcion;
 		this.trasladoService = trasladoService;
 		this.cancelacionEnLote = cancelacionEnLote;
+		this.cambioDePractica = cambioDePractica;
 		this.apiActor = apiActor;
 	}
 
@@ -127,6 +132,32 @@ public class TurnoController {
 
 		return ResponseEntity.ok(TurnoResponse.de(turnoService.actualizarObservaciones(
 				apiActor.current(), consultorioId, turnoId, request.observaciones(), request.expectedVersion())));
+	}
+
+	@PutMapping("/{turnoId}/practica")
+	@Operation(
+			operationId = "cambiarPracticaDeTurno",
+			summary = "Cambiar la practica de un turno",
+			description = """
+					Recepcion cambia la practica del turno antes del cierre de la atencion: la oferta y la \n					practica cambian juntas. La nueva tiene que ser una practica de la misma sede, vigente el dia \n					del turno. El horario no cambia. Queda en el historial (`PRACTICA_CAMBIADA`) y en la auditoria.
+					""")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Turno con la practica nueva"),
+			@ApiResponse(responseCode = "400", description = "La oferta no es una practica vigente de esta sede, o falta la version",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "403", description = "Sin `turno:manage` en esa sede, o el turno es de otro profesional (alcance propio)",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "404", description = "El turno o la sede no existen, o son de otro tenant",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "409", description = "La atencion ya se cerro (`turno-con-atencion-cerrada`), el turno esta cancelado o ausente, o la version quedo vieja",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
+	public ResponseEntity<TurnoResponse> cambiarPractica(
+			@PathVariable long consultorioId,
+			@PathVariable long turnoId,
+			@RequestBody @Valid CambiarPracticaDeTurnoRequest request) {
+
+		return ResponseEntity.ok(TurnoResponse.de(cambioDePractica.cambiar(
+				apiActor.current(), consultorioId, turnoId, request.ofertaId(), request.expectedVersion())));
 	}
 
 	@PostMapping("/{turnoId}/traslado")

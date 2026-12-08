@@ -155,11 +155,7 @@ public class DisponibilidadDeTurnosService {
 		return new DisponibilidadView(
 				oferta.id(),
 				oferta.nombreComercial(),
-				oferta.duracionCon(
-						pedido.profesionalId() == null
-								? Map.of()
-								: ofertas.duracionesPropias(organizationId, consultorioId, oferta.id()),
-						pedido.profesionalId()),
+				oferta.duracionMinutos(),
 				oferta.requiereEspacio(),
 				sede.timezone(),
 				tanda,
@@ -215,13 +211,10 @@ public class DisponibilidadDeTurnosService {
 				.orElseThrow(() -> new OfertaNotAccessibleException(pedido.ofertaId()));
 
 		ZoneId zona = ZoneId.of(sede.timezone());
-		Instant inicio = pedido.inicio();
-		Map<Long, Integer> duracionesPropias = oferta.requiereProfesional()
-				? ofertas.duracionesPropias(organizationId, consultorioId, oferta.id())
-				: Map.of();
+		Instant inicio = pedido.inicio();
 		// Con "cualquier profesional" todavia no hay quien atienda: este fin es el de la oferta, y mas
 		// abajo cada candidato se evalua con el suyo.
-		Instant fin = finDelTurno(oferta, duracionesPropias, inicio, pedido.profesionalId());
+		Instant fin = finDelTurno(oferta, inicio);
 		LocalDate fecha = inicio.atZone(zona).toLocalDate();
 
 		if (!inicio.isAfter(Instant.now())) {
@@ -259,7 +252,7 @@ public class DisponibilidadDeTurnosService {
 		for (Long candidato : candidatos) {
 			RevalidadorDeSlot.Pedido evaluado = new RevalidadorDeSlot.Pedido(
 					organizationId, consultorioId, sede, oferta, inicio,
-					finDelTurno(oferta, duracionesPropias, inicio, candidato), candidato,
+					finDelTurno(oferta, inicio), candidato,
 					pedido.turnoExcluidoId(), pedido.espacioId(), false);
 			try {
 				revalidador.evaluarSinLock(evaluado);
@@ -284,7 +277,7 @@ public class DisponibilidadDeTurnosService {
 		List<RecursoLibreView> profesionales = libres.stream()
 				.filter(Objects::nonNull)
 				.map(id -> new RecursoLibreView(
-						id, nombresDeProfesionales.getOrDefault(id, "#" + id), duracionesPropias.get(id)))
+						id, nombresDeProfesionales.getOrDefault(id, "#" + id)))
 				.toList();
 		List<RecursoLibreView> espacios = revalidador.espaciosLibres(paraEspacios).stream()
 				.map((EspacioSnapshot espacio) -> new RecursoLibreView(espacio.id(), espacio.name()))
@@ -293,7 +286,7 @@ public class DisponibilidadDeTurnosService {
 		// Con uno solo libre, ese es quien atiende. Con varios, el fin de cada uno sale de su duracion
 		// propia: ninguno de ellos es "el" fin hasta que se elija.
 		Instant finAlResponder = libres.size() == 1
-				? finDelTurno(oferta, duracionesPropias, inicio, libres.getFirst())
+				? finDelTurno(oferta, inicio)
 				: fin;
 		return new ValidacionDeHorarioView(
 				avisos.isEmpty() ? "DISPONIBLE" : "DISPONIBLE_CON_AVISO",
@@ -301,8 +294,8 @@ public class DisponibilidadDeTurnosService {
 	}
 
 	private static Instant finDelTurno(
-			OfertaSnapshot oferta, Map<Long, Integer> duracionesPropias, Instant inicio, Long profesionalId) {
-		return inicio.plusSeconds(oferta.duracionCon(duracionesPropias, profesionalId) * 60L);
+			OfertaSnapshot oferta, Instant inicio) {
+		return inicio.plusSeconds(oferta.duracionMinutos() * 60L);
 	}
 
 	/**
@@ -450,12 +443,9 @@ public class DisponibilidadDeTurnosService {
 		List<Long> ids = ofertaId == null
 				? todosLosProfesionales(organizationId, consultorioId)
 				: profesionalesDeLaOferta(organizationId, consultorioId, ofertaId, Instant.now());
-		Map<Long, String> nombresDe = nombres.profesionales(organizationId, ids);
-		Map<Long, Integer> duracionesPropias = ofertaId == null
-				? Map.of()
-				: ofertas.duracionesPropias(organizationId, consultorioId, ofertaId);
+		Map<Long, String> nombresDe = nombres.profesionales(organizationId, ids);
 		return ids.stream()
-				.map(id -> new RecursoLibreView(id, nombresDe.getOrDefault(id, "#" + id), duracionesPropias.get(id)))
+				.map(id -> new RecursoLibreView(id, nombresDe.getOrDefault(id, "#" + id)))
 				.sorted(Comparator.comparing(RecursoLibreView::nombre))
 				.toList();
 	}

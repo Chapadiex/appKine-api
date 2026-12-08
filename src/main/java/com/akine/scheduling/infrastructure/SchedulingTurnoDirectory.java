@@ -89,6 +89,7 @@ public class SchedulingTurnoDirectory implements TurnoDirectory {
 				turno.getEstado().name(),
 				turno.estaVivo(),
 				turno.getCasoId(),
-				turno.getPlanId());
+				turno.getPlanId(),
+				turno.getPracticaId());
 	}
 }

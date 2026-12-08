@@ -172,12 +172,6 @@ public class OfferingOfertaDirectory implements OfertaDirectory {
 				.findAllByOrganizationIdAndOfertaIdAndActive(organizationId, ofertaId, true));
 	}
 
-	/** V83: la duración es una sola para todos los profesionales. Se borra en la Tarea 4. */
-	@Override
-	public Map<Long, Integer> duracionesPropias(long organizationId, long consultorioId, long ofertaId) {
-		return Map.of();
-	}
-
 	@Override
 	public Optional<EsquemaDeCobro> esquemaDeCobro(
 			long organizationId, long consultorioId, long ofertaId) {

@@ -40,5 +40,8 @@ public enum TipoEventoTurno {
 	CAMBIO_DE_CONTEXTO,
 
 	/** Se cambiaron las observaciones administrativas del turno. No mueve nada de la agenda. */
-	OBSERVACIONES
+	OBSERVACIONES,
+
+	/** Recepcion cambio la practica del turno antes del cierre (V83). */
+	PRACTICA_CAMBIADA
 }

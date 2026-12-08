@@ -294,11 +294,13 @@ public class SerieDeTurnosService {
 			sesionesDelPlan.exigirDisponibles(organizationId, contexto.plan(), command.ofertaId(), aReservar.size());
 		}
 
-		TurnoSerie serie = series.save(new TurnoSerie(
+		TurnoSerie nuevaSerie = new TurnoSerie(
 				organizationId, consultorioId, command.ofertaId(), command.personaId(),
 				command.profesionalId(), command.regla(), sede.timezone(), aReservar.size(),
 				actor.accountId(), ahora, command.idempotencyKey(),
-				command.idempotencyKey() == null ? null : command.huella(consultorioId)));
+				command.idempotencyKey() == null ? null : command.huella(consultorioId));
+		nuevaSerie.fijarPractica(oferta.practicaId());
+		TurnoSerie serie = series.save(nuevaSerie);
 
 		// Lo que la regla pedia y no se reservo por el feriado, venga o no de una seleccion del operador:
 		// el detalle de la serie tiene que poder decir por que falta esa fecha.
@@ -307,14 +309,12 @@ public class SerieDeTurnosService {
 				.map(inicio -> omisiones.registrar(new OcurrenciaOmitida(
 						serie, inicio, fechaLocal(inicio, zona), OcurrenciaOmitida.Motivo.FERIADO)))
 				.toList();
-
-		Map<Long, Integer> duracionesPropias =
-				ofertas.duracionesPropias(organizationId, consultorioId, command.ofertaId());
+
 		List<Turno> creados = new ArrayList<>();
 		for (Instant inicio : aReservar) {
 			// Una ocurrencia puede ir con otro profesional que el de la serie, y dura lo que dura con el.
 			Long profesional = profesionalElegido.getOrDefault(inicio, command.profesionalId());
-			Instant fin = inicio.plusSeconds(oferta.duracionCon(duracionesPropias, profesional) * 60L);
+			Instant fin = inicio.plusSeconds(oferta.duracionMinutos() * 60L);
 			RevalidadorDeSlot.Asignacion asignacion = sinLugarNombraLaOcurrencia(inicio, zona, () -> {
 				exigirVigencia(oferta, inicio, zona);
 				return revalidador.revalidar(new RevalidadorDeSlot.Pedido(
@@ -326,6 +326,7 @@ public class SerieDeTurnosService {
 					asignacion.profesionalId(), asignacion.espacioId(), inicio, fin,
 					actor.accountId(), ahora, null, null);
 			turno.vincularASerie(serie.getId());
+			turno.fijarPractica(oferta.practicaId());
 			if (contexto.casoId() != null) {
 				turno.asociarContexto(contexto.casoId(), contexto.planId());
 			}

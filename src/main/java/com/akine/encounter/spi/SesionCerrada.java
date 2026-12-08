@@ -70,7 +70,8 @@ public record SesionCerrada(
 		Long turnoId,
 		boolean particularPorRecepcion,
 		Long claseId,
-		Long coberturaElegidaId) {
+		Long coberturaElegidaId,
+		Long practicaId) {
 
 	/**
 	 * <b>AKINE-06.04 agrega {@code practicasRealizadas}, y es lo que cierra el defecto que 04.05
@@ -96,6 +97,17 @@ public record SesionCerrada(
 		practicasRealizadas = practicasRealizadas == null ? Set.of() : Set.copyOf(practicasRealizadas);
 	}
 
+	/** Sin practica que se cobra: la Tarea 5 la completa desde el turno (V83). */
+	public SesionCerrada(long sesionId, long organizationId, long consultorioId, long personaId, long ofertaId,
+			int numeroSesion, boolean asistio, Instant cerradaEn, Long cerradaPorCuentaId,
+			BigDecimal precioDeLaOferta, String moneda, Set<Long> practicasRealizadas, Long casoId,
+			boolean ofertaAdmiteObraSocial, Long turnoId, boolean particularPorRecepcion, Long claseId,
+			Long coberturaElegidaId) {
+		this(sesionId, organizationId, consultorioId, personaId, ofertaId, numeroSesion, asistio, cerradaEn,
+				cerradaPorCuentaId, precioDeLaOferta, moneda, practicasRealizadas, casoId, ofertaAdmiteObraSocial,
+				turnoId, particularPorRecepcion, claseId, coberturaElegidaId, null);
+	}
+
 	/**
 	 * El mismo hecho con el numero de sesion puesto. AKINE E-7b: el cierre arma el hecho ANTES de
 	 * pedir el numero —para validar el precio con lo mismo que despues ven los observadores— y lo
@@ -105,7 +117,7 @@ public record SesionCerrada(
 		return new SesionCerrada(sesionId, organizationId, consultorioId, personaId, ofertaId, numero,
 				asistio, cerradaEn, cerradaPorCuentaId, precioDeLaOferta, moneda, practicasRealizadas,
 				casoId, ofertaAdmiteObraSocial, turnoId, particularPorRecepcion, claseId,
-				coberturaElegidaId);
+				coberturaElegidaId, practicaId);
 	}
 
 	/**
