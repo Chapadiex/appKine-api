@@ -43,9 +43,9 @@ public final class PlantillaDePermisos {
 		ATENCION("Atención"),
 		IA("Inteligencia artificial"),
 		PACIENTES("Pacientes"),
-		ACTIVIDADES("Actividades"),
+		ACTIVIDADES("Clases"),
 		ECONOMIA("Economía"),
-		PRACTICAS("Actividades y prácticas"),
+		PRACTICAS("Prácticas y clases"),
 		COBERTURAS("Coberturas"),
 		ESPACIOS("Espacios y horarios"),
 		CONFIGURACION("Configuración");
@@ -76,13 +76,14 @@ public final class PlantillaDePermisos {
 		CAJA(Seccion.ECONOMIA, "Caja, egresos y honorarios"),
 		COBROS(Seccion.ECONOMIA, "Cobros y presentaciones"),
 		REPORTES(Seccion.ECONOMIA, "Reportes"),
-		PRACTICAS(Seccion.PRACTICAS, "Prácticas"),
 		COBERTURAS(Seccion.COBERTURAS, "Obras sociales y aranceles"),
 		ESPACIOS(Seccion.ESPACIOS, "Espacios y boxes"),
 		HORARIOS(Seccion.ESPACIOS, "Horarios de profesionales"),
 		ORGANIZACION(Seccion.CONFIGURACION, "Organización"),
 		SEDES(Seccion.CONFIGURACION, "Sedes"),
 		EQUIPO(Seccion.CONFIGURACION, "Colaboradores"),
+		// El catálogo clínico se mudó a Configuración en el menú (08/12/2026).
+		PRACTICAS(Seccion.CONFIGURACION, "Catálogo clínico"),
 		AUDITORIA(Seccion.CONFIGURACION, "Auditoría");
 
 		private final Seccion seccion;

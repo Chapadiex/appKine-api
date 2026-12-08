@@ -20,7 +20,7 @@ por profesional o por box. Desde acá das turnos, los movés, los cancelás y bl
 
 Cada turno individual es de una **práctica** de la sede, por ejemplo «Sesión de kinesiología · 45
 min», y esa práctica es lo que se cobra. Las clases grupales se programan aparte, en
-**Actividades → Clases**.
+**Clases → Clases de la semana**.
 
 ## Tareas
 
@@ -170,6 +170,6 @@ no se tocó y hay que moverlo de hora o cancelarlo.
 - **«Este turno es de otro profesional»**: podés verlo, pero solo operás los turnos que atendés.
 - **No puedo crear un sobreturno**: hace falta un permiso propio. Una clase no admite sobreturno.
 - **La práctica que busco no aparece en Nuevo turno**: no está habilitada en esta sede. Se
-  habilita en **Actividades y prácticas → Prácticas de la sede**.
+  habilita en **Prácticas y clases → Prácticas**.
 - **El turno se dio con la práctica equivocada**: cambiala desde la recepción, antes de que se
   cierre la atención.
