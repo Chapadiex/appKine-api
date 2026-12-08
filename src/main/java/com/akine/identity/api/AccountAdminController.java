@@ -42,8 +42,8 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>La transicion revoca <b>todos los refresh vivos de la cuenta en la misma transaccion</b>:
  * no es un flag que se evalua mas adelante. Lo que sobrevive es el access token ya emitido,
- * hasta diez minutos (ADR-0017). Esa ventana esta aceptada y documentada: cuando alguien
- * reporte "lo bloquee y todavia entra", la respuesta es que no es un bug, y a los diez minutos
+ * hasta una hora (ADR-0017). Esa ventana esta aceptada y documentada: cuando alguien
+ * reporte "lo bloquee y todavia entra", la respuesta es que no es un bug, y a la hora
  * deja de entrar.
  *
  * <p>La desactivacion es <b>terminal</b> y es baja logica: la fila no se borra, porque los
@@ -80,7 +80,7 @@ public class AccountAdminController {
 					Suspende el acceso y revoca todas las sesiones vivas de la cuenta en la misma \
 					transaccion. Es reversible con /unblock.
 
-					El access token ya emitido sigue siendo valido hasta diez minutos: la \
+					El access token ya emitido sigue siendo valido hasta una hora: la \
 					revocacion es real sobre el refresh, no sobre el access en vuelo (ADR-0017). \
 					No es un bug.
 

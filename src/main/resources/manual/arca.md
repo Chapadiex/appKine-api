@@ -45,13 +45,11 @@ no tienen validez fiscal.
 Si ya tenés un certificado y su clave hechos por tu cuenta, cargá los dos juntos en **Cargar
 certificado**.
 
-### Elegir cómo se facturan los cobros
+### Cómo se facturan los cobros
 
-1. En la pestaña **ARCA**, marcá o desmarcá **Facturar los cobros automáticamente**.
-2. Tocá **Guardar**.
-
-Marcado, cada cobro al paciente sale facturado apenas se registra. Desmarcado (lo de fábrica), se
-factura a demanda con **Facturar**, en **Ver el comprobante** del cobro (**Pagos y saldos**). Las liquidaciones a
+Con ARCA lista, cada cobro al paciente sale facturado apenas se registra, sin tocar nada. Si el
+paciente tiene correo cargado, AKINE se la manda por correo con el PDF adjunto. La factura se vuelve
+a ver y a mandar desde **Ver el comprobante** del cobro (**Pagos y saldos**). Las liquidaciones a
 las obras sociales no se facturan desde acá.
 
 ### Probar la conexión

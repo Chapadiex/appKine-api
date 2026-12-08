@@ -8,11 +8,14 @@ import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 import com.akine.billing.application.ImpresorDeComprobanteFiscal;
+import com.akine.billing.application.ImpresorDeComprobanteFiscal.Linea;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.WriterException;
 import com.google.zxing.common.BitMatrix;
@@ -37,6 +40,7 @@ class ComprobanteFiscalPdf implements ImpresorDeComprobanteFiscal {
 	static final String URL_QR = "https://www.afip.gob.ar/fe/qr/?p=";
 	private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 	private static final float MARGEN = 40f;
+	private static final int MAXIMO_RENGLONES = 16;
 
 	private final PDType1Font normal = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
 	private final PDType1Font negrita = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
@@ -62,16 +66,18 @@ class ComprobanteFiscalPdf implements ImpresorDeComprobanteFiscal {
 				c.addRect(medio - 25, arriba - 50, 50, 50);
 				c.stroke();
 				texto(c, negrita, 28, medio - 9, arriba - 32, i.letra());
-				texto(c, normal, 7, medio - 16, arriba - 45, "COD. " + String.format("%03d", i.tipoComprobante()));
+				texto(c, normal, 7, medio - 16, arriba - 45, "CÓD. " + String.format("%03d", i.tipoComprobante()));
 
 				texto(c, negrita, 13, MARGEN + 10, arriba - 22, recortar(i.razonSocial(), 38));
 				texto(c, normal, 9, MARGEN + 10, arriba - 40, recortar(nulo(i.domicilio()), 50));
 				texto(c, normal, 9, MARGEN + 10, arriba - 54, i.condicionIva());
-				texto(c, normal, 9, MARGEN + 10, arriba - 68, "Sede: " + recortar(i.sede(), 44));
+				if (sedeAparte(i)) {
+					texto(c, normal, 9, MARGEN + 10, arriba - 68, "Sede " + recortar(i.sede(), 44));
+				}
 
 				texto(c, negrita, 15, medio + 35, arriba - 22, i.titulo().toUpperCase(Locale.ROOT));
-				texto(c, normal, 10, medio + 35, arriba - 62, "Punto de venta y numero: " + i.numero());
-				texto(c, normal, 10, medio + 35, arriba - 78, "Fecha de emision: " + i.fecha().format(DIA));
+				texto(c, normal, 10, medio + 35, arriba - 62, "Punto de venta y número: " + i.numero());
+				texto(c, normal, 10, medio + 35, arriba - 78, "Fecha de emisión: " + i.fecha().format(DIA));
 				texto(c, normal, 10, medio + 35, arriba - 94, "CUIT: " + cuit(i.cuitEmisor()));
 
 				// Receptor.
@@ -81,7 +87,7 @@ class ComprobanteFiscalPdf implements ImpresorDeComprobanteFiscal {
 				texto(c, negrita, 10, MARGEN + 10, y + 4, "Receptor: ");
 				texto(c, normal, 10, MARGEN + 62, y + 4, recortar(nulo(i.receptorNombre()), 60));
 				texto(c, normal, 10, MARGEN + 10, y - 14, documento(i.receptorDocTipo(), i.receptorDocNro())
-						+ "     Condicion frente al IVA: Consumidor final");
+						+ "     Condición frente al IVA: Consumidor final");
 
 				// Detalle.
 				y -= 70;
@@ -89,13 +95,17 @@ class ComprobanteFiscalPdf implements ImpresorDeComprobanteFiscal {
 				c.stroke();
 				texto(c, negrita, 10, MARGEN + 10, y + 2, "Detalle");
 				texto(c, negrita, 10, derecha - 110, y + 2, "Importe");
-				texto(c, normal, 10, MARGEN + 10, y - 22, i.detalle());
-				texto(c, normal, 10, derecha - 110, y - 22, importe(i.importe(), i.moneda()));
+				for (Linea linea : renglones(i.detalle())) {
+					y -= 18;
+					texto(c, normal, 10, MARGEN + 10, y, recortar(linea.descripcion(), 72));
+					texto(c, normal, 10, derecha - 110, y, importe(linea.importe(), i.moneda()));
+				}
 				if (i.asociado() != null) {
-					texto(c, normal, 9, MARGEN + 10, y - 40, "Comprobante asociado: " + i.asociado());
+					y -= 18;
+					texto(c, normal, 9, MARGEN + 10, y, "Comprobante asociado: " + i.asociado());
 				}
 
-				y -= 80;
+				y -= 22;
 				c.moveTo(MARGEN, y);
 				c.lineTo(derecha, y);
 				c.stroke();
@@ -106,9 +116,12 @@ class ComprobanteFiscalPdf implements ImpresorDeComprobanteFiscal {
 				qr(c, contenidoQr(i), MARGEN, base, 110);
 				texto(c, negrita, 10, MARGEN + 125, base + 80, "CAE: " + i.cae());
 				texto(c, normal, 10, MARGEN + 125, base + 64, "Vencimiento del CAE: " + i.caeVence().format(DIA));
-				texto(c, normal, 9, MARGEN + 125, base + 40, "Comprobante autorizado por ARCA");
 				if (i.simulado()) {
-					texto(c, negrita, 11, MARGEN + 125, base + 18, "COMPROBANTE SIMULADO - SIN VALIDEZ FISCAL");
+					texto(c, negrita, 11, MARGEN + 125, base + 40, "COMPROBANTE SIMULADO - SIN VALIDEZ FISCAL");
+					texto(c, normal, 9, MARGEN + 125, base + 24, "El CAE y el QR son de prueba: no se pidieron a ARCA.");
+				}
+				else {
+					texto(c, normal, 9, MARGEN + 125, base + 40, "Comprobante autorizado por ARCA");
 				}
 			}
 			documento.save(salida);
@@ -168,6 +181,24 @@ class ComprobanteFiscalPdf implements ImpresorDeComprobanteFiscal {
 			limpio.append(caracter < 256 && caracter >= 32 ? caracter : '?');
 		}
 		return limpio.toString();
+	}
+
+	/** La sede se imprime sola si no repite el nombre del emisor. */
+	static boolean sedeAparte(Impresion i) {
+		String sede = nulo(i.sede()).strip();
+		return !sede.isEmpty() && !sede.equalsIgnoreCase(nulo(i.razonSocial()).strip());
+	}
+
+	/** Hasta {@value #MAXIMO_RENGLONES} renglones; lo que sobra se junta en el ultimo. */
+	static List<Linea> renglones(List<Linea> detalle) {
+		if (detalle.size() <= MAXIMO_RENGLONES) {
+			return detalle;
+		}
+		List<Linea> resto = detalle.subList(MAXIMO_RENGLONES - 1, detalle.size());
+		BigDecimal suma = resto.stream().map(Linea::importe).reduce(BigDecimal.ZERO, BigDecimal::add);
+		List<Linea> lineas = new ArrayList<>(detalle.subList(0, MAXIMO_RENGLONES - 1));
+		lineas.add(new Linea("Otras " + resto.size() + " prestaciones", suma));
+		return lineas;
 	}
 
 	private static String documento(int tipo, long numero) {

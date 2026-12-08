@@ -23,6 +23,7 @@ import com.akine.billing.domain.exception.CajaSaldoCambioException;
 import com.akine.billing.domain.exception.CajaSaldoInsuficienteException;
 import com.akine.billing.domain.exception.CajaYaAbiertaException;
 import com.akine.billing.domain.exception.ArcaNoConfiguradaException;
+import com.akine.billing.domain.exception.PacienteSinCorreoException;
 import com.akine.billing.domain.exception.CobroAnuladoException;
 import com.akine.billing.domain.exception.CobroNoAnuladoException;
 import com.akine.billing.domain.exception.ComprobanteFiscalNotAccessibleException;
@@ -125,6 +126,7 @@ public class BillingProblemHandler {
 	private static final URI PAGO_EGRESO_YA_ANULADO = ProblemType.PAGO_EGRESO_YA_ANULADO.uri();
 	private static final URI BENEFICIARIO_NO_VINCULADO = ProblemType.BENEFICIARIO_NO_VINCULADO.uri();
 	private static final URI ARCA_NO_CONFIGURADA = ProblemType.ARCA_NO_CONFIGURADA.uri();
+	private static final URI PACIENTE_SIN_CORREO = ProblemType.PACIENTE_SIN_CORREO.uri();
 	private static final URI COBRO_NO_ANULADO = ProblemType.COBRO_NO_ANULADO.uri();
 
 	@ExceptionHandler(ConsultorioNoAccesibleException.class)
@@ -290,6 +292,14 @@ public class BillingProblemHandler {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
 		problem.setType(ARCA_NO_CONFIGURADA);
 		problem.setTitle("ARCA no esta lista para facturar");
+		return problem;
+	}
+
+	@ExceptionHandler(PacienteSinCorreoException.class)
+	public ProblemDetail handlePacienteSinCorreo(PacienteSinCorreoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(PACIENTE_SIN_CORREO);
+		problem.setTitle("El paciente no tiene correo");
 		return problem;
 	}
 

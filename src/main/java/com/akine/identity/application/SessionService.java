@@ -352,7 +352,7 @@ public class SessionService {
 	 * <p>No rota el refresh ni entrega uno nuevo: la sesion es la misma, lo que cambia es el
 	 * alcance del access. Lo que si hace es <b>dejar el contexto recordado en la familia
 	 * viva</b>, para que el proximo refresh reemita sobre el mismo lugar donde la persona
-	 * estaba trabajando en vez de devolverla a la pantalla de seleccion cada diez minutos.
+	 * estaba trabajando en vez de devolverla a la pantalla de seleccion cada hora.
 	 *
 	 * <p><b>Y deja el puntero de la cuenta</b> ({@code account_active_context}, D-7 de 01.01) por
 	 * {@link AccountContextDirectory#selectContext}, en la misma transaccion. Es el "ultimo contexto

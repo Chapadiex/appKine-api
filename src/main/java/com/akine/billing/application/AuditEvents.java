@@ -85,6 +85,7 @@ final class AuditEvents {
 	 * respuesta de ARCA, tambien el rechazo: es lo que explica por que un cobro no tiene factura.
 	 */
 	static final String COMPROBANTE_FISCAL_AUTORIZADO = "COMPROBANTE_FISCAL_AUTORIZADO";
+	static final String COMPROBANTE_FISCAL_REENVIADO = "COMPROBANTE_FISCAL_REENVIADO";
 	static final String COMPROBANTE_FISCAL_RECHAZADO = "COMPROBANTE_FISCAL_RECHAZADO";
 	static final String COMPROBANTE_FISCAL_CANCELADO = "COMPROBANTE_FISCAL_CANCELADO";
 
