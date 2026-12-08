@@ -83,7 +83,7 @@ class CoberturaPorOfertaIT {
 	// =================================================================================
 
 	@Test
-	@DisplayName("CA-M08-006-06 / 007-06: oferta sin obra social -> PARTICULAR con el precio, y la "
+	@DisplayName("CA-M08-006-06 / 007-06: oferta sin obra social -> PARTICULAR con el arancel, y la "
 			+ "cobertura del paciente queda intacta")
 	void pilates_particular_sin_tocar_la_cobertura() {
 		Fixture f = crear(false);
@@ -94,7 +94,8 @@ class CoberturaPorOfertaIT {
 				f.admin(), f.persona(), f.oferta(), hoy());
 
 		assertThat(r.condicionSugerida()).isEqualTo(Condicion.PARTICULAR);
-		assertThat(r.precioParticular()).isEqualByComparingTo("8500.00");
+		// V83: lo particular de una practica de la sede es su arancel, lo mismo que cobra el cierre.
+		assertThat(r.precioParticular()).isEqualByComparingTo("12000.00");
 		assertThat(r.noAplicables()).extracting(CoberturaParaOferta.NoAplicable::motivo)
 				.containsOnly(Motivo.OFERTA_NO_ADMITE_OBRA_SOCIAL);
 		assertThat(jdbc.queryForMap(
