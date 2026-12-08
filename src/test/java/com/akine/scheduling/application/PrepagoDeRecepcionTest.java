@@ -166,6 +166,30 @@ class PrepagoDeRecepcionTest {
 	}
 
 	@Test
+	@DisplayName("con el coseguro ya cobrado la cuenta viaja igual: el cierre muestra arancel y obra social")
+	void registrado_con_cobertura_trae_la_cuenta() {
+		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.AVISO);
+		given(prepagos.prepagosDe(eq(ORG), any())).willReturn(Map.of(301L,
+				new PrepagoDeTurno(301L, 153L, new BigDecimal("6600.00"), BigDecimal.ZERO, "ARS")));
+		Turno turno = turno(301L);
+		given(importes.conCobertura(ORG, SEDE, 128L, 42L, 412L, turno.getInicio()))
+				.willReturn(Optional.of(new ImporteDeRecepcion(new BigDecimal("6600.00"), "ARS", false,
+						new BigDecimal("22000.00"), new BigDecimal("15400.00"))));
+
+		PrepagoView vista = prepago.de(ORG, SEDE, turno, conCobertura(turno));
+		PrepagoView enElLote = prepago.de(ORG, SEDE, List.of(turno), Map.of(301L, conCobertura(turno)))
+				.get(301L);
+
+		for (PrepagoView v : List.of(vista, enElLote)) {
+			assertThat(v.estado()).isEqualTo(PrepagoView.REGISTRADO);
+			assertThat(v.cobroId()).isEqualTo(153L);
+			assertThat(v.importeSugerido()).isNull();
+			assertThat(v.importeTotal()).isEqualByComparingTo("22000.00");
+			assertThat(v.importeCobertura()).isEqualByComparingTo("15400.00");
+		}
+	}
+
+	@Test
 	@DisplayName("lote de la agenda: una pregunta por anticipos, una por precios, y cotizacion solo del validado con cobertura")
 	void lote() {
 		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.AVISO);

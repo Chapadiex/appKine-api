@@ -70,7 +70,7 @@ para no marcar la transacción como rollback-only. Corre sincrónica: no hay col
 loguea y no afecta al cobro, que ya está commiteado. Al anular un cobro con factura `AUTORIZADO`, igual con la NC (siempre, sea la
 facturación automática o no: una factura viva de un cobro anulado es el antiobjetivo).
 
-**Operaciones (contrato 0.224.0):**
+**Operaciones (contrato 0.227.0):**
 - `POST /consultorios/{c}/cobros/{id}/factura` — emite (o reintenta la rechazada). `cobro:register`.
 - `POST /consultorios/{c}/cobros/{id}/factura/nota-de-credito` — emite la NC (o reintenta). `cobro:register` y `caja:operate`, como anular.
 - `GET /consultorios/{c}/cobros/{id}/comprobantes` — factura y NC del cobro.

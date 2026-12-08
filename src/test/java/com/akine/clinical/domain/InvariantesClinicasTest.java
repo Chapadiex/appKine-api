@@ -158,7 +158,8 @@ class InvariantesClinicasTest {
 	void tipo_por_firma() {
 		assertThat(TipoDeContenidoClinico.detectar(null)).isNull();
 		assertThat(TipoDeContenidoClinico.detectar(new byte[0])).isNull();
-		assertThat(TipoDeContenidoClinico.detectar(new byte[] {0x25, 0x50})).as("mas corto que la firma").isNull();
+		assertThat(TipoDeContenidoClinico.detectar(new byte[] {0x25, 0x50})).as("sin firma completa: generico")
+				.isEqualTo(TipoDeContenidoClinico.GENERICO);
 		assertThat(TipoDeContenidoClinico.detectar(new byte[] {0x25, 0x50, 0x44, 0x46, 0x2D, 0x31}))
 				.isEqualTo("application/pdf");
 		assertThat(TipoDeContenidoClinico.detectar(new byte[] {

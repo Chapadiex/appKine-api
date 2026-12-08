@@ -61,8 +61,8 @@ horarios en esta franja**, probá con **Todo el día**.
 ## Problemas comunes
 
 - **No aparece la práctica que busco**: solo se pueden agendar las prácticas habilitadas en esta
-  sede. Se habilitan en **Actividades y prácticas → Prácticas de la sede**. Las clases grupales
-  no se buscan acá: se programan en **Actividades → Clases**.
+  sede. Se habilitan en **Prácticas y clases → Prácticas**. Las clases grupales
+  no se buscan acá: se programan en **Clases → Clases de la semana**.
 - **Me avisa que recortó el rango**: la búsqueda mira como máximo 62 días por vez. Corré la
   ventana con las flechas para ver más.
 - **Los horarios parecen corridos**: se muestran en la zona horaria de la sede, que figura arriba

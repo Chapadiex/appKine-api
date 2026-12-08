@@ -62,8 +62,7 @@ reconocen. Están en el **Catálogo clínico**, pestaña **Prácticas**.
 ### Práctica de la sede
 
 Una práctica que la sede atiende, con su duración: «Sesión de kinesiología · 45 min». Es lo que se
-elige al dar un turno. La atiende cualquier profesional de la sede. Se habilita en **Actividades y
-prácticas → Prácticas de la sede**.
+elige al dar un turno. La atiende cualquier profesional de la sede. Se habilita en **Prácticas y clases → Prácticas**.
 
 ### Técnica
 
@@ -75,7 +74,7 @@ turno. Están en el **Catálogo clínico**, pestaña **Técnicas**.
 
 Una actividad **grupal** que da la sede, como Pilates, Yoga o un taller, con su duración, su cupo
 y su precio. Sobre ella se programan las clases. **Nunca se cobra a una obra social**: se paga
-como particular, con pack o con abono. Se ve en **Actividades y prácticas → Actividades**.
+como particular, con pack o con abono. Se ve en **Prácticas y clases → Clases grupales**.
 
 ### Servicio
 
@@ -107,11 +106,11 @@ La variante de cobertura del financiador que tiene el paciente, por ejemplo «Pl
 
 ### Convenio
 
-El acuerdo del centro con un financiador: qué prácticas cubre, cuánto paga y con qué requisitos. Lo que paga se carga como reglas en **Coberturas → Aranceles**; los requisitos, en cada plan de **Coberturas → Obras sociales**.
+El acuerdo del centro con un financiador: qué prácticas cubre, cuánto paga y con qué requisitos. Lo que paga se carga como reglas en **Coberturas → Aranceles y coseguro**; los requisitos, en cada plan de **Coberturas → Obras sociales**.
 
 ### Arancel
 
-El valor que el centro le fija a una práctica, igual en todas las sedes. Es el único precio de la práctica: se carga en **Coberturas → Aranceles** y de ahí sale cuánto paga la obra social y cuánto el paciente.
+El valor que el centro le fija a una práctica, igual en todas las sedes. Es el único precio de la práctica: se carga en **Coberturas → Aranceles y coseguro** y de ahí sale cuánto paga la obra social y cuánto el paciente.
 
 ### Coseguro
 

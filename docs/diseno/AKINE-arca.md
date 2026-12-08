@@ -118,7 +118,7 @@ reintentos con outbox (no hay nada que reintentar sin emisión).
 4. **Reglas maestras:** no toca HC/Caso/Sesión ni Obligación/Cobro/Caja; la factura será otra cosa más.
 5. **Baja lógica:** no hay borrado; regenerar el certificado reemplaza la clave (es un secreto, no
    historia) y queda auditado.
-6. **Contrato:** aditivo, 0.223.0 (0.222.0 la tiene la rama de turno por práctica).
+6. **Contrato:** aditivo, 0.226.0 (nació 0.223.0; se renumeró al entrar #277, #280 y #281).
 7. **Ruta crítica:** la config no depende de nada; la emisión necesita cobro y liquidación, que existen.
 8. **El caso que rompe:** dos pruebas a la vez en real piden dos tickets y ARCA rechaza el segundo
    ("ya posee un TA válido"). Se resuelve tomando la fila `FOR UPDATE` al pedir el ticket y

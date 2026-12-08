@@ -226,4 +226,14 @@ class ArcaServiceTest {
 			return new Cae("70000000000001", comprobante.fecha().plusDays(10));
 		}
 	}
+	@Test
+	@DisplayName("una clave o un certificado que no son PEM es 400 sobre su campo")
+	void pem_ilegible() {
+		assertThatThrownBy(() -> CertificadosArca.parsearClave("no es una clave"))
+				.isInstanceOf(CampoInvalidoException.class)
+				.hasMessageContaining("clave privada");
+		assertThatThrownBy(() -> CertificadosArca.parsearCertificado("no es un certificado"))
+				.isInstanceOf(CampoInvalidoException.class)
+				.hasMessageContaining("BEGIN CERTIFICATE");
+	}
 }

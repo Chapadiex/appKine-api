@@ -165,7 +165,7 @@ consume autorizaciones.
 - **El diagnóstico que busco no está en la lista**: escribilo y elegí **Agregar «…»**. Queda en el
   catálogo del centro para la próxima vez.
 - **No deja cerrar porque falta el precio**: la práctica del turno no tiene arancel. Se carga en
-  **Coberturas → Aranceles**; pedíselo a quien administra las coberturas.
+  **Coberturas → Aranceles y coseguro**; pedíselo a quien administra las coberturas.
 - **Busco una técnica en el tratamiento aplicado y no está**: si el centro la usa y no figura,
   se da de alta como técnica propia en el catálogo clínico, pestaña **Técnicas**.
 - **No puedo escribir en esta atención**: es de otro profesional; sólo quien la atiende puede

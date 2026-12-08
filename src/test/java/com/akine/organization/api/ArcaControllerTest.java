@@ -157,4 +157,59 @@ class ArcaControllerTest {
 
 		verify(servicio, never()).probar(anyLong(), any());
 	}
+	@Test
+	@DisplayName("El centro carga el certificado y recibe la configuracion nueva")
+	void cargar_certificado() throws Exception {
+		given(servicio.cargarCertificado(7L, "-----BEGIN CERTIFICATE-----", null, 1L, 42L)).willReturn(lista(2L));
+
+		mockMvc.perform(put(URL + "/certificado").with(ApiActors.miembro(42L))
+						.contentType(MediaType.APPLICATION_JSON).content("""
+								{"certificadoPem":"-----BEGIN CERTIFICATE-----","version":1}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.version").value(2));
+	}
+
+	@Test
+	@DisplayName("La plataforma guarda los datos del centro con su cuenta como actor")
+	void plataforma_actualiza() throws Exception {
+		given(servicio.actualizar(7L, "20123456786", CondicionIva.MONOTRIBUTO, 3, AmbienteArca.SIMULADO, null, 1L, 1L))
+				.willReturn(lista(2L));
+
+		mockMvc.perform(put(URL_PLATAFORMA).with(ApiActors.platformAdmin(1L)).contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"cuit":"20123456786","condicionIva":"MONOTRIBUTO","puntoVenta":3,"ambiente":"SIMULADO","version":1}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.version").value(2));
+
+		verify(authorizationGuard).requirePlatformAdmin(true);
+	}
+
+	@Test
+	@DisplayName("La plataforma genera el pedido de certificado y carga el certificado")
+	void plataforma_certificado() throws Exception {
+		given(servicio.solicitarCertificado(7L, 1L, 1L))
+				.willReturn(new ArcaService.SolicitudDeCertificadoArca("-----BEGIN CERTIFICATE REQUEST-----", lista(2L)));
+		given(servicio.cargarCertificado(7L, "-----BEGIN CERTIFICATE-----", null, 2L, 1L)).willReturn(lista(3L));
+
+		mockMvc.perform(post(URL_PLATAFORMA + "/solicitud-certificado").with(ApiActors.platformAdmin(1L))
+						.contentType(MediaType.APPLICATION_JSON).content("{\"version\":1}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.csrPem").value("-----BEGIN CERTIFICATE REQUEST-----"));
+		mockMvc.perform(put(URL_PLATAFORMA + "/certificado").with(ApiActors.platformAdmin(1L))
+						.contentType(MediaType.APPLICATION_JSON).content("""
+								{"certificadoPem":"-----BEGIN CERTIFICATE-----","version":2}"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.version").value(3));
+	}
+
+	@Test
+	@DisplayName("La plataforma prueba la conexion del centro")
+	void plataforma_prueba() throws Exception {
+		given(servicio.probar(7L, 1L)).willReturn(new ArcaPruebaView(true, AmbienteArca.SIMULADO, null,
+				"Conexion correcta (simulada).", "Factura C", 0L, Instant.EPOCH, 2L));
+
+		mockMvc.perform(post(URL_PLATAFORMA + "/prueba").with(ApiActors.platformAdmin(1L)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.ok").value(true));
+	}
 }

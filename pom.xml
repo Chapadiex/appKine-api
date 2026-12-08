@@ -26,7 +26,6 @@
 		<greenmail.version>2.1.15</greenmail.version>
 		<dependency-check.version>12.2.2</dependency-check.version>
 		<pdfbox.version>3.0.8</pdfbox.version>
-		<zxing.version>3.5.3</zxing.version>
 		<langchain4j-embeddings.version>1.24.1-beta34</langchain4j-embeddings.version>
 		<anthropic-java.version>3.14.0</anthropic-java.version>
 		<akine.it.procesos>2</akine.it.procesos>
@@ -41,10 +40,11 @@
 		     versiones iguales o mayores, o quedan fijando una version vieja. -->
 		<tomcat.version>11.0.26</tomcat.version>
 		<jackson-bom.version>3.1.7</jackson-bom.version>
+		<zxing.version>3.5.3</zxing.version>
 		<jackson-2-bom.version>2.21.7</jackson-2-bom.version>
 		<!-- Version SemVer del contrato OpenAPI publicado. Se sube a mano en la etapa
 		     que cambie la API: minor para cambios aditivos, major para incompatibles. -->
-		<akine.contract.version>0.224.0</akine.contract.version>
+		<akine.contract.version>0.227.0</akine.contract.version>
 	</properties>
 
 	<!-- Convergencia que exige el enforcer al sumar anthropic-java: su okhttp 4.12 trae okio 3.6 y el
@@ -120,13 +120,6 @@
 			<version>${pdfbox.version}</version>
 		</dependency>
 
-		<!-- QR de la factura electronica (RG 4892 de ARCA), modulo billing. Solo el nucleo: sin AWT. -->
-		<dependency>
-			<groupId>com.google.zxing</groupId>
-			<artifactId>core</artifactId>
-			<version>${zxing.version}</version>
-		</dependency>
-
 		<!-- Embeddings locales (multilingual-e5-base en ONNX) de la biblioteca. El artefacto de
 		     LangChain4j que trae OnnxEmbeddingModel se publica siempre como beta en la linea 1.x;
 		     langchain4j-core es estable. No arrastra Spring. -->
@@ -167,6 +160,13 @@
 			<groupId>org.bouncycastle</groupId>
 			<artifactId>bcpkix-jdk18on</artifactId>
 			<version>${bouncycastle.version}</version>
+		</dependency>
+
+		<!-- QR de la factura electronica (RG 4892 de ARCA), modulo billing. Solo el nucleo: sin AWT. -->
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>core</artifactId>
+			<version>${zxing.version}</version>
 		</dependency>
 
 		<!-- ===== Correo saliente (AKINE-01.02b) =====
