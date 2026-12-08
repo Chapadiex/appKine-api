@@ -94,9 +94,10 @@ Sin coberturas, la persona se atiende como particular, que siempre está disponi
 ### Registrar órdenes y autorizaciones
 
 1. En la pestaña **Coberturas**, tocá **Órdenes y autorizaciones** en la segunda fila.
-2. Las dos tablas están lado a lado: **Órdenes médicas** y **Autorizaciones**.
+2. Órdenes y autorizaciones están en una sola lista: la columna **Tipo** dice cuál es cada una, y
+   **Todos**, **Órdenes** y **Autorizaciones** arriba de la tabla filtran por tipo.
 3. Para cargar una, tocá :icono[agregar]: **orden** o :icono[agregar]: **autorización** en la
-   cabecera de su tabla. Se abre el panel **Registrar una orden** o **Registrar una autorización**.
+   cabecera de la lista. Se abre el panel **Registrar una orden** o **Registrar una autorización**.
    En la orden podés tocar **Adjuntar foto o archivo** antes de completar los datos: sacale una foto
    al papel o elegí el archivo, copiá los datos mirándolo, y al **Registrar orden** queda adjunto.
 4. Si una nunca debió cargarse, abrí el menú :icono[mas]: de su fila y tocá **Dar de baja la orden**
