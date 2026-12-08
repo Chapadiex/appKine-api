@@ -10,8 +10,9 @@ palabras: [permisos, roles, rol, secretaria, secretaría, administrativo, profes
 
 ## Para qué sirve
 
-Desde esta pantalla decidís qué puede hacer cada rol en tu centro: la **secretaría** y el
-**profesional**. Cada pantalla de la aplicación tiene sus permisos, con una casilla para cada uno.
+Desde esta pantalla decidís qué puede hacer cada rol en tu centro: la **secretaría** (en
+**Colaboradores** aparece como **Administrativo**) y el **profesional**. Cada pantalla de la
+aplicación tiene sus permisos, con una casilla para cada uno.
 Lo que marques vale para todas las personas con ese rol, en todas las sedes.
 
 AKINE trae una **plantilla por defecto** pensada para un centro típico: la secretaría da turnos,

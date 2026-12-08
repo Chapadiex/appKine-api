@@ -26,7 +26,7 @@ con los demás.
 2. Elegí la **Práctica**, el **Profesional**, el **Horario preferido**, la **Fecha inicial**, la
    **Cantidad de sesiones** y los **Días**.
 3. Tocá **Buscar disponibilidad**. Cada sesión aparece como **Disponible**, **Horario cambiado** o
-   sin lugar, con un horario sugerido si hay.
+   **No disponible** (o el motivo, si lo hay), con un horario sugerido si hay.
 4. Para las que no tienen lugar, tocá **Usar el sugerido**, **Buscar alternativa** o **Excluir**
    (**Incluir** la vuelve a sumar). Los feriados se omiten solos.
 5. Tocá el botón que confirma con la cantidad, por ejemplo **Confirmar 10 turnos**.

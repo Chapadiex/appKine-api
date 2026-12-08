@@ -32,6 +32,16 @@ sesión sin turno (si se atendió sin reserva).
 El momento en que el paciente llega al centro y alguien del mostrador lo marca como presente. Es
 un estado del turno, no de la atención.
 
+### Sobreturno
+
+Un turno dado encima de otro, con el motivo registrado. Es una marca que se suma al estado del
+turno.
+
+### A reubicar
+
+La marca de un turno que quedó fuera del horario del profesional, por ejemplo por un bloqueo, o que
+choca con una clase. Hay que moverlo o cancelarlo.
+
 ### Persona y paciente
 
 Una **persona** es cualquiera registrado en el padrón del centro. Un **paciente** es una persona
@@ -86,6 +96,11 @@ puesto a disposición en una sede.
 Los horarios en que un profesional o una sede pueden atender. Es la oferta de horarios; el turno
 es lo que se reserva dentro de ella.
 
+### Bloqueo de agenda
+
+Un período en el que un profesional o toda la sede no atiende, por ejemplo por licencia o
+vacaciones. Los turnos que ya estaban no se cancelan solos.
+
 ### Serie de turnos
 
 Un grupo de turnos que se repiten, por ejemplo «lunes y miércoles a las 9 durante cuatro semanas».
@@ -116,6 +131,10 @@ El valor que el centro le fija a una práctica, igual en todas las sedes. Es el 
 
 La parte del valor que paga el propio paciente aunque tenga cobertura: el arancel de la práctica menos lo que paga la obra social. Lo que paga la obra social sale de una regla: **TOTAL** (todo), **PORCENTAJE**, **MONTO** fijo o **NO_CUBRE** (nada).
 
+### Particular
+
+La atención que no se hace con cobertura: la paga el paciente, al precio del centro.
+
 ### Orden o autorización
 
 La **orden** es la indicación médica que pide la atención. La **autorización** es el permiso del
@@ -130,6 +149,11 @@ deberla el paciente o el financiador.
 
 El registro de un pago que salda, total o parcialmente, una deuda. Se hace desde **Pagos y
 saldos** del paciente.
+
+### Prepago
+
+Un cobro adelantado por un turno, antes de que exista la deuda. Al cerrar la sesión se imputa solo,
+y si sobra queda a favor del paciente.
 
 ### Caja, jornada y arqueo
 

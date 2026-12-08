@@ -18,7 +18,8 @@ en orden de fecha.
 > [!importante]
 > La **historia clínica** es una sola por persona y es del centro. Adentro tiene **casos clínicos**
 > (un problema a tratar: una rodilla y un hombro son dos casos) y **sesiones** (cada atención
-> realizada). Lo escrito en la historia no se borra: se enmienda.
+> realizada). Una sesión cerrada no se borra: se enmienda. El **Resumen clínico**, en cambio, se edita
+> directamente.
 
 ## Tareas
 
@@ -45,6 +46,9 @@ Se pide porque la historia clínica es información sensible: si no atendés a e
 decir por qué entrás. El motivo **queda registrado con cada lectura** que hagas en esta visita, y se
 vuelve a pedir la próxima vez que entres. Si sí la atendés, entrás directo (acceso por relación
 asistencial). En los dos casos, cada lectura queda auditada.
+
+Que la atiendas quiere decir que en esta sede atendiste o iniciaste una sesión de esa persona, o que
+tenés con ella un turno reservado o confirmado.
 
 ### Abrir una historia que todavía no existe
 
@@ -82,6 +86,19 @@ antecedentes o adjuntos antes de atenderlo.
 Lo que cuenta el paciente está en la pestaña **Datos declarados** de su ficha. Puede no ser exacto:
 leelo antes de usarlo.
 
+Para entrar a esa pestaña hace falta el permiso para cargar lo que declara el paciente. Con ese
+permiso no necesitás poder leer la historia.
+
+- En **Ficha de ingreso** van la ocupación, el peso, la altura, la actividad física y las
+  condiciones. Se guarda sola.
+- En **Antecedentes** y en **Estudios y fotos** cargás lo que cuenta o trae. Para sacar algo mal
+  cargado, tocá **Quitar** en su fila.
+- En **Observaciones e indicaciones** anotás la derivación, la indicación médica o los cuidados. Se
+  guarda al salir del campo.
+
+La marca **Revisado** es sólo informativa: no es un botón. Lo que la tiene no se puede quitar desde
+esta pantalla.
+
 ## Qué significa cada estado
 
 - **Con motivo declarado**: entraste declarando un motivo; se ve cuál.
@@ -92,6 +109,9 @@ leelo antes de usarlo.
 - **«Sin motivo no se puede seguir»**: el motivo del acceso es obligatorio cuando no atendés a esa
   persona.
 - **No encuentro a alguien**: probá con el documento sin puntos o con parte del apellido.
+- **No veo Escribir, Editar ni Agregar**: para cargar en la historia hace falta el permiso para
+  escribir en ella. **Abrir la historia clínica**, **Nueva entrada clínica** y **Subir un adjunto**
+  se ven igual, pero sin ese permiso el sistema no te deja guardar.
 - **No veo «Ver la historia clínica» en el menú de la fila**: hace falta el permiso para leer
   historias clínicas y que el centro tenga contratada la parte clínica. La historia no tiene un
   lugar propio en el menú lateral: se entra desde **Pacientes**.

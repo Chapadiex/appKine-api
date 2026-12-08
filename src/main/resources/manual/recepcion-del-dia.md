@@ -55,7 +55,16 @@ Para ver otro día, usá :icono[chevron-izquierda]:, :icono[chevron-derecha]: o 
 
 Si el paciente viene sin turno y lo atienden igual, tocá **Atender sin turno**, al lado.
 
+### Ver las clases del día
+
+Debajo de la lista de turnos está **Clases grupales del día**, con el horario, el estado y los
+lugares ocupados de cada clase. **Ver clase** abre su detalle. La tarjeta aparece si tenés el
+permiso para ver las clases.
+
 ### Atender a alguien como Particular
+
+La opción aparece cuando la recepción está en **Llegó** u **Observada**, o en **En espera** si
+todavía no se atiende como Particular.
 
 1. En el menú **⋯** de la fila, tocá **Atender como Particular**.
 2. Escribí el **Motivo (obligatorio)**.
@@ -104,9 +113,10 @@ arancel de la práctica, o **Coseguro** cuando la llegada se validó con cobertu
 el arancel menos lo que paga la obra social. Aunque el centro no cobre antes de atender, el importe aparece igual
 cuando el paciente llega, con la aclaración de que no se exige.
 
-1. Tocá **Cobrar** en la fila; antes de validar la llegada está en el menú **⋯**. Se abre el
-   registro de cobro del paciente con el importe ya cargado.
-2. Registrá el cobro. Al volver, la fila dice **Cobrado** con el importe.
+1. Tocá **Cobrar** en la fila; antes de validar la llegada está en el menú **⋯**. Se abre
+   **Registrar un prepago**, con el importe ya cargado.
+2. Tocá **Registrar el prepago** y después **Volver a la recepción del día**. La fila dice
+   **Cobrado** con el importe.
 
 Se puede cobrar antes de que llegue el paciente. Si al cerrar la sesión el importe resulta otro,
 la diferencia queda como saldo a favor o como deuda del paciente.

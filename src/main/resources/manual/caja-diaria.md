@@ -15,7 +15,8 @@ que entra y sale a mano, y lo contás (arqueo) al cerrar.
 
 > [!importante]
 > La caja **no es la deuda ni los cobros**. Un cobro en efectivo aparece acá como movimiento, pero
-> se registra y se anula desde Pagos y saldos del paciente.
+> se registra y se anula desde Pagos y saldos del paciente. También entran los pagos en efectivo de
+> las obras sociales.
 
 ## Tareas
 
@@ -31,12 +32,12 @@ La fecha de la jornada la pone el sistema, con el horario de la sede.
 
 ### Registrar un ingreso o un gasto suelto
 
-1. Tocá **Registrar en Movimientos**.
+1. Tocá **Registrar**. Te lleva a **Movimientos** y ahí tocá **Registrar** de nuevo.
 2. En **Movimientos**, elegí **Otro ingreso** o **Gasto pagado en el acto** y completá el
    **Importe**, el **Medio** y el **Concepto** (por ejemplo, «cambio para el día» o «compra de
    insumos»).
 
-Si es en efectivo, necesita la caja abierta. Todo lo que entra y sale de la sede se ve junto en
+Necesita la caja abierta, sea cual sea el medio. Todo lo que entra y sale de la sede se ve junto en
 **Movimientos**.
 
 > [!consejo]
@@ -45,7 +46,8 @@ Si es en efectivo, necesita la caja abierta. Todo lo que entra y sale de la sede
 
 ### Revertir un movimiento
 
-1. En la tabla de movimientos de la jornada, buscá la fila.
+1. En la tabla de movimientos de la jornada, buscá la fila. Sólo se revierten los movimientos
+   cargados a mano.
 2. Tocá **Revertir**.
 3. Escribí el **Motivo de la reversión** y tocá **Confirmar la reversión**.
 

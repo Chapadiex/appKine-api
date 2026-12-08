@@ -14,8 +14,9 @@ Reúne los datos y la configuración de **todo el centro**, no de una sede. En *
 Organización** tenés pestañas: **Datos del centro**, **Marca**, **Recepción**, **ARCA**, **Permisos por rol**
 y **Política de enmienda**. Cada persona ve las pestañas que su permiso le deja usar.
 
-**Suscripción**, **Inteligencia artificial** y **Auditoría** son entradas propias del grupo
-**Configuración** del menú, y también se explican acá.
+**Suscripción**, **Inteligencia artificial**, **Portal del paciente** y **Auditoría** son entradas
+propias del grupo **Configuración** del menú. El portal se explica en su propia ficha; las otras,
+acá.
 
 > [!consejo]
 > Los datos fiscales que cargás acá los usan todas las sedes que no tienen los suyos. No hace falta
@@ -263,8 +264,10 @@ atención queda como se registró.
   consentimiento. Lo acepta quien administra el centro, en la pestaña **Inteligencia artificial**.
 - **No veo las pestañas Marca, Recepción ni Permisos por rol, ni la entrada Inteligencia
   artificial**: hacen falta permisos para editar la organización. Pedíselo a quien administra el
-  centro. Lo mismo pasa con la entrada **Auditoría** y la pestaña **Política de enmienda**, que
-  tienen su propio permiso.
+  centro. Para la pestaña **Política de enmienda** hace falta el permiso para
+  administrar sedes, y para la entrada **Auditoría**, el permiso para ver la auditoría.
+- **«El CUIT no es válido: revisá el dígito verificador.»**: revisá el número. AKINE controla el
+  último dígito.
 - **Dice «El pago en línea no está disponible; comunicate con AKINE»**: la plataforma todavía no
   cargó los precios o el tipo de cambio, o el pago con Mercado Pago no está activado en esta
   instalación. Pedí el pago a la administración de AKINE, que lo registra a mano.
