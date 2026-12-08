@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -14,6 +15,8 @@ import java.util.Optional;
 
 import com.akine.billing.domain.ClaseComprobanteFiscal;
 import com.akine.billing.domain.Cobro;
+import com.akine.billing.domain.CobroImputacion;
+import com.akine.billing.domain.Obligacion;
 import com.akine.billing.domain.ComprobanteFiscal;
 import com.akine.billing.domain.PermissionCodes;
 import com.akine.billing.domain.exception.ArcaNoConfiguradaException;
@@ -24,6 +27,7 @@ import com.akine.billing.domain.exception.ComprobanteFiscalNotAccessibleExceptio
 import com.akine.billing.domain.exception.PacienteSinCorreoException;
 import com.akine.billing.domain.port.CobroRepositoryPort;
 import com.akine.billing.domain.port.ComprobanteFiscalRepositoryPort;
+import com.akine.billing.domain.port.ObligacionRepositoryPort;
 import com.akine.organization.spi.ArcaDelCentro;
 import com.akine.organization.spi.ClaseDeComprobante;
 import com.akine.organization.spi.ConsultorioSnapshot;
@@ -71,6 +75,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 
 	private static final Logger log = LoggerFactory.getLogger(FacturacionDeCobros.class);
+	private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
 	/** Codigos de ARCA (DocTipo). */
 	static final int DOC_DNI = 96;
@@ -78,6 +83,7 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 
 	private final ComprobanteFiscalRepositoryPort comprobantes;
 	private final CobroRepositoryPort cobros;
+	private final ObligacionRepositoryPort obligaciones;
 	private final ArcaDelCentro arca;
 	private final PacienteDirectory pacientes;
 	private final CajaAcceso acceso;
@@ -93,6 +99,7 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 	FacturacionDeCobros(
 			ComprobanteFiscalRepositoryPort comprobantes,
 			CobroRepositoryPort cobros,
+			ObligacionRepositoryPort obligaciones,
 			ArcaDelCentro arca,
 			PacienteDirectory pacientes,
 			CajaAcceso acceso,
@@ -104,6 +111,7 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 			PlatformTransactionManager transactionManager) {
 		this.comprobantes = comprobantes;
 		this.cobros = cobros;
+		this.obligaciones = obligaciones;
 		this.arca = arca;
 		this.pacientes = pacientes;
 		this.acceso = acceso;
@@ -289,12 +297,12 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 		datos.put("nombre", contacto.nombre());
 		datos.put("organizacionNombre", arca.emisor(organizationId).map(ArcaDelCentro.Emisor::razonSocial)
 				.filter(r -> r != null && !r.isBlank()).orElse(sede.name()));
-		datos.put("comprobanteDescripcion", (nota ? "Nota de credito " : "Factura ")
+		datos.put("comprobanteDescripcion", (nota ? "Nota de crédito " : "Factura ")
 				+ ComprobanteFiscalView.letra(c.getTipoComprobante()) + " "
 				+ ComprobanteFiscalView.numero(c.getPuntoVenta(), c.getNumero()));
 		datos.put("comprobanteImporte", importe(c.getImporte(), c.getMoneda()));
 		if (c.getFecha() != null) {
-			datos.put("comprobanteFecha", DateTimeFormatter.ofPattern("dd/MM/yyyy").format(c.getFecha()));
+			datos.put("comprobanteFecha", DIA.format(c.getFecha()));
 		}
 		outbox.enqueue(new NotificationEnqueueCommand(NotificationType.COMPROBANTE_FISCAL, contacto.email(), clave,
 				organizationId, sede.id() + ":" + c.getId(), datos));
@@ -459,7 +467,7 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 			Optional<ArcaDelCentro.Emisor> emisor, String asociado) {
 		boolean nota = c.getClase() == ClaseComprobanteFiscal.NOTA_DE_CREDITO;
 		return new ImpresorDeComprobanteFiscal.Impresion(
-				nota ? "Nota de credito" : "Factura",
+				nota ? "Nota de crédito" : "Factura",
 				ComprobanteFiscalView.letra(c.getTipoComprobante()),
 				c.getTipoComprobante(),
 				ComprobanteFiscalView.numero(c.getPuntoVenta(), c.getNumero()),
@@ -474,13 +482,61 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 				c.getReceptorNombre(),
 				c.getReceptorDocTipo(),
 				c.getReceptorDocNro(),
-				nota ? "Anulacion del cobro de prestaciones de salud" : "Prestaciones de salud",
+				detalle(c, sede, nota),
 				c.getImporte(),
 				c.getMoneda(),
 				c.getCae(),
 				c.getCaeVence(),
 				asociado,
 				"SIMULADO".equals(c.getAmbiente()));
+	}
+
+	/**
+	 * Un renglon por deuda que pago el cobro (prestacion, concepto y dia), y uno por lo que quedo a
+	 * favor. Si el cobro no se encuentra queda un renglon generico: el PDF no deja de salir.
+	 */
+	private List<ImpresorDeComprobanteFiscal.Linea> detalle(ComprobanteFiscal c, ConsultorioSnapshot sede,
+			boolean nota) {
+		String prefijo = nota ? "Anulación: " : "";
+		List<ImpresorDeComprobanteFiscal.Linea> lineas = new ArrayList<>();
+		Optional<Cobro> cobro = cobros.findByIdInScope(sede.organizationId(), sede.id(), c.getCobroId());
+		if (cobro.isPresent()) {
+			List<CobroImputacion> imputaciones = cobro.get().getImputaciones();
+			Map<Long, Obligacion> deudas = new HashMap<>();
+			obligaciones.findAllDeLaOrganizacion(sede.organizationId(),
+					imputaciones.stream().map(CobroImputacion::getObligacionId).toList())
+					.forEach(o -> deudas.put(o.getId(), o));
+			ZoneId zona = ZoneId.of(sede.timezone());
+			BigDecimal imputado = BigDecimal.ZERO;
+			for (CobroImputacion imputacion : imputaciones) {
+				Obligacion deuda = deudas.get(imputacion.getObligacionId());
+				String descripcion = deuda == null ? "Prestación de salud"
+						: renglon(deuda, zona);
+				lineas.add(new ImpresorDeComprobanteFiscal.Linea(prefijo + descripcion, imputacion.getImporte()));
+				imputado = imputado.add(imputacion.getImporte());
+			}
+			BigDecimal aFavor = c.getImporte().subtract(imputado);
+			if (aFavor.signum() > 0) {
+				lineas.add(new ImpresorDeComprobanteFiscal.Linea(prefijo + "Pago a cuenta (saldo a favor)", aFavor));
+			}
+		}
+		if (lineas.isEmpty()) {
+			lineas.add(new ImpresorDeComprobanteFiscal.Linea(prefijo + "Prestaciones de salud", c.getImporte()));
+		}
+		return lineas;
+	}
+
+	private static String renglon(Obligacion deuda, ZoneId zona) {
+		String nombre = deuda.getSnapshotNombre() == null || deuda.getSnapshotNombre().isBlank()
+				? "Prestación de salud" : deuda.getSnapshotNombre();
+		String concepto = switch (deuda.getConcepto()) {
+			case COSEGURO -> " (coseguro)";
+			case FINANCIADOR -> " (obra social)";
+			default -> "";
+		};
+		String dia = deuda.getDevengadaEn() == null ? ""
+				: " del " + LocalDate.ofInstant(deuda.getDevengadaEn(), zona).format(DIA);
+		return nombre + concepto + dia;
 	}
 
 	private static String condicion(String nombre) {
