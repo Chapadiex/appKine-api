@@ -127,7 +127,7 @@ Es el papel que trae el paciente: la orden médica, la autorización, un bono o 
 asistencia.
 
 1. En el menú **⋯** de la fila, tocá **Documento de la obra social**.
-2. Elegí el tipo y tocá **Elegir archivo** o **Sacar foto**. Se aceptan PDF, PNG y JPEG.
+2. Elegí el tipo y tocá **Elegir archivo** o **Sacar foto**. Se acepta cualquier documento o foto (Word, Excel, PDF, fotos del celular) de hasta 25 MB.
 3. Tocá **Adjuntar**.
 
 Queda pegado a esa prestación y también aparece en los documentos del paciente: es el mismo
