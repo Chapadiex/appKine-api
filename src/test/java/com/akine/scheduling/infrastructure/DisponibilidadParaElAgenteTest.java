@@ -70,7 +70,7 @@ class DisponibilidadParaElAgenteTest {
 	}
 	@Test void profesionalesElegibles() {
 		conceder();
-		when(servicio.profesionales(any(), eq(20L), eq(4L))).thenReturn(List.of(new ValidacionDeHorarioView.RecursoLibreView(7, "Profesional Prueba", null)));
+		when(servicio.profesionales(any(), eq(20L), eq(4L))).thenReturn(List.of(new ValidacionDeHorarioView.RecursoLibreView(7, "Profesional Prueba")));
 		var r = herramienta.ejecutar(actor, Map.of("tipo", "profesionales", "oferta_id", 4), ctx);
 		assertThat(r.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("profesional_id", 7L));
 	}

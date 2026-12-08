@@ -47,6 +47,23 @@ public interface CatalogoDirectory {
 	List<CatalogoSnapshot> practicasEnPeriodo(Long organizationId, Instant desde, Instant hasta);
 
 	/**
+	 * El nombre de cada practica visible para ese tenant, activa o no, en una sola consulta: lo que
+	 * una lista de turnos muestra al lado de cada fila (AKINE-turno-por-practica). Un id que no
+	 * resuelve no aparece. La forma por defecto pregunta de a una; el directorio real la pisa.
+	 */
+	default java.util.Map<Long, String> nombresDePracticas(
+			Long organizationId, java.util.Collection<Long> practicaIds) {
+		java.util.Map<Long, String> nombres = new java.util.HashMap<>();
+		Instant ahora = Instant.now();
+		for (Long id : new java.util.HashSet<>(practicaIds)) {
+			if (id != null) {
+				findPractica(organizationId, id, ahora).ifPresent(p -> nombres.put(id, p.name()));
+			}
+		}
+		return nombres;
+	}
+
+	/**
 	 * Que decia un codigo de un nomenclador el dia {@code at} (RN-M06-003).
 	 *
 	 * <p>Es la consulta que hace que un convenio de 2024 siga resolviendo el valor de 2024

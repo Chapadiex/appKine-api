@@ -97,8 +97,7 @@ public class PrevisualizacionDeSerieService {
 				organizationId, sede, oferta, command.profesionalId(),
 				locales.getFirst().toLocalDate(), locales.getLast().toLocalDate().plusDays(1));
 		Instant ahora = Instant.now();
-		int duracion = oferta.duracionCon(
-				ofertas.duracionesPropias(organizationId, consultorioId, command.ofertaId()), command.profesionalId());
+		int duracion = oferta.duracionMinutos();
 
 		List<OcurrenciaPrevistaView> previstas = new ArrayList<>();
 		int numero = 0;

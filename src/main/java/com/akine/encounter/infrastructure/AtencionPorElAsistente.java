@@ -38,8 +38,6 @@ import com.akine.encounter.domain.port.TratamientoRepositoryPorts.TratamientoRep
 import com.akine.encounter.spi.OfertaSinPrecioException;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
-import com.akine.offering.spi.PracticaDeOferta;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.organization.spi.ConsultorioMembershipDirectory;
 import com.akine.organization.spi.ConsultorioMembershipSnapshot;
@@ -68,7 +66,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -103,6 +100,8 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 
 	private static final String CANCELADO = "CANCELADO";
 	private static final String SIN_PERFIL_DE_PACIENTE = "PacienteSinPerfilVigenteException";
+	/** De billing, que depende de encounter: se reconoce por nombre para no cerrar un ciclo. */
+	private static final String PRACTICA_SIN_ARANCEL = "PracticaSinArancelException";
 	private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
 	private final SesionService sesionService;
@@ -111,7 +110,6 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 	private final TratamientoRepositoryPort tratamientos;
 	private final TurnoDirectory turnos;
 	private final OfertaDirectory ofertas;
-	private final PracticasDeOfertaDirectory practicasDeOferta;
 	private final CatalogoDirectory catalogo;
 	private final ContextoClinicoDeAgenda contextoClinico;
 	private final ConsultorioDirectory consultorios;
@@ -127,7 +125,6 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 			TratamientoRepositoryPort tratamientos,
 			TurnoDirectory turnos,
 			OfertaDirectory ofertas,
-			PracticasDeOfertaDirectory practicasDeOferta,
 			CatalogoDirectory catalogo,
 			ContextoClinicoDeAgenda contextoClinico,
 			ConsultorioDirectory consultorios,
@@ -141,7 +138,6 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 		this.tratamientos = tratamientos;
 		this.turnos = turnos;
 		this.ofertas = ofertas;
-		this.practicasDeOferta = practicasDeOferta;
 		this.catalogo = catalogo;
 		this.contextoClinico = contextoClinico;
 		this.consultorios = consultorios;
@@ -178,7 +174,6 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 		Instant ahora = Instant.now();
 
 		Borrador borrador = new Borrador();
-		Long ofertaParaPracticas = null;
 
 		List<TurnoSnapshot> deHoy = turnosVivosDeHoy(organizationId, consultorioId, personaId, zona, hoy);
 		Map<Long, Sesion> sesionPorTurno = sesionesDe(organizationId, deHoy);
@@ -198,7 +193,6 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 		if (atendibles.size() == 1) {
 			TurnoSnapshot turno = atendibles.get(0);
 			borrador.turnoId = turno.id();
-			ofertaParaPracticas = turno.ofertaId();
 			Sesion abierta = sesionPorTurno.get(turno.id());
 			if (abierta != null) {
 				// Iniciar es idempotente y manda sobre el caso: la sesion sigue con el que tenga.
@@ -223,12 +217,12 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 			// deudas. El camino es el reemplazo de profesional.
 			borrador.bloqueos.add(tieneTurnoHoy(organizationId, deHoy.get(0), sesionPorTurno));
 		} else {
-			ofertaParaPracticas = resolverOfertaSinTurno(
+			resolverOfertaSinTurno(
 					organizationId, consultorioId, personaId, nombre, propio, hoy, ahora, borrador);
 		}
 
 		List<TratamientoEnTarjeta> reconocidos = reconocerTratamientos(
-				organizationId, consultorioId, ofertaParaPracticas, pedido.practicas(), ahora, borrador.avisos);
+				organizationId, pedido.practicas(), ahora, borrador.avisos);
 
 		return new PropuestaDeAccion(
 				"Atención de " + nombre,
@@ -305,11 +299,9 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 	 * La oferta de una atencion sin turno: las activas de la sede, vigentes hoy, en que el profesional
 	 * esta habilitado (sin habilitaciones declaradas la oferta admite a todos, V28). Son las mismas
 	 * condiciones que valida {@code iniciarSinTurno}, que es quien decide al confirmar.
-	 *
-	 * @return la oferta si quedo una sola, para buscar en ella las practicas dichas
 	 */
 	@SuppressWarnings("java:S107")
-	private Long resolverOfertaSinTurno(long organizationId, long consultorioId, long personaId, String nombre,
+	private void resolverOfertaSinTurno(long organizationId, long consultorioId, long personaId, String nombre,
 			long propio, LocalDate hoy, Instant ahora, Borrador borrador) {
 
 		List<OfertaSnapshot> candidatas = ofertas.activasDeLaSede(organizationId, consultorioId).stream()
@@ -318,7 +310,7 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 				.toList();
 		if (candidatas.isEmpty()) {
 			borrador.bloqueos.add("No tenés ofertas habilitadas para atender sin turno.");
-			return null;
+			return;
 		}
 		if (candidatas.size() == 1) {
 			OfertaSnapshot unica = candidatas.get(0);
@@ -326,7 +318,7 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 			if (unica.requiereCasoClinico()) {
 				elegirCaso(contextoClinico.casosActivosDe(organizationId, personaId), nombre, true, borrador);
 			}
-			return unica.id();
+			return;
 		}
 		candidatas.forEach(oferta ->
 				borrador.ofertas.add(new OpcionDeTarjeta(oferta.id(), oferta.nombreComercial())));
@@ -335,7 +327,6 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 		if (candidatas.stream().anyMatch(OfertaSnapshot::requiereCasoClinico)) {
 			elegirCaso(contextoClinico.casosActivosDe(organizationId, personaId), nombre, false, borrador);
 		}
-		return null;
 	}
 
 	/** Un caso abierto: ese. Varios: a elegir. Ninguno: bloqueo, o aviso si la oferta no esta decidida. */
@@ -356,12 +347,13 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 	}
 
 	/**
-	 * Cada texto dicho contra las practicas de la oferta y, si ahi no hay ninguna, contra el catalogo:
-	 * por nombre plegado contenido. Solo una coincidencia exacta en cantidad vale; con cero o varias
-	 * no se elige la mas parecida, se deja para elegir a mano.
+	 * Cada texto dicho contra las tecnicas vigentes del catalogo, por nombre plegado contenido: un
+	 * tratamiento realizado es una tecnica (V83); la practica del turno es la que se cobra y no se
+	 * registra como tratamiento. Solo una coincidencia exacta en cantidad vale; con cero o varias no
+	 * se elige la mas parecida, se deja para elegir a mano.
 	 */
-	private List<TratamientoEnTarjeta> reconocerTratamientos(long organizationId, long consultorioId,
-			Long ofertaId, List<String> dichos, Instant ahora, List<String> avisos) {
+	private List<TratamientoEnTarjeta> reconocerTratamientos(long organizationId,
+			List<String> dichos, Instant ahora, List<String> avisos) {
 
 		List<String> textos = dichos.stream()
 				.filter(texto -> texto != null && !texto.isBlank())
@@ -370,21 +362,13 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 		if (textos.isEmpty()) {
 			return List.of();
 		}
-		List<CatalogoSnapshot> delCatalogo = catalogo.practicasVigentes(organizationId, ahora);
-		Set<Long> idsDeLaOferta = ofertaId == null ? Set.of()
-				: practicasDeOferta.practicasHabilitadas(organizationId, consultorioId, ofertaId).stream()
-						.map(PracticaDeOferta::practicaId)
-						.collect(Collectors.toSet());
-		List<CatalogoSnapshot> deLaOferta = delCatalogo.stream()
-				.filter(practica -> idsDeLaOferta.contains(practica.id()))
+		List<CatalogoSnapshot> tecnicas = catalogo.practicasVigentes(organizationId, ahora).stream()
+				.filter(CatalogoSnapshot::tecnica)
 				.toList();
 
 		List<TratamientoEnTarjeta> reconocidos = new ArrayList<>();
 		for (String texto : textos) {
-			List<CatalogoSnapshot> coincidencias = coincidencias(deLaOferta, texto);
-			if (coincidencias.isEmpty()) {
-				coincidencias = coincidencias(delCatalogo, texto);
-			}
+			List<CatalogoSnapshot> coincidencias = coincidencias(tecnicas, texto);
 			if (coincidencias.size() == 1) {
 				CatalogoSnapshot practica = coincidencias.get(0);
 				reconocidos.add(new TratamientoEnTarjeta(texto, practica.id(), practica.name()));
@@ -601,6 +585,9 @@ class AtencionPorElAsistente implements AccionDelAsistente {
 		}
 		if (fallo instanceof OfertaSinPrecioException) {
 			return "la oferta no tiene precio particular cargado para hoy";
+		}
+		if (PRACTICA_SIN_ARANCEL.equals(fallo.getClass().getSimpleName())) {
+			return "la práctica del turno no tiene arancel cargado";
 		}
 		if (fallo instanceof CierreIncompletoException) {
 			return "falta la nota de cierre";

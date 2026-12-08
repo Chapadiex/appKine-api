@@ -29,6 +29,7 @@ import com.akine.billing.domain.exception.CobroNotAccessibleException;
 import com.akine.billing.domain.exception.PersonaNoAccesibleException;
 import com.akine.billing.domain.exception.SaldoAFavorInsuficienteException;
 import com.akine.billing.domain.exception.PrepagoNoAdmitidoException;
+import com.akine.billing.domain.exception.PracticaSinArancelException;
 import com.akine.billing.domain.exception.PrepagoYaRegistradoException;
 import com.akine.billing.domain.exception.TurnoNoAccesibleException;
 import com.akine.billing.domain.exception.FacturaDuplicadaException;
@@ -90,6 +91,7 @@ public class BillingProblemHandler {
 	private static final URI SALDO_A_FAVOR_INSUFICIENTE = ProblemType.SALDO_A_FAVOR_INSUFICIENTE.uri();
 	private static final URI PREPAGO_NO_ADMITIDO = ProblemType.PREPAGO_NO_ADMITIDO.uri();
 	private static final URI PREPAGO_YA_REGISTRADO = ProblemType.PREPAGO_YA_REGISTRADO.uri();
+	private static final URI PRACTICA_SIN_ARANCEL = ProblemType.PRACTICA_SIN_ARANCEL.uri();
 	private static final URI CAJA_NO_ABIERTA = ProblemType.CAJA_NO_ABIERTA.uri();
 	private static final URI CAJA_YA_ABIERTA = ProblemType.CAJA_YA_ABIERTA.uri();
 	private static final URI CAJA_CERRADA = ProblemType.CAJA_CERRADA.uri();
@@ -243,6 +245,21 @@ public class BillingProblemHandler {
 				HttpStatus.CONFLICT, exception.getMessage());
 		problem.setType(PREPAGO_NO_ADMITIDO);
 		problem.setTitle("El turno no admite un prepago");
+		return problem;
+	}
+
+	/** V83: el cierre de una atencion individual cuya practica no tiene arancel. */
+	@ExceptionHandler(PracticaSinArancelException.class)
+	public ProblemDetail handlePracticaSinArancel(PracticaSinArancelException exception) {
+		log.info("Cierre bloqueado por practica sin arancel: practicaId={} dia={}",
+				exception.getPracticaId(), exception.getDia());
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+				"La práctica no tiene arancel cargado: sin él no se puede cobrar la atención. Cargá "
+						+ "el arancel en Coberturas y volvé a cerrar.");
+		problem.setType(PRACTICA_SIN_ARANCEL);
+		problem.setTitle("Práctica sin arancel");
+		problem.setProperty("practicaId", exception.getPracticaId());
+		problem.setProperty("dia", String.valueOf(exception.getDia()));
 		return problem;
 	}
 

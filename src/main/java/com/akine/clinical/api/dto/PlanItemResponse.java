@@ -32,9 +32,9 @@ public record PlanItemResponse(
 				example = "Kinesiologia individual 45 min")
 		String ofertaNombre,
 
-		@Schema(description = "COPIA del servicio que la oferta prestaba al planificar",
-				example = "12")
-		long servicioId,
+		@Schema(description = "COPIA del servicio que la oferta prestaba al planificar. Null si la "
+				+ "oferta es una practica de la sede (V83)", example = "12", nullable = true)
+		Long servicioId,
 
 		@Schema(description = "Sesiones que la decision clinica estima", example = "20")
 		int cantidadPlanificada,

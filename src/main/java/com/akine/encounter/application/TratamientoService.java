@@ -8,9 +8,9 @@ import com.akine.encounter.domain.TratamientoEnmendado;
 import com.akine.encounter.domain.TratamientoParametro;
 import com.akine.encounter.domain.TratamientoRealizado;
 import com.akine.encounter.domain.exception.ConsultorioNoAccesibleException;
-import com.akine.encounter.domain.exception.EnmiendaCambiaPracticasException;
 import com.akine.encounter.domain.exception.EspacioNoAccesibleException;
 import com.akine.encounter.domain.exception.EspacioNoOperableException;
+import com.akine.encounter.domain.exception.PracticaNoEsTecnicaException;
 import com.akine.encounter.domain.exception.PracticaNoUtilizableException;
 import com.akine.encounter.domain.exception.ProfesionalNoAsignableException;
 import com.akine.encounter.domain.exception.SesionCerradaException;
@@ -52,7 +52,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * Tratamientos realmente aplicados en una sesion y espacios realmente utilizados (M14/M04/M06,
@@ -344,20 +343,19 @@ public class TratamientoService {
 	 * agrega uno, y un vigente que no aparece se da de <b>baja logica</b> con el motivo de la
 	 * enmienda. El contenido anterior queda en la foto de la version previa, que es inmutable.
 	 *
-	 * <h2>El conjunto de practicas no cambia</h2>
+	 * <h2>Las tecnicas se pueden cambiar</h2>
 	 *
-	 * <p>Las practicas realizadas decidieron al cierre que autorizacion se consumio (06.04), y la
-	 * enmienda no vuelve a disparar el consumo (06.06 §5). Si el conjunto —sin repetidos— de
-	 * practicas cambiara, el consumo quedaria imputado a una prestacion que la historia ya no
-	 * registra. Es {@link EnmiendaCambiaPracticasException}, 409.
+	 * <p>Desde el turno por practica (V83) los tratamientos son tecnicas, que no se cobran ni
+	 * consumen autorizaciones: lo que se cobro es la practica del turno. Por eso la enmienda puede
+	 * agregar, quitar o cambiar tecnicas; la que se agrega o cambia tiene que ser una tecnica.
 	 *
 	 * <h2>Lo que no cambia no se revalida contra el catalogo de hoy</h2>
 	 *
 	 * <p>Una enmienda corrige un hecho pasado. Si un tratamiento conserva su practica, su espacio o
 	 * su profesional, se conservan sus snapshots aunque hoy esten dados de baja; revalidarlos
 	 * impediria corregir la zona de una sesion de hace dos años porque el box cerro. Lo que cambia
-	 * si se valida, y la practica <b>no exige vigencia</b>: como el conjunto no cambia, siempre es
-	 * una que ya se realizo en esta sesion.
+	 * si se valida; la practica tiene que ser una tecnica y <b>no exige vigencia</b>, porque se
+	 * corrige un hecho pasado.
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void aplicarEnmienda(
@@ -388,14 +386,6 @@ public class TratamientoService {
 				throw new IllegalArgumentException("El tratamiento " + deseado.tratamientoId()
 						+ " aparece dos veces en la enmienda");
 			}
-		}
-
-		Set<Long> practicasAntes = new TreeSet<>();
-		vigentes.values().forEach(tratamiento -> practicasAntes.add(tratamiento.getPracticaId()));
-		Set<Long> practicasDespues = new TreeSet<>();
-		deseados.forEach(deseado -> practicasDespues.add(deseado.aplicado().practicaId()));
-		if (!practicasAntes.equals(practicasDespues)) {
-			throw new EnmiendaCambiaPracticasException(sesionId, practicasAntes, practicasDespues);
 		}
 
 		for (TratamientoRealizado vigente : vigentes.values()) {
@@ -485,13 +475,24 @@ public class TratamientoService {
 	}
 
 	/**
-	 * Una practica que ya se realizo en la sesion: tiene que existir en el tenant, pero
-	 * <b>no tiene que estar vigente</b>. Ver la cabecera de {@link #aplicarEnmienda}.
+	 * La tecnica de una enmienda: tiene que existir en el tenant y ser tecnica, pero <b>no tiene
+	 * que estar vigente</b>. Ver la cabecera de {@link #aplicarEnmienda}.
 	 */
 	private CatalogoSnapshot practicaRealizada(long organizationId, long practicaId) {
-		return catalogo.findPractica(organizationId, practicaId, Instant.now())
+		return exigirTecnica(catalogo.findPractica(organizationId, practicaId, Instant.now())
 				.orElseThrow(() -> new PracticaNoUtilizableException(
-						practicaId, PracticaNoUtilizableException.Motivo.INEXISTENTE));
+						practicaId, PracticaNoUtilizableException.Motivo.INEXISTENTE)));
+	}
+
+	/**
+	 * Turno por practica (V83): en la atencion se registran tecnicas. Una practica general es lo
+	 * que se cobra por el turno y no se registra como tratamiento: 400 {@code practica-no-es-tecnica}.
+	 */
+	private static CatalogoSnapshot exigirTecnica(CatalogoSnapshot practica) {
+		if (!practica.tecnica()) {
+			throw new PracticaNoEsTecnicaException(practica.id());
+		}
+		return practica;
 	}
 
 	// =================================================================================
@@ -681,7 +682,7 @@ public class TratamientoService {
 			throw new PracticaNoUtilizableException(
 					practicaId, PracticaNoUtilizableException.Motivo.NO_VIGENTE);
 		}
-		return practica;
+		return exigirTecnica(practica);
 	}
 
 	/**

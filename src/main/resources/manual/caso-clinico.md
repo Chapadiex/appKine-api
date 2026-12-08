@@ -24,23 +24,23 @@ trata, su historial y, si está activo, lo editás, lo cerrás o lo reabrís.
 
 ### Abrir un caso nuevo
 
-![El panel Abrir un caso clínico, con la actividad, el diagnóstico presuntivo y el botón Abrir el caso marcados](captura:caso-clinico/abrir-caso)
+![El panel Abrir un caso clínico, con la práctica, el diagnóstico presuntivo y el botón Abrir el caso marcados](captura:caso-clinico/abrir-caso)
 
 1. En la historia clínica del paciente, buscá la tarjeta **Casos clínicos**.
 2. Tocá :icono[agregar]: **Abrir un caso**.
-3. Elegí la **Actividad que motiva el caso** y escribí el **Diagnostico presuntivo**, que es
+3. Elegí la **Práctica que motiva el caso** y escribí el **Diagnostico presuntivo**, que es
    obligatorio.
 4. Si querés, completá el **Objetivo terapeutico** y el **Profesional responsable**.
 5. Tocá **Abrir el caso**.
 
-Sólo se ofrecen como responsables los profesionales habilitados para esa actividad en tu sede.
+Se ofrecen como responsables los profesionales de tu sede.
 
 ### Entrar a un caso
 
 1. En la tarjeta **Casos clínicos** de la historia, buscá el caso o escribí en **Buscar casos**.
    Podés filtrar con **Mostrar**: **Solo los activos**, **Solo los cerrados** o **Activos y
    cerrados**.
-2. Tocá el enlace del caso: dice **Caso**, su número y la actividad.
+2. Tocá el enlace del caso: dice **Caso**, su número y la práctica.
 
 Si no atendés a esta persona en tu sede, primero te pide el motivo del acceso y tocás **Ver el
 caso**. El motivo queda registrado con cada lectura.
@@ -54,7 +54,7 @@ caso**. El motivo queda registrado con cada lectura.
 ### Dar un turno para el caso
 
 1. Con el caso activo, tocá :icono[agregar]: **Nuevo turno** en la cabecera.
-2. Se abre el panel **Nuevo turno** de la agenda con el paciente, el caso y su actividad ya
+2. Se abre el panel **Nuevo turno** de la agenda con el paciente, el caso y su práctica ya
    cargados: elegí el horario y tocá **Confirmar turno**.
 
 ### Armar el equipo tratante

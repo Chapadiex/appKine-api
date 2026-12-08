@@ -55,7 +55,7 @@ public interface ConvenioRepository extends JpaRepository<Convenio, Long>, Conve
 	 * <p>El orden {@code vigenciaDesde DESC, id DESC} es el desempate determinista de la
 	 * resolucion: con la regla de no-solapamiento cumplida no puede haber dos candidatas para una
 	 * fecha, pero si una escritura hecha a mano contra la base dejara dos, gana la mas reciente en
-	 * vez de una al azar. Ver {@code ArancelService#resolver}.
+	 * vez de una al azar. Ver {@code ResolutorDeArancel#convenioAplicable}.
 	 */
 	@Override
 	@Query("""

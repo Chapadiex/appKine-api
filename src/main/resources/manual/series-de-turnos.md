@@ -23,7 +23,7 @@ con los demás.
 
 1. En :icono[operacion]: **Agenda** (o en su pestaña **Recepción**), tocá :icono[agregar]: **Nuevo
    turno** y, en el panel, **Programar varias sesiones**.
-2. Elegí la **Prestación**, el **Profesional**, el **Horario preferido**, la **Fecha inicial**, la
+2. Elegí la **Práctica**, el **Profesional**, el **Horario preferido**, la **Fecha inicial**, la
    **Cantidad de sesiones** y los **Días**.
 3. Tocá **Buscar disponibilidad**. Cada sesión aparece como **Disponible**, **Horario cambiado** o
    sin lugar, con un horario sugerido si hay.
@@ -39,7 +39,7 @@ También se programa desde el plan de tratamiento, con **Programar sesiones rest
 
 1. Entrá a :icono[operacion]: **Agenda** y tocá la pestaña **Series**. Por defecto se ven las
    **Vigentes**.
-2. Buscá por paciente, documento, actividad o profesional. En :icono[filtro]: **Filtros** podés
+2. Buscá por paciente, documento, práctica o profesional. En :icono[filtro]: **Filtros** podés
    ver **Finalizadas**, **Canceladas** o **Todas**.
 3. Tocá **Ver serie** en la fila.
 

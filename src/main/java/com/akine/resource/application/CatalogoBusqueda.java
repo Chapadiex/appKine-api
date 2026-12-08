@@ -2,6 +2,7 @@ package com.akine.resource.application;
 
 import com.akine.resource.domain.CatalogoAlcanceFiltro;
 import com.akine.resource.domain.CatalogoEstadoFiltro;
+import com.akine.resource.domain.TipoPractica;
 
 /**
  * Filtros de la busqueda incremental del catalogo (RF-M06-004).
@@ -28,7 +29,15 @@ public record CatalogoBusqueda(
 		CatalogoAlcanceFiltro alcance,
 
 		/** Solo aplica a practicas. {@code null} = todas las especialidades. */
-		Long especialidadId) {
+		Long especialidadId,
+
+		/** Solo aplica a practicas. {@code null} = practicas y tecnicas. */
+		TipoPractica tipoPractica) {
+
+	public CatalogoBusqueda(
+			String q, CatalogoEstadoFiltro estado, CatalogoAlcanceFiltro alcance, Long especialidadId) {
+		this(q, estado, alcance, especialidadId, null);
+	}
 
 	public CatalogoBusqueda {
 		estado = estado == null ? CatalogoEstadoFiltro.ACTIVO : estado;

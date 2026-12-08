@@ -102,22 +102,27 @@ final class PresentacionItFixture {
 				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", organizationId, personaId, cuentaId);
 
-		long servicioId = InsertarConId.insertar(jdbc, """
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
+		// V83: la oferta INDIVIDUAL es una practica de la sede (practica del catalogo, sin servicio).
+		long especialidadId = InsertarConId.insertar(jdbc, """
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, "PRES-" + sufijo.toUpperCase(), "Especialidad " + sufijo);
+		long practicaId = InsertarConId.insertar(jdbc, """
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
 				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "PRES-" + sufijo.toUpperCase(), "Servicio " + sufijo);
+				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, especialidadId, "PRES-" + sufijo.toUpperCase(), "Practica " + sufijo);
 
 		long ofertaId = InsertarConId.insertar(jdbc, """
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
 				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', true, false, false, false, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", organizationId, consultorioId, servicioId, "Oferta " + sufijo);
+				""", organizationId, consultorioId, practicaId, "Oferta " + sufijo);
 
 		long financiadorId = insertarFinanciador(organizationId, sufijo);
 

@@ -48,8 +48,12 @@ public class Turno {
 	@Column(name = "consultorio_id", nullable = false, updatable = false)
 	private Long consultorioId;
 
-	@Column(name = "oferta_id", nullable = false, updatable = false)
+	@Column(name = "oferta_id", nullable = false)
 	private Long ofertaId;
+
+	/** La practica que se cobra (V83). Copiada de la oferta al reservar; {@code null} en una clase. */
+	@Column(name = "practica_id")
+	private Long practicaId;
 
 	@Column(name = "persona_id", nullable = false, updatable = false)
 	private Long personaId;
@@ -386,6 +390,24 @@ public class Turno {
 		this.serieId = serieId;
 	}
 
+	/** Fija la practica que se cobra, copiada de la oferta. Solo antes de persistir el turno. */
+	public void fijarPractica(Long practicaId) {
+		if (id != null) {
+			throw new IllegalStateException("La practica de un turno se fija al reservarlo; despues se cambia con cambiarPractica");
+		}
+		this.practicaId = practicaId;
+	}
+
+	/**
+	 * Cambia la practica del turno (recepcion, antes del cierre de la atencion). La oferta y la practica
+	 * cambian juntas: la oferta es la practica de la sede, y el turno no puede quedar con una y la otra.
+	 */
+	public void cambiarPractica(long ofertaId, long practicaId) {
+		exigirEstadoTransitable("ya esta " + estado.name().toLowerCase());
+		this.ofertaId = ofertaId;
+		this.practicaId = practicaId;
+	}
+
 	/** Fija la cobertura elegida al reservar. Solo antes de persistir el turno, y una sola vez. */
 	public void elegirCobertura(long coberturaId) {
 		if (id != null || this.coberturaId != null) {
@@ -488,6 +510,10 @@ public class Turno {
 
 	public Long getOfertaId() {
 		return ofertaId;
+	}
+
+	public Long getPracticaId() {
+		return practicaId;
 	}
 
 	public Long getPersonaId() {

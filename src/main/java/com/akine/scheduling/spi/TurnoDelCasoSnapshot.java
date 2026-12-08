@@ -11,10 +11,13 @@ import java.time.Instant;
  * @param estado            {@code RESERVADO}, {@code CONFIRMADO}, {@code CANCELADO} o {@code AUSENTE}
  * @param origenCancelacion {@code PACIENTE}, {@code PROFESIONAL} o {@code INSTITUCION}; {@code null}
  *                          si el turno no se cancelo
+ * @param practicaId        la practica de la sede del turno (AKINE-turno-por-practica); {@code null}
+ *                          en un turno de clase grupal
  */
 public record TurnoDelCasoSnapshot(
 		long turnoId,
 		Instant inicio,
 		String estado,
-		String origenCancelacion) {
+		String origenCancelacion,
+		Long practicaId) {
 }

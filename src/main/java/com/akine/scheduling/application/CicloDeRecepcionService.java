@@ -5,7 +5,6 @@ import java.util.Map;
 import com.akine.scheduling.domain.RecepcionEvento;
 import com.akine.platform.spi.identity.AccountIdentityDirectory;
 import com.akine.platform.spi.identity.AccountIdentity;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.organization.spi.ConsultorioSnapshot;
 import com.akine.organization.spi.PermissionDecision;
@@ -88,7 +87,6 @@ public class CicloDeRecepcionService {
 	private final RecepcionEventoRepositoryPort eventos;
 	private final ConsultorioDirectory consultorios;
 	private final SoporteEnAgenda soporte;
-	private final PracticasDeOfertaDirectory practicas;
 	private final CoberturasAplicablesDirectory coberturas;
 	private final ElegibilidadAdministrativaDirectory elegibilidad;
 	private final PrepagoDeRecepcion prepago;
@@ -101,7 +99,6 @@ public class CicloDeRecepcionService {
 			RecepcionEventoRepositoryPort eventos,
 			ConsultorioDirectory consultorios,
 			SoporteEnAgenda soporte,
-			PracticasDeOfertaDirectory practicas,
 			CoberturasAplicablesDirectory coberturas,
 			ElegibilidadAdministrativaDirectory elegibilidad,
 			PrepagoDeRecepcion prepago,
@@ -114,7 +111,6 @@ public class CicloDeRecepcionService {
 		this.eventos = eventos;
 		this.consultorios = consultorios;
 		this.soporte = soporte;
-		this.practicas = practicas;
 		this.coberturas = coberturas;
 		this.elegibilidad = elegibilidad;
 		this.prepago = prepago;
@@ -226,10 +222,9 @@ public class CicloDeRecepcionService {
 			Long coberturaElegida, long cuentaId, Instant ahora) {
 
 		long consultorioId = sede.id();
-		Optional<Long> practica = practicas.practicaPrincipal(
-				organizationId, consultorioId, turno.getOfertaId());
+		Optional<Long> practica = Optional.ofNullable(turno.getPracticaId());
 		if (practica.isEmpty()) {
-			String observacion = OFERTA_SIN_PRACTICA + ": la oferta no declara ninguna practica, "
+			String observacion = OFERTA_SIN_PRACTICA + ": el turno no tiene practica, "
 					+ "asi que no hay convenio contra el cual validar la cobertura.";
 			recepcion.observar(observacion, null, null, null, cuentaId, ahora);
 			return observacion;

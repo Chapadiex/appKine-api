@@ -83,9 +83,7 @@ public final class AgendaFixtures {
 		long profesionalMembershipId =
 				insertarMembership(organizationId, consultorioId, profesionalAccountId, "PROFESIONAL");
 
-		long servicioId = insertarServicio(sufijo);
-		long ofertaId = insertarOferta(
-				organizationId, consultorioId, servicioId, capacidad, requiereEspacio, sufijo);
+		long ofertaId = insertarOferta(organizationId, consultorioId, capacidad, requiereEspacio, sufijo);
 		insertarHabilitacion(organizationId, consultorioId, ofertaId, profesionalMembershipId);
 		// Lunes de 09:00 a 13:00. El slot de las 09:00 cae adentro con cualquier duracion sensata.
 		insertarDisponibilidad(organizationId, consultorioId, profesionalMembershipId);
@@ -125,7 +123,7 @@ public final class AgendaFixtures {
 		long profesionalAccountId = jdbc.queryForObject(
 				"SELECT account_id FROM membership WHERE id = ?", Long.class, fixture.profesionalMembershipId());
 		long membershipId = insertarMembership(organizationId, consultorioId, profesionalAccountId, "PROFESIONAL");
-		long ofertaId = insertarOferta(organizationId, consultorioId, insertarServicio(sufijo), 1, false, sufijo);
+		long ofertaId = insertarOferta(organizationId, consultorioId, 1, false, sufijo);
 		insertarHabilitacion(organizationId, consultorioId, ofertaId, membershipId);
 		if (conHorarioDeLosLunes) {
 			// Directo a la tabla: es el dato heredado (o una apertura) que el servicio ya no deja cargar.
@@ -151,8 +149,7 @@ public final class AgendaFixtures {
 	/** Otra prestacion de la misma sede, que atiende el mismo profesional. */
 	public long agregarOferta(Fixture fixture) {
 		String sufijo = UUID.randomUUID().toString().substring(0, 8);
-		long ofertaId = insertarOferta(
-				fixture.organizationId(), fixture.consultorioId(), insertarServicio(sufijo), 1, false, sufijo);
+		long ofertaId = insertarOferta(fixture.organizationId(), fixture.consultorioId(), 1, false, sufijo);
 		insertarHabilitacion(
 				fixture.organizationId(), fixture.consultorioId(), ofertaId, fixture.profesionalMembershipId());
 		return ofertaId;
@@ -313,25 +310,53 @@ public final class AgendaFixtures {
 	 * rechazo y el test no podria decir cual de las dos actuo.
 	 */
 	private long insertarOferta(
-			long organizationId, long consultorioId, long servicioId, int capacidad,
-			boolean requiereEspacio, String sufijo) {
+			long organizationId, long consultorioId, int capacidad, boolean requiereEspacio,
+			String sufijo) {
 
+		// V83: la oferta INDIVIDUAL es una practica de la sede (practica del catalogo, sin servicio,
+		// admite obra social); la GRUPAL conserva su servicio y no admite obra social.
+		boolean grupal = capacidad > 1;
+		Long servicioId = grupal ? insertarServicio(sufijo) : null;
+		Long practicaId = grupal ? null : insertarPractica(organizationId, sufijo);
 		String nombre = "Oferta Sintetica " + sufijo;
 		jdbc.update("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
-				        duracion_minutos, capacidad, admite_obra_social, requiere_caso_clinico,
+				       (organization_id, consultorio_id, servicio_id, practica_id, nombre_comercial,
+				        modalidad, duracion_minutos, capacidad, admite_obra_social, requiere_caso_clinico,
 				        genera_registro_clinico, requiere_profesional, requiere_espacio,
 				        vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, 60, ?, false, false, false, true, CAST(? AS boolean),
+				VALUES (?, ?, ?, ?, ?, ?, 60, ?, CAST(? AS boolean), false, false, true, CAST(? AS boolean),
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", organizationId, consultorioId, servicioId, nombre,
-				capacidad > 1 ? "GRUPAL" : "INDIVIDUAL", capacidad, requiereEspacio ? 1 : 0);
+				""", organizationId, consultorioId, servicioId, practicaId, nombre,
+				grupal ? "GRUPAL" : "INDIVIDUAL", capacidad, grupal ? 0 : 1, requiereEspacio ? 1 : 0);
 		return jdbc.queryForObject("""
 				SELECT id FROM oferta_servicio_consultorio
 				 WHERE organization_id = ? AND nombre_comercial = ?
 				""", Long.class, organizationId, nombre);
+	}
+
+	/** Una practica del catalogo de la organizacion (tipo PRACTICA por defecto), con su especialidad. */
+	private long insertarPractica(long organizationId, String sufijo) {
+		String codigo = "TURNO-IT-" + sufijo.toUpperCase();
+		jdbc.update("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, codigo, "Especialidad Sintetica " + sufijo);
+		long especialidadId = jdbc.queryForObject(
+				"SELECT id FROM especialidad WHERE organization_id = ? AND codigo = ?",
+				Long.class, organizationId, codigo);
+		jdbc.update("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
+				                      active, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, especialidadId, codigo, "Practica Sintetica " + sufijo);
+		return jdbc.queryForObject(
+				"SELECT id FROM practica WHERE organization_id = ? AND codigo = ?",
+				Long.class, organizationId, codigo);
 	}
 
 	private void insertarHabilitacion(

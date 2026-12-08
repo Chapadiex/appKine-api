@@ -2,6 +2,8 @@ package com.akine.resource.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 
 import java.time.Instant;
@@ -34,6 +36,11 @@ public class Practica extends CatalogoConcepto {
 	@Column(name = "especialidad_id", nullable = false, updatable = false)
 	private Long especialidadId;
 
+	/** Practica que se cobra o tecnica que se aplica (V83). No cambia despues del alta. */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "tipo", nullable = false, updatable = false, length = 16)
+	private TipoPractica tipo = TipoPractica.PRACTICA;
+
 	protected Practica() {
 		// Requerido por JPA.
 	}
@@ -47,15 +54,34 @@ public class Practica extends CatalogoConcepto {
 			Instant validFrom,
 			Instant validUntil) {
 
+		this(organizationId, especialidadId, codigo, name, descripcion, validFrom, validUntil,
+				TipoPractica.PRACTICA);
+	}
+
+	public Practica(
+			Long organizationId,
+			Long especialidadId,
+			String codigo,
+			String name,
+			String descripcion,
+			Instant validFrom,
+			Instant validUntil,
+			TipoPractica tipo) {
+
 		super(organizationId, codigo, name, descripcion, validFrom, validUntil);
 		if (especialidadId == null) {
 			throw new IllegalArgumentException(
 					"Toda practica pertenece a una especialidad (RF-M06-002)");
 		}
 		this.especialidadId = especialidadId;
+		this.tipo = tipo == null ? TipoPractica.PRACTICA : tipo;
 	}
 
 	public Long getEspecialidadId() {
 		return especialidadId;
+	}
+
+	public TipoPractica getTipo() {
+		return tipo;
 	}
 }

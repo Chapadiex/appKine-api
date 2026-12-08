@@ -95,7 +95,14 @@ public record TurnoDelDiaResponse(
 		PrepagoDeRecepcionResponse prepago,
 
 		@Schema(description = "Para que es el turno y en que anda, combinando reserva, recepcion y atencion.")
-		OperativoDeTurnoResponse operativo) {
+		OperativoDeTurnoResponse operativo,
+
+		@Schema(description = "Practica de la sede que se atiende y se cobra. Ausente en una clase grupal.",
+				example = "412")
+		Long practicaId,
+
+		@Schema(description = "Nombre de la practica, del catalogo", example = "Kinesiologia")
+		String practicaNombre) {
 
 	public static TurnoDelDiaResponse de(TurnoDelDiaView vista) {
 		return new TurnoDelDiaResponse(
@@ -106,6 +113,7 @@ public record TurnoDelDiaResponse(
 				vista.motivoCancelacion(), vista.serieId(), vista.coberturaId(), vista.version(),
 				vista.recepcion() == null ? null : RecepcionResponse.de(vista.recepcion()),
 				PrepagoDeRecepcionResponse.de(vista.prepago()),
-				OperativoDeTurnoResponse.de(vista.operativo()));
+				OperativoDeTurnoResponse.de(vista.operativo()),
+				vista.practicaId(), vista.practicaNombre());
 	}
 }

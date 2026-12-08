@@ -18,7 +18,6 @@ import com.akine.contracting.domain.exception.PlanYaInactivoException;
 import com.akine.contracting.domain.exception.SedeNoAccesibleException;
 import com.akine.contracting.domain.port.ContractingRepositoryPorts.FinanciadorRepositoryPort;
 import com.akine.contracting.domain.port.ContractingRepositoryPorts.PlanCoberturaRepositoryPort;
-import com.akine.contracting.domain.port.ConvenioRepositoryPorts.ConvenioArancelRepositoryPort;
 import com.akine.contracting.domain.port.ConvenioRepositoryPorts.ConvenioLockRepositoryPort;
 import com.akine.contracting.domain.port.ConvenioRepositoryPorts.ConvenioRepositoryPort;
 import com.akine.organization.spi.ConsultorioDirectory;
@@ -89,7 +88,6 @@ class ConvenioServiceTest {
 	private static final LocalDate DICIEMBRE = LocalDate.of(2026, 12, 31);
 
 	@Mock private ConvenioRepositoryPort convenios;
-	@Mock private ConvenioArancelRepositoryPort aranceles;
 	@Mock private ConvenioLockRepositoryPort locks;
 	@Mock private ConvenioLockIniciador lockIniciador;
 	@Mock private FinanciadorRepositoryPort financiadores;
@@ -107,7 +105,7 @@ class ConvenioServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new ConvenioService(convenios, aranceles, locks, lockIniciador, financiadores,
+		service = new ConvenioService(convenios, locks, lockIniciador, financiadores,
 				planes, consultorios, permissionGuard, auditTrail, mock(PlatformTransactionManager.class));
 
 		given(consultorios.find(ORG_ID, SEDE_ID))
@@ -325,11 +323,10 @@ class ConvenioServiceTest {
 	// =================================================================================
 
 	@Test
-	@DisplayName("la baja audita cuantos aranceles activos arrastraba, y no los cascadea")
-	void la_baja_audita_los_aranceles() {
+	@DisplayName("la baja deja el convenio inactivo y audita la sede")
+	void la_baja_audita() {
 		given(convenios.findByIdAndScope(CONVENIO_ID, ORG_ID, SEDE_ID))
 				.willReturn(Optional.of(convenio(CONVENIO_ID, ENERO, DICIEMBRE)));
-		given(aranceles.countActivosDeConvenio(ORG_ID, CONVENIO_ID)).willReturn(4L);
 
 		ConvenioView baja = service.darDeBaja(
 				delMostrador, SEDE_ID, CONVENIO_ID, "El centro dejo de trabajar con este plan");
@@ -338,7 +335,6 @@ class ConvenioServiceTest {
 
 		ArgumentCaptor<AuditEntry> entrada = ArgumentCaptor.forClass(AuditEntry.class);
 		verify(auditTrail).record(entrada.capture());
-		assertThat(entrada.getValue().details()).containsEntry("arancelesActivos", "4");
 		assertThat(entrada.getValue().consultorioId()).isEqualTo(SEDE_ID);
 	}
 
@@ -419,7 +415,7 @@ class ConvenioServiceTest {
 	void sin_fecha_hoy_es_el_de_la_sede() {
 		// 01:30 UTC del 01/07 son las 22:30 del 30/06 en Cordoba, la zona de la sede del setUp.
 		// Con LocalDate.now() de la JVM (UTC en la imagen) el convenio ya se leia vencido.
-		service = new ConvenioService(convenios, aranceles, locks, lockIniciador, financiadores,
+		service = new ConvenioService(convenios, locks, lockIniciador, financiadores,
 				planes, consultorios, permissionGuard, auditTrail, mock(PlatformTransactionManager.class),
 				java.time.Clock.fixed(java.time.Instant.parse("2026-07-01T01:30:00Z"),
 						java.time.ZoneOffset.UTC));

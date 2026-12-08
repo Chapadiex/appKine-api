@@ -32,7 +32,7 @@ La parte de la obra social se reclama en **Presentaciones**.
 
 Al lado de **Buscar por prestación o concepto** ves la situación de la persona: **Al día** o
 **Saldo pendiente**, con lo que debe. La tabla muestra cada cargo con su **Devengada**,
-**Prestación**, **Concepto**, **Importe**, **Saldo** y **Estado**. El **Precio al devengar** es el que regía ese día: cambiar el precio de la actividad después no cambia una deuda
+**Prestación**, **Concepto**, **Importe**, **Saldo** y **Estado**. El **Precio al devengar** es el que regía ese día: cambiar el arancel de la práctica después no cambia una deuda
 ya generada. La pantalla no muestra un total a propósito.
 
 ### Registrar un cobro
@@ -101,8 +101,6 @@ moneda. No mueve la caja.
 
 - **«Esta persona no tiene ningún cargo registrado»**: los cargos se generan al cerrar una
   atención o al vender un pase. No se cargan a mano.
-- **«Revisar: la práctica facturada no está habilitada en la actividad»**: es una alerta, no un
-  rechazo. La deuda existe y se cobra igual; conviene revisar la configuración de la actividad.
 - **«La caja de esta sede no esta abierta»**: el efectivo necesita la caja abierta. Abrila en
   **Caja diaria** o elegí otro medio.
 - **«El servidor sumo los importes y no dan el total declarado»**: lo imputado y lo recibido no

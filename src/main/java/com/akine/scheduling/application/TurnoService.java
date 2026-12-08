@@ -287,8 +287,7 @@ public class TurnoService {
 		Instant inicio = command.inicio();
 		// La reserva no asigna profesional: lo trae el pedido, y sin el una oferta que lo requiere se
 		// rechaza mas abajo. No hay forma de que este fin salga con la duracion de otro.
-		Instant fin = inicio.plusSeconds(oferta.duracionCon(
-				ofertas.duracionesPropias(organizationId, consultorioId, ofertaId), command.profesionalId()) * 60L);
+		Instant fin = inicio.plusSeconds(oferta.duracionMinutos() * 60L);
 		preparacion.fin = fin;
 		LocalDate fecha = inicio.atZone(ZoneId.of(sede.timezone())).toLocalDate();
 
@@ -408,6 +407,7 @@ public class TurnoService {
 				command.idempotencyKey(),
 				command.idempotencyKey() == null ? null : command.huella(consultorioId, ofertaId)),
 				command.coberturaId());
+		nuevo.fijarPractica(oferta.practicaId());
 		if (preparacion.contexto.casoId() != null) {
 			nuevo.asociarContexto(preparacion.contexto.casoId(), preparacion.contexto.planId());
 		}

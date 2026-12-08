@@ -1,7 +1,6 @@
 package com.akine.scheduling.application;
 
 import com.akine.platform.spi.audit.AuditoriaAparte;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.organization.spi.ConsultorioSnapshot;
 import com.akine.organization.spi.PermissionGuard;
@@ -79,7 +78,6 @@ class CicloDeRecepcionServiceTest {
 	@Mock private RecepcionEventoRepositoryPort eventos;
 	@Mock private ConsultorioDirectory consultorios;
 	@Mock private PermissionGuard permissionGuard;
-	@Mock private PracticasDeOfertaDirectory practicas;
 	@Mock private CoberturasAplicablesDirectory coberturas;
 	@Mock private ElegibilidadAdministrativaDirectory elegibilidad;
 	@Mock private OfertaDirectory ofertas;
@@ -96,7 +94,7 @@ class CicloDeRecepcionServiceTest {
 	void preparar() {
 		given(cobroPrevio.modo(ORG)).willReturn(com.akine.organization.spi.ModoCobroPrevio.APAGADO);
 		service =new CicloDeRecepcionService(turnos, bloqueos, registro, eventos, consultorios,
-				new SoporteEnAgenda(permissionGuard, mock(AuditoriaAparte.class), mock(AgendaDelProfesional.class)), practicas, coberturas, elegibilidad,
+				new SoporteEnAgenda(permissionGuard, mock(AuditoriaAparte.class), mock(AgendaDelProfesional.class)), coberturas, elegibilidad,
 				new PrepagoDeRecepcion(ofertas, prepagos, cobroPrevio, importes),
 				mock(com.akine.platform.spi.identity.AccountIdentityDirectory.class));
 
@@ -176,10 +174,9 @@ class CicloDeRecepcionServiceTest {
 	// =================================================================================
 
 	@Test
-	@DisplayName("sin practica en la oferta: OBSERVADA con OFERTA_SIN_PRACTICA, sin consultar coberturas")
+	@DisplayName("sin practica en el turno: OBSERVADA con OFERTA_SIN_PRACTICA, sin consultar coberturas")
 	void validar_sin_practica() {
 		conAbierta();
-		given(practicas.practicaPrincipal(ORG, SEDE, OFERTA)).willReturn(Optional.empty());
 
 		RecepcionView vista = service.validar(actor, SEDE, TURNO, null, 0L);
 
@@ -439,7 +436,7 @@ class CicloDeRecepcionServiceTest {
 	}
 
 	private void conPractica() {
-		given(practicas.practicaPrincipal(ORG, SEDE, OFERTA)).willReturn(Optional.of(PRACTICA));
+		ReflectionTestUtils.setField(turno, "practicaId", PRACTICA);
 	}
 
 	private void conCoberturas(long... ids) {

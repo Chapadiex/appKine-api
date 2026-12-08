@@ -1,7 +1,6 @@
 package com.akine.offering.spi;
 
 import java.time.LocalDate;
-import java.util.Map;
 
 /**
  * Lo que otro modulo necesita saber de una Oferta sin depender de su entidad.
@@ -11,7 +10,7 @@ import java.util.Map;
  * y ese acoplamiento tiene que ser explicito y no llegar de arrastre por este record.
  *
  * @param duracionMinutos duracion de UN turno de esta oferta. Es lo que determina el tamano del
- *                        slot, salvo para un profesional con duracion propia: ver {@link #duracionCon}
+ *                        slot. Es la misma para todos los profesionales (V83)
  * @param capacidad       cuantos pacientes admite un turno. 1 individual, mas grupal
  * @param grupal          la modalidad de la oferta es {@code GRUPAL}. <b>No es derivable de
  *                        {@link #capacidad}</b>: {@code V24} obliga a que una GRUPAL tenga
@@ -38,7 +37,7 @@ public record OfertaSnapshot(
 		long id,
 		long organizationId,
 		long consultorioId,
-		long servicioId,
+		Long servicioId,
 		String nombreComercial,
 		int duracionMinutos,
 		int capacidad,
@@ -49,20 +48,21 @@ public record OfertaSnapshot(
 		boolean generaRegistroClinico,
 		LocalDate vigenciaDesde,
 		LocalDate vigenciaHasta,
-		boolean active) {
+		boolean active,
+		Long practicaId) {
 
 	/**
-	 * Cuanto dura un turno de esta oferta con ese profesional (TURNO - Tecnico §47): su duracion propia
-	 * si la tiene, y si no la de la oferta. Sin profesional —una oferta que no lo requiere, o porque
-	 * todavia no se eligio— es la de la oferta.
-	 *
-	 * @param propias lo que devolvio {@link OfertaDirectory#duracionesPropias}
+	 * Forma anterior a V83, para los llamadores que todavía no distinguen práctica de servicio.
+	 * {@code practicaId} queda nulo.
 	 */
-	public int duracionCon(Map<Long, Integer> propias, Long membershipId) {
-		if (!requiereProfesional || membershipId == null) {
-			return duracionMinutos;
-		}
-		return propias.getOrDefault(membershipId, duracionMinutos);
+	public OfertaSnapshot(
+			long id, long organizationId, long consultorioId, long servicioId, String nombreComercial,
+			int duracionMinutos, int capacidad, boolean grupal, boolean requiereProfesional,
+			boolean requiereEspacio, boolean requiereCasoClinico, boolean generaRegistroClinico,
+			LocalDate vigenciaDesde, LocalDate vigenciaHasta, boolean active) {
+		this(id, organizationId, consultorioId, (Long) servicioId, nombreComercial, duracionMinutos,
+				capacidad, grupal, requiereProfesional, requiereEspacio, requiereCasoClinico,
+				generaRegistroClinico, vigenciaDesde, vigenciaHasta, active, null);
 	}
 
 	/**

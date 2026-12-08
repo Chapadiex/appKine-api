@@ -20,7 +20,7 @@ public record PlanItemView(
 		long ofertaId,
 		long ofertaConsultorioId,
 		String ofertaNombre,
-		long servicioId,
+		Long servicioId,
 		int cantidadPlanificada,
 		Integer cantidadAutorizada,
 		String origenAutorizacion,

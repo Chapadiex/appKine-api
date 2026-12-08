@@ -99,6 +99,9 @@ class AsistenteAccionesIT {
 	/** Otro centro, sin caja abierta. */
 	private Sesion otroCentro;
 	private long ofertaId;
+	/** La practica de la sede que es la oferta individual (V83). */
+	private long ofertaPracticaId;
+	/** La tecnica que se registra como tratamiento realizado. */
 	private long practicaId;
 	private String practica;
 
@@ -113,33 +116,41 @@ class AsistenteAccionesIT {
 				admin.organizationId(), profesional.cuentaId());
 
 		String s = sufijo();
-		long servicioId = InsertarConId.insertar(jdbc, """
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "ACC-" + s.toUpperCase(Locale.ROOT), "Servicio " + s);
-		ofertaId = InsertarConId.insertar(jdbc, """
-				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
-				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
-				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
-				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 30, 1, 8500.00, 'ARS', false, false, false, true, false,
-				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", admin.organizationId(), admin.consultorioId(), servicioId, "Kinesiologia " + s);
-
 		long especialidadId = InsertarConId.insertar(jdbc, """
 				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active, version,
 				                          created_at, updated_at)
 				VALUES (?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", admin.organizationId(), "ESP-" + s, "Especialidad " + s);
+		// V83: la oferta individual es una practica de la sede (tipo PRACTICA, sin servicio), y el
+		// cierre la cobra por su arancel.
+		ofertaPracticaId = InsertarConId.insertar(jdbc, """
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, tipo,
+				                      active, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), 'PRACTICA', true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", admin.organizationId(), especialidadId, "KIN-" + s, "Kinesiologia " + s);
+		jdbc.update("""
+				INSERT INTO practica_arancel (organization_id, practica_id, importe, moneda, version,
+				                              created_at, updated_at)
+				VALUES (?, ?, 8500.00, 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", admin.organizationId(), ofertaPracticaId);
+		ofertaId = InsertarConId.insertar(jdbc, """
+				INSERT INTO oferta_servicio_consultorio
+				       (organization_id, consultorio_id, servicio_id, practica_id, nombre_comercial, modalidad,
+				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
+				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
+				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
+				VALUES (?, ?, NULL, ?, ?, 'INDIVIDUAL', 30, 1, 8500.00, 'ARS', false, false, false, true, false,
+				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", admin.organizationId(), admin.consultorioId(), ofertaPracticaId, "Kinesiologia " + s);
+
+		// El tratamiento que el asistente registra en la atencion es una tecnica (V83).
 		practica = "Ondas" + s;
 		practicaId = InsertarConId.insertar(jdbc, """
-				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active,
-				                      version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 0,
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, tipo,
+				                      active, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), 'TECNICA', true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", admin.organizationId(), especialidadId, "PR-" + s, practica);
 
@@ -795,15 +806,15 @@ class AsistenteAccionesIT {
 	 */
 	private long turnoDeHoy(long personaId, int haceMinutos) {
 		return InsertarConId.insertar(jdbc, """
-				INSERT INTO turno (organization_id, consultorio_id, oferta_id, persona_id,
+				INSERT INTO turno (organization_id, consultorio_id, oferta_id, practica_id, persona_id,
 				                   profesional_membership_id, inicio, fin, estado,
 				                   reservado_por_cuenta_id, reservado_en, version,
 				                   created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, GREATEST(CURRENT_TIMESTAMP - make_interval(mins => ?), %1$s),
+				VALUES (?, ?, ?, ?, ?, ?, GREATEST(CURRENT_TIMESTAMP - make_interval(mins => ?), %1$s),
 				        GREATEST(CURRENT_TIMESTAMP - make_interval(mins => ?), %1$s) + INTERVAL '30 minutes', 'RESERVADO', ?,
 				        CURRENT_TIMESTAMP, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""".formatted(INICIO_DEL_DIA_EN_LA_SEDE), admin.organizationId(), admin.consultorioId(), ofertaId,
-				personaId, profesionalMembershipId, haceMinutos, haceMinutos, admin.cuentaId());
+				ofertaPracticaId, personaId, profesionalMembershipId, haceMinutos, haceMinutos, admin.cuentaId());
 	}
 
 	/**

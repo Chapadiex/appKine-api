@@ -42,7 +42,9 @@ public record TurnoView(
 		boolean sobreturno,
 		String observaciones,
 		Long turnoOrigenId,
-		String origen) {
+		String origen,
+		Long practicaId,
+		String practicaNombre) {
 
 	public static TurnoView de(Turno turno) {
 		return new TurnoView(
@@ -70,7 +72,9 @@ public record TurnoView(
 				turno.isSobreturno(),
 				turno.getObservaciones(),
 				turno.getTurnoOrigenId(),
-				turno.getOrigen() == null ? null : turno.getOrigen().name());
+				turno.getOrigen() == null ? null : turno.getOrigen().name(),
+				turno.getPracticaId(),
+				null);
 	}
 
 	/** La misma vista con la hora de llegada de la recepcion, para el check-in deprecado de 05.04. */
@@ -79,6 +83,14 @@ public record TurnoView(
 				espacioId,
 				inicio, fin, estado, reservadoEn, confirmadoEn, motivoCancelacion, canceladoEn,
 				ausenteEn, reprogramadoEn, llegada, version, casoId, planId, sobreturno,
-				observaciones, turnoOrigenId, origen);
+				observaciones, turnoOrigenId, origen, practicaId, practicaNombre);
+	}
+
+	/** La misma vista con el nombre de su practica, resuelto en lote por {@code NombresDeAgenda}. */
+	public TurnoView conPracticaNombre(String nombre) {
+		return new TurnoView(id, consultorioId, ofertaId, personaId, serieId, coberturaId, profesionalId,
+				espacioId, inicio, fin, estado, reservadoEn, confirmadoEn, motivoCancelacion, canceladoEn,
+				ausenteEn, reprogramadoEn, llegadaEn, version, casoId, planId, sobreturno,
+				observaciones, turnoOrigenId, origen, practicaId, nombre);
 	}
 }

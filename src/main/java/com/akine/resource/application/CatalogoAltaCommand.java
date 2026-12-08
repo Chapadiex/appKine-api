@@ -1,6 +1,7 @@
 package com.akine.resource.application;
 
 import com.akine.resource.domain.CatalogoAlcance;
+import com.akine.resource.domain.TipoPractica;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -39,5 +40,23 @@ public record CatalogoAltaCommand(
 		Instant validFrom,
 
 		/** {@code null} = sin fin previsto, que es lo normal. */
-		Instant validUntil) {
+		Instant validUntil,
+
+		/** Solo al crear una practica. {@code null} = PRACTICA. */
+		TipoPractica tipoPractica) {
+
+	/** Alta sin tipo de practica: especialidades, nomencladores y practicas que se cobran. */
+	public CatalogoAltaCommand(
+			CatalogoAlcance alcance,
+			String codigo,
+			String name,
+			String descripcion,
+			Long especialidadId,
+			BigDecimal valorReferencia,
+			Instant validFrom,
+			Instant validUntil) {
+
+		this(alcance, codigo, name, descripcion, especialidadId, valorReferencia, validFrom,
+				validUntil, null);
+	}
 }

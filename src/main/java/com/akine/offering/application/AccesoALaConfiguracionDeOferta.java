@@ -98,6 +98,7 @@ final class AccesoALaConfiguracionDeOferta {
 			// Configurar una oferta dada de baja reabriria por la ventana lo que la baja cerro.
 			throw new OfertaInactivaException(ofertaId, "configurar");
 		}
+		exigirActividad(oferta);
 		if (versionBloqueada != expectedVersion || oferta.getVersion() != expectedVersion) {
 			throw new OptimisticLockingFailureException(
 					"La oferta avanzo desde la version que el cliente creia estar editando");
@@ -139,7 +140,21 @@ final class AccesoALaConfiguracionDeOferta {
 		if (!oferta.isOperable()) {
 			throw new OfertaInactivaException(ofertaId, "configurar");
 		}
+		exigirActividad(oferta);
 		return oferta;
+	}
+
+	/**
+	 * Profesionales, boxes, precio particular y honorarios son de las actividades grupales. Una
+	 * práctica de la sede (V83) es práctica + duración: la atiende cualquier profesional con horario
+	 * en la sede, sin box, y su precio es el arancel de la práctica.
+	 */
+	private static void exigirActividad(OfertaServicioConsultorio oferta) {
+		if (oferta.esPracticaDeSede()) {
+			throw new IllegalArgumentException(
+					"Una práctica de la sede no se configura: la atiende cualquier profesional con "
+							+ "horario en la sede, sin box, y su precio es el arancel de la práctica");
+		}
 	}
 
 	/**
