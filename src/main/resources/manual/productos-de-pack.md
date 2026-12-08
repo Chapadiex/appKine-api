@@ -1,7 +1,7 @@
 ---
 id: productos-de-pack
 titulo: Productos de pack y abonos
-grupo: Actividades
+grupo: Clases
 rutas: ["/productos", "/pacientes/:personaId/pases"]
 permisos: [producto:read]
 servicio: ACTIVIDADES
@@ -30,7 +30,7 @@ y la vigencia de cada uno.
 
 ![El panel Nuevo producto, con el tipo, la actividad, el precio y el botón Crear producto marcados](captura:productos-de-pack/nuevo-producto)
 
-1. Entrá a :icono[servicios]: **Actividades y prácticas → Actividades**. En la fila de una
+1. Entrá a :icono[servicios]: **Prácticas y clases → Clases grupales**. En la fila de una
    actividad que cobra **POR_PACK**, tocá :icono[mas]: y elegí **Productos de pack**.
 2. Tocá :icono[agregar]: **Nuevo producto**.
 3. Elegí el **Tipo**: **Pack de creditos** o **Abono por periodo**.
@@ -43,7 +43,7 @@ y la vigencia de cada uno.
 8. Tocá **Crear producto**.
 
 > [!consejo]
-> **Productos de pack** ya no está en el menú lateral ni en las pestañas de Actividades: se abre
+> **Productos de pack** ya no está en el menú lateral ni en las pestañas de Clases: se abre
 > desde la fila de una actividad que cobra por pack. La pantalla es la misma para packs y abonos.
 
 ### Editar un producto
@@ -119,8 +119,7 @@ Cada pase vendido tiene su propio estado:
 ## Problemas comunes
 
 - **No aparece la actividad en la lista**: la actividad tiene que estar activa y declarar el
-  esquema de cobro **POR_PACK** o **POR_ABONO**. Se configura en **Actividades y prácticas →
-  Actividades**, con **Editar** en la fila de la actividad.
+  esquema de cobro **POR_PACK** o **POR_ABONO**. Se configura en **Prácticas y clases → Clases grupales**, con **Editar** en la fila de la actividad.
 - **«Ese producto no se puede vender hoy»**: está fuera de las fechas **Se vende desde** y **Se
   vende hasta**. Revisalas en **Editar**.
 - **«Esta persona ya tiene ese abono en un periodo que se superpone»**: elegí otro **Periodo

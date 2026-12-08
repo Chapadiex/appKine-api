@@ -31,8 +31,7 @@ una obra social.
 
 ### Ver cuánto paga una obra social
 
-1. Entrá a :icono[contratacion]: **Coberturas → Aranceles**. La pantalla se llama **Aranceles y
-   coseguro**.
+1. Entrá a :icono[contratacion]: **Coberturas → Aranceles y coseguro**.
 2. En **Obra social**, arriba, escribí el nombre de la obra social o de un plan y elegila de la
    lista.
 3. Tocá el **Plan** que querés ver. Si el centro tiene más de una sede, elegí también la **Sede**.
@@ -46,8 +45,7 @@ Con **Buscar por práctica o código** filtrás la tabla.
 ### Agregar una obra social que no está en la lista
 
 1. Tocá :icono[agregar]: **Agregar obra social**, arriba a la derecha.
-2. Se abre **Obras sociales y planes**: dala de alta ahí con sus planes y volvé a **Coberturas →
-   Aranceles** para cargarle las reglas.
+2. Se abre **Obras sociales y planes**: dala de alta ahí con sus planes y volvé a **Coberturas → Aranceles y coseguro** para cargarle las reglas.
 
 ### Cargar una regla
 

@@ -1,7 +1,7 @@
 ---
 id: catalogo-clinico
 titulo: Catálogo clínico
-grupo: Actividades y prácticas
+grupo: Configuración
 rutas: ["/catalogo", "/catalogo/:tipo", "/catalogo/mediciones", "/catalogo/nomencladores/:nomencladorId/vigencias"]
 permisos: [catalogo:read]
 relacionadas: [practicas-de-la-sede, coberturas, caso-clinico, atencion]
@@ -32,7 +32,7 @@ La columna **De quien es** separa lo **De la plataforma** (lo mantiene AKINE, no
 
 ![El panel Nueva práctica de este centro, con el código, el nombre, la especialidad y el botón Dar de alta marcados](captura:catalogo-clinico/nueva-practica)
 
-1. Entrá a :icono[servicios]: **Actividades y prácticas → Catálogo clínico**, elegí la pestaña
+1. Entrá a :icono[configuracion]: **Configuración → Catálogo clínico**, elegí la pestaña
    **Prácticas** o **Técnicas** y tocá :icono[agregar]: **Dar de alta una práctica de este
    centro** (o **Dar de alta una técnica de este centro**).
 2. Escribí el **Código**. Es la clave estable: elegilo pensando que no se renombra.

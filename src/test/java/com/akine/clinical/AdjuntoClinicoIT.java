@@ -309,13 +309,13 @@ class AdjuntoClinicoIT {
 	}
 
 	@Test
-	@DisplayName("un archivo que no esta en la lista blanca se rechaza por sus BYTES")
+	@DisplayName("un programa ejecutable se rechaza por sus BYTES, aunque diga PDF")
 	void el_tipo_se_decide_por_los_bytes() {
 		// RN-M25-001. El reflejo —mirar la extension o el Content-Type declarado— no valida nada:
 		// los dos los elige quien sube. Un .pdf que en realidad es HTML con un <script>, servido
 		// despues desde el mismo origen, es un XSS almacenado.
 		Fixture fixture = crearFixture();
-		byte[] disfrazado = "<html><script>alert(1)</script></html>".getBytes(StandardCharsets.UTF_8);
+		byte[] disfrazado = "MZ programa".getBytes(StandardCharsets.ISO_8859_1);
 
 		assertThatThrownBy(() -> servicio.subir(fixture.actor(), fixture.historiaClinicaId(),
 				new AdjuntoClinicoAltaCommand(CategoriaAdjuntoClinico.ESTUDIO, null, null,

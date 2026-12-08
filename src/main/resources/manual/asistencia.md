@@ -1,7 +1,7 @@
 ---
 id: asistencia
 titulo: Asistencia a clases
-grupo: Actividades
+grupo: Clases
 rutas: ["/asistencia", "/asistencia/:claseId"]
 permisos: [inscripcion:read]
 servicio: ACTIVIDADES
@@ -22,7 +22,7 @@ clase, genera la deuda de esa clase.
 
 ### Elegir la clase del día
 
-1. Entrá a :icono[actividades]: **Actividades → Asistencia**.
+1. Entrá a :icono[actividades]: **Clases → Asistencia**.
 2. Si no es hoy, cambiá la fecha. Va en la zona horaria de la sede.
 3. Buscá la clase en la tabla (o escribí en **Buscar...**) y tocá **Tomar asistencia**.
 

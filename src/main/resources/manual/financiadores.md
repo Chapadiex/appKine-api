@@ -65,7 +65,7 @@ El código de la obra social se arma solo y no se puede cambiar después.
 6. Tocá **Dar de alta** (o **Dar de alta N planes**).
 
 Un plan es **lo que se elige**: la cobertura de un paciente apunta a un plan. Después, en
-:icono[contratacion]: **Coberturas → Aranceles**, cargá lo que paga la obra social por cada
+:icono[contratacion]: **Coberturas → Aranceles y coseguro**, cargá lo que paga la obra social por cada
 práctica: una **Nueva regla** o **Cargar aranceles** con la obra social y el plan elegidos.
 
 ### Filtrar la lista de obras sociales
