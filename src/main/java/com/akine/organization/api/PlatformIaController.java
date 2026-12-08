@@ -69,8 +69,9 @@ public class PlatformIaController {
 			description = "Solo con IA integrada (si no, 409 `ia-no-incluida`). Con `workspaceId` registra el workspace "
 					+ "que el administrador creo a mano en Claude Console. Sin el, con la Admin API configurada "
 					+ "(AKINE_ANTHROPIC_ADMIN_KEY), lo crea en Anthropic con el nombre `akine-centro-<orgId>-<slug>`; "
-					+ "sin Admin API, 400. Si el centro ya tiene workspace, 409 `conflict`. Falla de la Admin API: 409, "
-					+ "502 o 503 `admin-de-anthropic`.")
+					+ "sin Admin API, 400. Si el centro ya tiene workspace (por ejemplo, porque volvio a la IA integrada), "
+					+ "sin `workspaceId` o con el mismo se reusa sin crear otro, y con otro id se reemplaza (auditado). "
+					+ "Falla de la Admin API: 409, 502 o 503 `admin-de-anthropic`.")
 	public IaDePlataformaResponse registrarWorkspaceDeIa(
 			@Parameter(description = "Identificador de la organizacion", example = "1") @PathVariable long orgId,
 			@RequestBody(required = false) @Valid RegistrarWorkspaceDeIaRequest request) {

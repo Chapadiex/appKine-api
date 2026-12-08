@@ -10,6 +10,7 @@ import com.akine.assistant.domain.exception.AsistenteCupoAgotadoException;
 import com.akine.assistant.domain.exception.AccionNoVigenteException;
 import com.akine.assistant.domain.exception.AccionesDeshabilitadasException;
 import com.akine.assistant.domain.exception.AsistenteDeshabilitadoException;
+import com.akine.assistant.domain.exception.AsistenteSinServicioException;
 import com.akine.assistant.domain.exception.DictadoDeshabilitadoException;
 import com.akine.assistant.domain.exception.DictadoInvalidoException;
 import com.akine.assistant.domain.exception.DictadoNoDisponibleException;
@@ -72,6 +73,7 @@ public class MensajesDeTelegram {
 
 	static final Duration VIDA_DE_LA_ACLARACION = Duration.ofMinutes(15);
 	private static final String PREFIJO_PERSONA = "p:";
+	static final String REINTENTAR = "No lo pude procesar ahora. Probá de nuevo en un rato.";
 
 	static final String AYUDA = """
 			Mandame un audio o un mensaje contando lo que hiciste, por ejemplo:
@@ -250,11 +252,15 @@ public class MensajesDeTelegram {
 		catch (AsistenteDeshabilitadoException e) {
 			responder(bot, novedad, "El asistente está apagado en este centro.", List.of());
 		}
-		catch (AsistenteCupoAgotadoException e) {
+		catch (AsistenteCupoAgotadoException | AsistenteSinServicioException e) {
+			// Cupo agotado o sin servicio: el mismo mensaje que el asistente en pantalla; reintentar no sirve.
 			responder(bot, novedad, e.getMessage(), List.of());
 		}
-		catch (ModeloNoDisponibleException | DictadoNoDisponibleException e) {
-			responder(bot, novedad, "No lo pude procesar ahora. Probá de nuevo en un rato.", List.of());
+		catch (DictadoNoDisponibleException e) {
+			responder(bot, novedad, e.sinServicio() != null ? e.getMessage() : REINTENTAR, List.of());
+		}
+		catch (ModeloNoDisponibleException e) {
+			responder(bot, novedad, REINTENTAR, List.of());
 		}
 		catch (DictadoDeshabilitadoException e) {
 			responder(bot, novedad, "El dictado por voz está apagado en este centro: mandalo escrito.", List.of());

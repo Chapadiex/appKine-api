@@ -28,4 +28,14 @@ public interface ObservadorDeConsumoDeIa {
 			long tokensCacheLeida, long tokensCacheEscrita, long tokensCacheEscrita1h) {
 		registrar(organizationId, funcion, modelo, tokensEntrada, tokensSalida, tokensCacheLeida, tokensCacheEscrita);
 	}
+
+	/**
+	 * Suma los tokens y el costo de una llamada que es un paso previo de una consulta que se cuenta aparte (la
+	 * interpretacion de una pregunta a la biblioteca): <b>no suma una consulta</b>. Quien no distingue la cuenta
+	 * como una mas.
+	 */
+	default void registrarPasoPrevio(long organizationId, FuncionDeIa funcion, String modelo, long tokensEntrada,
+			long tokensSalida, long tokensCacheLeida, long tokensCacheEscrita) {
+		registrar(organizationId, funcion, modelo, tokensEntrada, tokensSalida, tokensCacheLeida, tokensCacheEscrita);
+	}
 }

@@ -1,7 +1,7 @@
 # IA en tres niveles: sin IA, con tu key, integrada
 
 Fecha: 06/12/2026 (venta) y 07/12/2026 (uso). Migraciones **V82** (venta), **V88** (credencial, workspace y
-modelo), **V89** (consumo, cupo y costo oficial) y **V90** (datos de prueba); contrato **0.230.0**. Repos:
+modelo) y **V89** (consumo, cupo y costo oficial); contrato **0.232.0**. Repos:
 `appKine-api` y `appKine-web`. Consumo y cupo: [`AKINE-ia-consumo-y-cupo.md`](AKINE-ia-consumo-y-cupo.md).
 
 **Estado: implementado**, la venta y el uso.
@@ -172,7 +172,7 @@ El cliente (`platform.spi.modelo.agente.AdminDeAnthropic`, impl. `AdminDeAnthrop
 | Operación | Qué hace |
 |---|---|
 | `GET` | Modalidad. Con INTEGRADA: estado (`FALTA_CLAVE`, `ACTIVA`, `NO_FUNCIONA` con el último error), workspace, `ultimos4`, `cargadaEn`, `utilizable`, modelo, última consulta respondida y último error (de `ASISTENTE_CONSULTA`, sin contenidos, solo posteriores a la carga de la clave actual). Con PROPIA o SIN_IA: **solo el nivel** |
-| `POST /workspace` | Con `workspaceId`: registra el creado a mano. Sin él, con Admin API: crea `akine-centro-<orgId>-<slug>`. Sin él y sin Admin API: 400. Ya hay uno: 409 |
+| `POST /workspace` | Con `workspaceId`: registra el creado a mano. Sin él, con Admin API: crea `akine-centro-<orgId>-<slug>`. Sin él y sin Admin API: 400. Ya hay uno (p. ej. volvió a la IA integrada: al dejarla se conservan workspace y modelo): sin id o con el mismo se reusa, con otro id se reemplaza y se audita el anterior |
 | `PUT /clave` | Limpieza y rechazos de la carga del centro (oat/admin), verificación con el modelo del centro, 6 verificaciones por 10 min. Con Admin API: exige workspace y comprueba que la clave pertenezca a él; guarda `api_key_id` |
 | `POST /clave/prueba` | Vuelve a verificar la clave guardada |
 | `PUT /modelo` | `claude-sonnet-5-5` o `claude-haiku-5-5` (`akine.ia.modelos-permitidos`); se puede elegir antes de cargar la clave (`ia_modelo_del_centro`) y la credencial lo toma al cargarse; con clave utilizable la verifica contra el modelo nuevo |
@@ -198,6 +198,9 @@ credencial PLATAFORMA; sin Admin API (o si falla) borra la credencial y deja
 `ORGANIZATION_IA_PLATAFORMA_CLAVE_PARA_ARCHIVAR_A_MANO` en la auditoría (con `ultimos4`, `apiKeyId` si se conoce y
 el motivo). No hay hoy un flujo de baja de organización que llame a `Organization.deactivate`: cuando exista, debe
 publicar el mismo evento.
+
+El workspace registrado y el modelo elegido **se conservan**: atribuyen el costo oficial histórico del centro (que
+Anthropic informa por workspace). Si el centro vuelve a la IA integrada, `POST /workspace` reusa el registrado.
 
 ### Listado de plataforma
 
@@ -237,7 +240,8 @@ propiedades `akine.*.modelo.tipo|url|keep-alive|concurrencia`, el servicio `olla
 
 `organization` es propietario de todas: V88 `ia_credencial_del_centro`, `ia_workspace_del_centro`,
 `ia_modelo_del_centro`; V89 `ia_consumo_diario`, `ia_cupo_del_centro`, `ia_costo_oficial_diario`,
-`ia_tarea_lock`; V90 pasa la organización 1, si tiene `IA`, a `IA_PROPIA`. `assistant`, `knowledge` y
+`ia_tarea_lock`. Sin datos de prueba versionados: la V90 que pasaba la organización 1 a `IA_PROPIA` se sacó porque
+corría también en producción; un entorno de prueba lo prepara a mano o desde su test. `assistant`, `knowledge` y
 `encounter` piden la credencial o el modelo por `spi`. Un secreto borrado se borra de verdad: la historia queda
 en la auditoría.
 

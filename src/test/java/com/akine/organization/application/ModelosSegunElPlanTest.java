@@ -123,6 +123,30 @@ class ModelosSegunElPlanTest {
 		aviso.get().accept(new ConsumoDeIa("claude-sonnet-5-5", 1, 1, 0, 0));
 	}
 
+	@Test
+	void el_paso_previo_informa_el_consumo_sin_contar_una_consulta() {
+		ModeloDeLenguajeConCierre base = mock(ModeloDeLenguajeConCierre.class);
+		when(fabrica.conClave(any(), any(), any())).thenReturn(base);
+		java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<ConsumoDeIa>> aviso =
+				new java.util.concurrent.atomic.AtomicReference<>();
+		when(base.observado(any())).thenAnswer(inv -> {
+			aviso.set(inv.getArgument(0));
+			return base;
+		});
+		disponible(7, NivelIa.INTEGRADA, "clave", "claude-sonnet-5-5", 1);
+		ObservadorDeConsumoDeIa observador = mock(ObservadorDeConsumoDeIa.class);
+		ModelosSegunElPlan conObservador = new ModelosSegunElPlan(ia, fabrica, proveedor(observador));
+
+		conObservador.paraPasoPrevio(7L, com.akine.platform.spi.modelo.FuncionDeIa.BIBLIOTECA);
+		aviso.get().accept(new ConsumoDeIa("claude-sonnet-5-5", 10, 4, 0, 0));
+
+		verify(observador).registrarPasoPrevio(7L, com.akine.platform.spi.modelo.FuncionDeIa.BIBLIOTECA,
+				"claude-sonnet-5-5", 10, 4, 0, 0);
+		verify(observador, never()).registrar(org.mockito.ArgumentMatchers.anyLong(), any(), any(),
+				org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong(),
+				org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong());
+	}
+
 	@SuppressWarnings("unchecked")
 	private static org.springframework.beans.factory.ObjectProvider<ObservadorDeConsumoDeIa> proveedor(
 			ObservadorDeConsumoDeIa observador) {

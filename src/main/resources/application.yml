@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.231.0
+    version: 0.232.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -405,7 +405,7 @@ akine:
     cupo-mensual-usd-por-defecto: ${AKINE_IA_CUPO_MENSUAL_USD:20}
     aviso-porcentaje: ${AKINE_IA_AVISO_PORCENTAJE:80}
     # Precios por modelo, USD por millon de tokens. cache-escrita sin configurar: 1,25 x entrada; cache-leida: 0,10 x.
-    # Un modelo sin precio se registra con costo NULL y un aviso en el log.
+    # El modelo y cada uno de modelos-permitidos necesitan precio (entrada y salida): si falta, la aplicacion no arranca.
     precios:
       claude-sonnet-5-5: {entrada: 2.00, salida: 10.00, cache-leida: 0.10}
       claude-haiku-5-5: {entrada: 0.10, salida: 0.50, cache-leida: 0.01}

@@ -108,12 +108,12 @@ public class ModeloDeLenguajeClaude implements ModeloDeLenguajeConCierre {
 		return new ModeloDeLenguajeClaude(this, alConsumir);
 	}
 
-	private void informar(long entrada, long salida, long cacheLeida, long cacheEscrita) {
+	private void informar(String modeloRespuesta, long entrada, long salida, long cacheLeida, long cacheEscrita) {
 		if (alConsumir == null) {
 			return;
 		}
 		try {
-			alConsumir.accept(new ConsumoDeIa(modelo, entrada, salida, cacheLeida, cacheEscrita));
+			alConsumir.accept(new ConsumoDeIa(modeloRespuesta, entrada, salida, cacheLeida, cacheEscrita));
 		}
 		catch (RuntimeException e) {
 			log.warn("El aviso del consumo de IA fallo: {}", e.getClass().getSimpleName());
@@ -122,8 +122,27 @@ public class ModeloDeLenguajeClaude implements ModeloDeLenguajeConCierre {
 
 	private void informar(BetaMessage respuesta) {
 		var u = respuesta.usage();
-		informar(u.inputTokens(), u.outputTokens(), u.cacheReadInputTokens().orElse(0L),
+		informar(modeloDe(respuesta), u.inputTokens(), u.outputTokens(), u.cacheReadInputTokens().orElse(0L),
 				u.cacheCreationInputTokens().orElse(0L));
+	}
+
+	/**
+	 * El modelo que respondio, que con el fallback del servidor puede no ser el pedido: es el que se cobra. Si la
+	 * respuesta no lo trae, el pedido.
+	 */
+	private String modeloDe(BetaMessage respuesta) {
+		try {
+			String respondio = respuesta.model().asString();
+			return respondio == null || respondio.isBlank() ? modelo : respondio;
+		}
+		catch (RuntimeException e) {
+			return modelo;
+		}
+	}
+
+	/** Tokens de salida estimados por lo emitido (unos 4 caracteres por token), si no llego el usage final. */
+	static long salidaEstimada(long caracteresEmitidos) {
+		return (caracteresEmitidos + 3) / 4;
 	}
 
 	@Override
@@ -140,14 +159,22 @@ public class ModeloDeLenguajeClaude implements ModeloDeLenguajeConCierre {
 		return opciones.json() ? soloJson(texto) : texto;
 	}
 
+	/**
+	 * El consumo se informa siempre que haya llegado {@code message_start}, tambien si se cancela o se corta con
+	 * una excepcion: lo que Anthropic ya facturo cuenta para el cupo. Sin {@code message_delta} la salida se
+	 * estima por el texto emitido.
+	 */
 	@Override
 	public EstadisticasDeGeneracion generar(List<MensajeChat> conversacion, OpcionesGeneracion opciones,
 			Duration plazo, Consumer<String> alFragmento, BooleanSupplier cancelado) {
 		MessageCreateParams params = parametros(conversacion, opciones, null, false);
+		String modeloRespuesta = modelo;
 		long entrada = 0;
 		long salida = 0;
 		long cacheLeida = 0;
 		long cacheEscrita = 0;
+		long caracteres = 0;
+		boolean iniciado = false;
 		boolean completo = false;
 		long inicio = System.nanoTime();
 		StreamResponse<BetaRawMessageStreamEvent> flujo;
@@ -168,14 +195,19 @@ public class ModeloDeLenguajeClaude implements ModeloDeLenguajeConCierre {
 				if (evento.isContentBlockDelta()) {
 					var delta = evento.asContentBlockDelta().delta();
 					if (delta.isText() && !delta.asText().text().isEmpty()) {
+						caracteres += delta.asText().text().length();
 						alFragmento.accept(delta.asText().text());
 					}
 				}
 				else if (evento.isMessageStart()) {
-					var u = evento.asMessageStart().message().usage();
+					var mensaje = evento.asMessageStart().message();
+					var u = mensaje.usage();
+					modeloRespuesta = modeloDe(mensaje);
 					entrada = u.inputTokens();
+					salida = u.outputTokens();
 					cacheLeida = u.cacheReadInputTokens().orElse(0L);
 					cacheEscrita = u.cacheCreationInputTokens().orElse(0L);
+					iniciado = true;
 				}
 				else if (evento.isMessageDelta()) {
 					var u = evento.asMessageDelta().usage();
@@ -193,8 +225,13 @@ public class ModeloDeLenguajeClaude implements ModeloDeLenguajeConCierre {
 		catch (AnthropicIoException | AnthropicRetryableException e) {
 			throw new ModeloNoDisponibleException(e);
 		}
-		if (completo || entrada > 0 || salida > 0) {
-			informar(entrada, salida, cacheLeida, cacheEscrita);
+		finally {
+			if (!completo) {
+				salida = Math.max(salida, salidaEstimada(caracteres));
+			}
+			if (iniciado || completo) {
+				informar(modeloRespuesta, entrada, salida, cacheLeida, cacheEscrita);
+			}
 		}
 		return new EstadisticasDeGeneracion(entrada, 0, salida, System.nanoTime() - inicio);
 	}
@@ -232,13 +269,17 @@ public class ModeloDeLenguajeClaude implements ModeloDeLenguajeConCierre {
 		}
 	}
 
-	/** Los mismos estados que {@link ClaudeProveedor}: los que no se arreglan reintentando son "no disponible". */
-	private static RuntimeException traducir(AnthropicServiceException e) {
+	/**
+	 * Todo error de Claude (4xx o 5xx) es "no disponible", para que cada funcion lo devuelva como su 503 tipado. Un
+	 * 4xx que no es de saldo ni de credencial es un error del pedido: su detalle va solo al log. El mensaje del SDK
+	 * trae el cuerpo del error de la API, nunca la clave.
+	 */
+	private static ModeloNoDisponibleException traducir(AnthropicServiceException e) {
 		int status = e.statusCode();
-		if (ClaudeProveedor.noDisponible(status) || ClaudeProveedor.sinCredito(status, e.getMessage())) {
-			return new ModeloNoDisponibleException(e);
+		if (!ClaudeProveedor.noDisponible(status) && !ClaudeProveedor.sinCredito(status, e.getMessage())) {
+			log.warn("Claude rechazo el pedido ({}): {}", status, e.getMessage());
 		}
-		return new IllegalStateException("Claude rechazo el pedido (" + status + "): " + e.getMessage(), e);
+		return new ModeloNoDisponibleException(e);
 	}
 
 	private static RequestOptions opciones(Duration plazo) {

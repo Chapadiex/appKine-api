@@ -18,9 +18,9 @@ Estado: implementado (contrato 0.230.0, migración V89). Continúa
 
 | Pieza | Módulo | Qué hace |
 |---|---|---|
-| `ObservadorDeConsumoDeIa` | platform (spi) | `registrar(org, función, modelo, tokensEntrada, tokensSalida, cacheLeída, cacheEscrita[, cacheEscrita1h])`. Cada llamada es **una consulta**. Lo llaman las funciones de IA (asistente, biblioteca, sugerencias y dictado) |
+| `ObservadorDeConsumoDeIa` | platform (spi) | `registrar(org, función, modelo, tokensEntrada, tokensSalida, cacheLeída, cacheEscrita[, cacheEscrita1h])`. Cada llamada es **una consulta**; `registrarPasoPrevio` suma tokens y costo sin contar consulta (la interpretación de la biblioteca). Lo llaman las funciones de IA (asistente, biblioteca, sugerencias y dictado) |
 | `RegistroDeConsumoDeIa` | organization | Implementación real: estima el costo con `PreciosDeIa` y suma con upsert atómico. Nunca lanza |
-| `PreciosDeIa` / `IaProperties` | organization | `akine.ia.precios.<modelo>.{entrada,salida,cache-leida,cache-escrita}` en USD por millón. Caché escrita sin precio: 1,25 × entrada (con TTL de 1 hora, siempre 2 × entrada); caché leída sin precio: 0,10 × entrada. Modelo sin precio: costo `NULL` y WARN |
+| `PreciosDeIa` / `IaProperties` | organization | `akine.ia.precios.<modelo>.{entrada,salida,cache-leida,cache-escrita}` en USD por millón. Caché escrita sin precio: 1,25 × entrada (con TTL de 1 hora, siempre 2 × entrada); caché leída sin precio: 0,10 × entrada. `akine.ia.modelo` y cada `modelos-permitidos` tienen que tener precio de entrada y salida: si falta, **la aplicación no arranca** (un consumo sin precio no sumaría al cupo). Un modelo sin precio que igual llegue (p. ej. el fallback del servidor): costo `NULL` y WARN. El cupo por defecto tiene que ser mayor a cero |
 | `ia_consumo_diario` (V89) | organization | Una fila por centro, día, función y modelo: consultas, tokens, costo estimado |
 | `ia_cupo_del_centro` (V89) | organization | Historia del cupo (solo se agregan filas; rige la más reciente con `vigente_desde <= ahora`) |
 | `ia_costo_oficial_diario`, `ia_tarea_lock` (V89) | organization | Costo oficial por centro y día; lease de la tarea |
@@ -34,16 +34,34 @@ Estado: implementado (contrato 0.230.0, migración V89). Continúa
 credencial disponible llama a `IaConsumoService.exigirDisponible` y, si el estimado del mes es ≥ el cupo, lanza
 `IaCupoAgotadoException` (503 `ia-cupo-agotado`, mensaje genérico de la IA del centro). El asistente la traduce en
 `ProveedoresSegunElPlan` a `AsistenteCupoAgotadoException` con el mensaje pedido («El asistente llegó al cupo de este
-mes y no puede responder. Avisale a quien administra el centro.»); es un `ModeloNoDisponibleException`, así que Telegram
-también la muestra. No se arma cliente ni se llama a Claude. `IA_PROPIA` nunca pasa por el cupo.
+mes y no puede responder. Avisale a quien administra el centro.»); es un `ModeloNoDisponibleException`. Telegram
+contesta ese mismo mensaje, y el de «sin servicio» del asistente o del dictado, en vez de «Probá de nuevo en un rato»
+(que queda solo para una caída del modelo). No se arma cliente ni se llama a Claude. `IA_PROPIA` nunca pasa por el cupo.
 Las demás funciones resuelven la credencial con `resolver` (como el asistente) y dejan que la
 excepción suba: el handler de `organization` la mapea a 503.
+
+### Sobregiro cerca del cupo (aceptado, sin reserva)
+
+El control es **previo y sin reserva**: `exigirDisponible` lee el consumo ya sumado y compara contra el cupo; el
+consumo de una consulta se suma recién cuando Claude responde. Las consultas que pasan el control mientras otras están
+en vuelo no ven el costo de éstas, así que con el estimado justo debajo del cupo pueden pasar varias a la vez y el mes
+cierra **por encima del cupo**. El exceso queda acotado por las consultas concurrentes del centro (la concurrencia del
+asistente, `akine.asistente.concurrencia`, más las otras funciones) por el costo de una consulta. No se agrega una
+reserva: el cupo es una protección de costo, no un límite contable, y reservar obligaría a estimar el costo antes de
+llamar. Después del sobregiro el corte rige normalmente: la consulta siguiente ya ve el estimado ≥ cupo.
 
 ### Qué cuenta como consulta
 
 El asistente registra **una vez por consulta**, al terminar (también si terminó en error: los tokens ya se gastaron),
 con la suma de las vueltas y el modelo que informó Anthropic (`UsoDelModelo` ganó `cacheEscrita` y `modelo`; el
 constructor de tres argumentos se conserva).
+
+Las demás funciones registran cada llamada con el modelo **de la respuesta** (con el fallback del servidor puede no ser
+el pedido). En el streaming de la biblioteca el consumo se informa en un `finally` apenas llegó `message_start`, también
+si se cancela o se corta: sin `message_delta` la salida se estima por el texto emitido (unos 4 caracteres por token).
+Una pregunta a la biblioteca cuenta **una** consulta: la interpretación se registra como paso previo (tokens y costo
+sí, consulta no) y la generación cuenta la consulta. Si la interpretación termina en una aclaración sin generación, la
+pregunta suma su costo pero no una consulta.
 
 ## 3. API
 

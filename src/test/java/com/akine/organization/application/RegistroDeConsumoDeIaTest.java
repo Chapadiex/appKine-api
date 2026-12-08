@@ -14,6 +14,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -29,7 +30,7 @@ class RegistroDeConsumoDeIaTest {
 	private static final IaProperties.Precio HAIKU = new IaProperties.Precio(new BigDecimal("0.10"),
 			new BigDecimal("0.50"), new BigDecimal("0.01"), null);
 	private final PreciosDeIa precios = new PreciosDeIa(new IaProperties(
-			Map.of("claude-sonnet-5-5", SONNET, "claude-haiku-5-5", HAIKU), new BigDecimal("20"), 80));
+			Map.of("claude-sonnet-5-5", SONNET, "claude-haiku-5-5", HAIKU), new BigDecimal("20"), 80, null, null));
 	private final IaConsumoRepositoryPort consumo = mock(IaConsumoRepositoryPort.class);
 	private final Clock reloj = Clock.fixed(Instant.parse("2026-12-07T23:30:00Z"), ZoneOffset.UTC);
 	private final RegistroDeConsumoDeIa registro = new RegistroDeConsumoDeIa(consumo, precios, reloj);
@@ -48,7 +49,7 @@ class RegistroDeConsumoDeIaTest {
 	@Test
 	void la_cache_escrita_configurada_manda_sobre_el_factor() {
 		var conPrecio = new PreciosDeIa(new IaProperties(Map.of("m", new IaProperties.Precio(new BigDecimal("2"),
-				new BigDecimal("10"), null, new BigDecimal("4"))), new BigDecimal("20"), 80));
+				new BigDecimal("10"), null, new BigDecimal("4"))), new BigDecimal("20"), 80, null, null));
 
 		assertThat(conPrecio.costo("m", 0, 0, 1_000_000, 1_000_000))
 				.hasValueSatisfying(c -> assertThat(c).isEqualByComparingTo("4.20"));
@@ -60,7 +61,7 @@ class RegistroDeConsumoDeIaTest {
 		registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 0, 0, 0, 1_000_000, 400_000);
 
 		var costo = ArgumentCaptor.forClass(BigDecimal.class);
-		verify(consumo).sumar(eq(7L), any(), any(), any(), eq(0L), eq(0L), eq(0L), eq(1_000_000L), costo.capture(), any());
+		verify(consumo).sumar(eq(7L), any(), any(), any(), eq(1), eq(0L), eq(0L), eq(0L), eq(1_000_000L), costo.capture(), any());
 		assertThat(costo.getValue()).isEqualByComparingTo("3.10");
 	}
 
@@ -70,7 +71,7 @@ class RegistroDeConsumoDeIaTest {
 
 		var costo = ArgumentCaptor.forClass(BigDecimal.class);
 		verify(consumo).sumar(eq(7L), eq(LocalDate.of(2026, 12, 7)), eq("asistente"), eq("claude-haiku-5-5"),
-				eq(1_000_000L), eq(0L), eq(0L), eq(0L), costo.capture(), any());
+				eq(1), eq(1_000_000L), eq(0L), eq(0L), eq(0L), costo.capture(), any());
 		assertThat(costo.getValue()).isEqualByComparingTo("0.10");
 	}
 
@@ -78,17 +79,28 @@ class RegistroDeConsumoDeIaTest {
 	void un_modelo_sin_precio_se_registra_con_costo_nulo() {
 		registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.DICTADO, "modelo-que-nadie-cargo", 500, 100, 0, 0);
 
-		verify(consumo).sumar(eq(7L), any(), eq("dictado"), eq("modelo-que-nadie-cargo"), eq(500L), eq(100L), eq(0L),
+		verify(consumo).sumar(eq(7L), any(), eq("dictado"), eq("modelo-que-nadie-cargo"), eq(1), eq(500L), eq(100L), eq(0L),
 				eq(0L), eq(null), any());
 	}
 
 	@Test
 	void sin_tokens_no_es_una_consulta_que_cueste_y_si_la_base_falla_no_lanza() {
 		registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 0, 0, 0, 0);
-		verify(consumo, never()).sumar(anyLong(), any(), any(), any(), anyLong(), anyLong(), anyLong(), anyLong(), any(), any());
+		verify(consumo, never()).sumar(anyLong(), any(), any(), any(), anyInt(), anyLong(), anyLong(), anyLong(), anyLong(), any(), any());
 
-		doThrow(new IllegalStateException("base caida")).when(consumo).sumar(anyLong(), any(), any(), any(), anyLong(),
+		doThrow(new IllegalStateException("base caida")).when(consumo).sumar(anyLong(), any(), any(), any(), anyInt(), anyLong(),
 				anyLong(), anyLong(), anyLong(), any(), any());
 		assertThatCode(() -> registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 10, 10, 0, 0)).doesNotThrowAnyException();
+	}
+
+	@Test
+	void un_paso_previo_suma_tokens_y_costo_pero_no_una_consulta() {
+		registro.registrarPasoPrevio(7, com.akine.platform.spi.modelo.FuncionDeIa.BIBLIOTECA, "claude-haiku-5-5",
+				1_000_000, 0, 0, 0);
+
+		var costo = ArgumentCaptor.forClass(BigDecimal.class);
+		verify(consumo).sumar(eq(7L), any(), eq("biblioteca"), eq("claude-haiku-5-5"), eq(0), eq(1_000_000L), eq(0L),
+				eq(0L), eq(0L), costo.capture(), any());
+		assertThat(costo.getValue()).isEqualByComparingTo("0.10");
 	}
 }

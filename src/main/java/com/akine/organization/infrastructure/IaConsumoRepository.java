@@ -26,16 +26,16 @@ class IaConsumoRepository implements IaConsumoRepositoryPort {
 	}
 
 	@Override
-	public void sumar(long organizationId, LocalDate dia, String funcion, String modelo, long tokensEntrada,
+	public void sumar(long organizationId, LocalDate dia, String funcion, String modelo, int consultas, long tokensEntrada,
 			long tokensSalida, long tokensCacheLeida, long tokensCacheEscrita, BigDecimal costoEstimadoUsd,
 			Instant ahora) {
 		// Una sola sentencia: dos consultas simultaneas se suman las dos, ninguna pisa a la otra.
 		jdbc.update("""
 				INSERT INTO ia_consumo_diario (organization_id, dia, funcion, modelo, consultas, tokens_entrada,
 				    tokens_salida, tokens_cache_leida, tokens_cache_escrita, costo_estimado_usd, actualizado_en)
-				VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (organization_id, dia, funcion, modelo) DO UPDATE SET
-				    consultas = ia_consumo_diario.consultas + 1,
+				    consultas = ia_consumo_diario.consultas + EXCLUDED.consultas,
 				    tokens_entrada = ia_consumo_diario.tokens_entrada + EXCLUDED.tokens_entrada,
 				    tokens_salida = ia_consumo_diario.tokens_salida + EXCLUDED.tokens_salida,
 				    tokens_cache_leida = ia_consumo_diario.tokens_cache_leida + EXCLUDED.tokens_cache_leida,
@@ -44,7 +44,7 @@ class IaConsumoRepository implements IaConsumoRepositoryPort {
 				        AND EXCLUDED.costo_estimado_usd IS NULL THEN NULL
 				        ELSE COALESCE(ia_consumo_diario.costo_estimado_usd, 0) + COALESCE(EXCLUDED.costo_estimado_usd, 0) END,
 				    actualizado_en = EXCLUDED.actualizado_en""",
-				organizationId, dia, funcion, modelo, tokensEntrada, tokensSalida, tokensCacheLeida,
+				organizationId, dia, funcion, modelo, consultas, tokensEntrada, tokensSalida, tokensCacheLeida,
 				tokensCacheEscrita, costoEstimadoUsd, Timestamp.from(ahora));
 	}
 

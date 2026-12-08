@@ -51,7 +51,7 @@ class IaConsumoServiceTest {
 	private final IaCredencialRepositoryPort credenciales = mock(IaCredencialRepositoryPort.class);
 	private final OrganizationRepositoryPort organizaciones = mock(OrganizationRepositoryPort.class);
 	private final AuditTrail auditTrail = mock(AuditTrail.class);
-	private final IaProperties propiedades = new IaProperties(Map.of(), new BigDecimal("20"), 80);
+	private final IaProperties propiedades = new IaProperties(Map.of(), new BigDecimal("20"), 80, null, null);
 	private final IaConsumoService servicio = new IaConsumoService(consumo, cupos, contratacion, credenciales,
 			organizaciones, auditTrail, propiedades, Clock.fixed(AHORA, ZoneOffset.UTC));
 

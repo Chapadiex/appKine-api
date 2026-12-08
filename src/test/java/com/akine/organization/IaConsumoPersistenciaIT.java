@@ -123,6 +123,20 @@ class IaConsumoPersistenciaIT {
 	}
 
 	@Test
+	void una_pregunta_a_la_biblioteca_cuenta_una_consulta_y_suma_el_costo_de_sus_dos_llamadas() {
+		long org = organizacion(sufijo());
+		var biblioteca = com.akine.platform.spi.modelo.FuncionDeIa.BIBLIOTECA;
+		observador.registrarPasoPrevio(org, biblioteca, "claude-haiku-5-5", 1_000_000, 0, 0, 0); // interpretacion
+		observador.registrar(org, biblioteca, "claude-haiku-5-5", 1_000_000, 0, 0, 0); // generacion
+
+		var fila = jdbc.queryForMap("SELECT consultas, tokens_entrada, costo_estimado_usd FROM ia_consumo_diario "
+				+ "WHERE organization_id = ?", org);
+		assertThat(((Number) fila.get("consultas")).longValue()).isEqualTo(1);
+		assertThat(((Number) fila.get("tokens_entrada")).longValue()).isEqualTo(2_000_000L);
+		assertThat((BigDecimal) fila.get("costo_estimado_usd")).isEqualByComparingTo("0.20");
+	}
+
+	@Test
 	void un_modelo_sin_precio_guarda_costo_nulo_y_no_pisa_lo_acumulado_de_otro() {
 		long org = organizacion(sufijo());
 		observador.registrar(org, com.akine.platform.spi.modelo.FuncionDeIa.DICTADO, "modelo-sin-precio", 100, 50, 0, 0);

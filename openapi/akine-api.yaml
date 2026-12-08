@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.231.0
+  version: 0.232.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -32313,8 +32313,10 @@ paths:
         \ registra el workspace que el administrador creo a mano en Claude Console.\
         \ Sin el, con la Admin API configurada (AKINE_ANTHROPIC_ADMIN_KEY), lo crea\
         \ en Anthropic con el nombre `akine-centro-<orgId>-<slug>`; sin Admin API,\
-        \ 400. Si el centro ya tiene workspace, 409 `conflict`. Falla de la Admin\
-        \ API: 409, 502 o 503 `admin-de-anthropic`."
+        \ 400. Si el centro ya tiene workspace (por ejemplo, porque volvio a la IA\
+        \ integrada), sin `workspaceId` o con el mismo se reusa sin crear otro, y\
+        \ con otro id se reemplaza (auditado). Falla de la Admin API: 409, 502 o 503\
+        \ `admin-de-anthropic`."
       operationId: registrarWorkspaceDeIa
       parameters:
       - description: Identificador de la organizacion

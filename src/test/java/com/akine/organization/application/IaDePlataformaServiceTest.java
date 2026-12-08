@@ -239,13 +239,34 @@ class IaDePlataformaServiceTest {
 	}
 
 	@Test
-	void sin_admin_api_y_sin_id_es_un_error_de_campo_y_con_workspace_previo_es_conflicto() {
+	void sin_admin_api_y_sin_id_es_un_error_de_campo() {
 		assertThatThrownBy(() -> servicio.registrarWorkspace(ORG, ADMIN, null, null))
 				.isInstanceOf(CampoInvalidoException.class);
+	}
 
+	@Test
+	void al_volver_a_la_ia_integrada_reusa_el_workspace_conservado_sin_crear_otro() {
+		servicio = servicio(true);
 		when(workspaces.buscar(ORG)).thenReturn(Optional.of(new Workspace("wrkspc_1", "x", Instant.now())));
-		assertThatThrownBy(() -> servicio.registrarWorkspace(ORG, ADMIN, "wrkspc_2", null))
-				.isInstanceOf(IaSinWorkspaceException.class);
+
+		servicio.registrarWorkspace(ORG, ADMIN, null, null);
+		servicio.registrarWorkspace(ORG, ADMIN, "wrkspc_1", null);
+
+		verify(admin, never()).crearWorkspace(any());
+		verify(workspaces, never()).guardar(anyLong(), any(), any(), any(), any());
+	}
+
+	@Test
+	void con_otro_id_reemplaza_el_workspace_registrado_y_audita_el_anterior() {
+		when(workspaces.buscar(ORG)).thenReturn(Optional.of(new Workspace("wrkspc_1", "x", Instant.now())));
+
+		servicio.registrarWorkspace(ORG, ADMIN, "wrkspc_2", null);
+
+		verify(workspaces).guardar(eq(ORG), eq("wrkspc_2"), eq("wrkspc_2"), eq(ADMIN), any());
+		ArgumentCaptor<AuditEntry> captor = ArgumentCaptor.forClass(AuditEntry.class);
+		verify(auditTrail, org.mockito.Mockito.atLeastOnce()).record(captor.capture());
+		assertThat(captor.getAllValues()).anySatisfy(e -> assertThat(e.details())
+				.containsEntry("workspaceId", "wrkspc_2").containsEntry("workspaceAnterior", "wrkspc_1"));
 	}
 
 	// ------------------------------------------------------------------ clave
@@ -414,6 +435,9 @@ class IaDePlataformaServiceTest {
 		verify(admin).archivarClave("apikey_01A");
 		verify(credenciales).borrar(ORG, IaCredencial.Origen.PLATAFORMA);
 		assertThat(eventosAuditados()).contains("ORGANIZATION_IA_PLATAFORMA_CLAVE_ARCHIVADA");
+		// El workspace y el modelo se conservan: atribuyen el costo oficial historico.
+		verify(workspaces, never()).borrar(anyLong());
+		verify(credenciales, never()).elegirModelo(anyLong(), any(), any(), any());
 	}
 
 	@Test

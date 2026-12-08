@@ -19,4 +19,13 @@ public interface ModelosPorCentro {
 	default ModeloDeLenguaje para(Long organizationId, FuncionDeIa funcion) {
 		return para(organizationId);
 	}
+
+	/**
+	 * Como {@link #para(Long, FuncionDeIa)} para una llamada que es un paso previo de una consulta que se cuenta
+	 * con otra llamada (la interpretacion de una pregunta a la biblioteca): sus tokens y su costo se suman, pero no
+	 * cuenta como una consulta mas ({@link ObservadorDeConsumoDeIa#registrarPasoPrevio}).
+	 */
+	default ModeloDeLenguaje paraPasoPrevio(Long organizationId, FuncionDeIa funcion) {
+		return para(organizationId, funcion);
+	}
 }

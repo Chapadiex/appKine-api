@@ -24,6 +24,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>El cliente de Claude de cada centro se arma una vez y se reusa mientras no cambie la version de su
  * credencial (o su modelo o effort); al cambiar, o al quedar el centro sin credencial, se cierra el viejo: una
  * clave borrada o cambiada deja de usarse en la consulta siguiente.
+ *
+ * <p>Cerrar el cliente viejo no corta los pedidos que siguen en curso con el (revisado en el SDK de Anthropic 3.17
+ * sobre OkHttp 4.12): {@code close()} apaga el executor del dispatcher, que solo usan las llamadas asincronas, y
+ * {@code ConnectionPool.evictAll()} cierra solo las conexiones sin llamadas activas. Una llamada sincrona en vuelo
+ * (incluido un stream que se esta leyendo) termina normalmente, asi que no hace falta cerrarlo en diferido.
  */
 public class ProveedoresSegunElPlan implements ProveedoresPorCentro {
 

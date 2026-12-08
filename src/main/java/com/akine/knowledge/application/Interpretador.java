@@ -176,7 +176,9 @@ public class Interpretador {
 		}
 		Leida leida;
 		try {
-			leida = leer(modelos.para(orgId, FuncionDeIa.BIBLIOTECA).completar(mensajes(consulta, historial), OPCIONES, plazo));
+			// La interpretacion es un paso previo: la pregunta cuenta como una consulta con la generacion.
+			leida = leer(modelos.paraPasoPrevio(orgId, FuncionDeIa.BIBLIOTECA)
+					.completar(mensajes(consulta, historial), OPCIONES, plazo));
 		}
 		catch (RuntimeException e) {
 			log.info("Interpretacion fallida, se usa el respaldo: {}", e.getClass().getSimpleName());

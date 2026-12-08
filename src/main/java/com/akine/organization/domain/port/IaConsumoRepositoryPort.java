@@ -16,9 +16,10 @@ public interface IaConsumoRepositoryPort {
 
 	/**
 	 * Suma al consumo del centro en el dia, la funcion y el modelo, en una sola sentencia (sin perder sumas
-	 * concurrentes). Cuenta una consulta. Un costo {@code null} (modelo sin precio) no pisa el acumulado.
+	 * concurrentes). Suma {@code consultas} (1, o 0 para un paso previo de otra consulta). Un costo {@code null}
+	 * (modelo sin precio) no pisa el acumulado.
 	 */
-	void sumar(long organizationId, LocalDate dia, String funcion, String modelo, long tokensEntrada,
+	void sumar(long organizationId, LocalDate dia, String funcion, String modelo, int consultas, long tokensEntrada,
 			long tokensSalida, long tokensCacheLeida, long tokensCacheEscrita, BigDecimal costoEstimadoUsd, Instant ahora);
 
 	/** Consultas y costo estimado de cada centro entre {@code desde} (inclusive) y {@code hasta} (exclusive). */

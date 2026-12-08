@@ -48,6 +48,18 @@ public class RegistroDeConsumoDeIa implements ObservadorDeConsumoDeIa {
 	@Override
 	public void registrar(long organizationId, FuncionDeIa funcion, String modelo, long tokensEntrada, long tokensSalida,
 			long tokensCacheLeida, long tokensCacheEscrita, long tokensCacheEscrita1h) {
+		sumar(organizationId, funcion, modelo, tokensEntrada, tokensSalida, tokensCacheLeida, tokensCacheEscrita,
+				tokensCacheEscrita1h, 1);
+	}
+
+	@Override
+	public void registrarPasoPrevio(long organizationId, FuncionDeIa funcion, String modelo, long tokensEntrada,
+			long tokensSalida, long tokensCacheLeida, long tokensCacheEscrita) {
+		sumar(organizationId, funcion, modelo, tokensEntrada, tokensSalida, tokensCacheLeida, tokensCacheEscrita, 0, 0);
+	}
+
+	private void sumar(long organizationId, FuncionDeIa funcion, String modelo, long tokensEntrada, long tokensSalida,
+			long tokensCacheLeida, long tokensCacheEscrita, long tokensCacheEscrita1h, int consultas) {
 		try {
 			long ent = Math.max(0, tokensEntrada), sal = Math.max(0, tokensSalida);
 			long leida = Math.max(0, tokensCacheLeida), escrita = Math.max(0, tokensCacheEscrita);
@@ -63,8 +75,8 @@ public class RegistroDeConsumoDeIa implements ObservadorDeConsumoDeIa {
 						+ "Cargalo en akine.ia.precios", nombreModelo, organizationId);
 			}
 			Instant ahora = Instant.now(clock);
-			consumo.sumar(organizationId, LocalDate.ofInstant(ahora, ZoneOffset.UTC), nombreFuncion, nombreModelo, ent,
-					sal, leida, escrita, costo.orElse(null), ahora);
+			consumo.sumar(organizationId, LocalDate.ofInstant(ahora, ZoneOffset.UTC), nombreFuncion, nombreModelo,
+					consultas, ent, sal, leida, escrita, costo.orElse(null), ahora);
 		}
 		catch (RuntimeException e) {
 			log.warn("No se pudo registrar el consumo de IA del centro {}: {}", organizationId, e.toString());

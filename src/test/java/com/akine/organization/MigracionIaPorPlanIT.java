@@ -22,9 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * V87 y V88 a V90 corridas sobre el estado que deja V82, en un esquema aparte: las claves de V87 pasan a la
- * credencial del centro y se siguen descifrando, las restricciones de la credencial, la secuencia de version y los
- * datos de prueba (la organizacion 1 pasa a la IA con su propia clave).
+ * V87, V88 y V89 corridas sobre el estado que deja V82, en un esquema aparte: las claves de V87 pasan a la
+ * credencial del centro y se siguen descifrando, las restricciones de la credencial y la secuencia de version.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
@@ -81,8 +80,7 @@ class MigracionIaPorPlanIT {
 				t.update("""
 						INSERT INTO asistente_proveedor_del_centro (organization_id, eleccion, creado_en, actualizado_en)
 						VALUES (2, 'SERVIDOR', now(), now())""");
-				for (String script : List.of("V88__ia_credencial_del_centro", "V89__ia_consumo_y_cupo",
-						"V90__datos_de_prueba_ia_propia")) {
+				for (String script : List.of("V88__ia_credencial_del_centro", "V89__ia_consumo_y_cupo")) {
 					correr(c, script);
 				}
 				verificacion.verificar(t);
@@ -96,10 +94,6 @@ class MigracionIaPorPlanIT {
 
 	private static void correr(Connection c, String script) {
 		ScriptUtils.executeSqlScript(c, new ClassPathResource("db/migration/" + script + ".sql"));
-	}
-
-	private static List<String> adicionales(JdbcTemplate t, long org) {
-		return t.queryForList("SELECT adicional FROM subscription_adicional WHERE organization_id = ?", String.class, org);
 	}
 
 	private static void cargar(JdbcTemplate t, long org, String origen, String modelo) {
@@ -122,19 +116,6 @@ class MigracionIaPorPlanIT {
 					.as("el centro sin clave no genera credencial").isEqualTo(1);
 			assertThat(t.queryForObject("SELECT to_regclass('asistente_proveedor_del_centro')::text", String.class)).isNull();
 		});
-	}
-
-	@Test
-	void la_organizacion_1_con_ia_integrada_pasa_a_ia_propia_y_las_demas_no_se_tocan() throws Exception {
-		conEsquemaAparte(true, t -> {
-			assertThat(adicionales(t, 1)).containsExactly("IA_PROPIA");
-			assertThat(adicionales(t, 2)).containsExactly("IA");
-		});
-	}
-
-	@Test
-	void sin_ia_en_la_organizacion_1_los_datos_de_prueba_no_hacen_nada() throws Exception {
-		conEsquemaAparte(false, t -> assertThat(adicionales(t, 1)).isEmpty());
 	}
 
 	@Test

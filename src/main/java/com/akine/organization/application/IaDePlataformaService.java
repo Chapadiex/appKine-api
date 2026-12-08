@@ -225,17 +225,22 @@ public class IaDePlataformaService {
 	 * Registra el workspace del cliente. Con {@code workspaceId} se registra el que el administrador creo a mano en
 	 * Console; sin el, con Admin API, se crea {@code akine-centro-<orgId>-<slug>}.
 	 *
+	 * <p>Si el centro ya tiene uno (por ejemplo, porque volvio a la IA integrada: {@link #alDejarDeSerIncluida} lo
+	 * conserva), sin {@code workspaceId} se reusa el registrado y no se crea otro en Anthropic; con un
+	 * {@code workspaceId} distinto se reemplaza, y la auditoria guarda el anterior.
+	 *
 	 * @throws IaNoIncluidaException        si el centro no tiene IA integrada
-	 * @throws IaSinWorkspaceException      si ya tiene workspace, o falta el id y no hay Admin API
+	 * @throws CampoInvalidoException       si falta el id, no hay Admin API y el centro no tiene workspace
 	 * @throws AdminDeAnthropicException    si la Admin API falla
 	 */
 	public Vista registrarWorkspace(long organizationId, long accountId, String workspaceId, String nombre) {
 		var organizacion = exigirOrganizacion(organizationId);
 		exigirIncluida(organizationId);
-		if (workspaces.buscar(organizationId).isPresent()) {
-			throw new IaSinWorkspaceException("El centro ya tiene un workspace de Anthropic registrado.");
-		}
+		Optional<Workspace> previo = workspaces.buscar(organizationId);
 		String id = workspaceId == null ? null : workspaceId.strip();
+		if (previo.isPresent() && (id == null || id.isEmpty() || id.equals(previo.get().workspaceId()))) {
+			return vistaIncluida(organizationId);
+		}
 		String nombreFinal;
 		String evento;
 		if (id != null && !id.isEmpty()) {
@@ -260,7 +265,11 @@ public class IaDePlataformaService {
 		String eventoGuardado = evento;
 		transaccion.executeWithoutResult(status -> {
 			workspaces.guardar(organizationId, idGuardado, nombreGuardado, accountId, Instant.now(clock));
-			auditar(eventoGuardado, organizationId, accountId, Map.of("workspaceId", idGuardado, "nombre", nombreGuardado));
+			Map<String, String> detalles = new LinkedHashMap<>();
+			detalles.put("workspaceId", idGuardado);
+			detalles.put("nombre", nombreGuardado);
+			previo.ifPresent(w -> detalles.put("workspaceAnterior", w.workspaceId()));
+			auditar(eventoGuardado, organizationId, accountId, detalles);
 		});
 		return vistaIncluida(organizationId);
 	}
@@ -372,9 +381,11 @@ public class IaDePlataformaService {
 	// ---------------------------------------------------------------------------------------------
 
 	/**
-	 * El centro dejo de tener IA integrada (cambio de plan o baja): borra la credencial de plataforma y su
-	 * workspace registrado. Con Admin API archiva antes la key en Anthropic; sin ella (o si falla) deja un aviso en la
-	 * auditoria para archivarla a mano. Nunca lanza: corre despues del commit del cambio de plan.
+	 * El centro dejo de tener IA integrada (cambio de plan o baja): borra la credencial de plataforma. El workspace
+	 * registrado y el modelo elegido se conservan: atribuyen el costo oficial historico del centro, y si vuelve a la
+	 * IA integrada {@link #registrarWorkspace} reusa ese workspace. Con Admin API archiva antes la key en Anthropic;
+	 * sin ella (o si falla) deja un aviso en la auditoria para archivarla a mano. Nunca lanza: corre despues del
+	 * commit del cambio de plan.
 	 */
 	public void alDejarDeSerIncluida(long organizationId) {
 		try {

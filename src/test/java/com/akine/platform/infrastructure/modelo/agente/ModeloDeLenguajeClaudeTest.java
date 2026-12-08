@@ -162,7 +162,7 @@ class ModeloDeLenguajeClaudeTest {
 	}
 
 	@Test
-	void sin_credito_es_modelo_no_disponible_y_otro_400_es_un_error_del_pedido() {
+	void sin_credito_y_cualquier_otro_400_son_modelo_no_disponible() {
 		var sinCredito = BadRequestException.builder().headers(Headers.builder().build())
 				.body(JsonValue.from(java.util.Map.of("error", java.util.Map.of("message",
 						"Your credit balance is too low to access the Anthropic API."))))
@@ -174,9 +174,72 @@ class ModeloDeLenguajeClaudeTest {
 		// El texto del 400 sin saldo viaja en el mensaje de la excepcion del SDK.
 		assertThat(ClaudeProveedor.sinCredito(400, "Your credit balance is too low")).isTrue();
 
+		assertThatThrownBy(() -> modelo.completar(CONVERSACION, OPCIONES, PLAZO))
+				.isInstanceOf(ModeloNoDisponibleException.class);
+
+		// Un 400 del pedido tambien llega como no disponible (503 tipado), con el detalle solo en el log.
 		when(mensajes.create(any(MessageCreateParams.class), any(RequestOptions.class))).thenThrow(otro);
 		assertThatThrownBy(() -> modelo.completar(CONVERSACION, OPCIONES, PLAZO))
-				.isInstanceOf(IllegalStateException.class).isNotInstanceOf(ModeloNoDisponibleException.class);
+				.isInstanceOf(ModeloNoDisponibleException.class)
+				.hasMessage("El modelo de lenguaje no esta disponible.");
+		when(mensajes.createStreaming(any(MessageCreateParams.class), any(RequestOptions.class))).thenThrow(otro);
+		assertThatThrownBy(() -> modelo.generar(CONVERSACION, OPCIONES, PLAZO, f -> { }, () -> false))
+				.isInstanceOf(ModeloNoDisponibleException.class);
+	}
+
+	@Test
+	void completar_informa_el_modelo_que_respondio_y_no_el_pedido() throws Exception {
+		BetaMessage deOtro = ObjectMappers.jsonMapper().readValue(ObjectMappers.jsonMapper()
+				.writeValueAsString(respuesta(null, "ok")).replace("claude-sonnet-5-5", "claude-haiku-5-5"),
+				BetaMessage.class);
+		when(mensajes.create(any(MessageCreateParams.class), any(RequestOptions.class))).thenReturn(deOtro);
+		List<ConsumoDeIa> consumos = new ArrayList<>();
+
+		modelo.observado(consumos::add).completar(CONVERSACION, new OpcionesGeneracion(BigDecimal.ZERO, 100), PLAZO);
+
+		assertThat(consumos).extracting(ConsumoDeIa::modelo).containsExactly("claude-haiku-5-5");
+	}
+
+	@Test
+	void generar_cancelado_informa_lo_consumido_con_la_salida_estimada_y_el_modelo_de_la_respuesta() {
+		StreamResponse<BetaRawMessageStreamEvent> flujo = flujo(inicio(40, "claude-haiku-5-5"), texto("12345678"),
+				texto("90"), fin(3));
+		when(mensajes.createStreaming(any(MessageCreateParams.class), any(RequestOptions.class))).thenReturn(flujo);
+		AtomicBoolean cancelado = new AtomicBoolean();
+		List<ConsumoDeIa> consumos = new ArrayList<>();
+
+		modelo.observado(consumos::add).generar(CONVERSACION, OPCIONES, PLAZO, f -> cancelado.set(true),
+				cancelado::get);
+
+		// 8 caracteres emitidos antes de cortar: 2 tokens estimados.
+		assertThat(consumos).containsExactly(new ConsumoDeIa("claude-haiku-5-5", 40, 2, 0, 0));
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void generar_cortado_por_una_caida_tras_el_inicio_informa_lo_consumido() {
+		StreamResponse<BetaRawMessageStreamEvent> flujo = mock(StreamResponse.class);
+		when(flujo.stream()).thenReturn(Stream.concat(Stream.of(inicio(25), texto("abcdefghijkl")),
+				Stream.<BetaRawMessageStreamEvent>generate(() -> {
+					throw new AnthropicIoException("se corto");
+				}).limit(1)));
+		when(mensajes.createStreaming(any(MessageCreateParams.class), any(RequestOptions.class))).thenReturn(flujo);
+		List<ConsumoDeIa> consumos = new ArrayList<>();
+
+		assertThatThrownBy(() -> modelo.observado(consumos::add).generar(CONVERSACION, OPCIONES, PLAZO, f -> { },
+				() -> false)).isInstanceOf(ModeloNoDisponibleException.class);
+		assertThat(consumos).containsExactly(new ConsumoDeIa("claude-sonnet-5-5", 25, 3, 0, 0));
+	}
+
+	@Test
+	void generar_sin_inicio_no_informa_consumo() {
+		StreamResponse<BetaRawMessageStreamEvent> vacio = flujo();
+		when(mensajes.createStreaming(any(MessageCreateParams.class), any(RequestOptions.class))).thenReturn(vacio);
+		List<ConsumoDeIa> consumos = new ArrayList<>();
+
+		modelo.observado(consumos::add).generar(CONVERSACION, OPCIONES, PLAZO, f -> { }, () -> false);
+
+		assertThat(consumos).isEmpty();
 	}
 
 	@Test
@@ -327,10 +390,15 @@ class ModeloDeLenguajeClaudeTest {
 	}
 
 	private static BetaRawMessageStreamEvent inicio(long entrada) {
+		return inicio(entrada, "claude-sonnet-5-5");
+	}
+
+	private static BetaRawMessageStreamEvent inicio(long entrada, String modelo) {
 		return evento("""
 				{"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant",
-				 "model":"claude-sonnet-5-5","content":[],"stop_reason":null,"stop_sequence":null,
-				 "usage":{"input_tokens":%d,"output_tokens":1,"cache_creation_input_tokens":0}}}""".formatted(entrada));
+				 "model":"%s","content":[],"stop_reason":null,"stop_sequence":null,
+				 "usage":{"input_tokens":%d,"output_tokens":1,"cache_creation_input_tokens":0}}}"""
+				.formatted(modelo, entrada));
 	}
 
 	private static BetaRawMessageStreamEvent texto(String fragmento) {
