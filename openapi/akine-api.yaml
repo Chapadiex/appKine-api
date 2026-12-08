@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.221.0
+  version: 0.222.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -2209,6 +2209,17 @@ paths:
         schema:
           type: integer
           format: int64
+      - description: "Solo practicas (PRACTICA, se cobran) o solo tecnicas (TECNICA,\
+          \ se registran en la atencion). Sin valor, las dos. Ignorado en los otros\
+          \ tipos"
+        in: query
+        name: tipoPractica
+        required: false
+        schema:
+          type: string
+          enum:
+          - PRACTICA
+          - TECNICA
       - description: "Numero de pagina, base cero"
         example: 0
         in: query
@@ -2563,7 +2574,7 @@ paths:
   /api/v1/coberturas/practicas:
     get:
       description: |-
-        Una fila por practica con arancel cargado, ya resuelta para la obra social, el plan y la sede pedidos. Sin financiadorId es la atencion PARTICULAR: la obra social paga cero y el coseguro es el arancel.
+        Una fila por practica (no tecnica, V83) con arancel cargado, ya resuelta para la obra social, el plan y la sede pedidos. Sin financiadorId es la atencion PARTICULAR: la obra social paga cero y el coseguro es el arancel.
 
         COMO SE ELIGE LA REGLA: entre las reglas VIGENTES a la fecha que coinciden (un campo vacio en la regla coincide con todo), si alguna es NO_CUBRE gana la exclusion; si no, gana la mas especifica (plan 4 + practica 2 + sede 1). Sin ninguna, origen = SIN_REGLA y se cobra como particular.
 
@@ -2638,7 +2649,7 @@ paths:
       description: |-
         El arancel es uno por practica para toda la organizacion. Cambiarlo recalcula los coseguros de aca en adelante; lo ya atendido conserva sus valores.
 
-        Desde que tiene arancel la practica aparece en la pantalla. El servicio es opcional (V76): el arancel es de la practica. Una practica que ya tenia servicio y reglas de cobertura propias no se puede cambiar de servicio.
+        Desde que tiene arancel la practica aparece en la pantalla. El arancel es de la practica, sin servicio (V83).
 
         Responde la practica como particular (sin obra social).
       operationId: definirArancelDePractica
@@ -2669,7 +2680,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Arancel negativo o servicio inexistente
+          description: Arancel negativo
         "403":
           content:
             application/problem+json:
@@ -2971,93 +2982,6 @@ paths:
       summary: Cambiar la politica de agenda de la sede
       tags:
       - Turnos
-  /api/v1/consultorios/{consultorioId}/aranceles/efectivo:
-    get:
-      description: |-
-        RF-M16-006 y RF-M16-010. Devuelve UN resultado, explicable y estable en el tiempo.
-
-        RESPONDE 200 AUNQUE NO HAYA ARANCEL, con resuelto = false y el motivo. No encontrar convenio es el desenlace mas frecuente —la mayoria de los pacientes se atienden como particulares— y un 404 obligaria a la pantalla a tratar el caso normal como una excepcion. Los dos motivos son distintos y hacen falta los dos: SIN_CONVENIO_VIGENTE manda a cobrar como particular (RN-M16-005), SIN_ARANCEL_VIGENTE manda a cargar el precio de esa practica.
-
-        El resultado es unico porque no puede haber dos candidatas, no porque haya una regla de prioridad que las desempate: dos convenios del mismo alcance no se pueden solapar, y dos aranceles de la misma practica en el mismo convenio tampoco.
-
-        Cuando se resuelve, viaja tambien la DERIVACION: el convenio, su codigo y las dos vigencias que intervinieron. Sin eso, un numero inesperado no se puede explicar.
-
-        fecha es el dia de la PRESTACION, no el de hoy. Consultar una fecha pasada devuelve el arancel que regia entonces, que es lo que hace que una atencion retroactiva se cobre bien.
-      operationId: resolveArancelEfectivo
-      parameters:
-      - description: Identificador de la sede
-        example: 20
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Financiador de la cobertura del paciente
-        example: 31
-        in: query
-        name: financiadorId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Plan de cobertura del paciente
-        example: 88
-        in: query
-        name: planId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Practica que se va a prestar
-        example: 412
-        in: query
-        name: practicaId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: "Dia de la PRESTACION. Si se omite, hoy"
-        example: 2026-03-15
-        in: query
-        name: fecha
-        required: false
-        schema:
-          type: string
-          format: date
-      - description: "Oferta dentro de la cual se presta la practica (RF-M16-008).\
-          \ Si se pasa, el arancel especifico de esa oferta manda sobre el general\
-          \ de la practica. Si se omite, solo el general"
-        example: 77
-        in: query
-        name: ofertaId
-        required: false
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ArancelEfectivoResponse"
-          description: "El arancel efectivo, o el motivo por el que no hay"
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Sin contexto de trabajo activo o sin convenio:read (el rol
-            PACIENTE no lo tiene)
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: La sede no existe o es de otra organizacion
-      summary: Resolver el arancel efectivo de una practica para una fecha
-      tags:
-      - Convenios y aranceles
   /api/v1/consultorios/{consultorioId}/asistente/acciones/{accionId}/confirmacion:
     post:
       description: |-
@@ -6936,377 +6860,6 @@ paths:
       summary: "Editar un convenio, o cerrar su vigencia"
       tags:
       - Convenios y aranceles
-  /api/v1/consultorios/{consultorioId}/convenios/{convenioId}/aranceles:
-    get:
-      description: |-
-        La grilla de vigencias. Devuelve los aranceles del convenio del mas nuevo al mas viejo.
-
-        estado filtra el CICLO DE VIDA y por defecto trae solo los ACTIVOS. NO filtra por vigencia: un arancel activo cuya ventana ya paso se devuelve con vigente = false, y es justamente lo que hace falta para explicar por que una prestacion de marzo se cobro distinto que una de octubre.
-
-        fecha es el dia contra el que se calcula vigente. Si se omite, hoy.
-      operationId: listAranceles
-      parameters:
-      - description: Identificador de la sede
-        example: 20
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Identificador del convenio
-        example: 140
-        in: path
-        name: convenioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: "Filtro por ciclo de vida. Si se omite, ACTIVO"
-        in: query
-        name: estado
-        required: false
-        schema:
-          type: string
-          enum:
-          - ACTIVO
-          - INACTIVO
-          - TODOS
-      - description: "Dia contra el que se calcula vigente. Si se omite, hoy"
-        in: query
-        name: fecha
-        required: false
-        schema:
-          type: string
-          format: date
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ArancelResponse"
-          description: Aranceles del convenio
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Sin contexto de trabajo activo o sin convenio:read (el rol
-            PACIENTE no lo tiene)
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: La sede o el convenio no son accesibles
-      summary: Listar los aranceles de un convenio
-      tags:
-      - Convenios y aranceles
-    post:
-      description: |-
-        Exige convenio:manage sobre la sede de la ruta.
-
-        DOS ARANCELES DE LA MISMA PRACTICA EN EL MISMO CONVENIO NO PUEDEN SOLAPARSE: 409 arancel-solapado, con el id y el periodo del que choca en el cuerpo del problema. Dos aranceles de la misma practica SI conviven —el de 2026 y el de 2027— y esa convivencia es el caso normal.
-
-        LOS TRES IMPORTES TIENEN QUE CUADRAR: importeFinanciador + coseguro = importeTotal, exactamente. No hay porcentaje de cobertura a proposito: un porcentaje obliga a redondear, y el redondeo de un arancel es la diferencia de un centavo que aparece seis meses despues en una presentacion rechazada.
-
-        La moneda NO viaja en el cuerpo: la hereda del convenio.
-
-        La vigencia del arancel tiene que estar CONTENIDA en la del convenio. Fuera de ella nunca podria resolver, porque la resolucion exige primero un convenio aplicable.
-
-        La practica puede ser global de plataforma o propia de la organizacion; una de otro tenant responde 404.
-
-        ARANCEL POR OFERTA (RF-M16-008): con ofertaId, el arancel es el de esa practica cuando se presta dentro de esa oferta, y al resolver con esa oferta manda sobre el general. El general y el de cada oferta conviven en el mismo periodo; dos de la misma oferta no. La oferta tiene que ser de esta sede (404), admitir obra social (409 oferta-sin-obra-social) y declarar la practica (409 practica-no-habilitada-en-oferta).
-      operationId: createArancel
-      parameters:
-      - description: Identificador de la sede
-        example: 20
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Identificador del convenio
-        example: 140
-        in: path
-        name: convenioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateArancelRequest"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ArancelResponse"
-          description: Arancel creado. La cabecera Location apunta al recurso
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Importes que no cuadran, importe negativo, vigencia invertida\
-            \ o vigencia fuera de la del convenio"
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Sin contexto de trabajo activo o sin convenio:manage en esa
-            sede
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "La sede, el convenio, la practica o la oferta no son accesibles"
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Periodo solapado (arancel-solapado), convenio dado de baja\
-            \ (convenio-inactivo), oferta sin obra social (oferta-sin-obra-social)\
-            \ o practica que la oferta no declara (practica-no-habilitada-en-oferta)"
-      summary: Definir el arancel de una practica bajo un convenio
-      tags:
-      - Convenios y aranceles
-  /api/v1/consultorios/{consultorioId}/convenios/{convenioId}/aranceles/importacion:
-    post:
-      description: |-
-        RF-M16-007. Exige convenio:manage sobre la sede de la ruta, en los dos modos.
-
-        Cada fila se valida con LAS MISMAS reglas que el alta unitaria de un arancel: practica visible para el tenant (por practicaId o por codigoPractica), importes que cuadran, vigencia contenida en la del convenio, oferta de la sede que admite obra social y declara la practica, y que no se pise con un arancel vigente del mismo grupo (convenio, practica, oferta). Ademas, dos filas del mismo lote tampoco pueden pisarse entre si.
-
-        PREVIEW responde 200 con el desenlace de cada fila: ALTA, o RECHAZADA con el problemType que daria el alta unitaria. No escribe nada ni toma el lock: es una prediccion, no una reserva.
-
-        CONFIRMAR es TODO O NADA. Revalida el lote entero bajo el lock del convenio —lo que se cargo despues del preview cuenta— y, si todas las filas entran, las inserta y responde 200 con aplicada = true y el arancelId de cada una. Si una sola no entra, 409 importacion-aranceles-rechazada con el desenlace de cada fila en la propiedad filas, y ninguna fila escrita.
-
-        Reintentar una confirmacion ya aplicada no duplica nada: sus filas chocan contra los aranceles que ella misma creo y responde 409.
-      operationId: importArancelesDeConvenio
-      parameters:
-      - description: Identificador de la sede
-        example: 20
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Identificador del convenio
-        example: 140
-        in: path
-        name: convenioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ImportarArancelesRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ImportacionArancelesResponse"
-          description: "Preview, o confirmacion aplicada"
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Falta el modo, el lote esta vacio o supera las 500 filas"
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Sin contexto de trabajo activo o sin convenio:manage en esa
-            sede
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: La sede o el convenio no son accesibles
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Convenio dado de baja (convenio-inactivo), o confirmacion\
-            \ con alguna fila que no entra (importacion-aranceles-rechazada, con filas\
-            \ en el cuerpo)"
-      summary: Previsualizar o confirmar una importacion masiva de aranceles
-      tags:
-      - Convenios y aranceles
-  /api/v1/consultorios/{consultorioId}/convenios/{convenioId}/aranceles/{arancelId}:
-    delete:
-      description: |-
-        Baja LOGICA con motivo obligatorio. Exige convenio:manage sobre la sede de la ruta.
-
-        Libera el PERIODO: el no-solapamiento solo mira los activos, asi que se puede volver a cargar un arancel de esa practica para las mismas fechas.
-
-        Lo ya liquidado con este arancel guarda su propio snapshot congelado y no se toca (RN-M16-003).
-
-        No hay reactivacion.
-      operationId: deactivateArancel
-      parameters:
-      - description: Identificador de la sede
-        example: 20
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Identificador del convenio
-        example: 140
-        in: path
-        name: convenioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Identificador del arancel
-        example: 901
-        in: path
-        name: arancelId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DeactivateContractingRequest"
-        required: true
-      responses:
-        "204":
-          description: Arancel dado de baja
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Falta el motivo de la baja
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Sin contexto de trabajo activo o sin convenio:manage en esa
-            sede
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "La sede, el convenio o el arancel no son accesibles"
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: El arancel ya estaba dado de baja (arancel-already-inactive)
-      summary: Dar de baja un arancel
-      tags:
-      - Convenios y aranceles
-    put:
-      description: |-
-        Exige convenio:manage sobre la sede de la ruta.
-
-        LA FORMA CORRECTA DE SUBIR UN PRECIO NO ES ESTA OPERACION: es cerrar la vigencia del arancel actual y crear otro. Editar el importe de una ventana ya transcurrida se admite —a veces hay que corregir una carga— y NO reescribe nada de lo ya liquidado, porque eso guardo su propio snapshot congelado (RN-M16-003).
-
-        Los importes se validan como TERNA aunque llegue uno solo: subir el total sin tocar las partes rompe la invariante de que sumen, y se rechaza con 400.
-
-        Mover la vigencia puede producir 409 arancel-solapado.
-
-        Ni la practica ni el convenio se pueden cambiar: no seria editar este arancel, seria inventar otro.
-      operationId: updateArancel
-      parameters:
-      - description: Identificador de la sede
-        example: 20
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Identificador del convenio
-        example: 140
-        in: path
-        name: convenioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Identificador del arancel
-        example: 901
-        in: path
-        name: arancelId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateArancelRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ArancelResponse"
-          description: Arancel actualizado
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Importes que no cuadran, vigencia invertida o fuera de la\
-            \ del convenio"
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Sin contexto de trabajo activo o sin convenio:manage en esa
-            sede
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "La sede, el convenio o el arancel no son accesibles"
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Periodo solapado (arancel-solapado), arancel dado de baja\
-            \ (arancel-inactivo) o version desactualizada (concurrent-modification)"
-      summary: Editar un arancel
-      tags:
-      - Convenios y aranceles
   /api/v1/consultorios/{consultorioId}/dictado/evaluaciones:
     post:
       description: |-
@@ -10189,8 +9742,6 @@ paths:
         Lo mismo con las que apuntan a un recurso que ya no sirve. vinculoVigente en false es un colaborador que se desvinculo; enServicio en false es un espacio que se dio de baja en su propio modulo. La habilitacion sigue existiendo y la fila lo dice.
 
         capacidadEfectiva es el minimo entre la capacidad de la oferta y la de los espacios habilitados que estan en servicio. Sin espacios habilitados es igual a la comercial: no hay ningun espacio concreto contra el cual acotarla. espacioQueLimita nombra cual la acota, y mostrar un numero mas chico sin ese nombre es un defecto de la pantalla.
-
-        duracionesPropias dice cuanto tarda cada profesional que no tarda lo que dura la oferta. Quien no aparece usa la de la oferta.
       operationId: getHabilitaciones
       parameters:
       - description: Sede de la oferta
@@ -10229,77 +9780,6 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "La oferta o la sede no existen, o son de otro tenant"
       summary: Ver quien puede prestar la oferta y donde
-      tags:
-      - Servicios y ofertas
-  /api/v1/consultorios/{consultorioId}/ofertas/{ofertaId}/habilitaciones/duraciones:
-    put:
-      description: |-
-        REEMPLAZA EL CONJUNTO COMPLETO. Quien no viene vuelve a la duracion de la oferta. Se leen en duracionesPropias de getHabilitaciones.
-
-        NO RESTRINGE NADA: que un profesional tenga duracion propia no lo habilita ni deja afuera a los demas. Por eso se puede cargar en una oferta sin restringir.
-
-        Vale para lo que se ofrece y se reserva de ahi en mas. Los turnos ya dados conservan su fin.
-
-        expectedVersion es la de la OFERTA, la misma de los otros dos reemplazos.
-      operationId: reemplazarDuracionesPropias
-      parameters:
-      - description: Sede de la oferta
-        example: 3
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Oferta configurada
-        example: 34
-        in: path
-        name: ofertaId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReemplazarDuracionesPropiasRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/HabilitacionesResponse"
-          description: Configuracion resultante
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Falta la lista o expectedVersion, un profesional viene dos\
-            \ veces, o una duracion no esta entre 1 y 1440 minutos"
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Sin contexto de trabajo, o sin consultorio:manage en la sede"
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "La oferta, la sede o alguna membership no existen, no son\
-            \ de este tenant, o la membership esta acotada a otra sede"
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Version desactualizada (concurrent-modification), oferta dada\
-            \ de baja (oferta-inactiva), o sede no operable (consultorio-no-operable)"
-      summary: Fijar cuanto tarda cada profesional en la oferta
       tags:
       - Servicios y ofertas
   /api/v1/consultorios/{consultorioId}/ofertas/{ofertaId}/habilitaciones/espacios:
@@ -10762,127 +10242,6 @@ paths:
           description: Oferta dada de baja (oferta-inactiva) o version desactualizada
             (concurrent-modification)
       summary: Cambiar la politica de prepago de una oferta
-      tags:
-      - Servicios y ofertas
-  /api/v1/consultorios/{consultorioId}/ofertas/{ofertaId}/practicas:
-    get:
-      description: |-
-        Devuelve las practicas de la oferta, ACTIVAS E INACTIVAS, con la principal vigente en practicaPrincipalId.
-
-        Declaran lo que la oferta PUEDE prestar, no lo que se presto en una sesion: eso lo dicen los tratamientos realizados. La principal es la que se devenga o consume cuando una sesion cierra sin tratamientos.
-
-        Una lista vacia significa que la oferta no declara practicas (por ejemplo una actividad como Pilates). NO significa todas, al reves que las habilitaciones.
-
-        vigenteEnCatalogo en false es una practica dada de baja en el catalogo que la oferta conserva: la fila sigue valiendo y se muestra.
-      operationId: getPracticasDeOferta
-      parameters:
-      - description: Sede de la oferta
-        example: 3
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Oferta configurada
-        example: 34
-        in: path
-        name: ofertaId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PracticasDeOfertaResponse"
-          description: Practicas de la oferta
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Sin contexto de trabajo, o sin pertenencia a la organizacion"
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "La oferta o la sede no existen, o son de otro tenant"
-      summary: Ver que practicas puede prestar la oferta y cual es la principal
-      tags:
-      - Servicios y ofertas
-    put:
-      description: |-
-        REEMPLAZA EL CONJUNTO COMPLETO. Lo que entra y no estaba se crea, lo que estaba y no entra se da de baja con motivo automatico, y lo que sigue no se toca. Si cambia la principal, la anterior pierde la marca.
-
-        Con al menos una practica, practicaPrincipalId es obligatoria y tiene que estar en la lista; con la lista vacia tiene que ser null. Si no, 400.
-
-        Las practicas que ENTRAN tienen que existir, ser visibles para el centro (propias o del catalogo de plataforma) y poder elegirse hoy: una ajena o inexistente responde 404, una dada de baja o fuera de vigencia 409 practica-no-utilizable. Las que ya estaban no se revalidan.
-
-        expectedVersion es la de la OFERTA, la misma que usan los reemplazos de habilitaciones.
-      operationId: reemplazarPracticasDeOferta
-      parameters:
-      - description: Sede de la oferta
-        example: 3
-        in: path
-        name: consultorioId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - description: Oferta configurada
-        example: 34
-        in: path
-        name: ofertaId
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReemplazarPracticasRequest"
-        required: true
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PracticasDeOfertaResponse"
-          description: Practicas resultantes
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Falta la lista o expectedVersion, o la principal no es coherente\
-            \ con la lista"
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Sin contexto de trabajo, o sin consultorio:manage en la sede"
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "La oferta, la sede o alguna practica no existen o no son visibles\
-            \ para este centro"
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Version desactualizada (concurrent-modification), practica\
-            \ que no se puede elegir (practica-no-utilizable), oferta dada de baja\
-            \ (oferta-inactiva), o sede no operable (consultorio-no-operable)"
-      summary: Fijar que practicas puede prestar la oferta y cual es la principal
       tags:
       - Servicios y ofertas
   /api/v1/consultorios/{consultorioId}/ofertas/{ofertaId}/precios-particulares:
@@ -15194,7 +14553,7 @@ paths:
 
         **La enmienda no vuelve a disparar nada economico.** No se devenga deuda ni se consume autorizacion: ninguno de los campos enmendables los afecta.
 
-        **Tratamientos y mediciones tambien se enmiendan (C-6)**, con `tratamientos` y `mediciones`: listas completas de lo que tiene que quedar. La version nueva lleva la foto de lo que quedo y la anterior conserva lo que habia. Lo que no se puede cambiar es **el conjunto de practicas realizadas**: eligieron al cierre que autorizacion se consumio, y cambiarlas es una compensacion en M17 (409 `enmienda-cambia-practicas`).
+        **Tratamientos y mediciones tambien se enmiendan (C-6)**, con `tratamientos` y `mediciones`: listas completas de lo que tiene que quedar. La version nueva lleva la foto de lo que quedo y la anterior conserva lo que habia. Los tratamientos son tecnicas (400 `practica-no-es-tecnica`): no se cobran ni consumen autorizaciones, que salen de la practica del turno.
 
         **Es un reemplazo completo, no un parche.** Un campo ausente significa "queda vacio", no "dejalo como estaba": la pantalla manda el formulario entero. La unica excepcion son `tratamientos` y `mediciones`: **ausentes no se tocan**, para que un cliente que no los conoce no pueda vaciarlos por omision.
 
@@ -15271,7 +14630,6 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "La sesion todavia esta abierta (`sesion-no-cerrada`: se guarda,\
             \ no se enmienda), la atiende otro profesional, la version quedo vieja,\
-            \ la enmienda cambiaria las practicas realizadas (`enmienda-cambia-practicas`),\
             \ o paso la ventana de la organizacion (`enmienda-fuera-de-ventana`)"
       summary: Enmendar una sesion cerrada
       tags:
@@ -17270,6 +16628,85 @@ paths:
       summary: Cambiar las observaciones de un turno
       tags:
       - Turnos
+  /api/v1/consultorios/{consultorioId}/turnos/{turnoId}/practica:
+    put:
+      description: "Recepcion cambia la practica del turno antes del cierre de la\
+        \ atencion: la oferta y la \n\t\t\t\t\tpractica cambian juntas. La nueva tiene\
+        \ que ser una practica de la misma sede, vigente el dia \n\t\t\t\t\tdel turno.\
+        \ El horario no cambia. Queda en el historial (`PRACTICA_CAMBIADA`) y en la\
+        \ auditoria.\n"
+      operationId: cambiarPracticaDeTurno
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: turnoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CambiarPracticaDeTurno"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Turno"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Turno"
+          description: Turno con la practica nueva
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La oferta no es una practica vigente de esta sede, o falta\
+            \ la version"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `turno:manage` en esa sede, o el turno es de otro profesional\
+            \ (alcance propio)"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El turno o la sede no existen, o son de otro tenant"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La atencion ya se cerro (`turno-con-atencion-cerrada`), el\
+            \ turno esta cancelado o ausente, o la version quedo vieja"
+      summary: Cambiar la practica de un turno
+      tags:
+      - Turnos
   /api/v1/consultorios/{consultorioId}/turnos/{turnoId}/recepcion:
     get:
       description: "La recepcion vigente del turno: abierta, o `CERRADA` si el turno\
@@ -19005,9 +18442,7 @@ paths:
 
         TOTAL y NO_CUBRE no llevan valor; PORCENTAJE lleva de 0 a 100; MONTO, un importe mayor o igual a cero (si supera el arancel, la obra social paga hasta el arancel).
 
-        El servicio es opcional (V76): sin servicio, la regla vale para cualquier practica; con servicio, solo para las de ese servicio.
-
-        NO PUEDE HABER DOS REGLAS DE LA MISMA COMBINACION (plan, servicio, practica, sede) CON VIGENCIAS SUPERPUESTAS: 409 regla-cobertura-solapada. Para cambiar una cobertura se cierra la regla vieja con vigenciaHasta y se carga otra.
+        NO PUEDE HABER DOS REGLAS DE LA MISMA COMBINACION (plan, practica, sede) CON VIGENCIAS SUPERPUESTAS: 409 regla-cobertura-solapada. Para cambiar una cobertura se cierra la regla vieja con vigenciaHasta y se carga otra.
       operationId: createReglaDeCobertura
       parameters:
       - description: Identificador de la obra social
@@ -19036,8 +18471,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "Plan de otra obra social, practica sin arancel o de otro servicio,\
-            \ valor fuera de rango o vigencia invertida"
+          description: "Plan de otra obra social, practica sin arancel, valor fuera\
+            \ de rango o vigencia invertida"
         "403":
           content:
             application/problem+json:
@@ -19063,8 +18498,7 @@ paths:
     post:
       description: "La frase \"Así queda\" y un ejemplo con arancel, lo que paga la\
         \ obra social y el coseguro. Si la regla es para todas las practicas, el ejemplo\
-        \ usa la primera con arancel (del servicio, si la regla tiene uno). No guarda\
-        \ nada ni valida superposicion de vigencias."
+        \ usa la primera con arancel. No guarda nada ni valida superposicion de vigencias."
       operationId: simularReglaDeCobertura
       parameters:
       - description: Identificador de la obra social
@@ -34936,9 +34370,8 @@ components:
         duracionMinutos:
           type: integer
           format: int32
-          description: "Duracion de cada turno, en minutos: la del profesional si\
-            \ se pidio uno, y si no la de la oferta. Un profesional con duracion propia\
-            \ tiene otra: cada slot trae su fin."
+          description: "Duracion de cada turno, en minutos: la de la oferta, igual\
+            \ para todos los profesionales."
           example: 45
         nombreComercial:
           type: string
@@ -35676,193 +35109,6 @@ components:
           minLength: 0
       required:
       - expectedVersion
-    ArancelEfectivoResponse:
-      type: object
-      description: "Arancel efectivo para una fecha, con la explicacion de la regla\
-        \ aplicada"
-      properties:
-        arancelId:
-          type: integer
-          format: int64
-          description: Arancel aplicado
-          example: 901
-        arancelVigenciaDesde:
-          type: string
-          format: date
-          description: Primer dia de vigencia de ESTE importe
-          example: 2026-01-01
-        arancelVigenciaHasta:
-          type: string
-          format: date
-          description: "Ultimo dia de vigencia de ESTE importe, INCLUSIVE"
-        convenioCodigo:
-          type: string
-          description: Codigo del convenio aplicado
-          example: OSDE-210-2026
-        convenioId:
-          type: integer
-          format: int64
-          description: Convenio aplicado. Null si no se resolvio
-          example: 140
-        convenioNombre:
-          type: string
-          description: Nombre del convenio aplicado
-          example: OSDE 210 - 2026
-        convenioVigenciaDesde:
-          type: string
-          format: date
-          description: Primer dia de vigencia del CONVENIO
-          example: 2026-01-01
-        convenioVigenciaHasta:
-          type: string
-          format: date
-          description: "Ultimo dia de vigencia del CONVENIO, INCLUSIVE"
-        coseguro:
-          type:
-          - number
-          - "null"
-          description: "Lo que paga el paciente: precio de la oferta menos B, nunca\
-            \ negativo. Nulo si no se paso la oferta"
-          example: 2400.0
-        fecha:
-          type: string
-          format: date
-          description: Dia contra el que se resolvio
-          example: 2026-03-15
-        importeFinanciador:
-          type: number
-          description: Lo que paga el financiador (B)
-          example: 9600.0
-        importeTotal:
-          type:
-          - number
-          - "null"
-          description: "Lo que paga en total la practica: financiador mas coseguro.\
-            \ Nulo si no se paso la oferta, porque sin su precio no se calcula"
-          example: 12000.0
-        limiteSesionesMensual:
-          type: integer
-          format: int32
-          description: Tope de sesiones por mes pactado. Null = sin tope
-          example: 20
-        modalidad:
-          type: string
-          description: Modalidad pactada
-          example: POR_PRESTACION
-        moneda:
-          type: string
-          description: ISO 4217
-          example: ARS
-        motivo:
-          type: string
-          description: Por que no hay arancel. Null cuando resuelto = true. SIN_CONVENIO_VIGENTE
-            significa que la prestacion no tiene cobertura pactada y se cobra como
-            particular; SIN_ARANCEL_VIGENTE significa que el convenio existe pero
-            esa practica no esta tarifada para esa fecha
-          enum:
-          - SIN_CONVENIO_VIGENTE
-          - SIN_ARANCEL_VIGENTE
-          example: SIN_CONVENIO_VIGENTE
-        ofertaId:
-          type: integer
-          format: int64
-          description: B-3. Null si salio el arancel GENERAL de la practica; el id
-            de la oferta si salio el arancel especifico de esa oferta (RF-M16-008)
-          example: 77
-        requiereAutorizacion:
-          type: boolean
-          description: Si exige autorizacion previa del financiador
-        requiereCredencial:
-          type: boolean
-          description: Si exige numero de credencial del paciente
-        requiereOrden:
-          type: boolean
-          description: Si la prestacion exige orden medica bajo ese convenio
-        resuelto:
-          type: boolean
-          description: Si se pudo resolver un arancel para esa fecha y ese contexto
-    ArancelResponse:
-      type: object
-      description: Arancel de una practica bajo un convenio
-      properties:
-        convenioId:
-          type: integer
-          format: int64
-          description: Convenio al que pertenece. No cambia
-          example: 140
-        coseguro:
-          type:
-          - number
-          - "null"
-          deprecated: true
-          description: "OBSOLETO desde 0.189.0: historico; nulo en los nuevos. El\
-            \ coseguro es precio de la oferta menos importeFinanciador"
-          example: 2400.0
-        deactivationReason:
-          type: string
-          description: Motivo declarado de la baja. Null mientras este vigente
-        deletedAt:
-          type: string
-          format: date-time
-          description: Instante UTC de la baja logica. Null mientras este vigente
-        estado:
-          type: string
-          description: Ciclo de vida
-          enum:
-          - ACTIVO
-          - INACTIVO
-          example: ACTIVO
-        id:
-          type: integer
-          format: int64
-          description: Identificador del arancel
-          example: 901
-        importeFinanciador:
-          type: number
-          description: Lo que paga el financiador por la practica (B)
-          example: 9600.0
-        importeTotal:
-          type:
-          - number
-          - "null"
-          deprecated: true
-          description: "OBSOLETO desde 0.189.0: historico de aranceles anteriores;\
-            \ nulo en los nuevos"
-          example: 12000.0
-        moneda:
-          type: string
-          description: "ISO 4217, heredada del convenio"
-          example: ARS
-        ofertaId:
-          type: integer
-          format: int64
-          description: "Null = arancel GENERAL de la practica en el convenio. Con\
-            \ valor: arancel de la practica cuando se presta dentro de esa oferta\
-            \ (RF-M16-008), que al resolver con esa oferta manda sobre el general"
-          example: 77
-        practicaId:
-          type: integer
-          format: int64
-          description: Practica arancelada. No cambia
-          example: 412
-        version:
-          type: integer
-          format: int64
-          description: Version a reenviar para editar
-          example: 0
-        vigenciaDesde:
-          type: string
-          format: date
-          description: Primer dia en que este importe se aplica
-          example: 2026-01-01
-        vigenciaHasta:
-          type: string
-          format: date
-          description: "Ultimo dia en que se aplica, INCLUSIVE. Null = sin fin previsto"
-        vigente:
-          type: boolean
-          description: Si la fecha consultada cae dentro de la vigencia. DISTINTO
-            de estado
     AsignarDesdeListaDeEspera:
       type: object
       description: El horario que se le da. Pasa por las mismas validaciones que cualquier
@@ -37174,6 +36420,26 @@ components:
           minimum: 0
       required:
       - expectedVersion
+    CambiarPracticaDeTurno:
+      type: object
+      description: La practica de la sede que pasa a tener el turno. Cambia la oferta
+        y la practica juntas.
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: Version que devolvio la ultima lectura del turno.
+          example: 0
+          minimum: 0
+        ofertaId:
+          type: integer
+          format: int64
+          description: Oferta individual de la misma sede (la practica habilitada
+            en ella).
+          example: 12
+      required:
+      - expectedVersion
+      - ofertaId
     CambioDeAgenda:
       type: object
       description: "Un cambio en la agenda de un profesional: horario habitual, excepcion\
@@ -37960,6 +37226,13 @@ components:
           - PRACTICA
           - NOMENCLADOR
           example: PRACTICA
+        tipoPractica:
+          type: string
+          description: "Solo en practicas: PRACTICA (se reserva y se cobra) o TECNICA\
+            \ (se registra en la atencion y no se cobra)"
+          enum:
+          - PRACTICA
+          - TECNICA
         validFrom:
           type: string
           format: date-time
@@ -39042,20 +38315,6 @@ components:
           type: string
           description: Etiqueta legible de la regla aplicada
           example: Excepción plan 210
-        servicioId:
-          type:
-          - integer
-          - "null"
-          format: int64
-          description: Servicio al que pertenece. Nulo si el arancel se cargo sin
-            servicio
-          example: 7
-        servicioNombre:
-          type:
-          - string
-          - "null"
-          description: Nombre del servicio
-          example: Kinesiología y rehabilitación
     CoberturaResponse:
       type: object
       description: "Cobertura de un paciente, con la referencia al plan congelada\
@@ -40912,58 +40171,6 @@ components:
       - nombre
       - roleCode
       - sedeIds
-    CreateArancelRequest:
-      type: object
-      description: Datos para definir el arancel de una practica bajo un convenio
-      properties:
-        coseguro:
-          type: number
-          deprecated: true
-          description: "OBSOLETO desde 0.189.0: se ignora. Ver importeTotal"
-          example: 2400.0
-        importeFinanciador:
-          type: number
-          description: "Lo que paga el financiador por la practica (B). El paciente\
-            \ paga la diferencia con el precio de la oferta, nunca menos de cero"
-          example: 9600.0
-          minimum: 0.00
-        importeTotal:
-          type: number
-          deprecated: true
-          description: "OBSOLETO desde 0.189.0: se ignora. El coseguro se calcula\
-            \ al cerrar la sesion como precio de la oferta menos lo que paga el financiador"
-          example: 12000.0
-        ofertaId:
-          type: integer
-          format: int64
-          description: "Opcional (RF-M16-008). Sin oferta, el arancel es el GENERAL\
-            \ de la practica. Con oferta, es el arancel de la practica cuando se presta\
-            \ dentro de esa oferta, y al resolver con esa oferta manda sobre el general.\
-            \ La oferta tiene que ser de la misma sede, admitir obra social y declarar\
-            \ la practica (A-9)"
-          example: 77
-          exclusiveMinimum: 0
-        practicaId:
-          type: integer
-          format: int64
-          description: Practica del catalogo clinico que se arancela
-          example: 412
-          exclusiveMinimum: 0
-        vigenciaDesde:
-          type: string
-          format: date
-          description: Primer dia en que este importe se aplica
-          example: 2026-01-01
-        vigenciaHasta:
-          type: string
-          format: date
-          description: "ULTIMO dia en que se aplica, INCLUSIVE. Null significa sin\
-            \ fin previsto. Tiene que estar contenido en la vigencia del convenio"
-          example: 2026-06-30
-      required:
-      - importeFinanciador
-      - practicaId
-      - vigenciaDesde
     CreateAutorizacionRequest:
       type: object
       description: Datos de la autorizacion que otorgo el financiador
@@ -41161,6 +40368,13 @@ components:
           example: Kinesiologia
           maxLength: 160
           minLength: 0
+        tipoPractica:
+          type: string
+          description: "Solo al crear una practica: PRACTICA (se reserva y se cobra,\
+            \ por defecto) o TECNICA (se registra en la atencion)"
+          enum:
+          - PRACTICA
+          - TECNICA
         validFrom:
           type: string
           format: date-time
@@ -41944,10 +41158,21 @@ components:
         nombreComercial:
           type: string
           description: "Como lo llama el centro. Unico entre las ofertas VIGENTES\
-            \ de esa sede, comparado sin distinguir mayusculas ni acentos"
+            \ de esa sede, comparado sin distinguir mayusculas ni acentos. Obligatorio\
+            \ en las actividades; en una práctica de la sede, si se omite, el nombre\
+            \ de la práctica"
           example: Kinesiologia - sesion de 45 minutos
           maxLength: 160
           minLength: 0
+        practicaId:
+          type: integer
+          format: int64
+          description: "Práctica general del catálogo (tipo PRACTICA). Presente =\
+            \ práctica de la sede: sólo cuentan la duración, la vigencia y el nombre;\
+            \ el servidor fija lo demás (sin box ni profesionales propios, sin cobro\
+            \ previo propio, admite obra social). Una técnica responde 400; una prá\
+            ctica ya cargada en la sede, 409 practica-ya-habilitada-en-sede"
+          example: 4
         precioBase:
           type: number
           description: "Precio de lista. Omitirlo NO es cero: es que el centro todavia\
@@ -41966,8 +41191,9 @@ components:
         servicioId:
           type: integer
           format: int64
-          description: "Servicio del catalogo global que esta oferta presta. Tiene\
-            \ que estar VIGENTE: sobre uno dado de baja responde 409 servicio-inactivo"
+          description: "Servicio del catalogo que esta actividad grupal presta. Obligatorio\
+            \ sin practicaId y prohibido con practicaId. Tiene que estar VIGENTE:\
+            \ sobre uno dado de baja responde 409 servicio-inactivo"
           example: 12
         vigenciaDesde:
           type: string
@@ -41980,10 +41206,7 @@ components:
           description: "Ultimo dia INCLUSIVE. Omitirlo = sin fin previsto, que es\
             \ un estado real y no un dato faltante"
       required:
-      - capacidad
       - duracionMinutos
-      - nombreComercial
-      - servicioId
     CreateOrdenRequest:
       type: object
       description: Datos de la orden medica que el paciente presento
@@ -42811,13 +42034,6 @@ components:
             no tenia arancel
           example: 0
           minimum: 0
-        servicioId:
-          type: integer
-          format: int64
-          description: "Servicio al que pertenece la practica. Opcional; omitido,\
-            \ no cambia"
-          example: 7
-          exclusiveMinimum: 0
       required:
       - arancel
     DerivacionDeParticipante:
@@ -43337,9 +42553,7 @@ components:
         duracionMinutos:
           type: integer
           format: int32
-          description: "La del profesional si se pidio uno, y si no la de la prestacion.\
-            \ Un profesional con duracion propia tiene otra: cada horario trae su\
-            \ `hasta`."
+          description: "La de la prestacion, igual para todos los profesionales."
           example: 45
         horarios:
           type: array
@@ -43484,40 +42698,6 @@ components:
           format: int64
           description: Version para el bloqueo optimista
           example: 0
-    DuracionPropia:
-      type: object
-      description: "Cuanto tarda un profesional en esta oferta, cuando no es lo que\
-        \ dura la oferta"
-      properties:
-        duracionMinutos:
-          type: integer
-          format: int32
-          description: "Duracion de un turno con este profesional, en minutos"
-          example: 30
-        membershipId:
-          type: integer
-          format: int64
-          description: Vinculo del profesional con la organizacion
-          example: 215
-    DuracionPropiaPedida:
-      type: object
-      description: Cuanto tarda un profesional en esta oferta
-      properties:
-        duracionMinutos:
-          type: integer
-          format: int32
-          description: "Duracion de un turno con este profesional, en minutos. Entre\
-            \ 1 y 1440"
-          example: 30
-          exclusiveMinimum: 0
-        membershipId:
-          type: integer
-          format: int64
-          description: Vinculo del profesional con la organizacion
-          example: 215
-      required:
-      - duracionMinutos
-      - membershipId
     EdicionDeSedeDesdePlataformaRequest:
       type: object
       description: "Nombre y zona horaria de una sede, con la version para bloqueo\
@@ -44061,10 +43241,9 @@ components:
             \ **Lista completa**: un item con `tratamientoId` corrige ese tratamiento,\
             \ uno sin `tratamientoId` agrega uno, y un tratamiento vigente que no\
             \ aparece se da de baja con el motivo de la enmienda. **Ausente significa\
-            \ \"no se tocan\"**; lista vacia significa \"no queda ninguno\". **No\
-            \ puede cambiar el conjunto de practicas realizadas** (409 `enmienda-cambia-practicas`):\
-            \ esas practicas eligieron al cierre que autorizacion se consumio. La\
-            \ version anterior conserva lo que habia."
+            \ \"no se tocan\"**; lista vacia significa \"no queda ninguno\". Cada\
+            \ tratamiento es una tecnica (400 `practica-no-es-tecnica`): no se cobra\
+            \ ni consume autorizaciones. La version anterior conserva lo que habia."
           items:
             $ref: "#/components/schemas/TratamientoEnmendado"
         version:
@@ -45128,6 +44307,7 @@ components:
           - LLEGADA_DESHECHA
           - CAMBIO_DE_CONTEXTO
           - OBSERVACIONES
+          - PRACTICA_CAMBIADA
           example: CANCELACION
         turnoId:
           type: integer
@@ -45813,105 +44993,6 @@ components:
           minimum: 0
       required:
       - ventanaDias
-    FilaImportacionArancelRequest:
-      type: object
-      description: "Una fila de la importacion: el arancel de una practica, opcionalmente\
-        \ dentro de una oferta"
-      properties:
-        codigoPractica:
-          type: string
-          description: "Codigo de la practica, tal como lo trae la planilla del financiador.\
-            \ Se busca entre las practicas vigentes del tenant (globales y propias)\
-            \ y tiene que resolver a una sola. Si viene junto con practicaId, tiene\
-            \ que ser el suyo"
-          example: 25.01.01
-        coseguro:
-          type: number
-          deprecated: true
-          description: "OBSOLETO desde 0.189.0: se ignora"
-          example: 2400.0
-        importeFinanciador:
-          type: number
-          description: Lo que paga el financiador por la practica (B). Hasta 2 decimales
-          example: 9600.0
-        importeTotal:
-          type: number
-          deprecated: true
-          description: "OBSOLETO desde 0.189.0: se ignora"
-          example: 12000.0
-        ofertaId:
-          type: integer
-          format: int64
-          description: "Opcional (RF-M16-008). Con oferta, el arancel es el de la\
-            \ practica dentro de esa oferta; sin ella, el general"
-          example: 77
-        practicaId:
-          type: integer
-          format: int64
-          description: "Practica del catalogo. Si se omite, se resuelve por codigoPractica"
-          example: 412
-        vigenciaDesde:
-          type: string
-          format: date
-          description: Primer dia en que el importe se aplica
-          example: 2027-01-01
-        vigenciaHasta:
-          type: string
-          format: date
-          description: "Ultimo dia en que se aplica, INCLUSIVE. Null = sin fin previsto.\
-            \ Tiene que estar contenida en la vigencia del convenio"
-    FilaImportacionArancelResponse:
-      type: object
-      description: Desenlace de una fila de la importacion
-      properties:
-        arancelExistenteId:
-          type: integer
-          format: int64
-          description: "Solo con arancel-solapado contra un arancel vigente: cual"
-          example: 901
-        arancelId:
-          type: integer
-          format: int64
-          description: "Solo en una confirmacion aplicada: el arancel creado"
-          example: 1204
-        detalle:
-          type: string
-          description: "Solo en RECHAZADA: por que, en una frase para el administrador"
-        estado:
-          type: string
-          description: "ALTA: la fila entra como arancel nuevo. RECHAZADA: no entraria;\
-            \ problemType dice por que, con el mismo valor que daria el alta unitaria"
-          enum:
-          - ALTA
-          - RECHAZADA
-        fila:
-          type: integer
-          format: int32
-          description: "Posicion de la fila en el lote, desde 1"
-          example: 3
-        filaEnConflicto:
-          type: integer
-          format: int32
-          description: "Solo con arancel-solapado contra otra fila del mismo lote:\
-            \ su posicion"
-          example: 1
-        ofertaId:
-          type: integer
-          format: int64
-          description: "La oferta de la fila, tal como vino"
-          example: 77
-        practicaId:
-          type: integer
-          format: int64
-          description: La practica resuelta. Null si no resolvio
-          example: 412
-        problemType:
-          type: string
-          description: "Solo en RECHAZADA: el problem type que daria el alta unitaria\
-            \ de esa fila. validation-error (datos invalidos), not-found (practica\
-            \ u oferta no accesibles), oferta-sin-obra-social, practica-no-habilitada-en-oferta\
-            \ o arancel-solapado"
-          example: https://akine.app/problems/arancel-solapado
     FinalizarPlanTratamientoRequest:
       type: object
       description: "Finalizacion de un plan. Es terminal: no se reabre"
@@ -46391,14 +45472,6 @@ components:
             \ que estan en servicio. Sin espacios habilitados es igual a la comercial:\
             \ no hay ningun espacio concreto contra el cual acotarla todavia"
           example: 6
-        duracionesPropias:
-          type: array
-          description: Duraciones propias vigentes por profesional. Quien no aparece
-            usa la duracion de la oferta. Es una lista aparte de profesionales porque
-            una oferta sin restringir no tiene habilitaciones y sus profesionales
-            igual pueden tener duracion propia
-          items:
-            $ref: "#/components/schemas/DuracionPropia"
         espacioQueLimita:
           type: string
           description: "Nombre del espacio que fija la efectiva, o null si ninguno\
@@ -46785,63 +45858,6 @@ components:
           description: Cuantos turnos quedarian afuera. Es la cuenta completa aunque
             la lista venga recortada
           example: 3
-    ImportacionArancelesResponse:
-      type: object
-      description: Resultado de una importacion de aranceles
-      properties:
-        aplicada:
-          type: boolean
-          description: "true solo en una confirmacion que inserto el lote. Un preview\
-            \ nunca aplica, y una confirmacion rechazada responde 409"
-        filas:
-          type: array
-          description: "El desenlace de cada fila, en el orden del lote"
-          items:
-            $ref: "#/components/schemas/FilaImportacionArancelResponse"
-        filasConAlta:
-          type: integer
-          format: int64
-          description: Filas que entran (o entraron) como arancel nuevo
-          example: 118
-        filasRechazadas:
-          type: integer
-          format: int64
-          description: Filas que no entrarian
-          example: 2
-        modo:
-          type: string
-          description: "PREVIEW valida cada fila sin escribir ni bloquear. CONFIRMAR\
-            \ revalida todo bajo el lock del convenio y aplica el lote entero, o nada"
-          enum:
-          - PREVIEW
-          - CONFIRMAR
-        totalFilas:
-          type: integer
-          format: int32
-          description: Filas del lote
-          example: 120
-    ImportarArancelesRequest:
-      type: object
-      description: Lote de aranceles a previsualizar o confirmar
-      properties:
-        filas:
-          type: array
-          description: "Las filas, en el orden de la planilla. La posicion (desde\
-            \ 1) es la que identifica cada fila en la respuesta"
-          items:
-            $ref: "#/components/schemas/FilaImportacionArancelRequest"
-          maxItems: 500
-          minItems: 0
-        modo:
-          type: string
-          description: "PREVIEW valida cada fila sin escribir ni bloquear. CONFIRMAR\
-            \ revalida todo bajo el lock del convenio y aplica el lote entero, o nada"
-          enum:
-          - PREVIEW
-          - CONFIRMAR
-      required:
-      - filas
-      - modo
     ImputacionAplicada:
       type: object
       properties:
@@ -49899,6 +48915,12 @@ components:
           format: int64
           description: Tenant propietario de la oferta
           example: 7
+        practicaId:
+          type: integer
+          format: int64
+          description: Práctica general del catálogo de esta práctica de la sede (individual).
+            Nula en una actividad grupal
+          example: 4
         precioBase:
           type: number
           description: "Precio de lista declarado. Null cuando el centro todavia no\
@@ -49916,7 +48938,8 @@ components:
         servicioId:
           type: integer
           format: int64
-          description: Servicio del catalogo global que esta oferta presta
+          description: Servicio del catalogo que presta esta actividad grupal. Nulo
+            en una práctica de la sede
           example: 12
         version:
           type: integer
@@ -51554,9 +50577,12 @@ components:
           - AUTORIZACION
           example: DECLARADA
         servicioId:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
-          description: COPIA del servicio que la oferta prestaba al planificar
+          description: COPIA del servicio que la oferta prestaba al planificar. Null
+            si la oferta es una practica de la sede (V83)
           example: 12
     PlanLimitResponse:
       type: object
@@ -52374,81 +51400,6 @@ components:
           type: string
           description: "Zona horaria de la sede: la hora se muestra en esta zona"
           example: America/Argentina/Cordoba
-    PracticaDeOferta:
-      type: object
-      description: Practica que la oferta puede prestar
-      properties:
-        codigo:
-          type: string
-          description: Codigo de la practica. Null si el catalogo ya no la resuelve
-        deactivationReason:
-          type: string
-          description: Motivo declarado de la baja
-        deletedAt:
-          type: string
-          format: date-time
-          description: Instante UTC de la baja. Null mientras este activa
-        estado:
-          type: string
-          description: Ciclo de vida de la fila
-          enum:
-          - ACTIVO
-          - INACTIVO
-          example: ACTIVO
-        id:
-          type: integer
-          format: int64
-          description: Identificador de la fila
-          example: 12
-        nombre:
-          type: string
-          description: Nombre de la practica. Null si el catalogo ya no la resuelve
-        practicaId:
-          type: integer
-          format: int64
-          description: Practica del catalogo
-          example: 51
-        principal:
-          type: boolean
-          description: Si es la principal de la oferta
-        version:
-          type: integer
-          format: int64
-          description: Version de la fila
-          example: 0
-        vigenteEnCatalogo:
-          type: boolean
-          description: "Si la practica se puede elegir hoy en el catalogo. Puede ser\
-            \ false con la fila activa: la practica se dio de baja en el catalogo\
-            \ y la oferta la conserva. Se muestra, no se esconde"
-    PracticasDeOfertaResponse:
-      type: object
-      description: "Practicas que una oferta puede prestar, con su principal"
-      properties:
-        ofertaId:
-          type: integer
-          format: int64
-          description: Oferta configurada
-          example: 34
-        ofertaVersion:
-          type: integer
-          format: int64
-          description: "Version de la OFERTA que hay que mandar como expectedVersion\
-            \ en el proximo reemplazo, de practicas o de habilitaciones: las dos comparten\
-            \ la misma. En la lectura es la vigente; en la respuesta de un reemplazo\
-            \ es la que la oferta queda teniendo despues de ese reemplazo"
-          example: 3
-        practicaPrincipalId:
-          type: integer
-          format: int64
-          description: "Practica principal vigente, o null si la oferta no declara\
-            \ practicas"
-          example: 51
-        practicas:
-          type: array
-          description: "Practicas de la oferta, activas e inactivas, en orden de alta"
-          items:
-            $ref: "#/components/schemas/PracticaDeOferta"
     PrecioACargar:
       type: object
       description: Un precio mensual en dolares
@@ -52922,7 +51873,7 @@ components:
         duracionMinutos:
           type: integer
           format: int32
-          description: "La del profesional de la serie, que puede tener duracion propia."
+          description: La de la prestacion.
           example: 45
         ocurrencias:
           type: array
@@ -53174,6 +52125,7 @@ components:
       - https://akine.app/problems/servicio-inactivo
       - https://akine.app/problems/servicio-already-inactive
       - https://akine.app/problems/oferta-nombre-comercial-taken
+      - https://akine.app/problems/practica-ya-habilitada-en-sede
       - https://akine.app/problems/oferta-inactiva
       - https://akine.app/problems/oferta-already-inactive
       - https://akine.app/problems/precio-particular-solapado
@@ -53191,13 +52143,14 @@ components:
       - https://akine.app/problems/persona-sin-perfil-paciente
       - https://akine.app/problems/turno-transicion-no-permitida
       - https://akine.app/problems/turno-con-atencion
+      - https://akine.app/problems/turno-con-atencion-cerrada
       - https://akine.app/problems/recepcion-transicion-no-permitida
       - https://akine.app/problems/cobro-previo-pendiente
       - https://akine.app/problems/turno-no-atendible
       - https://akine.app/problems/sesion-ajena
       - https://akine.app/problems/sesion-cerrada
       - https://akine.app/problems/sesion-no-cerrada
-      - https://akine.app/problems/enmienda-cambia-practicas
+      - https://akine.app/problems/practica-no-es-tecnica
       - https://akine.app/problems/obligacion-already-anulada
       - https://akine.app/problems/obligacion-con-cobros
       - https://akine.app/problems/obligacion-de-venta
@@ -53234,13 +52187,7 @@ components:
       - https://akine.app/problems/convenio-solapado
       - https://akine.app/problems/convenio-inactivo
       - https://akine.app/problems/convenio-already-inactive
-      - https://akine.app/problems/arancel-solapado
-      - https://akine.app/problems/arancel-inactivo
-      - https://akine.app/problems/arancel-already-inactive
       - https://akine.app/problems/regla-cobertura-solapada
-      - https://akine.app/problems/practica-no-habilitada-en-oferta
-      - https://akine.app/problems/oferta-sin-obra-social
-      - https://akine.app/problems/importacion-aranceles-rechazada
       - https://akine.app/problems/orden-inactiva
       - https://akine.app/problems/orden-already-inactive
       - https://akine.app/problems/autorizacion-inactiva
@@ -53328,6 +52275,7 @@ components:
       - https://akine.app/problems/autorizacion-no-elegible
       - https://akine.app/problems/derivacion-no-accesible
       - https://akine.app/problems/oferta-sin-precio
+      - https://akine.app/problems/practica-sin-arancel
       - https://akine.app/problems/participacion-sin-derivacion
       - https://akine.app/problems/derivacion-ambigua
       - https://akine.app/problems/derivacion-con-sesion
@@ -54066,13 +53014,6 @@ components:
       type: object
       description: "Un profesional o un box, con su nombre."
       properties:
-        duracionPropiaMinutos:
-          type: integer
-          format: int32
-          description: "Lo que tarda ese profesional en la prestacion, si no es lo\
-            \ que dura la prestacion. Ausente en un box, en quien usa la de la prestacion\
-            \ y al listar profesionales sin indicar prestacion."
-          example: 30
         id:
           type: integer
           format: int64
@@ -54080,27 +53021,6 @@ components:
         nombre:
           type: string
           example: "Gomez, Laura"
-    ReemplazarDuracionesPropiasRequest:
-      type: object
-      description: "Conjunto completo de duraciones propias de una oferta. Reemplaza,\
-        \ no agrega"
-      properties:
-        duraciones:
-          type: array
-          description: Las duraciones que quedan. Quien no viene vuelve a la duracion
-            de la oferta. Lista vacia = nadie tiene duracion propia
-          items:
-            $ref: "#/components/schemas/DuracionPropiaPedida"
-        expectedVersion:
-          type: integer
-          format: int64
-          description: "Version de la OFERTA que el cliente cree estar configurando:\
-            \ la misma que usan los reemplazos de habilitaciones"
-          example: 0
-          minimum: 0
-      required:
-      - duraciones
-      - expectedVersion
     ReemplazarHabilitacionesRequest:
       type: object
       description: "Conjunto completo de recursos habilitados. Reemplaza, no agrega"
@@ -54141,36 +53061,6 @@ components:
           minItems: 0
       required:
       - adicionales
-    ReemplazarPracticasRequest:
-      type: object
-      description: "Conjunto completo de practicas de la oferta y su principal. Reemplaza,\
-        \ no agrega"
-      properties:
-        expectedVersion:
-          type: integer
-          format: int64
-          description: Version de la OFERTA que el cliente cree estar configurando.
-            Es la misma que usan los reemplazos de habilitaciones
-          example: 0
-          minimum: 0
-        practicaIds:
-          type: array
-          description: Ids de las practicas del catalogo (globales o propias del centro)
-            que la oferta puede prestar. Lista vacia = la oferta no declara practicas;
-            NO significa todas
-          items:
-            type: integer
-            format: int64
-        practicaPrincipalId:
-          type: integer
-          format: int64
-          description: "Practica principal: la que se devenga o consume cuando una\
-            \ sesion de esta oferta cierra sin tratamientos. Obligatoria y dentro\
-            \ de practicaIds si la lista no es vacia; null si es vacia"
-          example: 51
-      required:
-      - expectedVersion
-      - practicaIds
     ReemplazarProfesionalDeSesion:
       type: object
       description: Reemplazo autorizado del profesional de una atencion abierta.
@@ -55089,13 +53979,6 @@ components:
           description: Practica puntual. Omitida = todas
           example: 412
           exclusiveMinimum: 0
-        servicioId:
-          type: integer
-          format: int64
-          description: "Solo para reglas anteriores a V76: limita la regla a las practicas\
-            \ de ese servicio. Omitido = cualquier practica"
-          example: 7
-          exclusiveMinimum: 0
         tipo:
           type: string
           description: Tipo de cobertura
@@ -55177,19 +54060,6 @@ components:
           - "null"
           description: Nombre de la practica
           example: Hidrokinesia
-        servicioId:
-          type:
-          - integer
-          - "null"
-          format: int64
-          description: Servicio al que se limita. Nulo = cualquier practica
-          example: 7
-        servicioNombre:
-          type:
-          - string
-          - "null"
-          description: Nombre del servicio
-          example: Kinesiología y rehabilitación
         tipo:
           type: string
           description: Tipo de cobertura
@@ -56978,6 +55848,16 @@ components:
           type: integer
           format: int64
           example: 128
+        practicaId:
+          type: integer
+          format: int64
+          description: Practica de la sede que la serie reserva. Ausente si la oferta
+            es grupal.
+          example: 412
+        practicaNombre:
+          type: string
+          description: "Nombre de la practica, del catalogo"
+          example: Kinesiologia
         profesionalId:
           type: integer
           format: int64
@@ -59020,6 +57900,17 @@ components:
           format: int64
           description: Plan de tratamiento para el que se reservo
           example: 57
+        practicaId:
+          type: integer
+          format: int64
+          description: "Practica de la sede que se atiende y se cobra: la de la oferta\
+            \ al reservar, o la que puso la recepcion despues. Ausente en una clase\
+            \ grupal."
+          example: 412
+        practicaNombre:
+          type: string
+          description: "Nombre de la practica, del catalogo. Ausente si no tiene practica."
+          example: Kinesiologia
         profesionalId:
           type: integer
           format: int64
@@ -59253,6 +58144,16 @@ components:
           type: string
           description: "Apellido y nombre, ya compuestos"
           example: "Perez, Ana"
+        practicaId:
+          type: integer
+          format: int64
+          description: Practica de la sede que se atiende y se cobra. Ausente en una
+            clase grupal.
+          example: 412
+        practicaNombre:
+          type: string
+          description: "Nombre de la practica, del catalogo"
+          example: Kinesiologia
         prepago:
           $ref: "#/components/schemas/PrepagoDeRecepcion"
           description: "Estado del prepago del turno, calculado al leer (AKINE E-8),\
@@ -59423,43 +58324,6 @@ components:
           - GEOCODIFICADA
           - MANUAL
           example: GEOCODIFICADA
-    UpdateArancelRequest:
-      type: object
-      description: Cambios a aplicar sobre un arancel. Los campos nulos no se tocan
-      properties:
-        coseguro:
-          type: number
-          deprecated: true
-          description: "OBSOLETO desde 0.189.0: se ignora"
-          example: 2600.0
-        expectedVersion:
-          type: integer
-          format: int64
-          description: Version leida del arancel
-          example: 0
-          minimum: 0
-        importeFinanciador:
-          type: number
-          description: Lo que paga el financiador por la practica (B)
-          example: 10400.0
-          minimum: 0.00
-        importeTotal:
-          type: number
-          deprecated: true
-          description: "OBSOLETO desde 0.189.0: se ignora"
-          example: 13000.0
-        vigenciaDesde:
-          type: string
-          format: date
-          description: Primer dia en que este importe se aplica
-          example: 2026-01-01
-        vigenciaHasta:
-          type: string
-          format: date
-          description: "Ultimo dia en que se aplica, INCLUSIVE"
-          example: 2026-06-30
-      required:
-      - expectedVersion
     UpdateAutorizacionRequest:
       type: object
       description: Cambios sobre una autorizacion
@@ -60763,8 +59627,7 @@ components:
           type: string
           format: date-time
           description: "El fin con quien atiende. Con cualquier profesional y varios\
-            \ libres todavia no hay quien atienda: es el de la oferta, y el de cada\
-            \ uno sale de su duracionPropiaMinutos."
+            \ libres todavia no hay quien atienda: es el de la oferta."
         inicio:
           type: string
           format: date-time
