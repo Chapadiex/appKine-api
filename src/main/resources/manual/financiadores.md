@@ -2,7 +2,7 @@
 id: financiadores
 titulo: Financiadores
 grupo: Coberturas
-rutas: ["/contratacion", "/contratacion/financiadores", "/contratacion/financiadores/catalogo", "/contratacion/financiadores/:financiadorId/planes"]
+rutas: ["/contratacion", "/contratacion/financiadores", "/contratacion/financiadores/catalogo"]
 permisos: [convenio:read]
 servicio: KINESIOLOGIA
 relacionadas: [coberturas, ficha-de-la-persona, presentaciones]
@@ -68,6 +68,12 @@ Un plan es **lo que se elige**: la cobertura de un paciente apunta a un plan. De
 :icono[contratacion]: **Coberturas → Aranceles**, cargá lo que paga la obra social por cada
 práctica: una **Nueva regla** o **Cargar aranceles** con la obra social y el plan elegidos.
 
+### Filtrar la lista de obras sociales
+
+1. En **Coberturas → Obras sociales**, filtrá por estado: **Activos**, **Dados de baja** o
+   **Todos**.
+2. Para filtrar por **Tipo**, tocá :icono[filtro]: **Filtros** y elegilo.
+
 ### Editar los datos de una obra social
 
 1. En la fila de la obra social, tocá **Editar**.
@@ -106,10 +112,13 @@ dice **Empieza el** o **Venció el** con la fecha, y la fila va en rojo.
 
 ## Problemas comunes
 
-- **El código ya existe**: el código es único entre los financiadores vigentes. Buscalo en la
-  lista; si estaba dado de baja, podés reusarlo en un alta nueva.
+- **«Ese código ya lo usa otra ficha vigente…»**: el código es único entre los financiadores
+  vigentes. Buscalo en la lista; si estaba dado de baja, podés reusarlo en un alta nueva.
 - **El catálogo dice que cambió después de agregarlo**: la copia del centro no se actualiza sola.
   Revisala y editá lo que haga falta.
 - **No veo Agregar al centro**: podés mirar el catálogo, pero agregar necesita permiso para
   administrar convenios.
-- **La búsqueda no filtra mientras escribo**: en esta pantalla se busca al presionar Enter.
+- **La búsqueda no filtra mientras escribo**: en la lista de obras sociales del centro se busca al
+  presionar Enter. El catálogo, en cambio, filtra mientras escribís.
+- **No veo cómo dar de alta, editar o dar de baja** obras sociales o planes: hace falta el permiso
+  para administrar convenios.

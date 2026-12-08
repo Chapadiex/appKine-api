@@ -73,6 +73,24 @@ Quien ya tiene acceso o una invitación pendiente no recibe otra.
 
 Al dar de baja el perfil de paciente, el acceso se quita solo.
 
+### Qué ve el paciente
+
+Abajo tiene **Inicio**, **Turnos**, **Tratamiento** y **Clases**. Arriba, el ícono de la persona abre
+**Mi cuenta**.
+
+- **Inicio**: **Tu próximo turno**, el botón **Reservar turno** y accesos a su tratamiento y sus
+  clases.
+- **Turnos**: los **Próximos** y los **Anteriores** (últimos seis meses).
+- **Reservar turno**: elige el servicio, el día y el horario, y confirma con el botón **Confirmar**
+  y la hora.
+- **Cancelar**: en un turno próximo toca **Cancelar turno** y después **Sí, cancelar**. Si ya pasó
+  el plazo, ve **Para cancelarlo, llamá al centro.**
+- **Tratamiento**: cuántas sesiones lleva de cuántas en cada servicio y el próximo turno de ese
+  tratamiento.
+- **Clases**: **Próximas clases**, **Pases y abonos** (créditos y vencimiento) y **Asistencias**
+  de los últimos 90 días.
+- **Mi cuenta**: **Reglas del centro**, **Apariencia**, **Cambiar contraseña** y **Cerrar sesión**.
+
 ## Problemas
 
 - **"Sin correo" o "Sin documento" en la tarjeta del portal**: cargá el dato que falta con **Editar

@@ -30,12 +30,13 @@ turnos. Acá abrís una sede nueva, la editás o la das de baja.
    los pacientes**.
 4. Tocá **Continuar →**.
 
-Después siguen tres pasos más, todos opcionales:
+Después siguen tres pasos más. **Confirmación** no es opcional: ahí se crea la sede.
 
 - **Ubicación**: completá la dirección y tocá **Ubicar en el mapa**. Si no la encuentra, arrastrá
   el marcador o elegí **Ninguna: la ubico a mano**.
 - **Configuración inicial**: el **Horario de atención** (ningún turno se ofrece fuera de él), el
-  **Primer box** y los **Datos fiscales**.
+  **Primer box** y los **Datos fiscales**. La sede usa los de la organización; si necesita otros,
+  apagá **Usar los datos fiscales de la organización** y cargalos.
 - **Confirmación**: revisá el resumen y tocá **Crear sede**.
 
 ### Revisar y confirmar el alta
@@ -95,6 +96,8 @@ y su fecha.
   quien administra el centro.
 - **Al crear la sede aparece que llegaste al tope del plan**: tu plan no admite más sedes. Tocá
   **Ver mi plan y cambiarlo**.
+- **«Ubicación pendiente de verificar»**: la dirección está cargada, pero todavía no tiene un
+  punto en el mapa. Volvé al paso **Ubicación** y tocá **Ubicar en el mapa** o arrastrá el marcador.
 - **El nombre ya existe**: tiene que ser distinto del de las otras sedes vigentes.
 - **«La sede en la que estás trabajando ya no está activa»**: alguien la dio de baja. Tocá **Elegir
   otra sede**.

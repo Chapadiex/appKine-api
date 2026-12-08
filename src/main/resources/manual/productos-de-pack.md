@@ -94,13 +94,15 @@ ausente o la clase se cancela, el crédito vuelve.
 2. Elegí **Ajustar saldo**, escribí los **Creditos a sumar o restar** (2 suma dos, -1 resta uno) y
    el **Motivo**, y tocá **Ajustar saldo**. No toca la deuda ni la caja.
 3. En un abono, **Activar renovacion** o **Desactivar renovacion** prende o apaga la venta
-   automática del período siguiente.
+   automática del período siguiente. Si una renovación automática falla, el pase muestra **No se
+   pudo renovar:** con el motivo, y la renovación queda apagada.
 4. Para dejarlo sin efecto, elegí **Anular**, escribí el **Motivo de la anulacion** y tocá
    **Anular pase**.
 
 > [!importante]
 > Anular un pase descarta su saldo y anula también la deuda de la venta. Es la única forma de
-> anular esa deuda: desde Pagos y saldos no se puede.
+> anular esa deuda: en Pagos y saldos, la deuda de una venta tiene el enlace **Anular desde los
+> pases**, que te trae acá.
 
 ## Qué significa cada estado
 
@@ -126,3 +128,7 @@ Cada pase vendido tiene su propio estado:
 - **«Esta sede no tiene productos vigentes para vender»**: primero creá el producto acá.
 - **No veo Nuevo producto ni Editar**: hace falta el permiso para gestionar productos. Pedíselo a
   quien administra el centro.
+- **No veo Vender pase**: hace falta el permiso para gestionar pases. Pedíselo a quien administra
+  el centro.
+- **No veo Ajustar saldo ni Anular**: hace falta el permiso para ajustar pases. Pedíselo a quien
+  administra el centro.

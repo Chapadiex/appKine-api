@@ -58,7 +58,8 @@ Con **Buscar por práctica o código** filtrás la tabla.
 3. En **¿Cuánto paga la obra social?** elegí **Porcentaje**, **Monto fijo**, **Cubre todo** o
    **No se atiende**, y cargá el valor si hace falta.
 4. Completá **Vigente desde** y, si la regla termina, **Vigente hasta (opcional)**.
-5. Revisá **Así queda**, que muestra la regla de corrido y un ejemplo con su coseguro.
+5. Revisá **Así queda**, que muestra la regla de corrido y un ejemplo con su coseguro. Si el monto
+   fijo supera el arancel, avisa que la obra social paga hasta el arancel.
 6. Tocá **Guardar regla**.
 
 ### Cambiar lo que paga una obra social por una práctica
@@ -105,7 +106,8 @@ particular.
   calendario en rojo y no se usa.
 - Si alguna regla que coincide dice **No se atiende**, gana siempre.
 - Si no, gana la más puntual: un plan pesa más que una práctica, y una práctica más que una sede.
-- Sin ninguna regla, la atención se cobra como particular.
+- Sin ninguna regla, la atención se cobra como particular. En la columna **Regla** dice **Sin
+  regla cargada**.
 - Un **monto fijo** mayor que el arancel se paga sólo hasta el arancel.
 
 ## Cuántas sesiones cubre
@@ -117,6 +119,9 @@ agotó, la recepción marca la llegada como **Observada** y avisa qué falta: ha
 autorización nueva en la ficha del paciente.
 
 ## Problemas frecuentes
+
+**No veo Nueva regla, Editar ni Cargar aranceles.** Hace falta el permiso para administrar
+convenios. Sin él podés consultar la pantalla, pero no cambiar nada.
 
 **"Se superpone con otra regla".** Ya hay una regla del mismo plan, práctica y sede en esas
 fechas. Cambiá su valor desde **Cargar aranceles** en lugar de cargar otra.

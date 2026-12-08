@@ -39,7 +39,8 @@ lugares de 8».
 
 ### Anotar al paciente cuando no hay lugar
 
-1. Si el rango no tiene horarios libres, aparece el botón **Agregar a lista de espera**.
+1. Si el rango no tiene horarios libres, aparece el botón **Agregar a lista de espera**
+   (hace falta el permiso para gestionar turnos).
 2. Tocalo y completá qué días y horas le sirven.
 
 Estar en la lista de espera no ocupa la agenda. Cuando se libera un horario compatible, el sistema

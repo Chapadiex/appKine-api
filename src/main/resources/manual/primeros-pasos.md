@@ -24,6 +24,9 @@ por acá.
 4. Si trabajás en más de una sede, la pantalla te pregunta **¿Dónde vas a trabajar hoy?**. Elegí
    la sede.
 
+Si aparece **Actualizamos los términos y condiciones**, leelos, marcá **Leí y acepto los términos y
+condiciones** y tocá **Aceptar y seguir**. Sin aceptarlos no se puede seguir.
+
 > [!consejo]
 > Si no recordás la contraseña, tocá **¿Olvidaste tu contraseña?** y te llega un enlace para
 > elegir una nueva.
@@ -87,6 +90,9 @@ solo las pantallas que su rol le permite.
 Desde el panel de **Ayuda** también podés buscar en todo el manual y ver el **glosario** de
 términos. Tocá **Ayuda** de nuevo para cerrarlo.
 
+Al pie del menú también puede estar :icono[chispa]: **Asistente**: muestra u oculta el botón del
+asistente de datos.
+
 ### Seguir una guía
 
 1. Tocá **Guía rápida**, al pie del menú lateral. También está en el menú de tu nombre, arriba a
@@ -106,6 +112,9 @@ Sólo aparecen las guías de pantallas que tenés en el menú. **Otras guías** 
 3. Tocá un paso pendiente para ir a la pantalla donde se completa.
 
 Lo ve quien administra las sedes del centro.
+
+En un centro nuevo, si la sede todavía no tiene horario de atención, AKINE lleva a quien la
+administra a editar la sede. El resto del menú se habilita al guardar ese horario.
 
 ## Problemas comunes
 

@@ -36,7 +36,7 @@ Al lado del buscador tenés cuatro filtros rápidos: **Todas**, **Pacientes**, *
 historia clínica, con su cantidad) y **No son pacientes**. Sin texto, se lista el padrón completo
 ordenado por apellido. Para ver también las fichas dadas de baja, abrí :icono[filtro]: **Filtros**
 y en **Estado de la ficha** elegí **Dadas de baja** o **Todas**. Ahí mismo está **Tipo de
-persona**.
+persona**. El estado arranca en **Activas**.
 
 > [!consejo]
 > Buscá siempre antes de dar de alta. Dos fichas de la misma persona dejan su historia partida en
@@ -138,5 +138,9 @@ La columna **Situación** junta perfil, historia y baja en una sola marca:
   del apellido, o tocá **Limpiar filtros**.
 - **No veo el botón Dar de alta una persona**: hace falta el permiso para gestionar pacientes.
   Pedíselo a quien administra el centro.
+- **No veo Editar ni Activar perfil de paciente en el menú de la fila**: hace falta el permiso para
+  gestionar pacientes. Tampoco aparecen si la ficha está dada de baja.
+- **No veo Pagos y saldos o Pases en el menú de la fila**: para **Pagos y saldos** hace falta el
+  permiso para registrar cobros, y para **Pases**, el permiso para ver pases.
 - **«No pudimos leer el padrón»** con **Elegir contexto de trabajo**: todavía no elegiste centro y
   sede. Elegilos y volvé a entrar.

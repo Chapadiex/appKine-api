@@ -17,9 +17,10 @@ paciente, cuánto se facturó, cómo se usa una pantalla, o una pregunta abierta
 También podés contarle algo que pasó, como «Juan pagó 15.000 en efectivo», y te prepara el registro.
 
 > [!importante]
-> Responde con tus permisos: lo que no ves en pantalla, no lo ves acá. **No graba nada sin que
-> confirmes**: antes te muestra una tarjeta con lo que entendió. La charla no se guarda: se pierde al
-> salir o al cambiar de sede.
+> Responde con tus permisos: lo que no ves en pantalla, no lo ves acá. **En la charla no graba nada
+> sin que confirmes**: antes te muestra una tarjeta con lo que entendió. Por Telegram es distinto:
+> carga directo (ver **Cargar por Telegram**). La charla no se guarda: se pierde al salir o al
+> cambiar de sede.
 
 Para consultar otra sede, primero elegila en el selector de contexto y hacé la pregunta allí.
 El sistema verifica tus permisos en esa sede. Pedir otra sede en el texto del chat no cambia
@@ -40,7 +41,8 @@ externo, el que eligió tu centro.
 3. Apretá Enter o tocá :icono[flecha-derecha]: (**Enviar pregunta**).
 
 Si tu centro tiene el dictado activado, tocá :icono[microfono]: para dictar la pregunta y
-:icono[detener]: para terminar.
+:icono[detener]: para terminar. El micrófono aparece si además tenés el permiso para dictar, hay
+una sede elegida y el navegador puede grabar (el sitio abierto con HTTPS).
 
 ### Preguntar desde cualquier pantalla
 
@@ -69,7 +71,10 @@ Para empezar otra conversación, tocá **Nueva charla** arriba a la derecha.
 
 1. Contale lo que pasó o lo que querés cargar, por ejemplo «vinieron todos menos María» o «Juan
    pagó 15.000 en efectivo».
-2. Revisá la tarjeta que aparece y completá lo que falte.
+2. Revisá la tarjeta que aparece y completá lo que falte. Según lo que cargues, pide por ejemplo
+   **Clase** y quién estuvo **Presente** o **Ausente**; **Monto** y **Medio de pago**; o **Turno**,
+   **Servicio (atención sin turno)**, **Caso clínico** y **Nota de cierre**. En una atención, si
+   dejás marcado **Cerrar la atención al confirmar**, la atención se cierra al grabar.
 3. Tocá **Confirmar** para grabarlo, o **Descartar** si no es lo que querías. Hasta que confirmás,
    no queda nada registrado.
 
@@ -85,9 +90,9 @@ Si el centro conectó un bot de Telegram, arriba de la charla aparece la franja 
 
 > [!importante]
 > Por Telegram **no hay tarjeta para revisar**: si el asistente entiende de quién se trata y no hay
-> nada para elegir, lo carga con tu cuenta en la sede vinculada y te contesta qué cargó, con el
-> enlace. Si hay dudas sobre el paciente, te pregunta con botones; si hay algo que no puede decidir
-> solo, te lo dice y no carga nada.
+> nada que lo bloquee ni para elegir, lo carga con tu cuenta en la sede vinculada y te contesta
+> qué cargó, con el enlace. Si hay dudas sobre el paciente, te pregunta con botones; si hay algo
+> que no puede decidir solo, te lo dice y no carga nada.
 
 Para dejar de cargar desde ese Telegram, tocá **Desvincular**.
 
@@ -96,13 +101,15 @@ Para dejar de cargar desde ese Telegram, tocá **Desvincular**.
 - **El bot dice que no conoce tu cuenta**: todavía no te vinculaste, o el código venció. Pedí otro
   con **Otro código**.
 - **No veo la franja Telegram**: el centro no conectó un bot. Lo conecta quien administra el centro
-  en Configuración → Inteligencia artificial, pestaña **Telegram**.
+  en Configuración → Inteligencia artificial, pestaña **Telegram**. Si ahí dice que la carga por
+  Telegram la prende quien administra la instalación de AKINE, el centro no la puede prender.
 - **«El asistente no está habilitado en este entorno.»**: la función no está disponible. Avisá a
   quien administra el centro.
 - **«El asistente no está disponible en este momento.»**: probá de nuevo en unos segundos.
 - **«No tenés permiso para usar el asistente.»**: pedí el permiso a quien administra el centro.
 - **La respuesta no trae un dato que sé que existe**: puede ser de otra sede o de algo que tus
   permisos no te dejan ver. Cambiá de sede o preguntá a quien administra.
-- **La tarjeta venció**: pasó un rato sin confirmarla y no se grabó nada. Volvé a pedirlo.
+- **«La propuesta venció sin confirmarse.»**: pasó un rato sin confirmarla y no se grabó nada.
+  Volvé a pedirlo.
 - **No veo la pantalla en el menú**: el centro puede tener apagado el asistente en Configuración →
   Inteligencia artificial.

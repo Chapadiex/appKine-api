@@ -46,10 +46,19 @@ ya generada. La pantalla no muestra un total a propósito.
 4. Escribí el **Importe recibido**. **Completar con el total imputado** lo llena solo. Si pagó con
    dos medios, tocá **Agregar otro medio de pago**.
 5. Revisá **Totales**: **Imputado a deuda** y **Recibido por medios** tienen que dar lo mismo.
-   Tocá **Registrar el cobro**.
+   Tocá **Registrar el cobro**. Si no se puede tocar, mirá **Falta esto para poder cobrar**.
 
 Sale un comprobante con número correlativo por sede: es lo que se lleva el paciente. El efectivo
 necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
+
+### Cobrar un prepago desde la recepción
+
+1. En la recepción del día, tocá **Cobrar** en la fila del turno. Se abre **Registrar un
+   prepago**.
+2. Elegí el **Medio de pago** y revisá el importe: viene el sugerido y lo podés cambiar.
+3. Tocá **Registrar el prepago** y después **Volver a la recepción del día**.
+
+El prepago es un anticipo: se aplica solo a la deuda cuando se cierra la atención.
 
 ### Ver, anular o reintegrar un cobro
 
@@ -64,6 +73,9 @@ necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
 Anular no borra el comprobante: queda **Anulado**. Cada deuda recupera su saldo y los movimientos
 de caja se revierten **hoy**; si entró en efectivo, hace falta la caja abierta y la plata en el
 cajón.
+
+Para **Anular** y **Reintegrar saldo a favor** hace falta, además del permiso para registrar
+cobros, el permiso para operar la caja.
 
 ### Anular una deuda
 
@@ -108,3 +120,8 @@ moneda. No mueve la caja.
 - **La deuda ya no tiene el saldo que figuraba**: alguien cobró antes. Tocá **Recargar los saldos
   y volver a armar el cobro**.
 - **No veo Registrar un cobro**: hace falta el permiso para registrar cobros.
+- **No veo Anular ni Reintegrar saldo a favor** en un cobro: hace falta además el permiso para
+  operar la caja.
+- **«Este cobro ya devolvio parte de su saldo a favor, y anularlo sacaria esa plata dos veces del
+  cajon…»**: ese cobro ya no se anula. Si hay que corregir lo devuelto, se registra un ingreso
+  manual en la caja (**Movimientos → Registrar → Otro ingreso**).

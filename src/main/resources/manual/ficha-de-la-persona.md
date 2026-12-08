@@ -50,6 +50,7 @@ el detalle. Cada dato aparece una sola vez, en su pestaña.
    completo y vigencia, con **Coberturas**).
 4. Abajo, **Documentos** cuenta los archivos cargados (**Cargar documentos** o **Ver
    documentos**), y si es paciente, **Portal del paciente** muestra si tiene acceso al portal.
+   El **Portal del paciente** sólo se ve con el permiso para gestionar pacientes.
 
 Una tarjeta que no ves es porque tu rol no puede ver esos datos; en ese caso aparece una línea que
 lo dice.
@@ -67,6 +68,9 @@ lo dice.
 Si es paciente, abajo está **Historia clínica: datos administrativos**, que te dice, sin contenido
 clínico, si tiene historia, desde cuándo y qué casos tiene.
 
+Si no ves **Editar datos**, la ficha está dada de baja o te falta el permiso para gestionar
+pacientes.
+
 ### Darle un turno nuevo
 
 1. En la cabecera de la ficha, tocá :icono[agregar]: **Nuevo turno**.
@@ -79,6 +83,10 @@ clínico, si tiene historia, desde cuándo y qué casos tiene.
    de baja. Cada fila muestra la **Cobertura** (obra social y plan), el **Afiliado** completo, la
    **Vigencia**, la **Credencial**, la **Situación** y si es la **Principal**.
 3. Para sumar una, tocá :icono[agregar]: **Agregar una cobertura**.
+4. Para cambiar una o terminarla, tocá **Editar o finalizar** en su fila. Una fecha en **Vigente
+   hasta** finaliza la vigencia. Tocá **Guardar**.
+5. Si nunca debió cargarse, abrí el menú :icono[mas]: de la fila, tocá **Dar de baja**, escribí el
+   **Motivo** y tocá **Confirmar la baja de la cobertura**.
 
 Sin coberturas, la persona se atiende como particular, que siempre está disponible. Una
 **credencial vencida** no invalida la cobertura: pedí la renovada antes de presentar la prestación.
@@ -89,8 +97,21 @@ Sin coberturas, la persona se atiende como particular, que siempre está disponi
 2. Las dos tablas están lado a lado: **Órdenes médicas** y **Autorizaciones**.
 3. Para cargar una, tocá :icono[agregar]: **orden** o :icono[agregar]: **autorización** en la
    cabecera de su tabla. Se abre el panel **Registrar una orden** o **Registrar una autorización**.
+4. Si una nunca debió cargarse, abrí el menú :icono[mas]: de su fila y tocá **Dar de baja la orden**
+   o **Dar de baja la autorización**. Escribí el **Motivo** y confirmá la baja.
 
 Para registrar una autorización, el paciente tiene que tener una cobertura cargada.
+
+### Subir, reclasificar o dar de baja un documento
+
+1. Tocá la pestaña **Documentos**.
+2. Para sumar uno, tocá **Subir un documento**, elegí el archivo y la **Categoría**, y tocá **Subir**.
+3. Para cambiar su categoría o su título, abrí el menú :icono[mas]: de la fila, tocá
+   **Reclasificar** y después **Guardar**.
+4. Para sacarlo, en el mismo menú tocá **Dar de baja**, escribí el **Motivo** y tocá **Dar de baja el
+   documento**.
+
+Hace falta el permiso para gestionar pacientes. El documento dado de baja no se borra.
 
 ### Dar de baja el perfil de paciente o la ficha
 
@@ -108,7 +129,8 @@ Para registrar una autorización, el paciente tiene que tener una cobertura carg
 
 > [!importante]
 > Ninguna baja borra nada: turnos, deudas, documentos e historia clínica quedan intactos y se siguen
-> consultando.
+> consultando. La baja tampoco cancela los turnos futuros ni las deudas: si tiene turnos, cancelalos
+> desde la agenda.
 
 ## Qué significa cada estado
 
