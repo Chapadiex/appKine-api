@@ -471,7 +471,7 @@ class LedgerCoherenteIT {
 				DIA_DE_LA_ATENCION,
 				1,
 				fixture.accountId(),
-				java.util.Set.of())).get(0);
+				java.util.Set.of(fixture.practicaId()))).get(0);
 	}
 
 	private MovimientoView revertir(

@@ -586,7 +586,7 @@ class SchedulingControllersTest extends SliceRestDeModulo {
 		return new TurnoDelDiaView(id, Instant.parse("2026-10-05T12:00:00Z"),
 				Instant.parse("2026-10-05T12:45:00Z"), "RESERVADO", 128L, "Perez, Ana", "DNI 30111222",
 				4L, "Kinesiologia", 31L, null, null, null, null, coberturaId, 0L, null,
-				new PrepagoView(PrepagoView.NO_EXIGIDO, null, null, null, null, null), null);
+				new PrepagoView(PrepagoView.NO_EXIGIDO, null, null, null, null, null), null, null, null);
 	}
 
 	@Test
@@ -696,6 +696,15 @@ class SchedulingControllersTest extends SliceRestDeModulo {
 
 		@Bean CicloDeRecepcionService cicloDeRecepcionService() {
 			return Fixture.mockQueResponde(CicloDeRecepcionService.class);
+		}
+
+		@Bean com.akine.scheduling.application.CambioDePracticaDelTurnoService cambioDePracticaDelTurnoService() {
+			return Fixture.mockQueResponde(com.akine.scheduling.application.CambioDePracticaDelTurnoService.class);
+		}
+
+		// Sin nombres de practica: la respuesta viaja con practicaNombre nulo.
+		@Bean com.akine.scheduling.application.NombresDeAgenda nombresDeAgenda() {
+			return org.mockito.Mockito.mock(com.akine.scheduling.application.NombresDeAgenda.class);
 		}
 	}
 }

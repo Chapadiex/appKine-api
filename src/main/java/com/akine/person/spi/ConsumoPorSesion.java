@@ -19,9 +19,9 @@ import java.util.Set;
  *                       prestacion que vale dos sesiones es una configuracion de oferta que ya se
  *                       discute en M27, y cambiarlo despues seria cambiar el contrato
  * @param actorCuentaId  quien cerro la sesion, para que el movimiento diga quien lo produjo
- * @param practicasRealizadas ids de las practicas de M06 efectivamente aplicadas (AKINE-06.04).
- *                       <b>Acota contra que autorizaciones se puede imputar.</b> Vacio significa
- *                       "no se sabe", NO "ninguna": ver abajo
+ * @param practicasRealizadas la practica que se cobra: la del turno o, sin turno, la de la oferta
+ *                       (AKINE-turno-por-practica). Un solo id; vacio si no hay practica (clase
+ *                       grupal), y entonces <b>no se consume</b>: ver abajo
  * @param autorizacionesDeOtroCaso autorizaciones atadas a planes de OTRO caso de la misma historia
  *                       y no a uno del caso de la sesion (AKINE C-4, RF-M17-007 "no reutilizar
  *                       autorizacion de otro Caso"). Se excluyen del consumo. Vacio si la sesion
@@ -48,10 +48,10 @@ public record ConsumoPorSesion(
 	 * paciente unidades que si iba a necesitar, deja intacta la autorizacion que correspondia, y
 	 * frente al financiador es una declaracion falsa.
 	 *
-	 * <p><b>Vacio significa "no se sabe", no "ninguna".</b> Son vacias todas las sesiones
-	 * anteriores a 06.04 y las de ofertas que no registran practicas. Ante el vacio se conserva el
-	 * comportamiento anterior; filtrar igual apagaria el consumo de autorizaciones en todo el
-	 * sistema.
+	 * <p><b>Desde AKINE-turno-por-practica viaja la practica del turno</b>, que la atencion
+	 * individual siempre tiene. Vacio ya no es "no se sabe" sino "sin practica" —una clase grupal,
+	 * que nunca va a obra social— y no consume: la rama que elegia "la que vence antes" a ciegas
+	 * se borro. El tipo sigue siendo un conjunto para no cambiar el {@code spi}.
 	 *
 	 * <p>Sigue sin viajar <b>nada clinico</b>: un id de practica dice que prestacion se facturo,
 	 * no que le duele al paciente. Es el mismo criterio con el que este record se nego a llevar el

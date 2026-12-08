@@ -222,9 +222,8 @@ class ConsumoDeAutorizacionServiceTest {
 	 * <ul>
 	 *   <li><b>Sin autorizacion de la practica realizada NO se consume.</b> Caer de nuevo a
 	 *       "cualquiera que habilite" es comodo y es el defecto.</li>
-	 *   <li><b>El conjunto vacio conserva el comportamiento anterior.</b> Vacio significa "no se
-	 *       sabe", no "ninguna": son todas las sesiones anteriores a 06.04. Filtrar igual apagaria
-	 *       el consumo de autorizaciones en todo el sistema, que es peor que el defecto.</li>
+	 *   <li><b>Sin practica no se consume.</b> Desde AKINE-turno-por-practica la atencion
+	 *       individual siempre trae la practica de su turno; vacio es una clase grupal.</li>
 	 * </ul>
 	 */
 	@Nested
@@ -279,24 +278,21 @@ class ConsumoDeAutorizacionServiceTest {
 		}
 
 		@Test
-		@DisplayName("sin practicas registradas conserva el comportamiento anterior a 06.04")
-		void conjunto_vacio_no_filtra() {
-			// Es TODA sesion anterior a 06.04, y tambien las de ofertas que no registran
-			// practicas. Vacio es "no se sabe", no "ninguna".
+		@DisplayName("sin practica (clase grupal) no consume ninguna autorizacion")
+		void sin_practica_no_consume() {
+			// AKINE-turno-por-practica: la atencion individual siempre trae la practica de su
+			// turno. Vacio es una clase grupal, que no va a obra social: ya no se gasta "la que
+			// vence antes" a ciegas.
 			given(autorizaciones.aprobadasDePersona(ORG, PERSONA))
 					.willReturn(List.of(autorizacionDe(
 							OTRA_AUTORIZACION, OTRA_PRACTICA, HOY.plusMonths(2))));
-			given(movimientos.buscarPorOrigen(any(), any(), any(), any(), any()))
-					.willReturn(Optional.empty());
-			given(autorizaciones.descontarSaldo(ORG, OTRA_AUTORIZACION, 1)).willReturn(1);
-			given(movimientos.save(any())).willAnswer(invocacion -> conId(invocacion, 9002L));
 
 			ResultadoDeConsumo resultado =
 					unico(service.consumirPorSesion(cierreCon(Set.of())));
 
-			// Consume igual, aunque la practica no coincida con nada: no hay con que filtrar.
-			assertThat(resultado.desenlace()).isEqualTo(ResultadoDeConsumo.CONSUMIDA);
-			assertThat(resultado.autorizacionId()).isEqualTo(OTRA_AUTORIZACION);
+			assertThat(resultado.desenlace())
+					.isEqualTo(ResultadoDeConsumo.SIN_AUTORIZACION_ELEGIBLE);
+			verify(autorizaciones, never()).descontarSaldo(anyLong(), anyLong(), anyInt());
 		}
 
 		@Test
@@ -417,7 +413,7 @@ class ConsumoDeAutorizacionServiceTest {
 			given(movimientos.listarDeOrigen(ORG, TipoOrigenMovimiento.SESION, SESION))
 					.willReturn(List.of(consumoDe(9001L, AUTORIZACION)));
 
-			ResultadoDeConsumo resultado = unico(service.consumirPorSesion(cierre()));
+			ResultadoDeConsumo resultado = unico(service.consumirPorSesion(cierreCon(Set.of())));
 
 			assertThat(resultado.desenlace()).isEqualTo(ResultadoDeConsumo.YA_CONSUMIDA);
 			verify(autorizaciones, never()).descontarSaldo(anyLong(), anyLong(), anyInt());
@@ -613,7 +609,7 @@ class ConsumoDeAutorizacionServiceTest {
 
 			// Sin fecha: se evalua contra hoy. La autorizacion no vence y no tiene tope.
 			ResultadoDeConsumo resultado = unico(service.consumirPorSesion(
-					new ConsumoPorSesion(ORG, PERSONA, SEDE, SESION, null, 0, 42L, Set.of())));
+					new ConsumoPorSesion(ORG, PERSONA, SEDE, SESION, null, 0, 42L, Set.of(PRACTICA))));
 
 			assertThat(resultado.desenlace()).isEqualTo(ResultadoDeConsumo.CONSUMIDA);
 			assertThat(resultado.saldoRestante())
@@ -799,7 +795,7 @@ class ConsumoDeAutorizacionServiceTest {
 	// =================================================================================
 
 	private static ConsumoPorSesion cierre() {
-		return new ConsumoPorSesion(ORG, PERSONA, SEDE, SESION, HOY, 1, 42L, Set.of());
+		return new ConsumoPorSesion(ORG, PERSONA, SEDE, SESION, HOY, 1, 42L, Set.of(PRACTICA));
 	}
 
 	/** El mismo cierre, declarando que practicas se aplicaron (AKINE-06.04). */

@@ -3,7 +3,6 @@ package com.akine.portal.application;
 import com.akine.clinical.spi.ContextoClinicoDeAgenda;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.organization.spi.ConsultorioSnapshot;
 import com.akine.person.spi.CoberturaAplicable;
@@ -41,20 +40,18 @@ public class TurnosDelPortalService {
 	private final AutogestionDeTurnos autogestion;
 	private final PortalRepositoryPorts.PoliticaPort politicas;
 	private final OfertaDirectory ofertas;
-	private final PracticasDeOfertaDirectory practicas;
 	private final ConsultorioDirectory consultorios;
 	private final ContextoClinicoDeAgenda contextoClinico;
 	private final CoberturasAplicablesDirectory coberturas;
 
 	public TurnosDelPortalService(TitularDelPortal titular, AutogestionDeTurnos autogestion,
-			PortalRepositoryPorts.PoliticaPort politicas, OfertaDirectory ofertas, PracticasDeOfertaDirectory practicas,
+			PortalRepositoryPorts.PoliticaPort politicas, OfertaDirectory ofertas,
 			ConsultorioDirectory consultorios, ContextoClinicoDeAgenda contextoClinico,
 			CoberturasAplicablesDirectory coberturas) {
 		this.titular = titular;
 		this.autogestion = autogestion;
 		this.politicas = politicas;
 		this.ofertas = ofertas;
-		this.practicas = practicas;
 		this.consultorios = consultorios;
 		this.contextoClinico = contextoClinico;
 		this.coberturas = coberturas;
@@ -222,14 +219,14 @@ public class TurnosDelPortalService {
 				.orElse(null);
 	}
 
-	/** La primera cobertura aplicable para la practica principal; sin practica o sin cobertura, particular. */
+	/** La primera cobertura aplicable para la practica de la sede; sin practica o sin cobertura, particular. */
 	private Long coberturaPorDefecto(Titular t, OfertaSnapshot oferta, Instant inicio) {
 		ConsultorioSnapshot sede = consultorios.find(t.organizationId(), oferta.consultorioId()).orElse(null);
 		if (sede == null) {
 			return null;
 		}
 		LocalDate fecha = inicio.atZone(ZoneId.of(sede.timezone())).toLocalDate();
-		return practicas.practicaPrincipal(t.organizationId(), oferta.consultorioId(), oferta.id())
+		return Optional.ofNullable(oferta.practicaId())
 				.flatMap(practica -> coberturas.aplicables(t.organizationId(), oferta.consultorioId(), t.personaId(),
 						practica, oferta.id(), fecha).stream().findFirst())
 				.map(CoberturaAplicable::coberturaId)
