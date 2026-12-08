@@ -37,11 +37,14 @@ en la historia clínica y no cambian el cobro.
    problema, o **Sin caso**.
 4. Si no tiene ninguno, pregunta **¿Querés crear un diagnóstico?**. Tocá **Sí, crear diagnóstico**,
    buscá el diagnóstico en la lista y, si no está, elegí **Agregar «…»** para sumarlo al catálogo
-   del centro.
+   del centro. Si la atención no exige un caso, también podés tocar **Seguir sin diagnóstico**.
 5. Tocá **Iniciar atención** (o **Crear diagnóstico e iniciar**).
 
 El caso se elige al iniciar; si ya hay un caso activo de la misma práctica, podés cerrarlo y
 empezar con el nuevo o mantener los dos.
+
+Sin el permiso para escribir en la historia no se ofrece crear un diagnóstico: si no hay un caso
+activo para elegir, la atención arranca directo, sin preguntar.
 
 La atención se ve entera en una sola pantalla: arriba la **Evaluación** y el **Tratamiento
 aplicado**; abajo el **Examen físico**, las **Notas** y el **Cierre**. En la fila del título están el
@@ -72,7 +75,8 @@ rápida** y **Evaluación completa** sólo cambian cuánto ves; pasar de una a o
 5. Tocá **Guardar**.
 
 Aplicar sólo completa los campos: no guarda nada hasta que tocás **Guardar**. El micrófono aparece
-si el centro tiene el dictado habilitado.
+si tenés el permiso para dictar, elegiste la sede y tu navegador puede grabar audio. Si el dictado
+está apagado, deja de ofrecerse.
 
 ### Registrar mediciones y técnicas aplicadas
 
@@ -133,6 +137,8 @@ la historia clínica.
 
 1. Abrí la atención cerrada y tocá :icono[documento]: (**Enmendar**) en la fila del título. Al
    pasar el mouse dice hasta cuándo se puede enmendar.
+   Tenés 30 días desde el cierre, salvo que la organización haya cambiado el plazo en **Política de
+   enmienda**.
 2. En el panel **Enmendar la atención**, escribí el **Motivo de la enmienda** y corregí la
    evaluación, la nota o lo opcional del cierre.
 3. Tocá **Guardar la enmienda**.
@@ -148,6 +154,21 @@ consume autorizaciones.
    título.
 2. Se abre **Nuevo turno** con el paciente y la práctica ya cargados: elegí el horario y tocá
    **Confirmar turno**.
+
+El botón sólo aparece si tenés el permiso para gestionar turnos.
+
+### Atender a los participantes de una clase
+
+1. En el detalle de la clase, tocá **Atención clínica**. Aparece si podés registrar sesiones y ver
+   las inscripciones.
+2. Se atiende a quien estuvo: primero hay que tomar lista.
+3. Para derivar a alguien, abrí el menú :icono[mas]: de su fila y tocá **Derivar a un caso**. Elegí el
+   **Caso clínico destino** y tocá **Derivar al caso**.
+4. Tocá **Iniciar atención** en su fila, o **Iniciar para todos** para abrir las que faltan.
+
+Cada participante tiene su propia atención, que se carga y se cierra por separado. Derivar no es
+atender. Para derivar hace falta el permiso para escribir en la historia, y que la persona sea
+paciente y tenga un caso activo.
 
 ## Qué significa cada estado
 

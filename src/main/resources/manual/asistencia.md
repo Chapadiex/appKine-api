@@ -90,5 +90,7 @@ corrección (P presente, T tarde, A ausente).
   asistencia quedó registrada igual.
 - **«La clase no tiene inscriptos»**: se inscribe desde el detalle de la clase, en **Clases**.
 - **No puedo ver otra página de participantes**: guardá o descartá los cambios primero.
+- **No veo Iniciar clase o no puedo marcar la asistencia**: iniciar pide el permiso para
+  gestionar clases y marcar, el de registrar asistencia. Pedíselos a quien administra el centro.
 - **No veo Cerrar clase**: cerrar pide permiso para gestionar la clase, la asistencia y las
   inscripciones. Pedíselo a quien administra el centro.
