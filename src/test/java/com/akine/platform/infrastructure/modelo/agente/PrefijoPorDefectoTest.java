@@ -12,8 +12,12 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Con las banderas de costo en sus valores por defecto, el pedido a Claude es byte por byte el de
- * {@code 6b584d2c}. La referencia se genero con ese codigo.
+ * Con las banderas de costo apagadas, el pedido a Claude es byte por byte el de {@code 6b584d2c}:
+ * agregarlas no movio el serializador. La referencia se genero con ese codigo.
+ *
+ * <p><b>No fija los valores por defecto del {@code application.yml}</b>: los arma a mano, aca abajo.
+ * El default del esfuerzo es {@code low} y el del bloque de conocimiento es el recurso del classpath,
+ * las dos cosas por medicion; cambiarlos no hace fallar esta prueba.
  */
 class PrefijoPorDefectoTest {
 

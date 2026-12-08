@@ -103,6 +103,9 @@ Para dejar de cargar desde ese Telegram, tocá **Desvincular**.
 - **«No tenés permiso para usar el asistente.»**: pedí el permiso a quien administra el centro.
 - **La respuesta no trae un dato que sé que existe**: puede ser de otra sede o de algo que tus
   permisos no te dejan ver. Cambiá de sede o preguntá a quien administra.
+- **Pregunté por «mis pacientes» y me contestó con pacientes de otro profesional**: es así a
+  propósito. El asistente contesta sobre toda la sede, no sobre tu agenda: si preguntás «mis
+  pacientes con TENS» te lista los de la sede y te dice de qué profesional es cada uno.
 - **La tarjeta venció**: pasó un rato sin confirmarla y no se grabó nada. Volvé a pedirlo.
 - **No veo la pantalla en el menú**: el centro puede tener apagado el asistente en Configuración →
   Inteligencia artificial.

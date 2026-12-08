@@ -309,14 +309,21 @@ akine:
       filas-al-modelo: ${AKINE_ASISTENTE_RESULTADO_FILAS_AL_MODELO:true}
     prompt:
       # Texto que se agrega al final del system: classpath:... o un archivo en disco. Vacio, ninguno.
-      conocimiento: ${AKINE_ASISTENTE_PROMPT_CONOCIMIENTO:}
+      # Hechos del dominio que el modelo no puede deducir de los resultados; se agrega al final del
+      # system, asi no invalida el cache de las herramientas. Medido: +2 respuestas correctas de 179
+      # en tres pares apareados, por 299 tokens. El mas importante es que los datos NO tienen filtro
+      # por profesional, y sin saberlo el modelo descartaba filas y escondia pacientes.
+      conocimiento: ${AKINE_ASISTENTE_PROMPT_CONOCIMIENTO:classpath:asistente/conocimiento.txt}
     # Agente con herramientas (docs/diseno/AKINE-asistente-agente.md). Sin key de Anthropic el
     # proveedor claude no responde y se usa el alternativo, si hay.
     agente:
       # claude | compatible | prueba
       proveedor: ${AKINE_ASISTENTE_AGENTE_PROVEEDOR:claude}
       alternativo: ${AKINE_ASISTENTE_AGENTE_ALTERNATIVO:}
-      effort: ${AKINE_ASISTENTE_AGENTE_EFFORT:medium}
+      # Medido sobre 179 preguntas: low acierta mas que medium y high (172/170/168), cuesta 17 %
+      # menos y responde 22 % mas rapido en el p90. Mas deliberacion produce mas texto, y en una
+      # tarea de salida restringida (todo valor va con marcador) mas texto son mas chances de romperla.
+      effort: ${AKINE_ASISTENTE_AGENTE_EFFORT:low}
       max-vueltas: ${AKINE_ASISTENTE_AGENTE_MAX_VUELTAS:8}
       plazo-total-segundos: ${AKINE_ASISTENTE_AGENTE_PLAZO_SEGUNDOS:30}
       # Cubiertas por turnos (estado AUSENTE, un dia); siguen disponibles para las fichas.
