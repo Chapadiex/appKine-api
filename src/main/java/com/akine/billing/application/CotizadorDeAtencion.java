@@ -106,6 +106,14 @@ public class CotizadorDeAtencion {
 				.map(p -> new PrecioParticular(p.cobertura().arancel(), p.moneda()));
 	}
 
+	/** {@link #precioParticular} con el dia del instante en la zona de la sede. */
+	public Optional<PrecioParticular> precioParticularEnLaSede(
+			long organizationId, long consultorioId, long practicaId, java.time.Instant momento) {
+
+		return precioParticular(organizationId, consultorioId, practicaId,
+				momento.atZone(zonaDeLaSede(organizationId, consultorioId)).toLocalDate());
+	}
+
 	/** El arancel de una practica como precio particular. */
 	public record PrecioParticular(BigDecimal importe, String moneda) {
 	}
