@@ -114,7 +114,7 @@ class CobroPosteriorServiceTest {
 	void setUp() {
 		service = new CobroPosteriorService(
 				cobros, obligaciones, reintegros, movimientos, movimientoService, caja,
-				new CajaAcceso(consultorios, permissionGuard), permissionGuard, auditTrail);
+				new CajaAcceso(consultorios, permissionGuard), permissionGuard, auditTrail, evento -> { });
 
 		given(consultorios.find(ORG, SEDE)).willReturn(Optional.of(sede));
 		given(permissionGuard.requirePermission(any()))

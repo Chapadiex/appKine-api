@@ -3,6 +3,7 @@ package com.akine.organization.infrastructure.arca;
 import java.net.http.HttpClient;
 
 import com.akine.organization.application.CifradorDeArca;
+import com.akine.organization.domain.port.ArcaSimuladaNumeroPort;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -26,8 +27,8 @@ public class ArcaConfig {
 	}
 
 	@Bean
-	public ArcaSimulada arcaSimulada() {
-		return new ArcaSimulada();
+	public ArcaSimulada arcaSimulada(ArcaSimuladaNumeroPort numeros) {
+		return new ArcaSimulada(numeros);
 	}
 
 	@Bean

@@ -1,6 +1,8 @@
 package com.akine.organization.application;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import com.akine.organization.spi.AmbienteArca;
 
@@ -20,6 +22,34 @@ public interface ServicioArca {
 
 	/** WSFEv1 {@code FECompUltimoAutorizado}: 0 si el punto de venta nunca emitio ese tipo. */
 	long ultimoAutorizado(AmbienteArca ambiente, Ticket ticket, String cuit, int puntoVenta, int tipoComprobante);
+
+	/**
+	 * WSFEv1 {@code FECAESolicitar} de un comprobante a consumidor final por servicios (concepto 2).
+	 * El numero lo calcula quien llama, con la fila del centro tomada.
+	 */
+	Cae solicitarCae(AmbienteArca ambiente, Ticket ticket, String cuit, Comprobante comprobante);
+
+	/**
+	 * Un comprobante para autorizar. {@code exento}: el importe va como operacion exenta (factura B
+	 * de prestaciones de salud); si no, como neto sin IVA (factura C). {@code asociado} solo en la
+	 * nota de credito: la factura que cancela.
+	 */
+	record Comprobante(
+			int puntoVenta,
+			int tipoComprobante,
+			long numero,
+			LocalDate fecha,
+			LocalDate servicioDesde,
+			BigDecimal importe,
+			boolean exento,
+			int docTipo,
+			long docNro,
+			com.akine.organization.spi.ArcaDelCentro.Asociado asociado) {
+	}
+
+	/** El CAE y hasta cuando vale. */
+	record Cae(String cae, LocalDate vence) {
+	}
 
 	/** Certificado y clave en PEM, en claro: viven solo mientras dura la llamada. */
 	record Credencial(String certificadoPem, String clavePrivadaPem) {

@@ -72,6 +72,9 @@ public class OrganizationArca extends TimestampedEntity {
 	@Column(name = "ultima_prueba_detalle", length = 500)
 	private String ultimaPruebaDetalle;
 
+	@Column(name = "facturar_cobros_automaticamente", nullable = false)
+	private boolean facturarCobrosAutomaticamente;
+
 	@Version
 	@Column(name = "version", nullable = false)
 	private long version;
@@ -112,6 +115,10 @@ public class OrganizationArca extends TimestampedEntity {
 		this.clavePrivadaCifrada = clavePrivadaCifrada;
 		olvidarTicket();
 		olvidarPrueba();
+	}
+
+	public void cambiarFacturacionAutomatica(boolean facturarCobrosAutomaticamente) {
+		this.facturarCobrosAutomaticamente = facturarCobrosAutomaticamente;
 	}
 
 	public void guardarTicket(String ticketCifrado, Instant vence) {
@@ -198,6 +205,10 @@ public class OrganizationArca extends TimestampedEntity {
 
 	public String getUltimaPruebaDetalle() {
 		return ultimaPruebaDetalle;
+	}
+
+	public boolean isFacturarCobrosAutomaticamente() {
+		return facturarCobrosAutomaticamente;
 	}
 
 	public long getVersion() {

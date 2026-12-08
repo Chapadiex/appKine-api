@@ -25,5 +25,6 @@ public record ArcaView(
 		boolean pedidoPendiente,
 		Instant ultimaPruebaEn,
 		Boolean ultimaPruebaOk,
-		String ultimaPruebaDetalle) {
+		String ultimaPruebaDetalle,
+		boolean facturarCobrosAutomaticamente) {
 }

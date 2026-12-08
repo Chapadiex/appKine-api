@@ -152,7 +152,7 @@ class CobroServiceTest {
 	void setUp() {
 		service = new CobroService(
 				cobros, obligaciones, numerador, iniciador, consultorios, permissionGuard, caja, pacientes,
-				turnos, auditTrail, mock(PlatformTransactionManager.class));
+				turnos, auditTrail, mock(PlatformTransactionManager.class), evento -> { });
 
 		given(consultorios.find(ORG, SEDE)).willReturn(Optional.of(sede));
 		given(permissionGuard.requirePermission(any()))
