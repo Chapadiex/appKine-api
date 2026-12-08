@@ -1,5 +1,7 @@
 package com.akine.assistant.application;
 
+import com.akine.platform.spi.modelo.FuncionDeIa;
+import com.akine.platform.spi.modelo.ObservadorDeConsumoDeIa;
 import com.akine.platform.spi.listado.TextoDeBusqueda;
 import com.akine.assistant.application.RespuestaDelAsistente.OpcionDePersona;
 import com.akine.assistant.application.RespuestaDelAsistente.Resultado;
@@ -172,10 +174,10 @@ public class AgenteDelAsistente {
 		this.clock = Objects.requireNonNull(clock, "clock");
 	}
 
-	private com.akine.platform.spi.modelo.ObservadorDeConsumoDeIa consumoDeIa;
+	private ObservadorDeConsumoDeIa consumoDeIa;
 
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
-	void consumoDeIa(com.akine.platform.spi.modelo.ObservadorDeConsumoDeIa observador) {
+	void consumoDeIa(ObservadorDeConsumoDeIa observador) {
 		this.consumoDeIa = observador;
 	}
 
@@ -1280,8 +1282,8 @@ public class AgenteDelAsistente {
 		/**
 		 * Sin la pregunta ni las entradas (pueden traer nombres): herramientas, resultado y consumo.
 		 *
-		 * <p>{@code vueltas} es la cantidad de llamadas al modelo que respondieron. Una vuelta puede costar dos
-		 * intentos cuando el principal cae y sigue el alternativo; el intento fallido no informa consumo.
+		 * <p>{@code vueltas} es la cantidad de llamadas al modelo que respondieron. El intento fallido no informa
+		 * consumo.
 		 */
 		void auditar(String resultado, String error) {
 			Map<String, String> detalles = new LinkedHashMap<>();
@@ -1307,7 +1309,7 @@ public class AgenteDelAsistente {
 			auditoria.registrar(actor.organizationId(), actor.consultorioId(), actor.accountId(), detalles);
 			// Una consulta = un registro de consumo, tambien la que termino en error: los tokens ya se gastaron.
 			if (consumoDeIa != null && actor.organizationId() != null) {
-				consumoDeIa.registrar(actor.organizationId(), "asistente", modeloUsado, tokensEntrada, tokensSalida,
+				consumoDeIa.registrar(actor.organizationId(), FuncionDeIa.ASISTENTE, modeloUsado, tokensEntrada, tokensSalida,
 						tokensCache, tokensCacheEscrita, tokensCacheEscrita1h);
 			}
 		}

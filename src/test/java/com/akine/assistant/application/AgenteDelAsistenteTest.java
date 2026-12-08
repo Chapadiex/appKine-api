@@ -347,7 +347,7 @@ class AgenteDelAsistenteTest {
 		agente.responder(ACTOR, CTX, "busca a P", List.of(), null);
 
 		assertThat(registros).singleElement().isEqualTo(
-				List.of(ACTOR.organizationId(), "asistente", "claude-sonnet-5-5", 110L, 25L, 90L, 40L));
+				List.of(ACTOR.organizationId(), com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 110L, 25L, 90L, 40L));
 	}
 
 	/** Sin respaldo nunca: si el modelo del centro no responde, no hay otro al que pasar. */

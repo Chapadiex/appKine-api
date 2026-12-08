@@ -235,7 +235,7 @@ public class ModeloDeLenguajeClaude implements ModeloDeLenguajeConCierre {
 	/** Los mismos estados que {@link ClaudeProveedor}: los que no se arreglan reintentando son "no disponible". */
 	private static RuntimeException traducir(AnthropicServiceException e) {
 		int status = e.statusCode();
-		if (ClaudeProveedor.pasaAlAlternativo(status) || ClaudeProveedor.sinCredito(status, e.getMessage())) {
+		if (ClaudeProveedor.noDisponible(status) || ClaudeProveedor.sinCredito(status, e.getMessage())) {
 			return new ModeloNoDisponibleException(e);
 		}
 		return new IllegalStateException("Claude rechazo el pedido (" + status + "): " + e.getMessage(), e);

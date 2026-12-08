@@ -4,6 +4,7 @@ import com.akine.knowledge.application.Interpretacion.Aclarar;
 import com.akine.knowledge.application.Interpretacion.Buscar;
 import com.akine.platform.spi.modelo.MensajeChat;
 import com.akine.platform.spi.modelo.MensajeChat.Rol;
+import com.akine.platform.spi.modelo.FuncionDeIa;
 import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.platform.spi.modelo.OpcionesGeneracion;
 import org.slf4j.Logger;
@@ -175,7 +176,7 @@ public class Interpretador {
 		}
 		Leida leida;
 		try {
-			leida = leer(modelos.para(orgId, "biblioteca").completar(mensajes(consulta, historial), OPCIONES, plazo));
+			leida = leer(modelos.para(orgId, FuncionDeIa.BIBLIOTECA).completar(mensajes(consulta, historial), OPCIONES, plazo));
 		}
 		catch (RuntimeException e) {
 			log.info("Interpretacion fallida, se usa el respaldo: {}", e.getClass().getSimpleName());

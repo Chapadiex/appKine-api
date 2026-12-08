@@ -3,6 +3,7 @@ package com.akine.assistant.application;
 import com.akine.assistant.domain.exception.DictadoNoDisponibleException;
 import com.akine.platform.spi.modelo.ModeloNoDisponibleException;
 import com.akine.platform.spi.modelo.MensajeChat;
+import com.akine.platform.spi.modelo.FuncionDeIa;
 import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.platform.spi.modelo.OpcionesGeneracion;
 import org.slf4j.Logger;
@@ -68,7 +69,7 @@ public class RepartidorDeEvaluacion {
 	public PropuestaDeEvaluacion repartir(Long organizationId, String texto) {
 		String crudo;
 		try {
-			crudo = modelos.para(organizationId, "dictado").completarJson(List.of(
+			crudo = modelos.para(organizationId, FuncionDeIa.DICTADO).completarJson(List.of(
 					new MensajeChat(MensajeChat.Rol.SISTEMA, prompt),
 					new MensajeChat(MensajeChat.Rol.USUARIO, texto)), null, OPCIONES, plazo);
 		}

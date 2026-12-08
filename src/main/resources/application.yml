@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.230.0
+    version: 0.231.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -289,12 +289,11 @@ akine:
       # por profesional, y sin saberlo el modelo descartaba filas y escondia pacientes.
       conocimiento: ${AKINE_ASISTENTE_PROMPT_CONOCIMIENTO:classpath:asistente/conocimiento.txt}
     # Agente con herramientas (docs/diseno/AKINE-asistente-agente.md). Desde la IA por plan el asistente
-    # no usa estos proveedores: Claude con la clave que le corresponde a cada centro, sin respaldo. Siguen
-    # para el estado del motor y para los tests de integracion (proveedor=prueba).
+    # usa Claude con la clave que le corresponde a cada centro, sin respaldo. El despliegue fija
+    # los topes y el effort; proveedor=prueba es para los tests de integracion.
     agente:
       # claude | prueba
       proveedor: ${AKINE_ASISTENTE_AGENTE_PROVEEDOR:claude}
-      alternativo: ${AKINE_ASISTENTE_AGENTE_ALTERNATIVO:}
       # Medido sobre 179 preguntas: low acierta mas que medium y high (172/170/168), cuesta 17 %
       # menos y responde 22 % mas rapido en el p90. Mas deliberacion produce mas texto, y en una
       # tarea de salida restringida (todo valor va con marcador) mas texto son mas chances de romperla.
@@ -302,7 +301,6 @@ akine:
       max-vueltas: ${AKINE_ASISTENTE_AGENTE_MAX_VUELTAS:8}
       plazo-total-segundos: ${AKINE_ASISTENTE_AGENTE_PLAZO_SEGUNDOS:30}
       claude:
-        api-key: ${AKINE_ANTHROPIC_API_KEY:}
         modelo: ${AKINE_ASISTENTE_AGENTE_CLAUDE_MODELO:claude-opus-5-5}
         max-tokens: ${AKINE_ASISTENTE_AGENTE_CLAUDE_MAX_TOKENS:16000}
 

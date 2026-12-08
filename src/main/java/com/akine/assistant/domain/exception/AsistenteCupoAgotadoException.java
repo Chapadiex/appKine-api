@@ -2,7 +2,7 @@ package com.akine.assistant.domain.exception;
 
 /**
  * El centro con IA integrada llego al cupo mensual de IA (503 {@code ia-cupo-agotado}): la consulta no se manda a
- * Claude. Es un {@link ModeloNoDisponibleException} para que Telegram, que las atrapa, tambien la muestre.
+ * Claude. Es un {@link ModeloNoDisponibleException}; Telegram la contesta con su mensaje.
  */
 public class AsistenteCupoAgotadoException extends ModeloNoDisponibleException {
 

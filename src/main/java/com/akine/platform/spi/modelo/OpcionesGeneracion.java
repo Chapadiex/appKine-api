@@ -6,22 +6,9 @@ import java.math.BigDecimal;
  * Parametros de una llamada al modelo de lenguaje. Con {@code json} el modelo se restringe a devolver un
  * objeto JSON (la interpretacion de la consulta).
  *
- * <p>Claude rechaza {@code temperature}: el adaptador la ignora. {@code numCtx} se conserva por
- * compatibilidad de llamadas.
+ * <p>Claude rechaza {@code temperature}: el adaptador la ignora.
  */
-public record OpcionesGeneracion(BigDecimal temperatura, int maxTokens, boolean json, int numCtx) {
-
-	public static final int NUM_CTX_POR_DEFECTO = 16384;
-
-	public OpcionesGeneracion {
-		if (numCtx <= 0) {
-			throw new IllegalArgumentException("num_ctx tiene que ser positivo");
-		}
-	}
-
-	public OpcionesGeneracion(BigDecimal temperatura, int maxTokens, boolean json) {
-		this(temperatura, maxTokens, json, NUM_CTX_POR_DEFECTO);
-	}
+public record OpcionesGeneracion(BigDecimal temperatura, int maxTokens, boolean json) {
 
 	public OpcionesGeneracion(BigDecimal temperatura, int maxTokens) {
 		this(temperatura, maxTokens, false);

@@ -383,7 +383,7 @@ class IaDePlataformaServiceTest {
 	@Test
 	void el_limite_de_verificaciones_alcanza_a_la_carga_de_plataforma() {
 		when(credenciales.buscar(ORG)).thenReturn(Optional.of(credencial(CLAVE, null)));
-		for (int i = 0; i < ServicioDeIaService.VERIFICACIONES_POR_VENTANA; i++) {
+		for (int i = 0; i < LimiteDeVerificaciones.VERIFICACIONES_POR_VENTANA; i++) {
 			servicio.probar(ORG, ADMIN);
 		}
 

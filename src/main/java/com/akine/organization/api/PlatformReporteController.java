@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.YearMonth;
-import java.time.format.DateTimeParseException;
 
 /** Reporte de la plataforma (01/12/2026). Como el resto de /platform, 403 a quien no es de plataforma. */
 @RestController
@@ -67,17 +66,6 @@ public class PlatformReporteController {
 		ApiActor actor = ApiActor.current(tenantContextHolder);
 		authorizationGuard.requirePlatformAdmin(actor.platformAdmin());
 		return ResponseEntity.ok(ReportePlataformaResponse.from(reporte.generar(new ReportePlataformaService.Filtro(
-				mes(desde), mes(hasta), plan == null || plan.isBlank() ? null : plan, servicio, ia))));
-	}
-
-	private static YearMonth mes(String valor) {
-		if (valor == null || valor.isBlank()) {
-			return null;
-		}
-		try {
-			return YearMonth.parse(valor.strip());
-		} catch (DateTimeParseException e) {
-			throw new IllegalArgumentException("Mes mal formado, se espera AAAA-MM: " + valor);
-		}
+				Meses.parsear(desde), Meses.parsear(hasta), plan == null || plan.isBlank() ? null : plan, servicio, ia))));
 	}
 }

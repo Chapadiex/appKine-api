@@ -5,13 +5,11 @@ import com.akine.organization.domain.PermissionCode;
 import com.akine.organization.domain.exception.ClaveDeAnthropicInvalidaException;
 import com.akine.organization.domain.exception.ClaveDeIaNoCargadaException;
 import com.akine.organization.domain.exception.ClaveNoVerificadaException;
-import com.akine.organization.domain.exception.DemasiadasVerificacionesException;
 import com.akine.organization.domain.exception.IaModalidadNoPermiteClaveException;
 import com.akine.organization.domain.port.IaCredencialRepositoryPort;
 import com.akine.organization.spi.NivelIa;
 import com.akine.organization.spi.PermissionEvaluator;
 import com.akine.organization.spi.PermissionQuery;
-import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
 import com.akine.platform.spi.identity.AccountIdentity;
 import com.akine.platform.spi.identity.AccountIdentityDirectory;
@@ -25,11 +23,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -56,9 +51,6 @@ public class ServicioDeIaService {
 	static final Pattern FORMA_DE_CLAVE = Pattern.compile("sk-ant-[A-Za-z0-9_-]{20,300}");
 	private static final Pattern ESPACIOS = Pattern.compile("\\s+");
 	static final Duration PLAZO_DE_VERIFICACION = Duration.ofSeconds(10);
-	/** Verificaciones por centro en la ventana: alcanza para corregir un error de copiado, no para probar claves. */
-	static final int VERIFICACIONES_POR_VENTANA = 6;
-	static final Duration VENTANA = Duration.ofMinutes(10);
 
 	private final IaDelCentroService ia;
 	private final IaCredencialRepositoryPort credenciales;
@@ -69,7 +61,7 @@ public class ServicioDeIaService {
 	private final TransactionTemplate transaccion;
 	private final Clock clock;
 	private final IaConsumoService consumo;
-	private final Map<Long, Deque<Instant>> verificaciones = new ConcurrentHashMap<>();
+	private final LimiteDeVerificaciones limite = new LimiteDeVerificaciones();
 
 	@Autowired
 	public ServicioDeIaService(IaDelCentroService ia, IaCredencialRepositoryPort credenciales, FabricaDeClaude claude,
@@ -144,14 +136,8 @@ public class ServicioDeIaService {
 		exigirCuentaPropia(organizationId);
 		String limpia = limpiar(clave);
 		exigirForma(limpia);
-		contarVerificacion(organizationId);
-		VerificacionDeClave verificacion = claude.verificar(limpia, ia.modeloPorDefecto(), PLAZO_DE_VERIFICACION);
-		switch (verificacion.resultado()) {
-			case VALIDA -> {
-			}
-			case RECHAZADA, SIN_MODELO -> throw new ClaveDeAnthropicInvalidaException(verificacion.detalle());
-			case SIN_RESPUESTA -> throw new ClaveNoVerificadaException(verificacion.detalle());
-		}
+		limite.contar(organizationId, Instant.now(clock));
+		exigirValida(claude.verificar(limpia, ia.modeloPorDefecto(), PLAZO_DE_VERIFICACION));
 		transaccion.executeWithoutResult(status -> {
 			credenciales.guardar(organizationId, IaCredencial.Origen.CENTRO, limpia, accountId, Instant.now(clock),
 					null, null);
@@ -184,7 +170,7 @@ public class ServicioDeIaService {
 		if (clave == null) {
 			throw new ClaveDeIaNoCargadaException();
 		}
-		contarVerificacion(organizationId);
+		limite.contar(organizationId, Instant.now(clock));
 		return claude.verificar(clave, ia.modeloPorDefecto(), PLAZO_DE_VERIFICACION);
 	}
 
@@ -214,8 +200,7 @@ public class ServicioDeIaService {
 	}
 
 	private void auditar(String evento, long organizationId, long accountId, Map<String, String> detalles) {
-		auditTrail.record(new AuditEntry(organizationId, null, accountId, evento, AuditEvents.ENTITY_ORGANIZATION,
-				organizationId, null, null, detalles, null, AuditEvents.correlationId(), Instant.now(clock)));
+		auditTrail.record(AuditEvents.deOrganizacion(evento, organizationId, accountId, detalles, Instant.now(clock)));
 	}
 
 	/**
@@ -255,18 +240,12 @@ public class ServicioDeIaService {
 		}
 	}
 
-	/** Ventana deslizante por centro, en memoria: con una instancia alcanza. */
-	private void contarVerificacion(long organizationId) {
-		Instant ahora = Instant.now(clock);
-		Deque<Instant> recientes = verificaciones.computeIfAbsent(organizationId, id -> new ArrayDeque<>());
-		synchronized (recientes) {
-			while (!recientes.isEmpty() && recientes.peekFirst().isBefore(ahora.minus(VENTANA))) {
-				recientes.pollFirst();
+	static void exigirValida(VerificacionDeClave verificacion) {
+		switch (verificacion.resultado()) {
+			case VALIDA -> {
 			}
-			if (recientes.size() >= VERIFICACIONES_POR_VENTANA) {
-				throw new DemasiadasVerificacionesException();
-			}
-			recientes.addLast(ahora);
+			case RECHAZADA, SIN_MODELO -> throw new ClaveDeAnthropicInvalidaException(verificacion.detalle());
+			case SIN_RESPUESTA -> throw new ClaveNoVerificadaException(verificacion.detalle());
 		}
 	}
 }

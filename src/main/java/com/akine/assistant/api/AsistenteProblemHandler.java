@@ -4,6 +4,7 @@ import com.akine.assistant.domain.exception.AccionInvalidaException;
 import com.akine.assistant.domain.exception.AccionNoEncontradaException;
 import com.akine.assistant.domain.exception.AccionNoVigenteException;
 import com.akine.assistant.domain.exception.AccionesDeshabilitadasException;
+import com.akine.assistant.domain.exception.AsistenteCupoAgotadoException;
 import com.akine.assistant.domain.exception.AsistenteDeshabilitadoException;
 import com.akine.assistant.domain.exception.AsistenteSinServicioException;
 import com.akine.assistant.domain.exception.DictadoDeshabilitadoException;
@@ -50,8 +51,8 @@ public class AsistenteProblemHandler {
 	}
 
 	/** La IA integrada del centro llego al cupo del mes: la consulta no se hizo. */
-	@ExceptionHandler(com.akine.assistant.domain.exception.AsistenteCupoAgotadoException.class)
-	public ProblemDetail handleCupoAgotado(com.akine.assistant.domain.exception.AsistenteCupoAgotadoException exception) {
+	@ExceptionHandler(AsistenteCupoAgotadoException.class)
+	public ProblemDetail handleCupoAgotado(AsistenteCupoAgotadoException exception) {
 		return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.IA_CUPO_AGOTADO,
 				"La IA del centro llegó al cupo del mes", exception.getMessage());
 	}
@@ -64,8 +65,8 @@ public class AsistenteProblemHandler {
 
 	@ExceptionHandler(DictadoNoDisponibleException.class)
 	public ProblemDetail handleDictadoNoDisponible(DictadoNoDisponibleException exception) {
-		if (exception.sinServicio()) {
-			return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.ASISTENTE_SIN_SERVICIO,
+		if (exception.sinServicio() != null) {
+			return problema(HttpStatus.SERVICE_UNAVAILABLE, exception.sinServicio(),
 					"Servicio de IA sin servicio", exception.getMessage());
 		}
 		return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.DICTADO_NO_DISPONIBLE,

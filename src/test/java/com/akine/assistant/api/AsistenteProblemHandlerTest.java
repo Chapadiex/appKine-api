@@ -33,4 +33,13 @@ class AsistenteProblemHandlerTest {
 		assertThat(problema.getStatus()).isEqualTo(503);
 		assertThat(problema.getType().toString()).endsWith("/asistente-no-disponible");
 	}
+
+	@Test
+	void el_asistente_con_el_cupo_agotado_responde_ia_cupo_agotado() {
+		ProblemDetail problema = handler.handleCupoAgotado(
+				new com.akine.assistant.domain.exception.AsistenteCupoAgotadoException(new IllegalStateException()));
+
+		assertThat(problema.getStatus()).isEqualTo(503);
+		assertThat(problema.getType().toString()).endsWith("/ia-cupo-agotado");
+	}
 }

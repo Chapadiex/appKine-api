@@ -1,6 +1,7 @@
 package com.akine.organization.application;
 
 import com.akine.organization.domain.port.IaConsumoRepositoryPort;
+import com.akine.platform.spi.modelo.FuncionDeIa;
 import com.akine.platform.spi.modelo.ObservadorDeConsumoDeIa;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,13 +40,13 @@ public class RegistroDeConsumoDeIa implements ObservadorDeConsumoDeIa {
 	}
 
 	@Override
-	public void registrar(long organizationId, String funcion, String modelo, long tokensEntrada, long tokensSalida,
+	public void registrar(long organizationId, FuncionDeIa funcion, String modelo, long tokensEntrada, long tokensSalida,
 			long tokensCacheLeida, long tokensCacheEscrita) {
 		registrar(organizationId, funcion, modelo, tokensEntrada, tokensSalida, tokensCacheLeida, tokensCacheEscrita, 0);
 	}
 
 	@Override
-	public void registrar(long organizationId, String funcion, String modelo, long tokensEntrada, long tokensSalida,
+	public void registrar(long organizationId, FuncionDeIa funcion, String modelo, long tokensEntrada, long tokensSalida,
 			long tokensCacheLeida, long tokensCacheEscrita, long tokensCacheEscrita1h) {
 		try {
 			long ent = Math.max(0, tokensEntrada), sal = Math.max(0, tokensSalida);
@@ -54,7 +55,7 @@ public class RegistroDeConsumoDeIa implements ObservadorDeConsumoDeIa {
 				return; // no consumio nada: no es una consulta que cueste
 			}
 			String nombreModelo = modelo == null || modelo.isBlank() ? "desconocido" : modelo.strip();
-			String nombreFuncion = funcion == null || funcion.isBlank() ? "desconocida" : funcion.strip();
+			String nombreFuncion = funcion == null ? "desconocida" : funcion.codigo();
 			Optional<BigDecimal> costo = precios.costo(nombreModelo, ent, sal, leida, escrita,
 					Math.min(escrita, Math.max(0, tokensCacheEscrita1h)));
 			if (costo.isEmpty()) {

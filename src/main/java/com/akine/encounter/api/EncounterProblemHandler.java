@@ -633,11 +633,11 @@ public class EncounterProblemHandler {
 	/** <b>503 {@code modelo-no-disponible}</b>: vencio el plazo o el modelo no responde. */
 	@ExceptionHandler(ModeloDeEvolucionNoDisponibleException.class)
 	public ProblemDetail handleModeloNoDisponible(ModeloDeEvolucionNoDisponibleException exception) {
-		if (exception.getCause() instanceof ModeloSinServicioException) {
-			// Sin IA o sin credencial: el mismo problema y mensaje que el asistente, igual para todos los motivos.
+		if (exception.getCause() instanceof ModeloSinServicioException causa) {
+			// Sin IA, sin credencial o sin cupo: el mismo problema y mensaje que en las otras funciones de IA.
 			ProblemDetail sinServicio = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-					ModeloSinServicioException.MENSAJE_AL_USUARIO);
-			sinServicio.setType(ProblemType.ASISTENTE_SIN_SERVICIO.uri());
+					causa.getMessage());
+			sinServicio.setType(causa.tipo().uri());
 			sinServicio.setTitle("Servicio de IA no disponible");
 			return sinServicio;
 		}

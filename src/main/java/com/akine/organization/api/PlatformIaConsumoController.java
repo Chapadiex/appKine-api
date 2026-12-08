@@ -13,10 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Clock;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 
 /** Pantalla de consumo de IA de la plataforma: un mes, una fila por cliente con IA integrada. Solo plataforma. */
 @RestController
@@ -47,13 +45,9 @@ public class PlatformIaConsumoController {
 			@Parameter(description = "Mes AAAA-MM", example = "2026-12") @RequestParam(required = false) String mes) {
 		ApiActor actor = ApiActor.current(tenantContextHolder);
 		authorizationGuard.requirePlatformAdmin(actor.platformAdmin());
-		YearMonth elegido;
-		try {
-			elegido = mes == null || mes.isBlank() ? YearMonth.now(Clock.systemUTC().withZone(ZoneOffset.UTC))
-					: YearMonth.parse(mes.strip());
-		}
-		catch (DateTimeParseException e) {
-			throw new IllegalArgumentException("Mes mal formado, se espera AAAA-MM: " + mes);
+		YearMonth elegido = Meses.parsear(mes);
+		if (elegido == null) {
+			elegido = YearMonth.now(ZoneOffset.UTC);
 		}
 		return PantallaDeConsumoDeIaResponse.de(consumo.pantalla(elegido));
 	}

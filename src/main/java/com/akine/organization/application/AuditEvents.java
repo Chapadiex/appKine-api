@@ -239,6 +239,13 @@ final class AuditEvents {
 		// Catalogo de constantes.
 	}
 
+	/** Un evento sobre la organizacion misma, sin sede ni estados. */
+	static AuditEntry deOrganizacion(String evento, long organizationId, Long accountId,
+			java.util.Map<String, String> detalles, java.time.Instant ahora) {
+		return new AuditEntry(organizationId, null, accountId, evento, ENTITY_ORGANIZATION, organizationId, null, null,
+				detalles, null, correlationId(), ahora);
+	}
+
 	/**
 	 * Trace id del request en curso, para correlacionar la fila de auditoria con el log
 	 * estructurado (ADR-0005).

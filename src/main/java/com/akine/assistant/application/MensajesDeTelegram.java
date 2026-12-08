@@ -6,6 +6,7 @@ import com.akine.assistant.application.RespuestaDelAsistente.Resultado;
 import com.akine.assistant.domain.BotDeTelegram;
 import com.akine.assistant.domain.TelegramAjustes;
 import com.akine.assistant.domain.VinculoDeTelegram;
+import com.akine.assistant.domain.exception.AsistenteCupoAgotadoException;
 import com.akine.assistant.domain.exception.AccionNoVigenteException;
 import com.akine.assistant.domain.exception.AccionesDeshabilitadasException;
 import com.akine.assistant.domain.exception.AsistenteDeshabilitadoException;
@@ -248,6 +249,9 @@ public class MensajesDeTelegram {
 		}
 		catch (AsistenteDeshabilitadoException e) {
 			responder(bot, novedad, "El asistente está apagado en este centro.", List.of());
+		}
+		catch (AsistenteCupoAgotadoException e) {
+			responder(bot, novedad, e.getMessage(), List.of());
 		}
 		catch (ModeloNoDisponibleException | DictadoNoDisponibleException e) {
 			responder(bot, novedad, "No lo pude procesar ahora. Probá de nuevo en un rato.", List.of());

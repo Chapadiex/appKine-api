@@ -27,8 +27,8 @@ class PrefijoPorDefectoTest {
 
 	@Test
 	void elCuerpoDelPedidoNoCambia() throws Exception {
-		var properties = new AgenteProperties("claude", "", "medium", 8, 30,
-				new AgenteProperties.Claude("", "claude-sonnet-5-5", 16000));
+		var properties = new AgenteProperties("claude", "medium", 8, 30,
+				new AgenteProperties.Claude("claude-sonnet-5-5", 16000));
 		var pedido = new PedidoAlAgente("Sos el asistente.",
 				List.of(new DefinicionDeHerramienta("turnos", "Turnos", ESQUEMA),
 						new DefinicionDeHerramienta("caja", "Caja", ESQUEMA),

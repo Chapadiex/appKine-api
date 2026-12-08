@@ -78,8 +78,8 @@ public class KnowledgeProblemHandler {
 
 	@ExceptionHandler(AsistenteNoDisponibleException.class)
 	public ProblemDetail handleAsistenteNoDisponible(AsistenteNoDisponibleException exception) {
-		if (exception.sinServicio()) {
-			return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.ASISTENTE_SIN_SERVICIO,
+		if (exception.sinServicio() != null) {
+			return problema(HttpStatus.SERVICE_UNAVAILABLE, exception.sinServicio(),
 					"Asistente sin servicio", exception.getMessage());
 		}
 		return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.ASISTENTE_NO_DISPONIBLE,

@@ -106,7 +106,7 @@ class IaConsumoPersistenciaIT {
 			pool.submit(() -> {
 				salida.await();
 				for (int i = 0; i < porHilo; i++) {
-					observador.registrar(org, "asistente", "claude-haiku-5-5", 1_000_000, 0, 0, 0);
+					observador.registrar(org, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-haiku-5-5", 1_000_000, 0, 0, 0);
 				}
 				return null;
 			});
@@ -125,8 +125,8 @@ class IaConsumoPersistenciaIT {
 	@Test
 	void un_modelo_sin_precio_guarda_costo_nulo_y_no_pisa_lo_acumulado_de_otro() {
 		long org = organizacion(sufijo());
-		observador.registrar(org, "dictado", "modelo-sin-precio", 100, 50, 0, 0);
-		observador.registrar(org, "dictado", "claude-sonnet-5-5", 1_000_000, 0, 0, 0);
+		observador.registrar(org, com.akine.platform.spi.modelo.FuncionDeIa.DICTADO, "modelo-sin-precio", 100, 50, 0, 0);
+		observador.registrar(org, com.akine.platform.spi.modelo.FuncionDeIa.DICTADO, "claude-sonnet-5-5", 1_000_000, 0, 0, 0);
 
 		assertThat(jdbc.queryForObject("SELECT costo_estimado_usd FROM ia_consumo_diario WHERE organization_id = ? "
 				+ "AND modelo = 'modelo-sin-precio'", BigDecimal.class, org)).isNull();
@@ -141,11 +141,11 @@ class IaConsumoPersistenciaIT {
 		credenciales.guardar(org, IaCredencial.Origen.PLATAFORMA, CLAVE, null, Instant.now(), null, null);
 		cupos.fijar(org, new BigDecimal("5.00"), Instant.now().minusSeconds(60), null, Instant.now());
 
-		observador.registrar(org, "asistente", "claude-sonnet-5-5", 2_000_000, 0, 0, 0); // 4 USD de 5
+		observador.registrar(org, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 2_000_000, 0, 0, 0); // 4 USD de 5
 		assertThat(ia.resolver(org).utilizable()).isTrue();
 		assertThat(servicio.mesEnCurso(org, com.akine.organization.spi.NivelIa.INTEGRADA).superoAviso()).isTrue();
 
-		observador.registrar(org, "asistente", "claude-sonnet-5-5", 500_000, 0, 0, 0); // 5 USD: tope
+		observador.registrar(org, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 500_000, 0, 0, 0); // 5 USD: tope
 		assertThatThrownBy(() -> ia.resolver(org)).isInstanceOf(IaCupoAgotadoException.class);
 
 		cupos.fijar(org, new BigDecimal("10.00"), Instant.now(), null, Instant.now());
@@ -159,7 +159,7 @@ class IaConsumoPersistenciaIT {
 		contratar(org, "IA_PROPIA");
 		credenciales.guardar(org, IaCredencial.Origen.CENTRO, CLAVE, null, Instant.now(), null, null);
 
-		observador.registrar(org, "asistente", "claude-sonnet-5-5", 100_000_000, 0, 0, 0); // 200 USD
+		observador.registrar(org, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 100_000_000, 0, 0, 0); // 200 USD
 
 		assertThat(ia.resolver(org).utilizable()).isTrue();
 		var c = servicio.mesEnCurso(org, com.akine.organization.spi.NivelIa.PROPIA);

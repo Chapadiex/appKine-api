@@ -12,7 +12,6 @@ import com.akine.organization.domain.port.OrganizationRepositoryPort;
 import com.akine.organization.spi.Adicional;
 import com.akine.organization.spi.IaCupoAgotadoException;
 import com.akine.organization.spi.NivelIa;
-import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -147,10 +146,8 @@ public class IaConsumoService {
 		BigDecimal anterior = cupoVigente(organizationId, ahora).cupoUsd();
 		BigDecimal nuevo = cupoUsd.setScale(2, RoundingMode.HALF_UP);
 		cupos.fijar(organizationId, nuevo, ahora, accountId, ahora);
-		auditTrail.record(new AuditEntry(organizationId, null, accountId, AuditEvents.IA_PLATAFORMA_CUPO_FIJADO,
-				AuditEvents.ENTITY_ORGANIZATION, organizationId, null, null,
-				Map.of("cupoAnteriorUsd", anterior.toPlainString(), "cupoUsd", nuevo.toPlainString()), null,
-				AuditEvents.correlationId(), ahora));
+		auditTrail.record(AuditEvents.deOrganizacion(AuditEvents.IA_PLATAFORMA_CUPO_FIJADO, organizationId, accountId,
+				Map.of("cupoAnteriorUsd", anterior.toPlainString(), "cupoUsd", nuevo.toPlainString()), ahora));
 		return mesEnCurso(organizationId, NivelIa.INTEGRADA);
 	}
 
@@ -164,12 +161,12 @@ public class IaConsumoService {
 		Instant ahora = Instant.now(clock);
 		YearMonth mes = YearMonth.from(ahora.atZone(ZoneOffset.UTC));
 		Total total = totalDe(organizationId, mes);
-		BigDecimal oficial = consumo.oficialDelPeriodo(List.of(organizationId), mes.atDay(1), mes.plusMonths(1).atDay(1))
-				.get(organizationId);
 		if (nivelIa != NivelIa.INTEGRADA) {
 			return new ConsumoDelMes(mes, total.consultas(), total.costoEstimadoUsd(), total.modelosSinPrecio(), null,
 					null, null, null, false, false, null, null);
 		}
+		BigDecimal oficial = consumo.oficialDelPeriodo(List.of(organizationId), mes.atDay(1), mes.plusMonths(1).atDay(1))
+				.get(organizationId);
 		Tramo cupo = cupoVigente(organizationId, ahora);
 		return incluida(mes, total, oficial, cupo, ahora);
 	}

@@ -125,7 +125,7 @@ class RepartidorDeEvaluacionTest {
 
 		assertThatThrownBy(() -> sinIa.repartir(7L, "dolor 5")).isInstanceOf(DictadoNoDisponibleException.class)
 				.hasMessage(ModeloSinServicioException.MENSAJE_AL_USUARIO)
-				.matches(e -> ((DictadoNoDisponibleException) e).sinServicio());
+				.matches(e -> ((DictadoNoDisponibleException) e).sinServicio() != null);
 	}
 
 	@Test

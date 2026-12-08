@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.230.0
+  version: 0.231.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -3201,8 +3201,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "`asistente-no-disponible`: no responde ni el proveedor principal\
-            \ ni el alternativo"
+          description: "`asistente-no-disponible`: el modelo no responde; `asistente-sin-servicio`:\
+            \ el centro no tiene IA o su credencial no sirve; `ia-cupo-agotado`: llego\
+            \ al cupo del mes"
       summary: Preguntarle al asistente de datos
       tags:
       - Asistente
@@ -22001,7 +22002,7 @@ paths:
         - `fuentes` (`ConsultaEventoFuentes`): una vez, antes del texto, solo con material.
         - `texto` (`ConsultaEventoTexto`): fragmentos de la respuesta, en orden.
         - `fin` (`ConsultaEventoFin`): la respuesta termino. Sin material, antes llega un unico `texto` con el aviso fijo y el modelo no se llama.
-        - `error` (`ConsultaEventoError`): el modelo fallo o se cumplieron los 90 s; el texto parcial queda. `type` es `asistente-no-disponible`, o `asistente-sin-servicio` si el centro no tiene IA contratada o su credencial no sirve.
+        - `error` (`ConsultaEventoError`): el modelo fallo o se cumplieron los 90 s; el texto parcial queda. `type` es `asistente-no-disponible`, `ia-cupo-agotado` si llego al cupo del mes, o `asistente-sin-servicio` si el centro no tiene IA contratada o su credencial no sirve.
 
         Una consulta que nombra su propio tema es independiente: no hereda nada del historial ni de `librosPreferidos`. El historial solo completa una consulta sin tema ("ejercicios", "¿y quien la hace?").
 
@@ -40559,7 +40560,8 @@ components:
         type:
           type: string
           format: uri
-          description: "problemType, hoy siempre .../asistente-no-disponible"
+          description: "problemType: .../asistente-no-disponible, .../asistente-sin-servicio\
+            \ o .../ia-cupo-agotado"
       required:
       - type
     ConsultaEventoEspera:

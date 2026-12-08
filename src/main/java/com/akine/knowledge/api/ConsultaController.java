@@ -18,6 +18,7 @@ import com.akine.knowledge.domain.exception.ConsultaOcupadaException;
 import com.akine.platform.spi.modelo.EstadisticasDeGeneracion;
 import com.akine.platform.spi.modelo.ModeloDeLenguaje;
 import com.akine.platform.spi.modelo.ModeloNoDisponibleException;
+import com.akine.platform.spi.modelo.FuncionDeIa;
 import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.platform.spi.problem.ProblemType;
 import io.micrometer.core.instrument.Counter;
@@ -165,7 +166,7 @@ public class ConsultaController implements DisposableBean {
 					- `fin` (`ConsultaEventoFin`): la respuesta termino. Sin material, antes llega un \
 					unico `texto` con el aviso fijo y el modelo no se llama.
 					- `error` (`ConsultaEventoError`): el modelo fallo o se cumplieron los 90 s; el \
-					texto parcial queda. `type` es `asistente-no-disponible`, o `asistente-sin-servicio` si el \
+					texto parcial queda. `type` es `asistente-no-disponible`, `ia-cupo-agotado` si llego al cupo del mes, o `asistente-sin-servicio` si el \
 					centro no tiene IA contratada o su credencial no sirve.
 
 					Una consulta que nombra su propio tema es independiente: no hereda nada del \
@@ -307,7 +308,7 @@ public class ConsultaController implements DisposableBean {
 				}
 				ModeloDeLenguaje llm;
 				try {
-					llm = modelos.para(orgId, "biblioteca");
+					llm = modelos.para(orgId, FuncionDeIa.BIBLIOTECA);
 				} catch (ModeloNoDisponibleException e) {
 					throw new AsistenteNoDisponibleException(e);
 				}
@@ -343,7 +344,8 @@ public class ConsultaController implements DisposableBean {
 					log.warn("Consulta a la biblioteca fallida: {}", e.getClass().getName());
 				}
 				terminarConError(emitter,
-						e instanceof AsistenteNoDisponibleException no && no.sinServicio());
+						e instanceof AsistenteNoDisponibleException no && no.sinServicio() != null
+								? no.sinServicio() : ProblemType.ASISTENTE_NO_DISPONIBLE);
 			}
 		} finally {
 			if (latido != null) {
@@ -417,9 +419,8 @@ public class ConsultaController implements DisposableBean {
 		}
 	}
 
-	private static void terminarConError(SseEmitter emitter, boolean sinServicio) {
+	private static void terminarConError(SseEmitter emitter, ProblemType tipo) {
 		try {
-			ProblemType tipo = sinServicio ? ProblemType.ASISTENTE_SIN_SERVICIO : ProblemType.ASISTENTE_NO_DISPONIBLE;
 			enviar(emitter, EVENTO_ERROR, new ConsultaEventoError(tipo.uri().toString()));
 			emitter.complete();
 		} catch (ClienteDesconectado | IllegalStateException ignorada) {

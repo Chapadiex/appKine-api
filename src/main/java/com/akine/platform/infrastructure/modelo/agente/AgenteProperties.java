@@ -9,7 +9,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Configuracion del agente del asistente ({@code akine.asistente.agente.*}).
  *
  * @param proveedor          {@code claude} o {@code prueba}
- * @param alternativo        proveedor al que se cae si el principal no responde; vacio, ninguno
  * @param effort             {@code output_config.effort} de Claude: low, medium, high, xhigh o max
  * @param maxVueltas         tope de turnos del modelo por pregunta
  * @param plazoTotalSegundos tope de tiempo de toda la pregunta
@@ -17,7 +16,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties(prefix = "akine.asistente.agente")
 public record AgenteProperties(
 		@DefaultValue("claude") String proveedor,
-		@DefaultValue("") String alternativo,
 		@DefaultValue("medium") String effort,
 		@DefaultValue("8") int maxVueltas,
 		@DefaultValue("30") int plazoTotalSegundos,
@@ -33,26 +31,16 @@ public record AgenteProperties(
 			throw new IllegalArgumentException("akine.asistente.agente.effort invalido: '" + effort
 					+ "'. Valores: low, medium, high, xhigh, max.");
 		}
-		alternativo = alternativo == null ? "" : alternativo;
-		claude = claude == null ? new Claude(null, null, 16000) : claude;
+		claude = claude == null ? new Claude(null, 16000) : claude;
 	}
 
-	/** API de Anthropic. La key sale de {@code AKINE_ANTHROPIC_API_KEY}; vacia, el proveedor no responde. */
+	/** API de Anthropic. La key la pone cada centro (o la plataforma), no el despliegue. */
 	public record Claude(
-			@DefaultValue("") String apiKey,
 			@DefaultValue("claude-opus-5-5") String modelo,
 			@DefaultValue("16000") long maxTokens) {
 
 		public Claude {
-			apiKey = apiKey == null ? "" : apiKey.strip();
 			modelo = modelo == null || modelo.isBlank() ? "claude-opus-5-5" : modelo;
-		}
-
-		/** Sin la key: el record termina en logs y mensajes de arranque. */
-		@Override
-		public String toString() {
-			return "Claude[modelo=" + modelo + ", maxTokens=" + maxTokens + ", apiKey="
-					+ (apiKey.isEmpty() ? "(vacia)" : "***") + "]";
 		}
 	}
 }

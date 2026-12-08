@@ -422,15 +422,6 @@ public class OrganizationProblemHandler {
 		return problem;
 	}
 
-	/** La IA integrada del centro llego al cupo del mes: 503, con el mensaje para los usuarios del centro. */
-	@ExceptionHandler(com.akine.organization.spi.IaCupoAgotadoException.class)
-	public ProblemDetail handleIaCupoAgotado(com.akine.organization.spi.IaCupoAgotadoException exception) {
-		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
-		problem.setTitle("La IA del centro llegó al cupo del mes");
-		problem.setType(ProblemType.IA_CUPO_AGOTADO.uri());
-		return problem;
-	}
-
 	/** La plataforma solo opera la IA de un centro con IA integrada: 409. */
 	@ExceptionHandler(IaNoIncluidaException.class)
 	public ProblemDetail handleIaNoIncluida(IaNoIncluidaException exception) {

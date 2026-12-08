@@ -44,6 +44,7 @@ import com.akine.platform.spi.audit.AuditTrail;
 import com.akine.platform.spi.modelo.ModeloDeLenguaje;
 import com.akine.platform.spi.modelo.ModeloNoDisponibleException;
 import com.akine.platform.spi.modelo.ModeloOcupadoException;
+import com.akine.platform.spi.modelo.FuncionDeIa;
 import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.platform.spi.modelo.OpcionesGeneracion;
 import com.akine.platform.spi.texto.DetectorDeInstrucciones;
@@ -102,8 +103,7 @@ public class SugerenciasDeEvolucionService {
 	static final String TEXTO_OMITIDO = "TEXTO_OMITIDO";
 	static final int TEXTOS_DE_SESIONES = 3;
 	/** Publica para el arnes de evaluacion, que llama al modelo igual que el servicio. */
-	public static final OpcionesGeneracion OPCIONES = new OpcionesGeneracion(new BigDecimal("0.2"), 1500, true,
-			8192);
+	public static final OpcionesGeneracion OPCIONES = new OpcionesGeneracion(new BigDecimal("0.2"), 1500, true);
 	static final String ERROR = "ERROR";
 	private static final String OPERACION = "Sugerencias de evolucion del caso";
 
@@ -237,7 +237,7 @@ public class SugerenciasDeEvolucionService {
 		String salida;
 		String nombreDelModelo;
 		try {
-			ModeloDeLenguaje delCentro = modelos.para(organizationId, "sugerencias");
+			ModeloDeLenguaje delCentro = modelos.para(organizationId, FuncionDeIa.SUGERENCIAS);
 			nombreDelModelo = delCentro.nombre();
 			salida = delCentro.completarJson(prompt.mensajes(), prompt.esquemaJson(), OPCIONES, ajustes.plazo());
 		}

@@ -1,8 +1,10 @@
 package com.akine.organization.application;
 
 import com.akine.organization.spi.CredencialDeIa;
+import com.akine.organization.spi.IaCupoAgotadoException;
 import com.akine.organization.spi.IaDelCentro;
 import com.akine.platform.spi.modelo.FabricaDeModelos;
+import com.akine.platform.spi.modelo.FuncionDeIa;
 import com.akine.platform.spi.modelo.FabricaDeModelos.ModeloDeLenguajeConCierre;
 import com.akine.platform.spi.modelo.ConsumoDeIa;
 import com.akine.platform.spi.modelo.ModeloDeLenguaje;
@@ -24,7 +26,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * El modelo de lenguaje de cada centro segun su plan (docs/diseno/AKINE-ia-con-key-propia.md): Claude con la
  * credencial que resuelve {@link IaDelCentro} (la de plataforma si la IA esta incluida, la del centro si es de
- * cuenta propia). Sin IA o sin credencial utilizable, {@link ModeloSinServicioException}. Sin respaldo.
+ * cuenta propia). Sin IA, sin credencial utilizable o con el cupo del mes agotado,
+ * {@link ModeloSinServicioException}. Sin respaldo.
  *
  * <p>El cliente de cada centro se arma una vez y se reusa mientras no cambie la version de su credencial (o su
  * modelo o effort); al cambiar, o al quedar el centro sin credencial, se cierra el viejo.
@@ -57,12 +60,12 @@ public class ModelosSegunElPlan implements ModelosPorCentro {
 	}
 
 	@Override
-	public ModeloDeLenguaje para(Long organizationId, String funcion) {
+	public ModeloDeLenguaje para(Long organizationId, FuncionDeIa funcion) {
 		ModeloDeLenguaje modelo = para(organizationId);
 		return modelo.observado(consumo -> avisar(organizationId, funcion, consumo));
 	}
 
-	private void avisar(long organizationId, String funcion, ConsumoDeIa c) {
+	private void avisar(long organizationId, FuncionDeIa funcion, ConsumoDeIa c) {
 		try {
 			ObservadorDeConsumoDeIa o = observador == null ? null : observador.getIfAvailable();
 			if (o != null) {
@@ -82,7 +85,13 @@ public class ModelosSegunElPlan implements ModelosPorCentro {
 		if (organizationId == null) {
 			throw sinServicio(null, Motivo.SIN_ORGANIZACION);
 		}
-		CredencialDeIa credencial = ia.resolver(organizationId);
+		CredencialDeIa credencial;
+		try {
+			credencial = ia.resolver(organizationId);
+		}
+		catch (IaCupoAgotadoException e) {
+			throw sinServicio(organizationId, Motivo.CUPO_AGOTADO);
+		}
 		if (!credencial.utilizable()) {
 			descartar(organizationId);
 			throw sinServicio(organizationId, switch (credencial.estado()) {

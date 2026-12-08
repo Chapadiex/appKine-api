@@ -57,7 +57,7 @@ class RegistroDeConsumoDeIaTest {
 	@Test
 	void la_cache_escrita_con_ttl_de_una_hora_se_cobra_al_doble_de_la_entrada() {
 		// De 1M escrita, 400k a 1 hora (2 x 2.00) y 600k a 5 minutos (1,25 x 2.00).
-		registro.registrar(7, "asistente", "claude-sonnet-5-5", 0, 0, 0, 1_000_000, 400_000);
+		registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 0, 0, 0, 1_000_000, 400_000);
 
 		var costo = ArgumentCaptor.forClass(BigDecimal.class);
 		verify(consumo).sumar(eq(7L), any(), any(), any(), eq(0L), eq(0L), eq(0L), eq(1_000_000L), costo.capture(), any());
@@ -66,7 +66,7 @@ class RegistroDeConsumoDeIaTest {
 
 	@Test
 	void registra_con_el_dia_utc_la_funcion_el_modelo_y_el_costo() {
-		registro.registrar(7, "asistente", "claude-haiku-5-5", 1_000_000, 0, 0, 0);
+		registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-haiku-5-5", 1_000_000, 0, 0, 0);
 
 		var costo = ArgumentCaptor.forClass(BigDecimal.class);
 		verify(consumo).sumar(eq(7L), eq(LocalDate.of(2026, 12, 7)), eq("asistente"), eq("claude-haiku-5-5"),
@@ -76,7 +76,7 @@ class RegistroDeConsumoDeIaTest {
 
 	@Test
 	void un_modelo_sin_precio_se_registra_con_costo_nulo() {
-		registro.registrar(7, "dictado", "modelo-que-nadie-cargo", 500, 100, 0, 0);
+		registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.DICTADO, "modelo-que-nadie-cargo", 500, 100, 0, 0);
 
 		verify(consumo).sumar(eq(7L), any(), eq("dictado"), eq("modelo-que-nadie-cargo"), eq(500L), eq(100L), eq(0L),
 				eq(0L), eq(null), any());
@@ -84,11 +84,11 @@ class RegistroDeConsumoDeIaTest {
 
 	@Test
 	void sin_tokens_no_es_una_consulta_que_cueste_y_si_la_base_falla_no_lanza() {
-		registro.registrar(7, "asistente", "claude-sonnet-5-5", 0, 0, 0, 0);
+		registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 0, 0, 0, 0);
 		verify(consumo, never()).sumar(anyLong(), any(), any(), any(), anyLong(), anyLong(), anyLong(), anyLong(), any(), any());
 
 		doThrow(new IllegalStateException("base caida")).when(consumo).sumar(anyLong(), any(), any(), any(), anyLong(),
 				anyLong(), anyLong(), anyLong(), any(), any());
-		assertThatCode(() -> registro.registrar(7, "asistente", "claude-sonnet-5-5", 10, 10, 0, 0)).doesNotThrowAnyException();
+		assertThatCode(() -> registro.registrar(7, com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 10, 10, 0, 0)).doesNotThrowAnyException();
 	}
 }

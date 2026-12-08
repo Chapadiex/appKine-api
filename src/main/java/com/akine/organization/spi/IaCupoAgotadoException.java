@@ -1,5 +1,7 @@
 package com.akine.organization.spi;
 
+import com.akine.platform.spi.modelo.ModeloSinServicioException;
+
 /**
  * El centro con IA integrada llego al cupo mensual de IA (503 {@code ia-cupo-agotado}): la llamada a Claude no se
  * hace y la IA del centro queda detenida hasta el mes siguiente (o hasta que la plataforma suba el cupo).
@@ -7,8 +9,7 @@ package com.akine.organization.spi;
  */
 public class IaCupoAgotadoException extends RuntimeException {
 
-	public static final String MENSAJE_AL_USUARIO =
-			"La IA del centro llegó al cupo de este mes y no puede responder. Avisale a quien administra el centro.";
+	public static final String MENSAJE_AL_USUARIO = ModeloSinServicioException.MENSAJE_CUPO_AGOTADO;
 
 	private final long organizationId;
 

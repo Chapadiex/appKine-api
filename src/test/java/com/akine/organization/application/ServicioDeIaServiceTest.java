@@ -143,13 +143,13 @@ class ServicioDeIaServiceTest {
 	@Test
 	void despues_de_seis_verificaciones_en_diez_minutos_responde_429_sin_llamar_a_anthropic() {
 		anthropicResponde(Resultado.RECHAZADA);
-		for (int i = 0; i < ServicioDeIaService.VERIFICACIONES_POR_VENTANA; i++) {
+		for (int i = 0; i < LimiteDeVerificaciones.VERIFICACIONES_POR_VENTANA; i++) {
 			assertThatThrownBy(() -> servicio.cargarClave(ORG, ADMIN, CLAVE))
 					.isInstanceOf(ClaveDeAnthropicInvalidaException.class);
 		}
 		assertThatThrownBy(() -> servicio.cargarClave(ORG, ADMIN, CLAVE))
 				.isInstanceOf(DemasiadasVerificacionesException.class);
-		verify(claude, times(ServicioDeIaService.VERIFICACIONES_POR_VENTANA)).verificar(anyString(), anyString(), any());
+		verify(claude, times(LimiteDeVerificaciones.VERIFICACIONES_POR_VENTANA)).verificar(anyString(), anyString(), any());
 	}
 
 	@Test

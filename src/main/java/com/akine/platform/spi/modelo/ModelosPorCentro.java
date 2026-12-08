@@ -14,9 +14,9 @@ public interface ModelosPorCentro {
 
 	/**
 	 * Como {@link #para(Long)}, informando el consumo de cada respuesta a {@link ObservadorDeConsumoDeIa}
-	 * como {@code funcion} ({@code biblioteca}, {@code sugerencias} o {@code dictado}).
+	 * como {@code funcion}.
 	 */
-	default ModeloDeLenguaje para(Long organizationId, String funcion) {
+	default ModeloDeLenguaje para(Long organizationId, FuncionDeIa funcion) {
 		return para(organizationId);
 	}
 }

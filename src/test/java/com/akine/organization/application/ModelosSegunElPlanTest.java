@@ -109,17 +109,17 @@ class ModelosSegunElPlanTest {
 		disponible(7, NivelIa.INTEGRADA, "clave", "claude-sonnet-5-5", 1);
 		java.util.List<String> registros = new java.util.ArrayList<>();
 		ObservadorDeConsumoDeIa observador = (org, funcion, modelo, e, s, cl, ce) ->
-				registros.add(org + "/" + funcion + "/" + modelo + "/" + e + "/" + s + "/" + cl + "/" + ce);
+				registros.add(org + "/" + funcion.codigo() + "/" + modelo + "/" + e + "/" + s + "/" + cl + "/" + ce);
 		ModelosSegunElPlan conObservador = new ModelosSegunElPlan(ia, fabrica, proveedor(observador));
 
-		assertThat(conObservador.para(7L, "sugerencias")).isSameAs(observadoPorElModelo);
+		assertThat(conObservador.para(7L, com.akine.platform.spi.modelo.FuncionDeIa.SUGERENCIAS)).isSameAs(observadoPorElModelo);
 		aviso.get().accept(new ConsumoDeIa("claude-sonnet-5-5", 10, 4, 3, 2));
 		assertThat(registros).containsExactly("7/sugerencias/claude-sonnet-5-5/10/4/3/2");
 
 		ModelosSegunElPlan roto = new ModelosSegunElPlan(ia, fabrica, proveedor((o, f, m, e, s, cl, ce) -> {
 			throw new IllegalStateException("base caida");
 		}));
-		roto.para(7L, "dictado");
+		roto.para(7L, com.akine.platform.spi.modelo.FuncionDeIa.DICTADO);
 		aviso.get().accept(new ConsumoDeIa("claude-sonnet-5-5", 1, 1, 0, 0));
 	}
 
@@ -140,5 +140,15 @@ class ModelosSegunElPlanTest {
 		catch (ModeloSinServicioException e) {
 			return e.getMotivo();
 		}
+	}
+
+	@Test
+	void con_el_cupo_agotado_falla_con_la_excepcion_del_spi_y_su_motivo_sin_armar_cliente() {
+		when(ia.resolver(1L)).thenThrow(new com.akine.organization.spi.IaCupoAgotadoException(1L));
+
+		assertThatThrownBy(() -> modelos.para(1L, com.akine.platform.spi.modelo.FuncionDeIa.BIBLIOTECA))
+				.isInstanceOfSatisfying(ModeloSinServicioException.class,
+						e -> assertThat(e.getMotivo()).isEqualTo(Motivo.CUPO_AGOTADO));
+		verify(fabrica, never()).conClave(any(), any(), any());
 	}
 }

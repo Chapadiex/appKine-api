@@ -68,4 +68,35 @@ class SinServicioDeIaEnLasFuncionesTest {
 				new DictadoNoDisponibleException(new ModeloNoDisponibleException()));
 		assertThat(caida.getType()).isEqualTo(ProblemType.DICTADO_NO_DISPONIBLE.uri());
 	}
+
+	private static final ModeloSinServicioException SIN_CUPO = new ModeloSinServicioException(Motivo.CUPO_AGOTADO);
+
+	private static void esCupoAgotado(ProblemDetail problema) {
+		assertThat(problema.getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value());
+		assertThat(problema.getType()).isEqualTo(ProblemType.IA_CUPO_AGOTADO.uri());
+		assertThat(problema.getDetail()).isEqualTo(ModeloSinServicioException.MENSAJE_CUPO_AGOTADO);
+	}
+
+	@Test
+	void la_biblioteca_con_el_cupo_agotado_responde_ia_cupo_agotado() {
+		esCupoAgotado(new KnowledgeProblemHandler()
+				.handleAsistenteNoDisponible(new AsistenteNoDisponibleException(SIN_CUPO)));
+	}
+
+	@Test
+	void las_sugerencias_con_el_cupo_agotado_responden_ia_cupo_agotado() {
+		esCupoAgotado(new EncounterProblemHandler()
+				.handleModeloNoDisponible(new ModeloDeEvolucionNoDisponibleException(SIN_CUPO)));
+	}
+
+	@Test
+	void el_dictado_con_el_cupo_agotado_responde_ia_cupo_agotado() {
+		var repartidor = new com.akine.assistant.application.RepartidorDeEvaluacion(organizacion -> {
+			throw SIN_CUPO;
+		}, "prompt", java.time.Duration.ofSeconds(1));
+
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> repartidor.repartir(7L, "dolor 5"))
+				.isInstanceOfSatisfying(DictadoNoDisponibleException.class,
+						e -> esCupoAgotado(new AsistenteProblemHandler().handleDictadoNoDisponible(e)));
+	}
 }

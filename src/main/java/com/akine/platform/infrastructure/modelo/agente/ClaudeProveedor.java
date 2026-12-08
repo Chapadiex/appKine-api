@@ -82,35 +82,16 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	private final AnthropicClient client;
 	private final MessageService mensajes;
 
-	/** Crea el cliente HTTP solo si hay key: sin ella {@link #responder} falla y el agente cae al alternativo. */
-	public ClaudeProveedor(AgenteProperties properties) {
-		this(properties.claude().apiKey(), properties);
-	}
-
-	/**
-	 * Con la clave de un centro en lugar de la del despliegue; vacia, igual que sin key. La clave va
-	 * primero para no confundirse con el constructor de tests.
-	 */
-	ClaudeProveedor(String key, AgenteProperties properties) {
-		this(key, properties, TTL_5M);
-	}
-
-	/** @param ttl {@code akine.asistente.cache.ttl}: {@code 5m} o {@code 1h} */
-	ClaudeProveedor(String key, AgenteProperties properties, String ttl) {
-		this(key, properties, properties.claude().modelo(), properties.effort(), ttl);
-	}
-
 	/**
 	 * Con la clave, el modelo y el effort de un centro (los resuelve {@code IaDelCentro}); los topes
-	 * (max_tokens) siguen siendo los del despliegue.
+	 * (max_tokens) siguen siendo los del despliegue. Sin key no se crea cliente y {@link #responder} falla.
 	 */
 	ClaudeProveedor(String key, AgenteProperties properties, String modelo, String effort, String ttl) {
 		this.properties = properties;
 		this.modelo = modelo == null || modelo.isBlank() ? properties.claude().modelo() : modelo.strip();
 		this.effort = effort == null || effort.isBlank() ? properties.effort() : effort.strip();
 		this.cache = controlDeCache(ttl);
-		// Sin reintentos del SDK: el plazo de cada pedido ya es el que le queda a la pregunta, y el
-		// agente tiene su propio alternativo.
+		// Sin reintentos del SDK: el plazo de cada pedido ya es el que le queda a la pregunta.
 		this.client = key == null || key.isBlank() ? null
 				: AnthropicOkHttpClient.builder().apiKey(key).maxRetries(0).build();
 		this.mensajes = client == null ? null : client.beta().messages();
@@ -153,7 +134,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	public TurnoDelAgente responder(PedidoAlAgente pedido) {
 		if (mensajes == null) {
 			throw new ModeloNoDisponibleException(
-					new IllegalStateException("Falta la key de Anthropic (AKINE_ANTHROPIC_API_KEY)."));
+					new IllegalStateException("Falta la key de Anthropic."));
 		}
 		MessageCreateParams params = parametros(pedido);
 		RequestOptions opciones = pedido.plazo() == null ? RequestOptions.none()
@@ -163,7 +144,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 			respuesta = mensajes.create(params, opciones);
 		} catch (AnthropicServiceException e) {
 			int status = e.statusCode();
-			if (pasaAlAlternativo(status) || sinCredito(status, e.getMessage())) {
+			if (noDisponible(status) || sinCredito(status, e.getMessage())) {
 				throw new ModeloNoDisponibleException(e);
 			}
 			// 400 y demas 4xx: un error del pedido, no una caida. El mensaje del SDK trae el cuerpo del
@@ -189,7 +170,7 @@ public class ClaudeProveedor implements FabricaDeClaude.ProveedorDeAgenteConCier
 	 * tambien key revocada o sin permiso (401, 403) o modelo inexistente (404), que no se arreglan
 	 * reintentando. El 400 queda como error del pedido.
 	 */
-	static boolean pasaAlAlternativo(int status) {
+	static boolean noDisponible(int status) {
 		return status == 401 || status == 403 || status == 404 || status == 408 || status == 429 || status >= 500;
 	}
 

@@ -4,7 +4,6 @@ import com.akine.organization.domain.IaCredencial;
 import com.akine.organization.domain.exception.ClaveDeAnthropicInvalidaException;
 import com.akine.organization.domain.exception.ClaveDeIaNoCargadaException;
 import com.akine.organization.domain.exception.ClaveNoVerificadaException;
-import com.akine.organization.domain.exception.DemasiadasVerificacionesException;
 import com.akine.organization.domain.exception.IaNoIncluidaException;
 import com.akine.organization.domain.exception.IaSinWorkspaceException;
 import com.akine.organization.domain.exception.OrganizationNotFoundException;
@@ -14,7 +13,6 @@ import com.akine.organization.domain.port.IaWorkspaceRepositoryPort.Workspace;
 import com.akine.organization.domain.port.OrganizationRepositoryPort;
 import com.akine.organization.spi.Adicional;
 import com.akine.organization.spi.NivelIa;
-import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditEventFilter;
 import com.akine.platform.spi.audit.AuditEventSummary;
 import com.akine.platform.spi.audit.AuditQuery;
@@ -101,6 +99,7 @@ public class IaDePlataformaService {
 	static final Duration PLAZO_DE_VERIFICACION = Duration.ofSeconds(10);
 	private static final Pattern ID_DE_WORKSPACE = Pattern.compile("[A-Za-z0-9_-]{3,80}");
 	private static final Duration VENTANA_DE_CONSULTAS = Duration.ofDays(30);
+	private static final String EVENTO_DE_CONSULTA = "ASISTENTE_CONSULTA";
 
 	private final IaDelCentroService ia;
 	private final IaCredencialRepositoryPort credenciales;
@@ -174,10 +173,9 @@ public class IaDePlataformaService {
 	}
 
 	private Vista vistaIncluida(long organizationId) {
-		Optional<IaCredencial> credencial = credenciales.buscar(organizationId)
-				.filter(c -> c.origen() == IaCredencial.Origen.PLATAFORMA);
+		Optional<IaCredencial> credencial = dePlataforma(organizationId);
 		Workspace workspace = workspaces.buscar(organizationId).orElse(null);
-		String modelo = modeloDelCentro(organizationId);
+		String modelo = modeloDelCentro(organizationId, credencial);
 		if (credencial.isEmpty()) {
 			return new Vista(NivelIa.INTEGRADA, Estado.FALTA_CLAVE, workspace, null, modelo, null, null,
 					admin.configurada(), modelosPermitidos, null);
@@ -187,9 +185,10 @@ public class IaDePlataformaService {
 		Instant ahora = Instant.now(clock);
 		// Solo cuentan las consultas posteriores a la carga de la clave: una clave nueva borra el error de la vieja.
 		List<AuditEventSummary> consultas = auditQuery.porPeriodo(
-				new AuditEventFilter(organizationId, null, null, null, null, ahora.minus(VENTANA_DE_CONSULTAS), ahora),
+				new AuditEventFilter(organizationId, null, null, null, null, ahora.minus(VENTANA_DE_CONSULTAS), ahora,
+						EVENTO_DE_CONSULTA),
 				PageRequest.of(0, 200)).getContent().stream()
-				.filter(e -> "ASISTENTE_CONSULTA".equals(e.eventType()))
+				.filter(e -> EVENTO_DE_CONSULTA.equals(e.eventType()))
 				.filter(e -> e.occurredAt().isAfter(c.cargadaEn()))
 				.sorted(Comparator.comparing(AuditEventSummary::occurredAt).reversed()).toList();
 		Instant ultimaRespondida = consultas.stream().filter(e -> !"ERROR".equals(e.details().get("resultado")))
@@ -281,9 +280,10 @@ public class IaDePlataformaService {
 			throw new IaSinWorkspaceException("Antes de cargar la clave hay que crear o registrar el workspace "
 					+ "de Anthropic del centro: con la Admin API configurada la clave se comprueba contra él.");
 		}
-		String modelo = modeloDelCentro(organizationId);
+		Optional<String> modeloElegido = modeloElegido(organizationId, dePlataforma(organizationId));
+		String modelo = modeloElegido.orElse(ia.modeloPorDefecto());
 		limite.contar(organizationId, Instant.now(clock));
-		exigirValida(claude.verificar(limpia, modelo, PLAZO_DE_VERIFICACION));
+		ServicioDeIaService.exigirValida(claude.verificar(limpia, modelo, PLAZO_DE_VERIFICACION));
 		String apiKeyId = null;
 		if (admin.configurada()) {
 			List<ClaveDeWorkspace> delWorkspace = admin.listarClaves(workspace.workspaceId());
@@ -295,7 +295,7 @@ public class IaDePlataformaService {
 			apiKeyId = propia.get().id();
 		}
 		String idDeLaClave = apiKeyId;
-		String modeloGuardado = modeloElegido(organizationId).orElse(null);
+		String modeloGuardado = modeloElegido.orElse(null);
 		transaccion.executeWithoutResult(status -> {
 			credenciales.guardar(organizationId, IaCredencial.Origen.PLATAFORMA, limpia, accountId, Instant.now(clock),
 					workspace == null ? null : workspace.workspaceId(), modeloGuardado);
@@ -318,10 +318,11 @@ public class IaDePlataformaService {
 	public VerificacionDeClave probar(long organizationId, long accountId) {
 		exigirOrganizacion(organizationId);
 		exigirIncluida(organizationId);
-		IaCredencial c = credenciales.buscar(organizationId).filter(x -> x.origen() == IaCredencial.Origen.PLATAFORMA)
-				.filter(IaCredencial::utilizable).orElseThrow(ClaveDeIaNoCargadaException::new);
+		Optional<IaCredencial> credencial = dePlataforma(organizationId);
+		IaCredencial c = credencial.filter(IaCredencial::utilizable).orElseThrow(ClaveDeIaNoCargadaException::new);
 		limite.contar(organizationId, Instant.now(clock));
-		VerificacionDeClave resultado = claude.verificar(c.clave(), modeloDelCentro(organizationId), PLAZO_DE_VERIFICACION);
+		VerificacionDeClave resultado = claude.verificar(c.clave(), modeloDelCentro(organizationId, credencial),
+				PLAZO_DE_VERIFICACION);
 		transaccion.executeWithoutResult(status -> auditar(AuditEvents.IA_PLATAFORMA_CLAVE_PROBADA, organizationId,
 				accountId, Map.of("ultimos4", c.ultimos4(), "resultado", resultado.resultado().name())));
 		return resultado;
@@ -338,11 +339,11 @@ public class IaDePlataformaService {
 		if (!modelosPermitidos.contains(elegido)) {
 			throw new CampoInvalidoException("modelo", "Modelo no admitido. Opciones: " + String.join(", ", modelosPermitidos) + ".");
 		}
-		String anterior = modeloDelCentro(organizationId);
-		credenciales.buscar(organizationId).filter(x -> x.origen() == IaCredencial.Origen.PLATAFORMA)
-				.filter(IaCredencial::utilizable).ifPresent(c -> {
+		Optional<IaCredencial> credencial = dePlataforma(organizationId);
+		String anterior = modeloDelCentro(organizationId, credencial);
+		credencial.filter(IaCredencial::utilizable).ifPresent(c -> {
 					limite.contar(organizationId, Instant.now(clock));
-					exigirValida(claude.verificar(c.clave(), elegido, PLAZO_DE_VERIFICACION));
+					ServicioDeIaService.exigirValida(claude.verificar(c.clave(), elegido, PLAZO_DE_VERIFICACION));
 				});
 		transaccion.executeWithoutResult(status -> {
 			credenciales.elegirModelo(organizationId, elegido, accountId, Instant.now(clock));
@@ -457,23 +458,17 @@ public class IaDePlataformaService {
 				&& clave.startsWith(comienzo) && clave.endsWith(fin);
 	}
 
-	private String modeloDelCentro(long organizationId) {
-		return modeloElegido(organizationId).orElse(ia.modeloPorDefecto());
+	private Optional<IaCredencial> dePlataforma(long organizationId) {
+		return credenciales.buscar(organizationId).filter(c -> c.origen() == IaCredencial.Origen.PLATAFORMA);
+	}
+
+	private String modeloDelCentro(long organizationId, Optional<IaCredencial> credencial) {
+		return modeloElegido(organizationId, credencial).orElse(ia.modeloPorDefecto());
 	}
 
 	/** El de la credencial de plataforma o, si no la hay, el elegido antes de cargarla. */
-	private Optional<String> modeloElegido(long organizationId) {
-		return credenciales.buscar(organizationId).filter(c -> c.origen() == IaCredencial.Origen.PLATAFORMA)
-				.map(IaCredencial::modelo).or(() -> credenciales.modeloElegido(organizationId));
-	}
-
-	private static void exigirValida(VerificacionDeClave verificacion) {
-		switch (verificacion.resultado()) {
-			case VALIDA -> {
-			}
-			case RECHAZADA, SIN_MODELO -> throw new ClaveDeAnthropicInvalidaException(verificacion.detalle());
-			case SIN_RESPUESTA -> throw new ClaveNoVerificadaException(verificacion.detalle());
-		}
+	private Optional<String> modeloElegido(long organizationId, Optional<IaCredencial> credencial) {
+		return credencial.map(IaCredencial::modelo).or(() -> credenciales.modeloElegido(organizationId));
 	}
 
 	private com.akine.organization.domain.Organization exigirOrganizacion(long organizationId) {
@@ -489,26 +484,6 @@ public class IaDePlataformaService {
 	}
 
 	private void auditar(String evento, long organizationId, Long accountId, Map<String, String> detalles) {
-		auditTrail.record(new AuditEntry(organizationId, null, accountId, evento, AuditEvents.ENTITY_ORGANIZATION,
-				organizationId, null, null, detalles, null, AuditEvents.correlationId(), Instant.now(clock)));
-	}
-
-	/** Ventana deslizante por centro, en memoria (mismo criterio que la carga del centro). */
-	static final class LimiteDeVerificaciones {
-		private final Map<Long, java.util.Deque<Instant>> verificaciones = new java.util.concurrent.ConcurrentHashMap<>();
-
-		void contar(long organizationId, Instant ahora) {
-			java.util.Deque<Instant> recientes = verificaciones.computeIfAbsent(organizationId,
-					id -> new java.util.ArrayDeque<>());
-			synchronized (recientes) {
-				while (!recientes.isEmpty() && recientes.peekFirst().isBefore(ahora.minus(ServicioDeIaService.VENTANA))) {
-					recientes.pollFirst();
-				}
-				if (recientes.size() >= ServicioDeIaService.VERIFICACIONES_POR_VENTANA) {
-					throw new DemasiadasVerificacionesException();
-				}
-				recientes.addLast(ahora);
-			}
-		}
+		auditTrail.record(AuditEvents.deOrganizacion(evento, organizationId, accountId, detalles, Instant.now(clock)));
 	}
 }
