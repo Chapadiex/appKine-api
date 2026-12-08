@@ -127,7 +127,7 @@ Es el papel que trae el paciente: la orden médica, la autorización, un bono o 
 asistencia.
 
 1. En el menú **⋯** de la fila, tocá **Documento de la obra social**.
-2. Elegí el tipo y tocá **Elegir archivo** o **Sacar foto**. Se aceptan PDF, PNG y JPEG.
+2. Elegí el tipo y tocá **Elegir archivo** o **Sacar foto**. Se acepta cualquier documento o foto (Word, Excel, PDF, fotos del celular) de hasta 25 MB.
 3. Tocá **Adjuntar**.
 
 Queda pegado a esa prestación y también aparece en los documentos del paciente: es el mismo
@@ -165,9 +165,9 @@ La columna **Turno** es la reserva; la columna **Recepción** es el paso en el m
   obligatorio. Cobrá, o pedile a quien administra la sede que autorice el paso sin cobro.
 - **El coseguro no es el que esperaba**: sale del arancel de la práctica del turno y de lo que
   paga el plan del paciente. Revisá que la práctica sea la correcta (si no, cambiala) y, en
-  **Coberturas → Aranceles**, el arancel de la práctica y la regla de ese plan.
+  **Coberturas → Aranceles y coseguro**, el arancel de la práctica y la regla de ese plan.
 - **«Cargá el arancel en Coberturas»**: la práctica del turno no tiene arancel. Pedile a quien
-  administra las coberturas que lo cargue en **Coberturas → Aranceles**.
+  administra las coberturas que lo cargue en **Coberturas → Aranceles y coseguro**.
 - **No aparece Cambiar la práctica**: la atención ya está cerrada, o el turno es de una clase.
   Las clases no tienen práctica.
 - **Un paciente viene sin turno**: tocá **Atender sin turno** arriba a la derecha.

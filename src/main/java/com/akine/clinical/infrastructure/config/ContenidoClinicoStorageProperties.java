@@ -30,7 +30,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                 tope del contenedor fuera el mas chico, el rechazo llegaria como
  *                 {@code MaxUploadSizeExceededException} —un error de plataforma— y el
  *                 profesional recibiria un 500 generico en vez del 400 que explica que su archivo
- *                 pesa demasiado. El default son los mismos 10 MB del administrativo, y no porque
+ *                 pesa demasiado. El default son los mismos 25 MB del administrativo, y no porque
  *                 un estudio pese lo mismo que la foto de una credencial: subir de ahi exige
  *                 subir primero el tope del contenedor, que es una decision de despliegue que
  *                 afecta a los dos modulos y no se toma desde esta etapa
@@ -38,5 +38,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties(prefix = "akine.clinical.adjuntos")
 public record ContenidoClinicoStorageProperties(
 		@DefaultValue("./var/adjuntos-clinicos") String baseDir,
-		@DefaultValue("10485760") long maxBytes) {
+		@DefaultValue("26214400") long maxBytes) {
 }

@@ -20,6 +20,7 @@ import com.akine.scheduling.spi.ReservaDelPaciente;
 import com.akine.scheduling.spi.TurnoDelPaciente;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -60,8 +61,13 @@ public class TurnosDelPortalService {
 	public record TurnoDelPortal(TurnoDelPaciente turno, boolean cancelable, Instant cancelableHasta) {
 	}
 
+	/**
+	 * Un servicio reservable con los datos de su sede. {@code direccion}, {@code latitud} y
+	 * {@code longitud} llegan ya filtrados por la decision de la sede de publicar su ubicacion: si no
+	 * la publica son {@code null}, y el portal la muestra solo en la lista, sin mapa ni distancia.
+	 */
 	public record OfertaDelPortal(long ofertaId, String nombre, long consultorioId, String consultorioNombre,
-			String direccion, String timezone, int duracionMinutos) {
+			String direccion, BigDecimal latitud, BigDecimal longitud, String timezone, int duracionMinutos) {
 	}
 
 	public enum Cuando { PROXIMOS, PASADOS }
@@ -103,7 +109,7 @@ public class TurnosDelPortalService {
 			Optional<ConsultorioSnapshot> sede = sedes.computeIfAbsent(o.consultorioId(),
 					id -> consultorios.find(t.organizationId(), id).filter(ConsultorioSnapshot::active));
 			sede.ifPresent(s -> resultado.add(new OfertaDelPortal(o.id(), o.nombreComercial(), s.id(), s.name(),
-					s.direccionPublica(), s.timezone(), o.duracionMinutos())));
+					s.direccionPublica(), s.latitud(), s.longitud(), s.timezone(), o.duracionMinutos())));
 		}
 		return resultado;
 	}
