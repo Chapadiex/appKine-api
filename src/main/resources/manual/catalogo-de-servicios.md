@@ -1,7 +1,7 @@
 ---
 id: catalogo-de-servicios
 titulo: Catálogo de servicios
-grupo: Actividades y prácticas
+grupo: Prácticas y clases
 rutas: ["/servicios/catalogo"]
 permisos: []
 relacionadas: [actividades-de-la-sede, catalogo-clinico, espacios-y-boxes]
@@ -28,8 +28,8 @@ Hay dos clases de servicios en la tabla, según la columna **Origen**:
 
 > [!consejo]
 > El catálogo ya no está en el menú del centro. Para usar un servicio no hace falta abrirlo: lo
-> elegís de la lista al publicar una actividad, en :icono[servicios]: **Actividades y prácticas →
-> Actividades**. La pantalla queda en la consola de la plataforma, en **Catálogos → Catálogo de
+> elegís de la lista al publicar una clase grupal, en :icono[servicios]: **Prácticas y clases →
+> Clases grupales**. La pantalla queda en la consola de la plataforma, en **Catálogos → Catálogo de
 > servicios**.
 
 ## Tareas
@@ -97,4 +97,4 @@ Lo único que se impide es crear actividades nuevas sobre ese servicio.
   Buscalo con **Mostrar → Todos**: puede estar dado de baja.
 - **Una fila dice «La mantiene AKINE.»**: es del catálogo común y no se da de baja desde tu centro.
 - **Creé el servicio y no aparece en la agenda**: falta publicarlo en la sede. Hacelo desde
-  **Actividades y prácticas → Actividades**.
+  **Prácticas y clases → Clases grupales**.

@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.222.0
+  version: 0.227.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -34,6 +34,8 @@ tags:
 - description: Que funciones de IA usa el centro y en que estado esta el servidor
     de modelos
   name: Inteligencia artificial del centro
+- description: Datos y certificado para autorizar comprobantes electronicos en ARCA
+  name: ARCA del centro
 - description: "Consulta, aceptacion y rechazo de una invitacion, con el token como\
     \ unica autoridad (M05)"
   name: Invitaciones recibidas
@@ -158,6 +160,8 @@ tags:
   name: Excepciones de disponibilidad
 - description: "Vinculos de las cuentas con la organizacion, sus roles y sus permisos"
   name: Colaboradores
+- description: Factura electronica de los cobros y su nota de credito (ARCA)
+  name: Facturas
 - description: Horario semanal de un profesional en una sede y su disponibilidad efectiva
   name: Disponibilidad profesional
 - description: "Especialidades, practicas, nomencladores y sus vigencias (M06)"
@@ -6378,6 +6382,188 @@ paths:
       summary: Anular un cobro
       tags:
       - Cobros
+  /api/v1/consultorios/{consultorioId}/cobros/{cobroId}/comprobantes:
+    get:
+      description: "Todos los comprobantes del cobro, del primero al ultimo, cancelados\
+        \ incluidos."
+      operationId: listarComprobantesDeCobro
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: cobroId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+          description: Los comprobantes del cobro; vacio si no se facturo
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `cobro:register` en esa sede, o sin contexto"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El cobro o la sede no existen, o son de otro tenant"
+      summary: Factura y nota de credito de un cobro
+      tags:
+      - Facturas
+  /api/v1/consultorios/{consultorioId}/cobros/{cobroId}/factura:
+    post:
+      description: |-
+        Pide a ARCA la factura del cobro (C o B segun la condicion del centro) a consumidor final, con el DNI del paciente si lo tiene. **Reintenta** la factura rechazada y no hace nada si ya esta autorizada: un doble click no factura dos veces.
+
+        Un rechazo de ARCA **no es un error HTTP**: la respuesta es 200 con la factura en `RECHAZADO` y su `detalleRechazo`. Devuelve todos los comprobantes del cobro.
+      operationId: facturarCobro
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: cobroId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+          description: Los comprobantes del cobro
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `cobro:register` en esa sede, o sin contexto"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El cobro o la sede no existen, o son de otro tenant"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Cobro anulado (`cobro-anulado`) o el centro no tiene ARCA lista
+            para facturar (`arca-no-configurada`)
+      summary: Facturar un cobro
+      tags:
+      - Facturas
+  /api/v1/consultorios/{consultorioId}/cobros/{cobroId}/factura/nota-de-credito:
+    post:
+      description: "La nota de credito sale sola al anular un cobro facturado; esto\
+        \ la **reintenta** si ARCA la rechazo. Si la factura nunca se autorizo, la\
+        \ cancela sin pedir nada a ARCA. Exige `cobro:register` y `caja:operate`,\
+        \ como la anulacion."
+      operationId: emitirNotaDeCreditoDeCobro
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: cobroId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ComprobanteFiscal"
+          description: Los comprobantes del cobro
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` o `caja:operate` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El cobro o la sede no existen, o son de otro tenant"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El cobro sigue vigente (`cobro-no-anulado`)
+      summary: Emitir la nota de credito de un cobro anulado
+      tags:
+      - Facturas
   /api/v1/consultorios/{consultorioId}/cobros/{cobroId}/imputaciones:
     post:
       description: |-
@@ -6536,6 +6722,114 @@ paths:
       summary: Reintegrar el saldo a favor de un cobro
       tags:
       - Cobros
+  /api/v1/consultorios/{consultorioId}/comprobantes-fiscales:
+    get:
+      description: "Facturas y notas de credito de la sede, del mas nuevo al mas viejo."
+      operationId: listarComprobantesFiscales
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Numero de pagina, base cero"
+        example: 0
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - description: Elementos por pagina. Se acota a 100
+        example: 20
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginaDeComprobantesFiscales"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PaginaDeComprobantesFiscales"
+          description: Una pagina de comprobantes
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `cobro:register` en esa sede, o sin contexto"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+      summary: Comprobantes fiscales de la sede
+      tags:
+      - Facturas
+  /api/v1/consultorios/{consultorioId}/comprobantes-fiscales/{comprobanteId}/pdf:
+    get:
+      description: "Una pagina A4 con el emisor, el receptor, el importe, el CAE y\
+        \ el QR de ARCA (RG 4892). Los del ambiente simulado dicen que no tienen validez\
+        \ fiscal."
+      operationId: descargarComprobanteFiscal
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - in: path
+        name: comprobanteId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: El PDF
+        "403":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin `cobro:register` en esa sede, o sin contexto"
+        "404":
+          content:
+            application/pdf:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, es de otra sede o todavia no esta autorizado"
+      summary: PDF de un comprobante autorizado
+      tags:
+      - Facturas
   /api/v1/consultorios/{consultorioId}/convenios:
     get:
       description: |-
@@ -21241,6 +21535,245 @@ paths:
       summary: Historial de cambios de la agenda de un profesional
       tags:
       - Agenda
+  /api/v1/organizations/{orgId}/arca:
+    get:
+      description: "Requiere tenant:update (solo el ORG_ADMIN). Un centro que nunca\
+        \ la edito responde SIN_CONFIGURAR, ambiente SIMULADO y version 0. Nunca trae\
+        \ la clave privada."
+      operationId: getArca
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionArca"
+          description: Configuracion
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+      summary: Configuracion de ARCA del centro
+      tags:
+      - ARCA del centro
+    put:
+      description: "Requiere tenant:update. Cambiar el CUIT o el ambiente descarta\
+        \ el ticket de acceso y la ultima prueba. CUIT con digito verificador invalido:\
+        \ 400 validation-error con el campo. Version vieja: 409 concurrent-modification."
+      operationId: updateArca
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateArcaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionArca"
+          description: Configuracion actualizada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta un dato o el CUIT no es valido
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: "Guardar CUIT, condicion frente al IVA, punto de venta y ambiente"
+      tags:
+      - ARCA del centro
+  /api/v1/organizations/{orgId}/arca/certificado:
+    put:
+      description: "Requiere tenant:update. Sin clave en el pedido se usa la generada\
+        \ en AKINE. Certificado ilegible, vencido, de otro CUIT o que no corresponde\
+        \ a la clave: 400 validation-error con el campo."
+      operationId: cargarCertificadoArca
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CargarCertificadoArcaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionArca"
+          description: Certificado cargado
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El certificado o la clave no sirven
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: Cargar el certificado que emitio ARCA
+      tags:
+      - ARCA del centro
+  /api/v1/organizations/{orgId}/arca/prueba:
+    post:
+      description: "Requiere tenant:update. Pide (o reusa) el ticket de WSAA, consulta\
+        \ el estado de WSFEv1 y el ultimo comprobante del punto de venta. En SIMULADO\
+        \ no sale a la red. Una falla de ARCA responde 200 con ok=false y la etapa:\
+        \ no es un error del pedido."
+      operationId: probarArca
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PruebaArca"
+          description: Resultado de la prueba
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+      summary: Probar la conexion con ARCA
+      tags:
+      - ARCA del centro
+  /api/v1/organizations/{orgId}/arca/solicitud-certificado:
+    post:
+      description: "Requiere tenant:update y el CUIT guardado (si no, 400 validation-error\
+        \ sobre cuit). Genera una clave RSA 2048 que queda cifrada en AKINE y devuelve\
+        \ el CSR para subir a ARCA. Borra el certificado anterior."
+      operationId: solicitarCertificadoArca
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SolicitarCertificadoArcaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolicitudCertificadoArca"
+          description: Pedido generado
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta el CUIT o la version
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es ORG_ADMIN de la organizacion
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: Generar la clave y el pedido de certificado (CSR)
+      tags:
+      - ARCA del centro
   /api/v1/organizations/{orgId}/audit-events:
     get:
       description: |-
@@ -30861,6 +31394,246 @@ paths:
       summary: "Administradores vigentes de un centro, para la plataforma"
       tags:
       - Plataforma
+  /api/v1/platform/organizations/{orgId}/arca:
+    get:
+      description: "Reservado a la administracion de plataforma. Un centro que nunca\
+        \ la edito responde SIN_CONFIGURAR, ambiente SIMULADO y version 0. Nunca trae\
+        \ la clave privada."
+      operationId: getArcaEnPlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionArca"
+          description: Configuracion
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es administrador de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+      summary: Configuracion de ARCA del centro
+      tags:
+      - Plataforma
+    put:
+      description: "Reservado a la administracion de plataforma. Cambiar el CUIT o\
+        \ el ambiente descarta el ticket de acceso y la ultima prueba. CUIT con digito\
+        \ verificador invalido: 400 validation-error con el campo. Version vieja:\
+        \ 409 concurrent-modification."
+      operationId: updateArcaEnPlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateArcaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionArca"
+          description: Configuracion actualizada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta un dato o el CUIT no es valido
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es administrador de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: "Guardar CUIT, condicion frente al IVA, punto de venta y ambiente"
+      tags:
+      - Plataforma
+  /api/v1/platform/organizations/{orgId}/arca/certificado:
+    put:
+      description: "Reservado a la administracion de plataforma. Sin clave en el pedido\
+        \ se usa la generada en AKINE. Certificado ilegible, vencido, de otro CUIT\
+        \ o que no corresponde a la clave: 400 validation-error con el campo."
+      operationId: cargarCertificadoArcaEnPlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CargarCertificadoArcaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfiguracionArca"
+          description: Certificado cargado
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El certificado o la clave no sirven
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es administrador de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: Cargar el certificado que emitio ARCA
+      tags:
+      - Plataforma
+  /api/v1/platform/organizations/{orgId}/arca/prueba:
+    post:
+      description: "Reservado a la administracion de plataforma. Pide (o reusa) el\
+        \ ticket de WSAA, consulta el estado de WSFEv1 y el ultimo comprobante del\
+        \ punto de venta. En SIMULADO no sale a la red. Una falla de ARCA responde\
+        \ 200 con ok=false y la etapa: no es un error del pedido."
+      operationId: probarArcaEnPlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PruebaArca"
+          description: Resultado de la prueba
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es administrador de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+      summary: Probar la conexion con ARCA
+      tags:
+      - Plataforma
+  /api/v1/platform/organizations/{orgId}/arca/solicitud-certificado:
+    post:
+      description: "Reservado a la plataforma; exige el CUIT guardado (si no, 400\
+        \ validation-error sobre cuit). Genera una clave RSA 2048 que queda cifrada\
+        \ en AKINE y devuelve el CSR para subir a ARCA. Borra el certificado anterior."
+      operationId: solicitarCertificadoArcaEnPlataforma
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SolicitarCertificadoArcaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolicitudCertificadoArca"
+          description: Pedido generado
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Falta el CUIT o la version
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El actor no es administrador de plataforma
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "No existe, esta dada de baja, o es de otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La version enviada quedo vieja: releer y reintentar"
+      summary: Generar la clave y el pedido de certificado (CSR)
+      tags:
+      - Plataforma
   /api/v1/platform/organizations/{orgId}/cargos/{cargoId}/resolucion:
     post:
       description: "Solo un cargo PENDIENTE. Pagado no extiende el periodo: eso lo\
@@ -36939,6 +37712,33 @@ components:
       required:
       - items
       - motivo
+    CargarCertificadoArcaRequest:
+      type: object
+      description: "Certificado que emitio ARCA y, si no se genero el pedido en AKINE,\
+        \ su clave privada"
+      properties:
+        certificadoPem:
+          type: string
+          description: Certificado en PEM (BEGIN CERTIFICATE)
+          maxLength: 20000
+          minLength: 0
+        clavePrivadaPem:
+          type:
+          - string
+          - "null"
+          description: "Clave privada en PEM sin contraseña. Vacia, se usa la generada\
+            \ en AKINE"
+          maxLength: 20000
+          minLength: 0
+        version:
+          type: integer
+          format: int64
+          description: Version leida
+          example: 2
+          minimum: 0
+      required:
+      - certificadoPem
+      - version
     CargarClaveDeAnthropic:
       type: object
       properties:
@@ -38958,6 +39758,136 @@ components:
           description: Referencia publica de la compra; la pagina de resultado la
             consulta
           example: 3f6c2a9e-8b1d-4c7a-9e2f-1a2b3c4d5e6f
+    ComprobanteFiscal:
+      type: object
+      description: "Factura electronica de un cobro, o la nota de credito que la cancela"
+      properties:
+        ambiente:
+          type:
+          - string
+          - "null"
+          description: Ambiente de ARCA que lo autorizo; `SIMULADO` no tiene validez
+            fiscal
+          example: SIMULADO
+        cae:
+          type:
+          - string
+          - "null"
+          example: "70417054367476"
+        caeVence:
+          type:
+          - string
+          - "null"
+          format: date
+        clase:
+          type: string
+          enum:
+          - FACTURA
+          - NOTA_DE_CREDITO
+          example: FACTURA
+        cobroId:
+          type: integer
+          format: int64
+          description: Cobro que documenta
+          example: 345
+        comprobanteAsociadoId:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: "En la nota de credito, la factura que cancela"
+          example: 11
+        creadoEn:
+          type: string
+          format: date-time
+        cuitEmisor:
+          type:
+          - string
+          - "null"
+          example: "20123456786"
+        detalleRechazo:
+          type:
+          - string
+          - "null"
+          description: "Por que ARCA no lo autorizo, apto para mostrar"
+        estado:
+          type: string
+          description: "`PENDIENTE`: esperando a ARCA. `AUTORIZADO`: tiene CAE. `RECHAZADO`:\
+            \ ARCA no lo autorizo, se reintenta. `CANCELADO`: el cobro se anulo antes\
+            \ de autorizarlo"
+          enum:
+          - PENDIENTE
+          - AUTORIZADO
+          - RECHAZADO
+          - CANCELADO
+          example: AUTORIZADO
+        fecha:
+          type:
+          - string
+          - "null"
+          format: date
+          description: Fecha de emision
+        id:
+          type: integer
+          format: int64
+          example: 12
+        importe:
+          type: number
+          example: 8500.0
+        intentos:
+          type: integer
+          format: int32
+          description: Veces que se le pidio a ARCA
+          example: 1
+        letra:
+          type:
+          - string
+          - "null"
+          example: C
+        moneda:
+          type: string
+          example: ARS
+        numero:
+          type:
+          - string
+          - "null"
+          description: Punto de venta y numero
+          example: 00003-00000012
+        receptorDocNro:
+          type:
+          - integer
+          - "null"
+          format: int64
+          example: 30123456
+        receptorDocTipo:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "96 DNI, 99 consumidor final sin identificar"
+          example: 96
+        receptorNombre:
+          type:
+          - string
+          - "null"
+          example: "Gomez, Ana"
+        tipoComprobante:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Codigo de ARCA: 11 factura C, 6 factura B, 13 y 8 sus notas\
+            \ de credito"
+          example: 11
+      required:
+      - clase
+      - cobroId
+      - creadoEn
+      - estado
+      - id
+      - importe
+      - intentos
+      - moneda
     ConectarBotDeTelegram:
       type: object
       properties:
@@ -38969,6 +39899,123 @@ components:
           minLength: 0
       required:
       - token
+    ConfiguracionArca:
+      type: object
+      description: Datos del centro para autorizar comprobantes en ARCA. Nunca trae
+        la clave privada ni el ticket de acceso
+      properties:
+        ambiente:
+          type: string
+          description: '`SIMULADO` no sale a la red; `HOMOLOGACION` y `PRODUCCION`
+            hablan con ARCA'
+          enum:
+          - SIMULADO
+          - HOMOLOGACION
+          - PRODUCCION
+          example: SIMULADO
+        certificadoSujeto:
+          type:
+          - string
+          - "null"
+          description: Sujeto del certificado cargado
+          example: "SERIALNUMBER=CUIT 20123456786,CN=akine1,O=Centro,C=AR"
+        certificadoVence:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Vencimiento del certificado cargado
+        condicionIva:
+          type:
+          - string
+          - "null"
+          description: Condicion frente al IVA
+          enum:
+          - MONOTRIBUTO
+          - RESPONSABLE_INSCRIPTO
+          - EXENTO
+          example: MONOTRIBUTO
+        cuit:
+          type:
+          - string
+          - "null"
+          description: "CUIT emisor, 11 digitos"
+          example: "20123456786"
+        cuitSugerido:
+          type:
+          - string
+          - "null"
+          description: "CUIT de los datos fiscales de la organizacion, para precargar"
+          example: "20123456786"
+        estado:
+          type: string
+          description: "`SIN_CONFIGURAR`: faltan CUIT, condicion o punto de venta.\
+            \ `ESPERANDO_CERTIFICADO`: ambiente real sin certificado. `LISTA`: puede\
+            \ facturar. `CERTIFICADO_VENCIDO`: hay que renovarlo."
+          enum:
+          - SIN_CONFIGURAR
+          - ESPERANDO_CERTIFICADO
+          - LISTA
+          - CERTIFICADO_VENCIDO
+          example: LISTA
+        facturarCobrosAutomaticamente:
+          type: boolean
+          description: "true: cada cobro nuevo se factura solo; false: a demanda,\
+            \ con el boton Facturar"
+          example: false
+        letraComprobante:
+          type:
+          - string
+          - "null"
+          description: Letra de la factura a consumidor final que corresponde a la
+            condicion
+          example: C
+        organizationId:
+          type: integer
+          format: int64
+          description: Identificador de la organizacion
+          example: 1
+        pedidoPendiente:
+          type: boolean
+          description: Hay un pedido de certificado generado en AKINE esperando el
+            certificado de ARCA
+          example: false
+        puntoVenta:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Punto de venta de tipo web services dado de alta en ARCA
+          example: 1
+        ultimaPruebaDetalle:
+          type:
+          - string
+          - "null"
+          description: "Resultado de la ultima prueba, apto para mostrar"
+        ultimaPruebaEn:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Cuando se probo la conexion por ultima vez con estos datos
+        ultimaPruebaOk:
+          type:
+          - boolean
+          - "null"
+          description: Si la ultima prueba salio bien
+        version:
+          type: integer
+          format: int64
+          description: Version para el bloqueo optimista; 0 si el centro nunca la
+            edito
+          example: 0
+      required:
+      - ambiente
+      - estado
+      - facturarCobrosAutomaticamente
+      - organizationId
+      - pedidoPendiente
+      - version
     ConfiguracionDeRenovacionDeAbono:
       type: object
       description: Prende o apaga la renovacion automatica de un abono (desde 0.116.0).
@@ -49470,6 +50517,36 @@ components:
           format: int64
           description: Version para bloqueo optimista. Devolverla tal cual en el PATCH
           example: 0
+    PaginaDeComprobantesFiscales:
+      type: object
+      description: "Comprobantes de la sede, del mas nuevo al mas viejo. Misma forma\
+        \ que el resto de los listados paginados de la API."
+      properties:
+        content:
+          type: array
+          description: Comprobantes de esta pagina
+          items:
+            $ref: "#/components/schemas/ComprobanteFiscal"
+        page:
+          type: integer
+          format: int32
+          description: "Numero de pagina devuelta, base cero"
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Cantidad de elementos por pagina
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Cantidad total de comprobantes
+          example: 3
+        totalPages:
+          type: integer
+          format: int32
+          description: Cantidad total de paginas
+          example: 1
     PaginaDeMovimientosDePase:
       type: object
       description: "Una pagina del ledger de un pase, del movimiento mas viejo al\
@@ -51472,9 +52549,18 @@ components:
           type: string
         direccion:
           type: string
+          description: Direccion de la sede en una linea; nula si la sede no la publica
         duracionMinutos:
           type: integer
           format: int32
+        latitud:
+          type: number
+          description: Latitud WGS84 de la sede; nula si la sede no publica su ubicacion
+          example: -31.420083
+        longitud:
+          type: number
+          description: Longitud WGS84 de la sede; nula si la sede no publica su ubicacion
+          example: -64.188776
         nombre:
           type: string
         ofertaId:
@@ -52353,6 +53439,8 @@ components:
       - https://akine.app/problems/saldo-insuficiente
       - https://akine.app/problems/obligacion-no-cobrable
       - https://akine.app/problems/cobro-anulado
+      - https://akine.app/problems/arca-no-configurada
+      - https://akine.app/problems/cobro-no-anulado
       - https://akine.app/problems/cobro-con-reintegros
       - https://akine.app/problems/saldo-a-favor-insuficiente
       - https://akine.app/problems/prepago-no-admitido
@@ -52945,6 +54033,59 @@ components:
       required:
       - nombre
       - tieneKey
+    PruebaArca:
+      type: object
+      description: "Resultado de probar la conexion con ARCA. Una falla viaja aca,\
+        \ con 200"
+      properties:
+        ambiente:
+          type: string
+          enum:
+          - SIMULADO
+          - HOMOLOGACION
+          - PRODUCCION
+          example: SIMULADO
+        detalle:
+          type: string
+          description: Resultado apto para mostrar
+          example: "Conexion correcta (simulada). Ultima Factura C autorizada: 00001-00000000."
+        etapa:
+          type:
+          - string
+          - "null"
+          description: "Donde fallo: DATOS, CERTIFICADO, ACCESO, SERVICIO o CONSULTA"
+          example: ACCESO
+        ok:
+          type: boolean
+          description: Si salio bien
+          example: true
+        probadaEn:
+          type: string
+          format: date-time
+        tipoComprobante:
+          type:
+          - string
+          - "null"
+          description: Comprobante consultado
+          example: Factura C
+        ultimoComprobante:
+          type:
+          - integer
+          - "null"
+          format: int64
+          description: Ultimo numero autorizado en el punto de venta
+          example: 0
+        version:
+          type: integer
+          format: int64
+          description: Version de la configuracion despues de la prueba
+          example: 3
+      required:
+      - ambiente
+      - detalle
+      - ok
+      - probadaEn
+      - version
     PruebaDeClave:
       type: object
       properties:
@@ -56757,6 +57898,32 @@ components:
           description: Membership del profesional que atiende. Ausente si la oferta
             no requiere profesional.
           example: 31
+    SolicitarCertificadoArcaRequest:
+      type: object
+      description: "Generar la clave y el pedido de certificado, con la version leida"
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: Version leida
+          example: 1
+          minimum: 0
+      required:
+      - version
+    SolicitudCertificadoArca:
+      type: object
+      description: "Pedido de certificado para subir a ARCA, y la configuracion con\
+        \ la clave nueva"
+      properties:
+        arca:
+          $ref: "#/components/schemas/ConfiguracionArca"
+        csrPem:
+          type: string
+          description: "CSR en PEM (BEGIN CERTIFICATE REQUEST): se sube en ARCA, Administracion\
+            \ de certificados digitales"
+      required:
+      - arca
+      - csrPem
     SolicitudDePruebaPageResponse:
       type: object
       description: Pagina de pedidos de prueba gratis
@@ -58566,6 +59733,59 @@ components:
           - GEOCODIFICADA
           - MANUAL
           example: GEOCODIFICADA
+    UpdateArcaRequest:
+      type: object
+      description: "Datos del centro para ARCA. Reemplazo completo, con la version\
+        \ leida"
+      properties:
+        ambiente:
+          type: string
+          description: Ambiente
+          enum:
+          - SIMULADO
+          - HOMOLOGACION
+          - PRODUCCION
+          example: SIMULADO
+        condicionIva:
+          type: string
+          description: Condicion frente al IVA
+          enum:
+          - MONOTRIBUTO
+          - RESPONSABLE_INSCRIPTO
+          - EXENTO
+          example: MONOTRIBUTO
+        cuit:
+          type: string
+          description: "CUIT emisor, con o sin guiones"
+          example: 20-12345678-6
+          maxLength: 13
+          minLength: 0
+        facturarCobrosAutomaticamente:
+          type:
+          - boolean
+          - "null"
+          description: "true: cada cobro nuevo se factura apenas se registra; false:\
+            \ con el boton Facturar. Sin el campo no cambia"
+          example: false
+        puntoVenta:
+          type: integer
+          format: int32
+          description: Punto de venta de tipo web services
+          example: 1
+          maximum: 99998
+          minimum: 1
+        version:
+          type: integer
+          format: int64
+          description: Version leida
+          example: 0
+          minimum: 0
+      required:
+      - ambiente
+      - condicionIva
+      - cuit
+      - puntoVenta
+      - version
     UpdateAutorizacionRequest:
       type: object
       description: Cambios sobre una autorizacion

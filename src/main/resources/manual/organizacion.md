@@ -11,7 +11,7 @@ palabras: [centro, claude, anthropic, clave de api, modelo del asistente, datos 
 ## Para qué sirve
 
 Reúne los datos y la configuración de **todo el centro**, no de una sede. En **Configuración →
-Organización** tenés pestañas: **Datos del centro**, **Marca**, **Recepción**, **Permisos por rol**
+Organización** tenés pestañas: **Datos del centro**, **Marca**, **Recepción**, **ARCA**, **Permisos por rol**
 y **Política de enmienda**. Cada persona ve las pestañas que su permiso le deja usar.
 
 **Suscripción**, **Inteligencia artificial** y **Auditoría** son entradas propias del grupo

@@ -453,6 +453,13 @@ public enum ProblemType {
 	 */
 	COBRO_ANULADO("cobro-anulado"),
 	/**
+	 * Se pide la factura de un cobro y el centro no tiene ARCA lista: faltan CUIT, condicion o punto
+	 * de venta, o el certificado del ambiente real no esta vigente (409). ARCA, fase 2.
+	 */
+	ARCA_NO_CONFIGURADA("arca-no-configurada"),
+	/** La nota de credito se emite para un cobro anulado y este sigue vigente (409). ARCA, fase 2. */
+	COBRO_NO_ANULADO("cobro-no-anulado"),
+	/**
 	 * Se intenta anular un cobro que ya reintegro parte de su saldo a favor (409). F-3.
 	 *
 	 * <p>La anulacion revierte los ingresos del cobro por entero: lo ya devuelto saldria del cajon

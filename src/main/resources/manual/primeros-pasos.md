@@ -50,8 +50,8 @@ está tu nombre: tocalo para ir a **Mi perfil**, **Preferencias** o **Cerrar ses
 
 1. Mirá la barra lateral, a la izquierda. Las pantallas están agrupadas por tarea, en el orden del
    día: :icono[operacion]: **Agenda**, **Atención**, :icono[chispa]: **Inteligencia artificial**,
-   :icono[pacientes]: **Pacientes**, :icono[actividades]: **Actividades**, :icono[economia]:
-   **Economía**, :icono[servicios]: **Actividades y prácticas**, :icono[contratacion]:
+   :icono[pacientes]: **Pacientes**, :icono[actividades]: **Clases**, :icono[economia]:
+   **Economía**, :icono[servicios]: **Prácticas y clases**, :icono[contratacion]:
    **Coberturas**, :icono[horarios]: **Espacios y horarios** y :icono[configuracion]:
    **Configuración**.
 2. Tocá un grupo para desplegarlo y elegí la pantalla. Los grupos de una sola pantalla, como

@@ -22,7 +22,10 @@ import com.akine.billing.domain.exception.CajaNoAbiertaException;
 import com.akine.billing.domain.exception.CajaSaldoCambioException;
 import com.akine.billing.domain.exception.CajaSaldoInsuficienteException;
 import com.akine.billing.domain.exception.CajaYaAbiertaException;
+import com.akine.billing.domain.exception.ArcaNoConfiguradaException;
 import com.akine.billing.domain.exception.CobroAnuladoException;
+import com.akine.billing.domain.exception.CobroNoAnuladoException;
+import com.akine.billing.domain.exception.ComprobanteFiscalNotAccessibleException;
 import com.akine.billing.domain.exception.CobroConReintegrosException;
 import com.akine.billing.domain.exception.CobroInvalidoException;
 import com.akine.billing.domain.exception.CobroNotAccessibleException;
@@ -121,6 +124,8 @@ public class BillingProblemHandler {
 	private static final URI EGRESO_COMPROBANTE_DUPLICADO = ProblemType.EGRESO_COMPROBANTE_DUPLICADO.uri();
 	private static final URI PAGO_EGRESO_YA_ANULADO = ProblemType.PAGO_EGRESO_YA_ANULADO.uri();
 	private static final URI BENEFICIARIO_NO_VINCULADO = ProblemType.BENEFICIARIO_NO_VINCULADO.uri();
+	private static final URI ARCA_NO_CONFIGURADA = ProblemType.ARCA_NO_CONFIGURADA.uri();
+	private static final URI COBRO_NO_ANULADO = ProblemType.COBRO_NO_ANULADO.uri();
 
 	@ExceptionHandler(ConsultorioNoAccesibleException.class)
 	public ProblemDetail handleConsultorioNoAccesible(ConsultorioNoAccesibleException exception) {
@@ -272,6 +277,27 @@ public class BillingProblemHandler {
 		if (exception.getCobroId() != null) {
 			problem.setProperty("cobroId", exception.getCobroId());
 		}
+		return problem;
+	}
+
+	@ExceptionHandler(ComprobanteFiscalNotAccessibleException.class)
+	public ProblemDetail handleComprobanteFiscalNoAccesible(ComprobanteFiscalNotAccessibleException exception) {
+		return noEncontrado("El comprobante no existe o todavia no esta autorizado.");
+	}
+
+	@ExceptionHandler(ArcaNoConfiguradaException.class)
+	public ProblemDetail handleArcaNoConfigurada(ArcaNoConfiguradaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(ARCA_NO_CONFIGURADA);
+		problem.setTitle("ARCA no esta lista para facturar");
+		return problem;
+	}
+
+	@ExceptionHandler(CobroNoAnuladoException.class)
+	public ProblemDetail handleCobroNoAnulado(CobroNoAnuladoException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(COBRO_NO_ANULADO);
+		problem.setTitle("El cobro esta vigente");
 		return problem;
 	}
 

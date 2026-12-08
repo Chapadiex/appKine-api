@@ -1,7 +1,7 @@
 ---
 id: actividades-de-la-sede
 titulo: Actividades de la sede
-grupo: Actividades y prácticas
+grupo: Prácticas y clases
 rutas: ["/servicios", "/servicios/ofertas", "/servicios/ofertas/:ofertaId/habilitaciones", "/servicios/ofertas/:ofertaId/precios", "/servicios/ofertas/:ofertaId/honorarios"]
 permisos: []
 relacionadas: [practicas-de-la-sede, clases, productos-de-pack, catalogo-de-servicios, espacios-y-boxes, colaboradores, honorarios]
@@ -18,7 +18,7 @@ gente, a qué precio y desde cuándo. Sobre una actividad después se programan 
 > Las actividades son **sólo grupales** y **nunca se cobran a una obra social**: se pagan como
 > particular, con un pack o con un abono. Lo que un paciente viene a hacer solo con un profesional
 > (una sesión de kinesiología, una evaluación) no es una actividad: es una **práctica de la sede** y
-> se habilita en **Actividades y prácticas → Prácticas de la sede**.
+> se habilita en **Prácticas y clases → Prácticas**.
 
 ## Tareas
 
@@ -26,7 +26,7 @@ gente, a qué precio y desde cuándo. Sobre una actividad después se programan 
 
 ![El panel Nueva actividad de esta sede, con el servicio, el nombre comercial, la duración, el precio y el botón Dar de alta marcados](captura:actividades-de-la-sede/nueva-actividad)
 
-1. Entrá a :icono[servicios]: **Actividades y prácticas → Actividades** y tocá :icono[agregar]:
+1. Entrá a :icono[servicios]: **Prácticas y clases → Clases grupales** y tocá :icono[agregar]:
    **Publicar un servicio en la sede**.
 2. En **Servicio del catálogo**, escribí para buscar (yoga, pilates, gimnasia…) y elegí el
    servicio. La lista viene agrupada por categoría. Al elegirlo se completan el **Nombre
@@ -135,7 +135,7 @@ En precios y tarifas: **Rige hoy**, **Todavía no rige**, **Ya no rige** y **Dad
 - **«Todavía no elegiste un consultorio»**: las actividades son de una sede. Tocá **Elegir un
   consultorio**.
 - **Busco «Kinesiología» y no aparece**: las sesiones individuales no son actividades. Habilitá la
-  práctica en **Actividades y prácticas → Prácticas de la sede**.
+  práctica en **Prácticas y clases → Prácticas**.
 - **El servicio no aparece en la lista para elegir**: solo salen los servicios activos del catálogo
   precargado. Si falta uno, pedíselo a quien administra el centro.
 - **Quiero cobrarle la clase a la obra social**: no se puede. Las actividades se cobran como

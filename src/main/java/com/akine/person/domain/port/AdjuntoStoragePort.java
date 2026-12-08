@@ -15,7 +15,7 @@ import java.util.Optional;
  *
  * <h2>Por que {@code byte[]} y no {@code InputStream}</h2>
  *
- * <p>Porque el tamano ya esta acotado antes de llegar aca —10 MB por defecto— y porque el
+ * <p>Porque el tamano ya esta acotado antes de llegar aca —25 MB por defecto— y porque el
  * contenido hay que recorrerlo entero de todos modos para calcular su SHA-256 y detectar su tipo
  * real. Un {@code InputStream} que hay que consumir dos veces obliga a bufferearlo, o sea a tener
  * el arreglo igual, con la diferencia de que el ciclo de vida del stream queda repartido entre

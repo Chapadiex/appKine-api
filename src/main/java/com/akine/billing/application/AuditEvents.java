@@ -80,7 +80,16 @@ final class AuditEvents {
 	static final String OBLIGACION_DEVENGADA = "OBLIGACION_DEVENGADA";
 	static final String OBLIGACION_ANULADA = "OBLIGACION_ANULADA";
 
+	/**
+	 * La factura electronica de un cobro y su nota de credito (ARCA, fase 2). Se audita cada
+	 * respuesta de ARCA, tambien el rechazo: es lo que explica por que un cobro no tiene factura.
+	 */
+	static final String COMPROBANTE_FISCAL_AUTORIZADO = "COMPROBANTE_FISCAL_AUTORIZADO";
+	static final String COMPROBANTE_FISCAL_RECHAZADO = "COMPROBANTE_FISCAL_RECHAZADO";
+	static final String COMPROBANTE_FISCAL_CANCELADO = "COMPROBANTE_FISCAL_CANCELADO";
+
 	static final String ENTITY_COBRO = "Cobro";
+	static final String ENTITY_COMPROBANTE_FISCAL = "ComprobanteFiscal";
 	static final String ENTITY_OBLIGACION = "Obligacion";
 	static final String ENTITY_JORNADA_CAJA = "JornadaCaja";
 	static final String ENTITY_MOVIMIENTO_CAJA = "MovimientoCaja";
