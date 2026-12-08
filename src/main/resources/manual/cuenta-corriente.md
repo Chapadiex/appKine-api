@@ -68,22 +68,23 @@ cajón.
 ### Facturar un cobro
 
 1. En la pestaña **Pagos** de la persona, tocá **Cobros** en la segunda fila de pestañas.
-2. En la fila del cobro, tocá **Facturar**. AKINE pide la factura a ARCA y la fila muestra el
+2. En la fila del cobro, tocá **Ver el comprobante**.
+3. En **Factura electrónica**, tocá **Facturar**. AKINE pide la factura a ARCA y muestra el
    número y el **CAE**.
-3. Tocá **Ver factura** para abrir el PDF e imprimirlo o mandárselo al paciente.
+4. Tocá **Ver factura** para abrir el PDF e imprimirlo o mandárselo al paciente.
 
 La factura sale a **consumidor final**, con el DNI del paciente si lo tiene cargado: **C** si el
 centro es monotributista o exento, **B** si es responsable inscripto. Si el centro eligió facturar
 automáticamente, cada cobro sale facturado y no hace falta tocar nada.
 
-Si ARCA la rechaza, la fila dice **Rechazada** con el motivo. Corregí lo que indica y tocá
-**Facturar** otra vez: no se factura dos veces.
+Si ARCA la rechaza, **Factura electrónica** muestra el motivo. Corregí lo que indica y tocá
+**Volver a facturar**: no se factura dos veces.
 
 ### Anular un cobro facturado
 
 Al anular un cobro que tiene factura, AKINE emite sola la **nota de crédito** que la deja sin
-efecto. Si no salió (por ejemplo, ARCA no respondió), en la fila del cobro anulado tocá
-:icono[mas]: y elegí **Emitir nota de crédito**.
+efecto, y se ve con su **CAE** en **Ver el comprobante**. Si no salió (por ejemplo, ARCA no
+respondió), abrí **Ver el comprobante** del cobro anulado y tocá **Emitir nota de crédito**.
 
 ### Anular una deuda
 

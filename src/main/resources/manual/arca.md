@@ -51,7 +51,7 @@ certificado**.
 2. Tocá **Guardar**.
 
 Marcado, cada cobro al paciente sale facturado apenas se registra. Desmarcado (lo de fábrica), se
-factura a demanda con **Facturar** en la fila del cobro, en **Pagos y saldos**. Las liquidaciones a
+factura a demanda con **Facturar**, en **Ver el comprobante** del cobro (**Pagos y saldos**). Las liquidaciones a
 las obras sociales no se facturan desde acá.
 
 ### Probar la conexión
