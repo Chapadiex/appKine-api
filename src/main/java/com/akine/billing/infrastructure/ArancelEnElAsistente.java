@@ -137,8 +137,15 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 			throw new IllegalArgumentException("Para una persona elegí cobertura_id en vez de plan");
 		if (personaId == null && coberturaId != null)
 			throw new IllegalArgumentException("cobertura_id requiere persona_id; para consultar un plan usá plan");
-		if (personaId != null && pacientes.find(org, personaId).isEmpty())
-			return new ResultadoDeHerramienta(List.of(), List.of("No encontré esa persona"), null, false);
+		String personaNombre = null;
+		if (personaId != null) {
+			var encontrada = pacientes.find(org, personaId);
+			if (encontrada.isEmpty())
+				return new ResultadoDeHerramienta(List.of(), List.of("No encontré esa persona"), null, false);
+			// El nombre viaja en la fila para que el modelo tenga marcador: sin el, el verificador le
+			// prohibe escribirlo y la respuesta no puede decir de quien es la cotizacion.
+			personaNombre = encontrada.get().apellido() + ", " + encontrada.get().nombre();
+		}
 		if (entrada.get("oferta_id") == null && ofertas.activasDeLaSede(org, sede).stream().noneMatch(o -> o.vigenteEl(fecha)))
 			// Una sede sin actividades es un dato, no una entrada mal escrita: sin esto el modelo recibía un error.
 			return new ResultadoDeHerramienta(List.of(), List.of("La sede no tiene actividades activas cargadas: "
@@ -195,7 +202,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 			if (personaId != null) {
 				Cotizacion c = practica == null ? cotizador.cotizar(org, sede, personaId, o.id(), coberturaId, fecha)
 						: cotizador.cotizarPractica(org, sede, personaId, o.id(), coberturaId, fecha, practica.id());
-				Map<String, Object> f = fila(c, personaId, fecha, precios);
+				Map<String, Object> f = fila(c, personaId, personaNombre, fecha, precios);
 				if (soloPersona && !Cotizacion.COBERTURA.equals(c.condicion())) { sinCobertura.add(f); continue; }
 				resultado = new ResultadoDeHerramienta(List.of(f), List.of(), precios, false);
 			} else resultado = sinPersona(org, sede, o, fecha, precios, practica, plan, planes);
@@ -372,10 +379,12 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 		return fila;
 	}
 
-	private static Map<String, Object> fila(Cotizacion c, long personaId, LocalDate fecha, String precios) {
+	private static Map<String, Object> fila(Cotizacion c, long personaId, String personaNombre, LocalDate fecha,
+			String precios) {
 		Map<String, Object> fila = new LinkedHashMap<>();
 		fila.put("fila", "COTIZACION");
 		fila.put("persona_id", personaId);
+		fila.put("persona", personaNombre);
 		fila.put("oferta_id", c.ofertaId());
 		fila.put("oferta", c.ofertaNombre());
 		fila.put("fecha", fecha.toString());

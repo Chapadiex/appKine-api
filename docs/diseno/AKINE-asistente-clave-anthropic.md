@@ -1,6 +1,6 @@
 # Modelo del asistente por centro y clave de Anthropic
 
-Estado: implementado en `asistente-pr5-clave-anthropic` (contrato 0.219.0, migración V81).
+Estado: implementado en `asistente-pr5-clave-anthropic` (contrato 0.229.0, migración V87).
 
 ## 1. Qué resuelve
 

@@ -191,6 +191,26 @@ class ArancelEnElAsistenteTest {
 	}
 
 	@Test
+	void la_cotizacion_nombra_a_la_persona() {
+		when(ofertas.find(ORG, SEDE, 42L)).thenReturn(Optional.of(oferta(42L, "Kinesiología")));
+		PacienteSnapshot maria = mock(PacienteSnapshot.class);
+		when(maria.apellido()).thenReturn("López");
+		when(maria.nombre()).thenReturn("María");
+		when(pacientes.find(ORG, 20L)).thenReturn(Optional.of(maria));
+		when(cotizador.cotizar(ORG, SEDE, 20L, 42L, null, HOY)).thenReturn(new Cotizacion(42L, "Kinesiología",
+				new BigDecimal("10000"), "ARS", Cotizacion.COBERTURA, null, 5L, "OSDE", "OSDE 210", "Convenio",
+				"PLAN", new BigDecimal("7000"), new BigDecimal("3000"), new BigDecimal("3000"), 8, 2, HOY, null,
+				List.of("paso")));
+
+		ResultadoDeHerramienta r = herramienta.ejecutar(ACTOR, Map.of("oferta_id", 42, "persona_id", 20), CTX);
+
+		// Sin este campo el modelo no tiene marcador para el nombre, y el verificador le prohibe
+		// escribirlo a mano: la respuesta no podria decir de quien es la cotizacion.
+		assertThat(r.filas()).singleElement()
+				.satisfies(f -> assertThat(f).containsEntry("persona", "López, María"));
+	}
+
+	@Test
 	void con_persona_ajena_no_la_encuentra() {
 		when(ofertas.find(ORG, SEDE, 42L)).thenReturn(Optional.of(oferta(42L, "Kinesiología")));
 		when(pacientes.find(ORG, 20L)).thenReturn(Optional.empty());
