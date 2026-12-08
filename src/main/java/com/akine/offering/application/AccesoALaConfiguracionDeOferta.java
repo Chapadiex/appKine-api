@@ -150,7 +150,7 @@ final class AccesoALaConfiguracionDeOferta {
 	 * en la sede, sin box, y su precio es el arancel de la práctica.
 	 */
 	private static void exigirActividad(OfertaServicioConsultorio oferta) {
-		if (oferta.esPracticaDeSede()) {
+		if (oferta.esPracticaDelCentro()) {
 			throw new IllegalArgumentException(
 					"Una práctica de la sede no se configura: la atiende cualquier profesional con "
 							+ "horario en la sede, sin box, y su precio es el arancel de la práctica");

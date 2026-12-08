@@ -283,7 +283,7 @@ public class PlanTratamientoService {
 
 		PlanTratamientoVersion version = escribirVersion(
 				plan, 1, contenido, null, ahora, actor.accountId());
-		List<PlanItem> escritos = escribirItems(plan, version, contenido.items(), resueltas);
+		List<PlanItem> escritos = escribirItems(plan, version, contenido.items(), resueltas, actor.consultorioId());
 
 		asentar(plan, TipoEventoPlan.CREACION, null, EstadoPlan.BORRADOR, null,
 				"Plan creado con " + escritos.size() + " practica(s) planificada(s)",
@@ -377,7 +377,7 @@ public class PlanTratamientoService {
 			// medio llenar. En cuanto el plan pasa a ACTIVO este camino deja de ejecutarse y toda
 			// modificacion escribe filas nuevas (regla maestra 10).
 			items.borrarDeVersionEnBorrador(organizationId, version.getId());
-			escritos = escribirItems(plan, version, contenido.items(), resueltas);
+			escritos = escribirItems(plan, version, contenido.items(), resueltas, actor.consultorioId());
 
 			asentar(plan, TipoEventoPlan.EDICION, EstadoPlan.BORRADOR, EstadoPlan.BORRADOR, null,
 					"Se edito el borrador: " + escritos.size() + " practica(s)",
@@ -388,7 +388,7 @@ public class PlanTratamientoService {
 			int numeroVersion = plan.siguienteNumeroDeVersion();
 			version = escribirVersion(
 					plan, numeroVersion, contenido, motivo, ahora, actor.accountId());
-			escritos = escribirItems(plan, version, contenido.items(), resueltas);
+			escritos = escribirItems(plan, version, contenido.items(), resueltas, actor.consultorioId());
 
 			asentar(plan, TipoEventoPlan.MODIFICACION, plan.getEstado(), plan.getEstado(), motivo,
 					"Version " + numeroVersion + " con " + escritos.size() + " practica(s)",
@@ -1019,7 +1019,8 @@ public class PlanTratamientoService {
 			PlanTratamiento plan,
 			PlanTratamientoVersion version,
 			List<PlanItemPlanificado> planificados,
-			Map<Long, OfertaSnapshot> resueltas) {
+			Map<Long, OfertaSnapshot> resueltas,
+			long sedeDelContexto) {
 
 		if (planificados.isEmpty()) {
 			return List.of();
@@ -1031,7 +1032,7 @@ public class PlanTratamientoService {
 							plan.getOrganizationId(),
 							version.getId(),
 							oferta.id(),
-							oferta.consultorioId(),
+							oferta.sedeVistaDesde(sedeDelContexto),
 							oferta.nombreComercial(),
 							oferta.servicioId(),
 							item.cantidadPlanificada(),

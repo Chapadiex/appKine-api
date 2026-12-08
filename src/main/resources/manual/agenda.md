@@ -169,7 +169,7 @@ no se tocó y hay que moverlo de hora o cancelarlo.
   Pedíselo a quien administra el centro.
 - **«Este turno es de otro profesional»**: podés verlo, pero solo operás los turnos que atendés.
 - **No puedo crear un sobreturno**: hace falta un permiso propio. Una clase no admite sobreturno.
-- **La práctica que busco no aparece en Nuevo turno**: no está habilitada en esta sede. Se
+- **La práctica que busco no aparece en Nuevo turno**: no está habilitada en el centro. Se
   habilita en **Prácticas y clases → Prácticas**.
 - **El turno se dio con la práctica equivocada**: cambiala desde la recepción, antes de que se
   cierre la atención.

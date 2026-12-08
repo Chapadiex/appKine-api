@@ -523,6 +523,13 @@ class OfertaServiceTest {
 		assertThat(creada.servicioId()).isNull();
 		assertThat(creada.modalidad()).isEqualTo("INDIVIDUAL");
 		assertThat(creada.duracionMinutos()).isEqualTo(45);
+		// V86: la práctica es del centro, sin sede, y darla de alta exige gestionar el centro
+		// entero (consultorio:manage pedido sin sede), no sólo la sede del contexto.
+		assertThat(creada.consultorioId()).isNull();
+		ArgumentCaptor<PermissionQuery> consultas = ArgumentCaptor.forClass(PermissionQuery.class);
+		verify(permissionGuard, org.mockito.Mockito.times(2)).requirePermission(consultas.capture());
+		assertThat(consultas.getAllValues()).extracting(PermissionQuery::consultorioId)
+				.containsExactly(SEDE, null);
 	}
 
 	@Test
@@ -543,12 +550,12 @@ class OfertaServiceTest {
 	}
 
 	@Test
-	@DisplayName("La misma práctica dos veces en la sede es 409 practica-ya-habilitada-en-sede")
-	void la_misma_practica_dos_veces_en_la_sede_es_409() {
+	@DisplayName("La misma práctica dos veces en el centro es 409 practica-ya-habilitada-en-sede")
+	void la_misma_practica_dos_veces_en_el_centro_es_409() {
 		given(catalogo.findPractica(eq(ORG), eq(PRACTICA_ID), any()))
 				.willReturn(Optional.of(practica("Sesión de kinesiología", false)));
 		willThrow(new DataIntegrityViolationException(
-				"duplicate key value violates unique constraint \"uk_oferta_practica_sede\""))
+				"duplicate key value violates unique constraint \"uk_oferta_practica_centro\""))
 				.given(ofertas).saveAndFlush(any());
 
 		assertThatThrownBy(() -> service.crear(admin, ORG, SEDE, altaDePractica()))

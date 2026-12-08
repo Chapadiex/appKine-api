@@ -17,7 +17,7 @@ gente, a qué precio y desde cuándo. Sobre una actividad después se programan 
 > [!importante]
 > Las actividades son **sólo grupales** y **nunca se cobran a una obra social**: se pagan como
 > particular, con un pack o con un abono. Lo que un paciente viene a hacer solo con un profesional
-> (una sesión de kinesiología, una evaluación) no es una actividad: es una **práctica de la sede** y
+> (una sesión de kinesiología, una evaluación) no es una actividad: es una **práctica del centro** y
 > se habilita en **Prácticas y clases → Prácticas**.
 
 ## Tareas

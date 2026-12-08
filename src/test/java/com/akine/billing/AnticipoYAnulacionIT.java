@@ -540,16 +540,16 @@ class AnticipoYAnulacionIT {
 
 		long ofertaId = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
+				       (organization_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, false, false,
+				VALUES (?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, false, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", """
 				SELECT id FROM oferta_servicio_consultorio
 				 WHERE organization_id = ? AND nombre_comercial = ?
-				""", new Object[]{organizationId, consultorioId, practicaId, "Oferta " + sufijo},
+				""", new Object[]{organizationId, practicaId, "Oferta " + sufijo},
 				new Object[]{organizationId, "Oferta " + sufijo});
 
 		long sesionId = insertarSesion(organizationId, consultorioId, historiaId, ofertaId, cuentaId);

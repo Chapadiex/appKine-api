@@ -240,12 +240,12 @@ public class OfferingProblemHandler {
 
 	@ExceptionHandler(PracticaYaHabilitadaEnSedeException.class)
 	public ProblemDetail handlePracticaYaHabilitada(PracticaYaHabilitadaEnSedeException exception) {
-		log.debug("Práctica ya cargada en la sede: consultorioId={} practicaId={}",
+		log.debug("Práctica ya cargada en el centro: desdeSede={} practicaId={}",
 				exception.getConsultorioId(), exception.getPracticaId());
 		ProblemDetail problem = conflicto(
-				"Esta práctica ya está en la sede. Editá la que existe o dala de baja antes de "
+				"Esta práctica ya está en el centro y vale en todas las sedes. Editá la que existe o dala de baja antes de "
 						+ "volver a cargarla.",
-				"Práctica ya cargada en la sede",
+				"Práctica ya cargada en el centro",
 				PRACTICA_YA_HABILITADA_EN_SEDE);
 		problem.setProperty("practicaId", exception.getPracticaId());
 		return problem;
