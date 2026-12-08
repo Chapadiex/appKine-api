@@ -17,5 +17,6 @@ public record TurnoDelPaciente(
 		String estado,
 		String origen,
 		Long casoId,
-		boolean vivo) {
+		boolean vivo,
+		Long practicaId) {
 }

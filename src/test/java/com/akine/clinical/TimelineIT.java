@@ -564,18 +564,11 @@ class TimelineIT {
 				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", new Object[]{organizationId, personaId, cuentaId});
 
-		long servicioId = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", new Object[]{
-						"TL-" + sufijo.toUpperCase(), "Servicio Sintetico " + sufijo});
+		long practicaId = insertarPracticaDeSede(organizationId, sufijo);
 
 		long ofertaId = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, consultorio_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
@@ -583,11 +576,36 @@ class TimelineIT {
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", new Object[]{
-						organizationId, consultorioId, servicioId, "Oferta " + sufijo});
+						organizationId, consultorioId, practicaId, "Oferta " + sufijo});
 
 		return new Fixture(organizationId, consultorioId, cuentaId, membershipId, ofertaId,
 				historiaClinicaId,
 				new OperatingActor(cuentaId, false, organizationId, consultorioId));
+	}
+
+	/**
+	 * V83: la oferta INDIVIDUAL es una practica de la sede (tipo PRACTICA, sin servicio). Lleva su
+	 * arancel porque el cierre cobra la practica: sin arancel daria 409 practica-sin-arancel.
+	 */
+	private long insertarPracticaDeSede(long organizationId, String sufijo) {
+		long especialidadId = insertar("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active, version,
+				                          created_at, updated_at)
+				VALUES (?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", new Object[]{organizationId, "ESP-" + sufijo, "Especialidad " + sufijo});
+		long practicaId = insertar("""
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active,
+				                      tipo, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 'PRACTICA', 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", new Object[]{organizationId, especialidadId, "PS-" + sufijo, "Practica de sede " + sufijo});
+		jdbc.update("""
+				INSERT INTO practica_arancel (organization_id, practica_id, importe, moneda, version,
+				                              created_at, updated_at)
+				VALUES (?, ?, 8500.00, 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", organizationId, practicaId);
+		return practicaId;
 	}
 
 	private long insertar(String sql, Object[] args) {

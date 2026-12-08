@@ -765,6 +765,10 @@ public class SesionService {
 		exigirVersion(sesion, expectedVersion);
 		cierre.exigirMinimos();
 
+		// Turno por practica (V83): lo que se cobra es la practica del turno, que la recepcion pudo
+		// cambiar despues de iniciada la atencion. Se resuelve antes de todo lo que mira la oferta.
+		Long practicaId = practicaQueSeCobra(sesion, organizationId);
+
 		// U-09 (DP-43): "toda prestacion clinica debe resolver Caso antes del cierre" (M27). Solo
 		// alcanza a una atencion abierta antes de DP-43 sin caso —las nuevas ya no inician sin el—
 		// y no la bloquea: se le asigna el caso (PUT .../caso) y se cierra. Una AUSENCIA se cierra
@@ -783,7 +787,8 @@ public class SesionService {
 		// particular y la oferta no lo tiene ese dia, se corta aca con 409: sin correlativo
 		// consumido, sin autorizacion consumida, sin obligacion. Los observadores reciben despues
 		// exactamente este mismo hecho, con el numero puesto.
-		SesionCerrada hecho = hechoDelCierre(sesion, cierre, ahora, cerradaPor, organizationId);
+		SesionCerrada hecho = hechoDelCierre(
+				sesion, cierre, ahora, cerradaPor, organizationId, practicaId);
 		exigirPrecioSiLaDeudaEsParticular(hecho);
 
 		// PASO 4 y 5. La fila se asegura afuera; el incremento toma el lock y serializa.
@@ -1174,7 +1179,8 @@ public class SesionService {
 			CierreDeSesion cierre,
 			Instant ahora,
 			long cerradaPorCuentaId,
-			long organizationId) {
+			long organizationId,
+			Long practicaId) {
 
 		// AKINE B-3 (RF-M16-009): el precio que rige el DIA del cierre en la sede —un precio particular
 		// por vigencia si lo hay, si no el de lista—. El devengo lo copia y no lo vuelve a leer.
@@ -1223,7 +1229,35 @@ public class SesionService {
 				// La cobertura elegida en la recepcion (o al reservar) manda en el devengo: sin
 				// ella la deuda salia con la primera cobertura que aplicara, la principal primero.
 				sesion.getTurnoId() == null ? null : turnos.coberturaElegida(
-						organizationId, sesion.getConsultorioId(), sesion.getTurnoId()).orElse(null));
+						organizationId, sesion.getConsultorioId(), sesion.getTurnoId()).orElse(null),
+				// Turno por practica (V83): la practica general que se cobra. Nula en una clase.
+				practicaId);
+	}
+
+	/**
+	 * La practica que se cobra al cerrar (turno por practica, V83). Con turno, la del turno —y si
+	 * la recepcion le cambio la practica, la sesion pasa a su oferta—; sin turno, la de la oferta de
+	 * la sesion. Una atencion de clase grupal no tiene practica: nunca va a obra social.
+	 */
+	private Long practicaQueSeCobra(Sesion sesion, long organizationId) {
+		if (sesion.getClaseId() != null) {
+			return null;
+		}
+		if (sesion.getTurnoId() != null) {
+			var turno = turnos.find(organizationId, sesion.getConsultorioId(), sesion.getTurnoId());
+			if (turno.isPresent()) {
+				if (!java.util.Objects.equals(sesion.getOfertaId(), turno.get().ofertaId())) {
+					sesion.alinearOfertaConElTurno(turno.get().ofertaId());
+				}
+				if (turno.get().practicaId() != null) {
+					return turno.get().practicaId();
+				}
+			}
+		}
+		return sesion.getOfertaId() == null ? null
+				: ofertas.find(organizationId, sesion.getConsultorioId(), sesion.getOfertaId())
+						.map(OfertaSnapshot::practicaId)
+						.orElse(null);
 	}
 
 	/**

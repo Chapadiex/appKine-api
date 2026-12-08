@@ -347,6 +347,8 @@ public class RecepcionService {
 		Map<Long, OfertaSnapshot> ofertaDe = ofertas.findTodas(organizationId, consultorioId,
 				lote.stream().map(Turno::getOfertaId).distinct().toList());
 		Map<Long, OperativoDeTurnoView> operativos = operativoDe(organizationId, lote, recepcionDe);
+		Map<Long, String> practicaDe = nombres.practicas(organizationId,
+				lote.stream().map(Turno::getPracticaId).toList());
 		return lote.stream()
 				.map(turno -> new TurnoDelDiaView(
 						turno.getId(),
@@ -370,7 +372,9 @@ public class RecepcionService {
 										prepagoDe.get(turno.getId()))
 								: null,
 						prepagoDe.get(turno.getId()),
-						operativos.get(turno.getId())))
+						operativos.get(turno.getId()),
+						turno.getPracticaId(),
+						turno.getPracticaId() == null ? null : practicaDe.get(turno.getPracticaId())))
 				.toList();
 	}
 

@@ -31,6 +31,7 @@ class TurnosDelCasoSobreTurnos implements TurnosDelCasoDirectory {
 				turno.getId(),
 				turno.getInicio(),
 				turno.getEstado().name(),
-				turno.getOrigenCancelacion() == null ? null : turno.getOrigenCancelacion().name());
+				turno.getOrigenCancelacion() == null ? null : turno.getOrigenCancelacion().name(),
+				turno.getPracticaId());
 	}
 }

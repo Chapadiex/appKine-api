@@ -32,7 +32,7 @@ public record EventoDeTurnoResponse(
 						+ "que las distingue.",
 				allowableValues = {
 						"RESERVA", "CONFIRMACION", "CANCELACION", "REPROGRAMACION", "AUSENCIA",
-						"LLEGADA", "LLEGADA_DESHECHA", "CAMBIO_DE_CONTEXTO", "OBSERVACIONES"},
+						"LLEGADA", "LLEGADA_DESHECHA", "CAMBIO_DE_CONTEXTO", "OBSERVACIONES", "PRACTICA_CAMBIADA"},
 				example = "CANCELACION")
 		String tipo,
 

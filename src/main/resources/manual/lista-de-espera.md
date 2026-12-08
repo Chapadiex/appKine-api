@@ -10,7 +10,7 @@ palabras: [espera, anotar paciente, sin lugar, avisar cuando se libere, turno li
 
 ## Para qué sirve
 
-Reúne a quienes esperan lugar para una prestación en **la sede en la que estás**. Se ordena por
+Reúne a quienes esperan lugar para una práctica en **la sede en la que estás**. Se ordena por
 prioridad y, a igual prioridad, por quién espera hace más tiempo.
 
 Estar en la lista **no ocupa la agenda**. Asignar crea un turno común, con los mismos controles
@@ -25,12 +25,12 @@ que cualquier reserva.
 
 ### Anotar a un paciente
 
-![El panel Agregar a la lista de espera, con la prestación, las fechas, la prioridad y el botón Agregar a la lista marcados](captura:lista-de-espera/agregar)
+![El panel Agregar a la lista de espera, con la práctica, las fechas, la prioridad y el botón Agregar a la lista marcados](captura:lista-de-espera/agregar)
 
 1. En **Nuevo turno** o en la pestaña **Disponibilidad** de la agenda, cuando no hay lugar, tocá
    **Agregar a lista de espera**. Dentro de la lista, tocá :icono[agregar]: **Agregar a la lista**.
    Se abre el panel **Agregar a la lista de espera**: elegí al paciente si no viene elegido.
-2. Elegí la **Prestación** y, si quiere, un **Profesional preferido**.
+2. Elegí la **Práctica** y, si quiere, un **Profesional preferido**.
 3. Completá **Fecha desde**, **Fecha hasta**, **Hora desde** y **Hora hasta**, y marcá los **Días
    posibles** (sin marcar, sirve cualquiera).
 4. Elegí la **Prioridad**: **Normal**, **Alta** o **Urgente**. Si querés, agregá **Notas**, sin
@@ -42,7 +42,7 @@ que cualquier reserva.
 
 ### Darle un turno a alguien de la lista
 
-1. En la fila, tocá **Asignar**. Con **Prestación** y **Estado**, arriba, filtrás la lista.
+1. En la fila, tocá **Asignar**. Con **Práctica** y **Estado**, arriba, filtrás la lista.
 2. En **Próximos horarios compatibles**, elegí uno.
 
 El turno queda reservado y la entrada pasa a **Asignadas**. Si el horario ya no está, la persona

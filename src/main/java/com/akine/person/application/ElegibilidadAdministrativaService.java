@@ -227,9 +227,8 @@ public class ElegibilidadAdministrativaService {
 
 		if (!resolucion.estaResuelta()) {
 			// Sin convenio aplicable no hay requisito que exigir. Es el desenlace MAS frecuente
-			// —el paciente se atiende como particular— y el motivo viaja con el mismo nombre que
-			// publica GET /aranceles/efectivo, para que el mismo desenlace no se llame distinto
-			// segun por que endpoint se lo mire.
+			// —el paciente se atiende como particular— y el motivo viaja con el nombre de
+			// contracting.spi.MotivoSinArancel.
 			return ElegibilidadAdministrativa.sinRequisitos(dia, resolucion.motivo().name());
 		}
 

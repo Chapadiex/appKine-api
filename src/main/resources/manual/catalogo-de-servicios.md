@@ -5,13 +5,15 @@ grupo: Actividades y prácticas
 rutas: ["/servicios/catalogo"]
 permisos: []
 relacionadas: [actividades-de-la-sede, catalogo-clinico, espacios-y-boxes]
-palabras: [servicio, servicios, catálogo, categoría, precargado, alta de servicio, kinesiología, pilates, yoga, naturaleza, modalidad, servicio propio]
+palabras: [servicio, servicios, catálogo, categoría, precargado, alta de servicio, actividad grupal, pilates, yoga, naturaleza, modalidad, servicio propio]
 ---
 
 ## Para qué sirve
 
-Es la lista de **lo que existe como servicio**: kinesiología respiratoria, pilates terapéutico,
-yoga. Acá no se pone precio ni horario: eso lo define cada sede en sus actividades.
+Es la lista de **lo que existe como servicio** para las actividades grupales: pilates terapéutico,
+yoga, gimnasia para adultos mayores. Acá no se pone precio ni horario: eso lo define cada sede en
+sus actividades. Las atenciones individuales (kinesiología, evaluaciones) no son servicios: son
+prácticas del catálogo clínico.
 
 > [!importante]
 > Un **servicio** no es una **actividad**. El servicio dice *qué existe*; la actividad dice *cómo
@@ -21,7 +23,7 @@ yoga. Acá no se pone precio ni horario: eso lo define cada sede en sus activida
 Hay dos clases de servicios en la tabla, según la columna **Origen**:
 
 - **AKINE**: el catálogo común. Lo ven todos los centros y lo mantiene la plataforma. Viene
-  precargado con cientos de actividades y prestaciones de kinesiología, agrupadas por **Categoría**.
+  precargado con actividades grupales, agrupadas por **Categoría**.
 - **Del centro**: los dio de alta tu centro y los ve solo tu organización.
 
 > [!consejo]

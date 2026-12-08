@@ -39,13 +39,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Import(TestcontainersConfiguration.class)
 class HabilitacionesVersionForzadaIT {
 
+	// Desde V83 la oferta individual es una practica de la sede: el escenario se corre sobre una
+	// GRUPAL, que conserva su servicio y sus habilitaciones como antes.
+	private static final int CAPACIDAD_GRUPAL = 3;
+
 	@Autowired private OfertaHabilitacionService habilitaciones;
 	@Autowired private JdbcTemplate jdbc;
 
 	@Test
 	@DisplayName("escenario 20: el segundo administrador que guarda con la version vieja recibe 409")
 	void el_segundo_en_guardar_choca() {
-		Fixture fixture = new AgendaFixtures(jdbc).crear(1);
+		Fixture fixture = new AgendaFixtures(jdbc).crear(CAPACIDAD_GRUPAL);
 		OperatingActor admin = new OperatingActor(
 				fixture.actor().accountId(), false, fixture.organizationId(), fixture.consultorioId());
 		long leida = versionDeLaOferta(fixture);
@@ -75,7 +79,7 @@ class HabilitacionesVersionForzadaIT {
 	@DisplayName("ofertaVersion: tres reemplazos encadenados con la version que devolvio el "
 			+ "anterior, sin releer, entran todos")
 	void los_reemplazos_se_encadenan_con_la_version_devuelta() {
-		Fixture fixture = new AgendaFixtures(jdbc).crear(1);
+		Fixture fixture = new AgendaFixtures(jdbc).crear(CAPACIDAD_GRUPAL);
 		OperatingActor admin = new OperatingActor(
 				fixture.actor().accountId(), false, fixture.organizationId(), fixture.consultorioId());
 		// La lectura exige pertenencia, y la pertenencia exige una organizacion con suscripcion

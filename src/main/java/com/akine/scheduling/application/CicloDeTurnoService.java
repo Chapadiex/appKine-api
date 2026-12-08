@@ -425,11 +425,7 @@ public class CicloDeTurnoService {
 		// turno de hora con el mismo profesional. La reprogramacion de serie ya lo resolvia asi.
 		Long profesionalDestino = profesionalId != null ? profesionalId : turno.getProfesionalMembershipId();
 
-		// Con la duracion de quien va a atender: pasar el turno a otro profesional, o a uno que ahora
-		// tiene duracion propia, le cambia el fin aunque no cambie la hora.
-		Instant nuevoFin = nuevoInicio.plusSeconds(oferta.duracionCon(
-				ofertas.duracionesPropias(turno.getOrganizationId(), turno.getConsultorioId(), oferta.id()),
-				profesionalDestino) * 60L);
+		Instant nuevoFin = nuevoInicio.plusSeconds(oferta.duracionMinutos() * 60L);
 		LocalDate fecha = nuevoInicio.atZone(ZoneId.of(sede.timezone())).toLocalDate();
 		if (!oferta.vigenteEl(fecha)) {
 			throw new OfertaNoAgendableException(oferta.id(), oferta.active()

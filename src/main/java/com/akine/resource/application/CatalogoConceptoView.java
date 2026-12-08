@@ -74,25 +74,29 @@ public record CatalogoConceptoView(
 
 		String deactivationReason,
 
-		long version) {
+		long version,
+
+		/** Solo en practicas: PRACTICA o TECNICA (V83). */
+		String tipoPractica) {
 
 	/** Vista de una especialidad o de un nomenclador, que no agregan campos propios. */
 	public static CatalogoConceptoView de(
 			CatalogoConcepto concepto, CatalogoTipo tipo, Instant at) {
 
-		return construir(concepto, tipo, at, null, null, null, null);
+		return construir(concepto, tipo, at, null, null, null, null, null);
 	}
 
 	public static CatalogoConceptoView dePractica(Practica practica, Instant at) {
 		return construir(
 				practica, CatalogoTipo.PRACTICA, at,
-				practica.getEspecialidadId(), null, null, null);
+				practica.getEspecialidadId(), null, null, null, practica.getTipo().name());
 	}
 
 	public static CatalogoConceptoView deVigencia(NomencladorItem item, Instant at) {
 		return construir(
 				item, CatalogoTipo.NOMENCLADOR, at,
-				null, item.getNomencladorId(), item.getPracticaId(), item.getValorReferencia());
+				null, item.getNomencladorId(), item.getPracticaId(), item.getValorReferencia(),
+				null);
 	}
 
 	private static CatalogoConceptoView construir(
@@ -102,7 +106,8 @@ public record CatalogoConceptoView(
 			Long especialidadId,
 			Long nomencladorId,
 			Long practicaId,
-			BigDecimal valorReferencia) {
+			BigDecimal valorReferencia,
+			String tipoPractica) {
 
 		return new CatalogoConceptoView(
 				concepto.getId(),
@@ -122,6 +127,7 @@ public record CatalogoConceptoView(
 				concepto.estaVigente(at),
 				concepto.getDeletedAt(),
 				concepto.getDeactivationReason(),
-				concepto.getVersion());
+				concepto.getVersion(),
+				tipoPractica);
 	}
 }

@@ -1,22 +1,13 @@
 package com.akine.contracting.api;
 
-import com.akine.contracting.application.ArancelService;
-import com.akine.contracting.application.ArancelView;
 import com.akine.contracting.application.ConvenioService;
 import com.akine.contracting.application.ConvenioView;
 import com.akine.contracting.application.OperatingActor;
-import com.akine.contracting.domain.exception.ArancelNotAccessibleException;
-import com.akine.contracting.domain.exception.ArancelSolapadoException;
-import com.akine.contracting.domain.exception.ArancelYaInactivoException;
 import com.akine.contracting.domain.exception.ConvenioCodigoTakenException;
 import com.akine.contracting.domain.exception.ConvenioNotAccessibleException;
 import com.akine.contracting.domain.exception.ConvenioSolapadoException;
 import com.akine.contracting.domain.exception.ConvenioYaInactivoException;
-import com.akine.contracting.domain.exception.PracticaNoAccesibleException;
 import com.akine.contracting.domain.exception.SedeNoAccesibleException;
-import com.akine.contracting.spi.ArancelVigente;
-import com.akine.contracting.spi.MotivoSinArancel;
-import com.akine.contracting.spi.ResolucionDeArancel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -28,7 +19,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -50,22 +40,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>Slice web: no levanta base de datos ni contexto completo. La autorizacion NO se prueba aca —la
  * cadena del slice deja pasar todo a proposito— porque la decision se toma en la capa de aplicacion
- * y la cubren {@code ConvenioServiceTest} y {@code ArancelServiceTest}.
+ * y la cubre {@code ConvenioServiceTest}.
  *
  * <p>Lo que si se prueba y solo se puede probar aca: que el 409 de solapamiento salga con SU
  * {@code type} y con el id del convenio que choca en el cuerpo, que el 404 sea indistinguible entre
- * "no existe" y "es de otra sede", que el resolutor responda <b>200 cuando no hay arancel</b>, y
- * que el 204 de las bajas responda aunque el cliente pida {@code application/problem+json} — el
- * defecto que rompio la activacion de cuenta y que este slice existe, en parte, para no repetir.
+ * "no existe" y "es de otra sede", y que el 204 de las bajas responda aunque el cliente pida
+ * {@code application/problem+json} — el defecto que rompio la activacion de cuenta y que este slice existe, en parte, para no repetir.
  */
-@WebMvcTest({ConvenioController.class, ArancelController.class})
+@WebMvcTest(ConvenioController.class)
 @Import({ContractingApiSliceSecurityConfig.class, ContractingProblemHandler.class})
-@DisplayName("API de convenios y aranceles")
+@DisplayName("API de convenios")
 class ConvenioControllersTest {
 
 	private static final String TIPO = "https://akine.app/problems/";
 	private static final String CONVENIOS = "/api/v1/consultorios/20/convenios";
-	private static final String ARANCELES = CONVENIOS + "/140/aranceles";
 	private static final LocalDate ENERO = LocalDate.of(2026, 1, 1);
 	private static final LocalDate DICIEMBRE = LocalDate.of(2026, 12, 31);
 
@@ -74,9 +62,6 @@ class ConvenioControllersTest {
 
 	@MockitoBean
 	private ConvenioService convenioService;
-
-	@MockitoBean
-	private ArancelService arancelService;
 
 	@MockitoBean
 	private ContractingApiActor apiActor;
@@ -265,217 +250,6 @@ class ConvenioControllersTest {
 	}
 
 	// =================================================================================
-	// Aranceles
-	// =================================================================================
-
-	@Nested
-	@DisplayName("Aranceles")
-	class Aranceles {
-
-		@Test
-		@DisplayName("el listado publica los tres importes y la moneda")
-		void listado() throws Exception {
-			given(arancelService.listar(any(), anyLong(), anyLong(), any(), any()))
-					.willReturn(List.of(arancel()));
-
-			mockMvc.perform(get(ARANCELES))
-					.andExpect(status().isOk())
-					.andExpect(jsonPath("$[0].importeTotal").value(12000.00))
-					.andExpect(jsonPath("$[0].importeFinanciador").value(9600.00))
-					.andExpect(jsonPath("$[0].coseguro").value(2400.00))
-					.andExpect(jsonPath("$[0].moneda").value("ARS"));
-		}
-
-		@Test
-		@DisplayName("el alta devuelve 201 con Location")
-		void alta() throws Exception {
-			given(arancelService.crear(any(), anyLong(), anyLong(), any())).willReturn(arancel());
-
-			mockMvc.perform(post(ARANCELES)
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("""
-									{"practicaId":412,"importeTotal":12000.00,
-									 "importeFinanciador":9600.00,"coseguro":2400.00,
-									 "vigenciaDesde":"2026-01-01"}"""))
-					.andExpect(status().isCreated())
-					.andExpect(header().string("Location", ARANCELES + "/901"));
-		}
-
-		@Test
-		@DisplayName("un arancel solapado sale con su type y el id del que choca")
-		void solapado() throws Exception {
-			willThrow(new ArancelSolapadoException(888L, "2026-01-01 a 2026-06-30"))
-					.given(arancelService).crear(any(), anyLong(), anyLong(), any());
-
-			mockMvc.perform(post(ARANCELES)
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("""
-									{"practicaId":412,"importeTotal":1.00,
-									 "importeFinanciador":1.00,"coseguro":0.00,
-									 "vigenciaDesde":"2026-01-01"}"""))
-					.andExpect(status().isConflict())
-					.andExpect(jsonPath("$.type").value(TIPO + "arancel-solapado"))
-					.andExpect(jsonPath("$.arancelExistenteId").value(888));
-		}
-
-		@Test
-		@DisplayName("una practica de otro tenant es 404, no 400")
-		void practica_ajena() throws Exception {
-			willThrow(new PracticaNoAccesibleException(412L))
-					.given(arancelService).crear(any(), anyLong(), anyLong(), any());
-
-			mockMvc.perform(post(ARANCELES)
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("""
-									{"practicaId":412,"importeTotal":1.00,
-									 "importeFinanciador":1.00,"coseguro":0.00,
-									 "vigenciaDesde":"2026-01-01"}"""))
-					.andExpect(status().isNotFound())
-					.andExpect(jsonPath("$.type").value(TIPO + "not-found"));
-		}
-
-		@Test
-		@DisplayName("un importe negativo no llega al servicio: lo corta la validacion con 400")
-		void importe_negativo() throws Exception {
-			mockMvc.perform(post(ARANCELES)
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("""
-									{"practicaId":412,"importeTotal":-1.00,
-									 "importeFinanciador":-1.00,"coseguro":0.00,
-									 "vigenciaDesde":"2026-01-01"}"""))
-					.andExpect(status().isBadRequest());
-		}
-
-		@Test
-		@DisplayName("editar devuelve 200")
-		void edicion() throws Exception {
-			given(arancelService.editar(any(), anyLong(), anyLong(), anyLong(), any()))
-					.willReturn(arancel());
-
-			mockMvc.perform(put(ARANCELES + "/901")
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("""
-									{"importeTotal":13000.00,"importeFinanciador":13000.00,
-									 "coseguro":0.00,"expectedVersion":0}"""))
-					.andExpect(status().isOk());
-		}
-
-		@Test
-		@DisplayName("un arancel de otro convenio es 404")
-		void arancel_ajeno() throws Exception {
-			willThrow(new ArancelNotAccessibleException(901L))
-					.given(arancelService).editar(any(), anyLong(), anyLong(), anyLong(), any());
-
-			mockMvc.perform(put(ARANCELES + "/901")
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("""
-									{"expectedVersion":0}"""))
-					.andExpect(status().isNotFound());
-		}
-
-		@Test
-		@DisplayName("la baja responde 204 aunque el cliente pida problem+json")
-		void baja() throws Exception {
-			mockMvc.perform(delete(ARANCELES + "/901")
-							.contentType(MediaType.APPLICATION_JSON)
-							.accept(MediaType.APPLICATION_PROBLEM_JSON)
-							.content("""
-									{"reason":"Renegociado"}"""))
-					.andExpect(status().isNoContent());
-		}
-
-		@Test
-		@DisplayName("dar de baja dos veces es arancel-already-inactive")
-		void baja_dos_veces() throws Exception {
-			willThrow(new ArancelYaInactivoException(901L, "dar de baja"))
-					.given(arancelService)
-					.darDeBaja(any(), anyLong(), anyLong(), anyLong(), anyString());
-
-			mockMvc.perform(delete(ARANCELES + "/901")
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("""
-									{"reason":"otra vez"}"""))
-					.andExpect(status().isConflict())
-					.andExpect(jsonPath("$.type").value(TIPO + "arancel-already-inactive"));
-		}
-
-		@Test
-		@DisplayName("editar uno dado de baja es arancel-inactivo")
-		void edicion_de_uno_inactivo() throws Exception {
-			willThrow(new ArancelYaInactivoException(901L, "editar"))
-					.given(arancelService).editar(any(), anyLong(), anyLong(), anyLong(), any());
-
-			mockMvc.perform(put(ARANCELES + "/901")
-							.contentType(MediaType.APPLICATION_JSON)
-							.content("""
-									{"expectedVersion":0}"""))
-					.andExpect(status().isConflict())
-					.andExpect(jsonPath("$.type").value(TIPO + "arancel-inactivo"));
-		}
-	}
-
-	// =================================================================================
-	// Resolucion
-	// =================================================================================
-
-	@Nested
-	@DisplayName("Arancel efectivo")
-	class Efectivo {
-
-		@Test
-		@DisplayName("cuando resuelve, devuelve el importe Y la derivacion completa")
-		void resuelve() throws Exception {
-			given(arancelService.resolver(any(), anyLong(), anyLong(), anyLong(), anyLong(), any(), any()))
-					.willReturn(ResolucionDeArancel.resuelta(vigente()));
-
-			mockMvc.perform(get("/api/v1/consultorios/20/aranceles/efectivo")
-							.param("financiadorId", "31")
-							.param("planId", "88")
-							.param("practicaId", "412")
-							.param("fecha", "2026-03-15"))
-					.andExpect(status().isOk())
-					.andExpect(jsonPath("$.resuelto").value(true))
-					.andExpect(jsonPath("$.importeTotal").value(12000.00))
-					.andExpect(jsonPath("$.convenioCodigo").value("OSDE-210"))
-					.andExpect(jsonPath("$.arancelVigenciaHasta").value("2026-12-31"))
-					.andExpect(jsonPath("$.motivo").doesNotExist());
-		}
-
-		@Test
-		@DisplayName("SIN CONVENIO RESPONDE 200, no 404, y dice por que")
-		void sin_convenio_es_200() throws Exception {
-			// Es el desenlace mas frecuente —el paciente se atiende como particular— y un 404
-			// obligaria a la pantalla a tratar el caso normal como una excepcion. RN-M16-005.
-			given(arancelService.resolver(any(), anyLong(), anyLong(), anyLong(), anyLong(), any(), any()))
-					.willReturn(ResolucionDeArancel.sinArancel(
-							MotivoSinArancel.SIN_CONVENIO_VIGENTE));
-
-			mockMvc.perform(get("/api/v1/consultorios/20/aranceles/efectivo")
-							.param("financiadorId", "31")
-							.param("planId", "88")
-							.param("practicaId", "412"))
-					.andExpect(status().isOk())
-					.andExpect(jsonPath("$.resuelto").value(false))
-					.andExpect(jsonPath("$.motivo").value("SIN_CONVENIO_VIGENTE"))
-					.andExpect(jsonPath("$.importeTotal").doesNotExist());
-		}
-
-		@Test
-		@DisplayName("'hay convenio pero la practica no esta tarifada' es un motivo DISTINTO")
-		void sin_arancel_es_otro_motivo() throws Exception {
-			given(arancelService.resolver(any(), anyLong(), anyLong(), anyLong(), anyLong(), any(), any()))
-					.willReturn(ResolucionDeArancel.sinArancel(MotivoSinArancel.SIN_ARANCEL_VIGENTE));
-
-			mockMvc.perform(get("/api/v1/consultorios/20/aranceles/efectivo")
-							.param("financiadorId", "31")
-							.param("planId", "88")
-							.param("practicaId", "412"))
-					.andExpect(status().isOk())
-					.andExpect(jsonPath("$.motivo").value("SIN_ARANCEL_VIGENTE"));
-		}
-	}
-
-	// =================================================================================
 	// Fixtures
 	// =================================================================================
 
@@ -491,16 +265,4 @@ class ConvenioControllersTest {
 				estado, null, null, 0L);
 	}
 
-	private static ArancelView arancel() {
-		return new ArancelView(901L, 140L, 412L, new BigDecimal("12000.00"),
-				new BigDecimal("9600.00"), new BigDecimal("2400.00"), "ARS",
-				ENERO, DICIEMBRE, true, "ACTIVO", null, null, 0L);
-	}
-
-	private static ArancelVigente vigente() {
-		return new ArancelVigente(140L, "OSDE-210", "OSDE 210", "POR_PRESTACION", 31L, 88L, 412L,
-				901L, new BigDecimal("12000.00"), new BigDecimal("9600.00"),
-				new BigDecimal("2400.00"), "ARS", false, false, true, 20,
-				ENERO, DICIEMBRE, ENERO, DICIEMBRE, LocalDate.of(2026, 3, 15));
-	}
 }

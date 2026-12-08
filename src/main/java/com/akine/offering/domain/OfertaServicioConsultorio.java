@@ -89,8 +89,17 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 	 * creada cambiaria retroactivamente que concepto dice haber prestado. Ver la seccion de la
 	 * clase sobre por que esta referencia nunca se lee para derivar comportamiento.
 	 */
-	@Column(name = "servicio_id", nullable = false, updatable = false)
+	@Column(name = "servicio_id", updatable = false)
 	private Long servicioId;
+
+	/**
+	 * Práctica general del catálogo que esta oferta presta (V83, turno por práctica). Sólo en las
+	 * individuales —la "práctica de la sede"—, que no tienen servicio; las grupales (clases) tienen
+	 * servicio y no práctica ({@code ck_oferta_practica_o_servicio}). Inmutable: cambiar de práctica
+	 * es otra oferta.
+	 */
+	@Column(name = "practica_id", updatable = false)
+	private Long practicaId;
 
 	@Column(name = "nombre_comercial", nullable = false, length = 160)
 	private String nombreComercial;
@@ -192,10 +201,60 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 			LocalDate vigenciaDesde,
 			LocalDate vigenciaHasta) {
 
+		this(organizationId, consultorioId,
+				exigirNoNulo(servicioId, "El servicio que materializa la oferta es obligatorio"),
+				null, nombreComercial, descripcion, modalidad, duracionMinutos, capacidad, precioBase,
+				moneda, esquemaCobro, admiteObraSocial, requiereCasoClinico, generaRegistroClinico,
+				requiereProfesional, requiereEspacio, vigenciaDesde, vigenciaHasta);
+	}
+
+	/**
+	 * Práctica de la sede: una práctica general del catálogo y una duración, nada más (V83). Lo
+	 * demás lo fija el sistema: la atiende cualquier profesional con horario en la sede, sin box,
+	 * sin prepago propio (manda el cobro previo del centro), admite obra social y genera registro
+	 * clínico sin exigir caso.
+	 */
+	public static OfertaServicioConsultorio practicaDeSede(
+			Long organizationId,
+			Long consultorioId,
+			Long practicaId,
+			String nombreComercial,
+			int duracionMinutos,
+			LocalDate vigenciaDesde,
+			LocalDate vigenciaHasta) {
+
+		return new OfertaServicioConsultorio(organizationId, consultorioId, null,
+				exigirNoNulo(practicaId, "La práctica de la sede exige una práctica del catálogo"),
+				nombreComercial, null, Modalidad.INDIVIDUAL, duracionMinutos, 1, null, null, null,
+				true, false, true, true, false, vigenciaDesde, vigenciaHasta);
+	}
+
+	private OfertaServicioConsultorio(
+			Long organizationId,
+			Long consultorioId,
+			Long servicioId,
+			Long practicaId,
+			String nombreComercial,
+			String descripcion,
+			Modalidad modalidad,
+			int duracionMinutos,
+			int capacidad,
+			BigDecimal precioBase,
+			String moneda,
+			EsquemaCobro esquemaCobro,
+			boolean admiteObraSocial,
+			boolean requiereCasoClinico,
+			boolean generaRegistroClinico,
+			boolean requiereProfesional,
+			boolean requiereEspacio,
+			LocalDate vigenciaDesde,
+			LocalDate vigenciaHasta) {
+
 		this.organizationId =
 				exigirNoNulo(organizationId, "La organizacion de la oferta es obligatoria");
 		this.consultorioId = exigirNoNulo(consultorioId, "La sede de la oferta es obligatoria");
-		this.servicioId = exigirNoNulo(servicioId, "El servicio que materializa la oferta es obligatorio");
+		this.servicioId = servicioId;
+		this.practicaId = practicaId;
 		this.nombreComercial =
 				exigirTexto(nombreComercial, "El nombre comercial de la oferta es obligatorio");
 		this.descripcion = vacioEsNulo(descripcion);
@@ -218,6 +277,7 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 		exigirDuracionPositiva(this.duracionMinutos);
 		exigirCapacidadPositiva(this.capacidad);
 		exigirCapacidadGrupalCoherente(this.modalidad, this.capacidad);
+		exigirPracticaOServicio();
 		exigirVigenciaCoherente(this.vigenciaDesde, this.vigenciaHasta);
 		exigirPrecioConMoneda(this.precioBase, this.moneda);
 	}
@@ -317,6 +377,7 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 		exigirDuracionPositiva(this.duracionMinutos);
 		exigirCapacidadPositiva(this.capacidad);
 		exigirCapacidadGrupalCoherente(this.modalidad, this.capacidad);
+		exigirPracticaOServicio();
 		exigirVigenciaCoherente(this.vigenciaDesde, this.vigenciaHasta);
 		exigirPrecioConMoneda(this.precioBase, this.moneda);
 	}
@@ -396,6 +457,32 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 	}
 
 	/**
+	 * {@code ck_oferta_practica_o_servicio} y {@code ck_oferta_grupal_sin_obra_social} (V83): una
+	 * individual es una práctica de la sede, sin servicio; una grupal es una actividad, con servicio,
+	 * sin práctica, y nunca se cobra a una obra social. Se valida acá para responder 400 y no 500.
+	 */
+	private void exigirPracticaOServicio() {
+		if (modalidad == Modalidad.INDIVIDUAL && (practicaId == null || servicioId != null)) {
+			throw new IllegalArgumentException(
+					"Una oferta individual es una práctica de la sede: lleva una práctica del "
+							+ "catálogo y no un servicio");
+		}
+		if (modalidad == Modalidad.GRUPAL && (servicioId == null || practicaId != null)) {
+			throw new IllegalArgumentException(
+					"Una actividad grupal lleva un servicio del catálogo y no una práctica");
+		}
+		if (modalidad == Modalidad.GRUPAL && admiteObraSocial) {
+			throw new IllegalArgumentException(
+					"Las actividades grupales no se cobran a obras sociales: sólo particular, pack o abono");
+		}
+	}
+
+	/** {@code true} para la práctica de la sede (individual). */
+	public boolean esPracticaDeSede() {
+		return modalidad == Modalidad.INDIVIDUAL;
+	}
+
+	/**
 	 * {@code ck_oferta_vigencia_coherente}: el limite superior es EXCLUSIVO, asi que
 	 * {@code vigenciaHasta == vigenciaDesde} tambien se rechaza — seria una oferta reservable
 	 * durante cero dias.
@@ -450,6 +537,10 @@ public class OfertaServicioConsultorio extends MarcaTemporal {
 
 	public Long getServicioId() {
 		return servicioId;
+	}
+
+	public Long getPracticaId() {
+		return practicaId;
 	}
 
 	public String getNombreComercial() {

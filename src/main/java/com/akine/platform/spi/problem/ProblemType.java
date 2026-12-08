@@ -255,6 +255,8 @@ public enum ProblemType {
 	SERVICIO_ALREADY_INACTIVE("servicio-already-inactive"),
 	/** Ya existe una oferta VIGENTE con ese nombre comercial en esa sede. */
 	OFERTA_NOMBRE_COMERCIAL_TAKEN("oferta-nombre-comercial-taken"),
+	/** La sede ya tiene una práctica de la sede vigente con esa práctica del catálogo (V83). */
+	PRACTICA_YA_HABILITADA_EN_SEDE("practica-ya-habilitada-en-sede"),
 	/** La oferta esta dada de baja: no admite ediciones. Sus historicos siguen resolviendo. */
 	OFERTA_INACTIVA("oferta-inactiva"),
 	/** La oferta ya estaba dada de baja. */
@@ -347,6 +349,9 @@ public enum ProblemType {
 	 */
 	TURNO_CON_ATENCION("turno-con-atencion"),
 
+	/** La atencion del turno ya se cerro: la practica no se cambia (V83). */
+	TURNO_CON_ATENCION_CERRADA("turno-con-atencion-cerrada"),
+
 	// --- Recepcion (M13, E-4) ----------------------------------------------------------------
 	/**
 	 * La recepcion del turno no admite la transicion en su estado actual, o no hay ninguna
@@ -399,13 +404,10 @@ public enum ProblemType {
 	 */
 	SESION_NO_CERRADA("sesion-no-cerrada"),
 	/**
-	 * Una enmienda cambiaria el conjunto de practicas realizadas en la sesion (409). C-6.
-	 *
-	 * <p>Ese conjunto decidio al cierre que autorizacion se consumio (06.04), y la enmienda no
-	 * vuelve a disparar el consumo. Cambiar que se presto es una compensacion economica en M17,
-	 * no una correccion clinica: lleva a otra accion y por eso tiene tipo propio.
+	 * La practica de un tratamiento no es una tecnica (400). Turno por practica (V83): en la
+	 * atencion se registran tecnicas, que no se cobran; lo que se cobra es la practica del turno.
 	 */
-	ENMIENDA_CAMBIA_PRACTICAS("enmienda-cambia-practicas"),
+	PRACTICA_NO_ES_TECNICA("practica-no-es-tecnica"),
 
 	// --- Deuda (M18) -----------------------------------------------------------------------
 	/** La obligacion ya estaba anulada. Anular dos veces no es idempotente: es un error. */
@@ -603,32 +605,9 @@ public enum ProblemType {
 	CONVENIO_INACTIVO("convenio-inactivo"),
 	/** El convenio ya estaba dado de baja. No existe la reactivacion. */
 	CONVENIO_ALREADY_INACTIVE("convenio-already-inactive"),
-	/** Ya existe un arancel de esa practica en ese convenio cuyo periodo se pisa con el pedido. */
-	ARANCEL_SOLAPADO("arancel-solapado"),
-	/** El arancel esta dado de baja: no admite ediciones. */
-	ARANCEL_INACTIVO("arancel-inactivo"),
-	/** El arancel ya estaba dado de baja. */
-	ARANCEL_ALREADY_INACTIVE("arancel-already-inactive"),
 
 	/** Ya existe una regla de cobertura de la misma combinacion con vigencia superpuesta (V65). */
 	REGLA_COBERTURA_SOLAPADA("regla-cobertura-solapada"),
-	/**
-	 * B-3 (RF-M16-008): el arancel por oferta pide una practica que la oferta no declara (A-9,
-	 * DP-11). Ese arancel no resolveria nunca para lo que la oferta presta por defecto.
-	 */
-	PRACTICA_NO_HABILITADA_EN_OFERTA("practica-no-habilitada-en-oferta"),
-	/**
-	 * B-3 (RF-M16-008, RF-M08-006 paso 6): la oferta no admite obra social, asi que asociarla a un
-	 * convenio no tiene efecto: el devengo y la cobertura aplicable la cobran particular igual.
-	 */
-	OFERTA_SIN_OBRA_SOCIAL("oferta-sin-obra-social"),
-	/**
-	 * B-7 (RF-M16-007, CA-M16-007-04): la confirmacion de una importacion de aranceles encontro,
-	 * bajo el lock, al menos una fila que no entra. No se escribio ninguna. El cuerpo lleva
-	 * {@code filas} con el desenlace de cada una, y cada rechazo nombra el problem type que daria
-	 * el alta unitaria de esa fila.
-	 */
-	IMPORTACION_ARANCELES_RECHAZADA("importacion-aranceles-rechazada"),
 
 	// --- Ordenes, autorizaciones y documentacion administrativa (M17, AKINE-03.06) ---
 
@@ -1382,6 +1361,17 @@ public enum ProblemType {
 	 * la oferta y se reintenta el cierre tal cual.
 	 */
 	OFERTA_SIN_PRECIO("oferta-sin-precio"),
+
+	/**
+	 * La atencion individual no se puede cerrar porque su practica no tiene arancel cargado (409).
+	 * Reemplaza a {@code oferta-sin-precio} para las individuales desde V83: el turno es de una
+	 * practica y el precio particular es el arancel de esa practica.
+	 *
+	 * <p>Lleva {@code practicaId} (nulo si la atencion no informa practica) y {@code dia} (fecha
+	 * local de la sede). La sesion sigue abierta y sin numero: se carga el arancel en Coberturas y
+	 * se reintenta el cierre tal cual.
+	 */
+	PRACTICA_SIN_ARANCEL("practica-sin-arancel"),
 
 	/**
 	 * La participacion no tiene ninguna derivacion clinica vigente, o la que se nombro no esta

@@ -28,7 +28,7 @@ public record ValidacionDeHorarioResponse(
 		Instant inicio,
 
 		@Schema(description = "El fin con quien atiende. Con cualquier profesional y varios libres todavia "
-				+ "no hay quien atienda: es el de la oferta, y el de cada uno sale de su duracionPropiaMinutos.")
+				+ "no hay quien atienda: es el de la oferta.")
 		Instant fin,
 
 		@Schema(description = "Quien puede atender a esa hora")
@@ -82,14 +82,10 @@ public record ValidacionDeHorarioResponse(
 	@Schema(name = "RecursoLibre", description = "Un profesional o un box, con su nombre.")
 	public record RecursoLibreResponse(
 			@Schema(example = "31") long id,
-			@Schema(example = "Gomez, Laura") String nombre,
-			@Schema(description = "Lo que tarda ese profesional en la prestacion, si no es lo que dura la "
-					+ "prestacion. Ausente en un box, en quien usa la de la prestacion y al listar "
-					+ "profesionales sin indicar prestacion.", example = "30")
-			Integer duracionPropiaMinutos) {
+			@Schema(example = "Gomez, Laura") String nombre) {
 
 		public static RecursoLibreResponse de(ValidacionDeHorarioView.RecursoLibreView vista) {
-			return new RecursoLibreResponse(vista.id(), vista.nombre(), vista.duracionPropiaMinutos());
+			return new RecursoLibreResponse(vista.id(), vista.nombre());
 		}
 	}
 }

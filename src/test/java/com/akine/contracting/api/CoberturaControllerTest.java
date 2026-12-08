@@ -45,7 +45,7 @@ class CoberturaControllerTest {
 	private static final String REGLAS = "/api/v1/financiadores/31/reglas-de-cobertura";
 	private static final LocalDate ENERO = LocalDate.of(2026, 1, 1);
 	private static final String REGLA_GENERAL = """
-			{"servicioId": 7, "tipo": "PORCENTAJE", "valor": 80, "vigenciaDesde": "2026-01-01"}""";
+			{"tipo": "PORCENTAJE", "valor": 80, "vigenciaDesde": "2026-01-01"}""";
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -105,7 +105,7 @@ class CoberturaControllerTest {
 	@Test
 	@DisplayName("definir el arancel devuelve la practica")
 	void definir_arancel() throws Exception {
-		given(coberturas.definirArancel(any(), eq(412L), isNull(), any(), eq(0L)))
+		given(coberturas.definirArancel(any(), eq(412L), any(), eq(0L)))
 				.willReturn(practica(null));
 
 		mockMvc.perform(put("/api/v1/coberturas/practicas/412/arancel")
@@ -163,7 +163,7 @@ class CoberturaControllerTest {
 	}
 
 	@Test
-	@DisplayName("sin servicio o sin tipo el alta es 400")
+	@DisplayName("sin tipo el alta es 400")
 	void alta_incompleta() throws Exception {
 		mockMvc.perform(post(REGLAS).contentType(MediaType.APPLICATION_JSON)
 						.content("""
@@ -220,14 +220,14 @@ class CoberturaControllerTest {
 	}
 
 	private static ReglaView regla(long id, long version) {
-		return new ReglaView(id, 31L, 88L, "210", 7L, "Kinesiología y rehabilitación", 412L,
+		return new ReglaView(id, 31L, 88L, "210", 412L,
 				"Hidrokinesia", null, null, TipoDeCobertura.MONTO, new BigDecimal("15000.00"),
 				ENERO, null, true, version);
 	}
 
 	private static PracticaView practica(ReglaView regla) {
-		return new PracticaView(412L, "KIN-03", "Hidrokinesia", false, 7L,
-				"Kinesiología y rehabilitación", new BigDecimal("30000.00"), "ARS", 0L,
+		return new PracticaView(412L, "KIN-03", "Hidrokinesia", false,
+				new BigDecimal("30000.00"), "ARS", 0L,
 				new BigDecimal("50.00"), new BigDecimal("15000.00"), new BigDecimal("15000.00"),
 				regla == null ? "PARTICULAR" : "EXCEPCION",
 				regla == null ? "Particular" : "Excepción plan 210", regla);

@@ -115,7 +115,15 @@ public record TurnoResponse(
 
 		@Schema(description = "Desde donde se reservo: AGENDA, DISPONIBILIDAD, PACIENTE (recepcion desde la ficha), "
 				+ "PORTAL (el propio paciente), etc. Ausente en turnos viejos.", example = "PORTAL")
-		String origen) {
+		String origen,
+
+		@Schema(description = "Practica de la sede que se atiende y se cobra: la de la oferta al reservar, o "
+				+ "la que puso la recepcion despues. Ausente en una clase grupal.", example = "412")
+		Long practicaId,
+
+		@Schema(description = "Nombre de la practica, del catalogo. Ausente si no tiene practica.",
+				example = "Kinesiologia")
+		String practicaNombre) {
 
 	public static TurnoResponse de(TurnoView vista) {
 		return new TurnoResponse(
@@ -126,6 +134,7 @@ public record TurnoResponse(
 				vista.motivoCancelacion(), vista.canceladoEn(), vista.ausenteEn(),
 				vista.reprogramadoEn(), vista.llegadaEn(), vista.version(),
 				vista.casoId(), vista.planId(), vista.sobreturno(),
-				vista.observaciones(), vista.turnoOrigenId(), vista.origen());
+				vista.observaciones(), vista.turnoOrigenId(), vista.origen(),
+				vista.practicaId(), vista.practicaNombre());
 	}
 }

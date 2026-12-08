@@ -12,7 +12,7 @@ import java.util.List;
  * libre. Quien decide es la reserva, bajo el lock (TURNO - Tecnico §66).
  *
  * @param fin           el de quien atiende. Con "cualquier profesional" y varios libres todavia no hay
- *                      quien atienda: es el de la oferta, y el de cada uno sale de su duracion propia
+ *                      quien atienda: es el de la oferta
  * @param estado        DISPONIBLE, NO_DISPONIBLE o DISPONIBLE_CON_AVISO
  * @param causa         por que no: PASADO, SLOT_NO_DISPONIBLE, SLOT_COMPLETO, PROFESIONAL_OCUPADO,
  *                      ESPACIO_OCUPADO, OFERTA_NO_AGENDABLE o CONTEXTO_CLINICO. {@code null} si se puede
@@ -67,14 +67,6 @@ public record ValidacionDeHorarioView(
 				conflictoInicio, conflictoFin, avisos, alternativas, null, null, null);
 	}
 
-	/**
-	 * @param duracionPropiaMinutos lo que tarda ese profesional en la oferta, si no es lo que dura la
-	 *                              oferta. {@code null} en un box y en quien usa la de la oferta
-	 */
-	public record RecursoLibreView(long id, String nombre, Integer duracionPropiaMinutos) {
-
-		public RecursoLibreView(long id, String nombre) {
-			this(id, nombre, null);
-		}
+	public record RecursoLibreView(long id, String nombre) {
 	}
 }

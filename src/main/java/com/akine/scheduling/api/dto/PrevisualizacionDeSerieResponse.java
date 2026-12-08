@@ -12,7 +12,7 @@ public record PrevisualizacionDeSerieResponse(
 
 		@Schema(example = "42") long ofertaId,
 		@Schema(example = "Kinesiologia") String ofertaNombre,
-		@Schema(description = "La del profesional de la serie, que puede tener duracion propia.", example = "45")
+		@Schema(description = "La de la prestacion.", example = "45")
 		int duracionMinutos,
 		@Schema(example = "America/Argentina/Cordoba") String timezone,
 		@Schema(description = "Sesiones que le quedan al plan para esa prestacion, si hay plan. Es el tope del alta.", example = "5")

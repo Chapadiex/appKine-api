@@ -4,12 +4,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -20,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <b>como terna</b> aunque llegue uno solo — que es el descuido con el que se rompe la invariante
  * economica sin darse cuenta.
  */
-@DisplayName("Convenio y ConvenioArancel")
+@DisplayName("Convenio")
 class ConvenioYArancelTest {
 
 	private static final LocalDate ENERO = LocalDate.of(2026, 1, 1);
@@ -166,78 +164,6 @@ class ConvenioYArancelTest {
 		}
 	}
 
-	@Nested
-	@DisplayName("ConvenioArancel")
-	class DelArancel {
-
-		@Test
-		@DisplayName("V39: el arancel guarda solo lo que paga el financiador; cero vale")
-		void guarda_solo_el_financiador() {
-			ConvenioArancel arancel = arancel("9600.00");
-
-			assertThat(arancel.getImporteFinanciador()).isEqualByComparingTo("9600.00");
-			assertThat(arancel.getImporteTotal()).as("historico: nulo en los nuevos").isNull();
-			assertThat(arancel.getCoseguro()).as("historico: nulo en los nuevos").isNull();
-			assertThatCode(() -> arancel("0.00"))
-					.as("una practica que el financiador no cubre")
-					.doesNotThrowAnyException();
-		}
-
-		@Test
-		@DisplayName("lo que paga el financiador no puede ser negativo ni nulo")
-		void financiador_negativo_o_nulo_se_rechaza() {
-			assertThatThrownBy(() -> arancel("-1.00"))
-					.isInstanceOf(IllegalArgumentException.class)
-					.hasMessageContaining("no puede ser negativo");
-			assertThatThrownBy(() -> new ConvenioArancel(7L, 20L, 140L, 412L,
-					null, "ARS", ENERO, null))
-					.isInstanceOf(IllegalArgumentException.class)
-					.hasMessageContaining("obligatorio");
-		}
-
-		@Test
-		@DisplayName("un importe sin moneda no es un importe")
-		void moneda_obligatoria() {
-			assertThatThrownBy(() -> new ConvenioArancel(7L, 20L, 140L, 412L,
-					BigDecimal.TEN, null, ENERO, null))
-					.isInstanceOf(IllegalArgumentException.class)
-					.hasMessageContaining("sin moneda");
-		}
-
-		@Test
-		@DisplayName("editar el importe cambia B y no toca la vigencia")
-		void editar_el_importe() {
-			ConvenioArancel arancel = arancel("9600.00");
-
-			arancel.updateDatos(new BigDecimal("10400.00"), null, null);
-
-			assertThat(arancel.getImporteFinanciador()).isEqualByComparingTo("10400.00");
-			assertThat(arancel.getVigenciaDesde()).as("la vigencia no se toco").isEqualTo(ENERO);
-		}
-
-		@Test
-		@DisplayName("ciclo de vida y vigencia son dos cosas tambien aca")
-		void ciclo_de_vida_y_vigencia() {
-			ConvenioArancel arancel = arancel("9600.00");
-
-			assertThat(arancel.aplicaEl(ENERO)).isTrue();
-			arancel.deactivate(Instant.now(), "Renegociado");
-
-			assertThat(arancel.aplicaEl(ENERO)).isFalse();
-			assertThat(arancel.vigencia().cubre(ENERO)).isTrue();
-			assertThat(arancel.isOperable()).isFalse();
-		}
-
-		@Test
-		@DisplayName("dos aranceles consecutivos NO se solapan")
-		void consecutivos_no_se_solapan() {
-			ConvenioArancel primero = arancelCon(ENERO, JUNIO_30);
-			ConvenioArancel segundo = arancelCon(JUNIO_30.plusDays(1), DICIEMBRE);
-
-			assertThat(primero.seSolapaCon(segundo)).isFalse();
-		}
-	}
-
 	// =================================================================================
 	// Fixtures
 	// =================================================================================
@@ -253,14 +179,4 @@ class ConvenioYArancelTest {
 				ENERO, null, moneda, false, false, true, null, null, null);
 	}
 
-	private static ConvenioArancel arancel(String financiador) {
-		return new ConvenioArancel(7L, 20L, 140L, 412L, new BigDecimal(financiador), "ARS", ENERO,
-				DICIEMBRE);
-	}
-
-	private static ConvenioArancel arancelCon(LocalDate desde, LocalDate hasta) {
-		return new ConvenioArancel(7L, 20L, 140L, 412L,
-				new BigDecimal("100.00"),
-				"ARS", desde, hasta);
-	}
 }

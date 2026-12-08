@@ -4,7 +4,7 @@ titulo: Portal del paciente
 grupo: Configuración
 rutas: ["/organizacion/portal"]
 permisos: [tenant:update]
-relacionadas: [organizacion, ficha-de-la-persona, padron, agenda]
+relacionadas: [organizacion, ficha-de-la-persona, padron, agenda, practicas-de-la-sede]
 palabras: [portal, paciente, app, aplicación, celular, teléfono, autogestión, reservar, cancelar, invitar, acceso, pwa]
 ---
 
@@ -23,8 +23,8 @@ ve cuántas sesiones se hicieron de cuántas y el próximo turno.
 
 ## Tareas
 
-La pantalla tiene cuatro tarjetas: **Acceso**, **Reglas para reservar**, **Servicios que se
-reservan** y **Pacientes que ya tenés**.
+La pantalla tiene tres tarjetas: **Acceso**, **Reglas para reservar** y **Pacientes que ya
+tenés**.
 
 ### Prender el portal
 
@@ -44,14 +44,12 @@ reservan** y **Pacientes que ya tenés**.
    - **Reserva hasta**: cuántos días hacia adelante puede elegir la fecha.
 2. Tocá **Guardar cambios**.
 
-### Elegir qué servicios se reservan desde el portal
+### Saber qué puede reservar el paciente
 
-1. En la tarjeta **Servicios que se reservan**, prendé cada servicio que el paciente puede reservar
-   solo. Debajo de cada uno ves la sede.
-2. Tocá **Guardar cambios**.
-
-Si no prendés ninguno, la tarjeta dice **Sin reservas desde el portal**: el paciente ve sus turnos
-pero no puede reservar.
+El paciente puede reservar **todas las prácticas de la sede**, las que se habilitan en
+**Actividades y prácticas → Prácticas de la sede**, con las reglas de esta pantalla. Para que una
+práctica deje de reservarse, dala de baja en la sede. Las clases grupales no se reservan desde el
+portal: el paciente ve las suyas.
 
 ### Invitar a los pacientes que ya tenés
 
@@ -86,8 +84,7 @@ Al dar de baja el perfil de paciente, el acceso se quita solo.
   y recién ahí invitá a los pacientes actuales.
 - **El paciente dice que el documento no coincide**: revisá el documento cargado en su ficha. Al
   quinto intento la invitación se cancela; corregí el dato y volvé a invitar.
-- **No puede reservar un servicio**: el servicio no está prendido en **Servicios que se reservan**,
-  es una clase grupal, o exige caso clínico y la persona no tiene un tratamiento en curso con ese
-  servicio.
+- **No puede reservar una práctica**: no está habilitada en **Prácticas de la sede**, o es una
+  clase grupal, que no se reserva desde el portal.
 - **No puede cancelar**: ya pasó el plazo de **Cancelación** del centro. Puede llamar y lo cancelás
   desde la agenda.

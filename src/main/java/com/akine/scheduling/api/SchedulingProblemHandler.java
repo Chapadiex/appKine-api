@@ -27,6 +27,7 @@ import com.akine.scheduling.domain.exception.SlotCompletoException;
 import com.akine.scheduling.domain.exception.SobreturnoTopeAlcanzadoException;
 import com.akine.scheduling.domain.exception.SlotNoDisponibleException;
 import com.akine.scheduling.domain.exception.TransicionDeTurnoNoPermitidaException;
+import com.akine.scheduling.domain.exception.TurnoConAtencionCerradaException;
 import com.akine.scheduling.domain.exception.TurnoConAtencionException;
 import com.akine.scheduling.domain.exception.TurnoNotAccessibleException;
 import com.akine.scheduling.domain.exception.VentanaDeAgendaDemasiadoAmpliaException;
@@ -67,6 +68,7 @@ public class SchedulingProblemHandler {
 	private static final URI IDEMPOTENCY_KEY_CONFLICT = ProblemType.IDEMPOTENCY_KEY_CONFLICT.uri();
 	private static final URI TURNO_TRANSICION_NO_PERMITIDA = ProblemType.TURNO_TRANSICION_NO_PERMITIDA.uri();
 	private static final URI TURNO_CON_ATENCION = ProblemType.TURNO_CON_ATENCION.uri();
+	private static final URI TURNO_CON_ATENCION_CERRADA = ProblemType.TURNO_CON_ATENCION_CERRADA.uri();
 	private static final URI RECEPCION_TRANSICION_NO_PERMITIDA =
 			ProblemType.RECEPCION_TRANSICION_NO_PERMITIDA.uri();
 	private static final URI PLAN_SIN_SESIONES = ProblemType.PLAN_SIN_SESIONES.uri();
@@ -311,6 +313,16 @@ public class SchedulingProblemHandler {
 				HttpStatus.CONFLICT, exception.getMessage());
 		problem.setType(TURNO_CON_ATENCION);
 		problem.setTitle("El turno ya tiene una atencion registrada");
+		return problem;
+	}
+
+	/** La atencion del turno ya se cerro: la practica no se cambia. */
+	@ExceptionHandler(TurnoConAtencionCerradaException.class)
+	public ProblemDetail handleTurnoConAtencionCerrada(TurnoConAtencionCerradaException exception) {
+		log.debug("Cambio de practica con atencion cerrada: turnoId={}", exception.getTurnoId());
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setType(TURNO_CON_ATENCION_CERRADA);
+		problem.setTitle("La atencion del turno ya se cerro");
 		return problem;
 	}
 

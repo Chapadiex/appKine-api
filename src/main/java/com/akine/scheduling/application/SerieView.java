@@ -28,7 +28,9 @@ public record SerieView(
 		String timezone,
 		Instant creadaEn,
 		List<TurnoView> turnos,
-		List<OcurrenciaOmitidaView> omitidas) {
+		List<OcurrenciaOmitidaView> omitidas,
+		Long practicaId,
+		String practicaNombre) {
 
 	/** Sin omitidas: para las lecturas que solo muestran la regla. */
 	public static SerieView de(TurnoSerie serie, List<TurnoView> turnos) {
@@ -54,6 +56,31 @@ public record SerieView(
 				serie.getTimezone(),
 				serie.getCreadaEn(),
 				List.copyOf(turnos),
-				List.copyOf(omitidas));
+				List.copyOf(omitidas),
+				serie.getPracticaId(),
+				null);
+	}
+
+	/**
+	 * La misma serie con el nombre de su practica y el de cada turno (AKINE-turno-por-practica). Un
+	 * turno puede haber cambiado de practica en la recepcion, por eso cada uno lleva el suyo.
+	 */
+	public SerieView conNombresDePractica(java.util.Map<Long, String> nombres) {
+		return new SerieView(id, consultorioId, ofertaId, personaId, profesionalId, frecuencia,
+				diasSemana, hora, fechaDesde, fechaHasta, cantidad, timezone, creadaEn,
+				turnos.stream()
+						.map(t -> t.practicaId() == null ? t : t.conPracticaNombre(nombres.get(t.practicaId())))
+						.toList(),
+				omitidas, practicaId, practicaId == null ? null : nombres.get(practicaId));
+	}
+
+	/** Las practicas que la serie y sus turnos nombran, para resolverlas en una consulta. */
+	public java.util.Set<Long> practicaIds() {
+		java.util.Set<Long> ids = new java.util.HashSet<>();
+		if (practicaId != null) {
+			ids.add(practicaId);
+		}
+		turnos.stream().map(TurnoView::practicaId).filter(java.util.Objects::nonNull).forEach(ids::add);
+		return ids;
 	}
 }
