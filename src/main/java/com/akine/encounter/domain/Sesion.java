@@ -310,6 +310,16 @@ public class Sesion {
 	}
 
 	/**
+	 * Alinea la oferta de una sesion abierta con la de su turno. La recepcion puede cambiar la
+	 * practica del turno mientras la atencion no este cerrada (turno por practica, V83), y lo que
+	 * se cobra al cerrar es lo que dice el turno.
+	 */
+	public void alinearOfertaConElTurno(long ofertaDelTurno) {
+		exigirAbierta();
+		this.ofertaId = ofertaDelTurno;
+	}
+
+	/**
 	 * Una atencion de un participante de clase clinica, desde su derivacion (AKINE-08.05,
 	 * RF-M14-012).
 	 *

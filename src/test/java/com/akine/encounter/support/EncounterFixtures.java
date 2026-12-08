@@ -170,11 +170,12 @@ public final class EncounterFixtures {
 				new OperatingActor(cuentaId, false, organizationId, null));
 	}
 
+	/** Una tecnica: lo que se registra como tratamiento en la atencion (turno por practica, V83). */
 	public long crearPractica(long organizationId, long especialidadId, String codigo, String nombre) {
 		return insertar("""
-				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active,
+				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from, active, tipo,
 				                      version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 0,
+				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), true, 'TECNICA', 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", "SELECT id FROM practica WHERE organization_id = ? AND codigo = ?",
 				new Object[]{organizationId, especialidadId, codigo, nombre},

@@ -404,13 +404,10 @@ public enum ProblemType {
 	 */
 	SESION_NO_CERRADA("sesion-no-cerrada"),
 	/**
-	 * Una enmienda cambiaria el conjunto de practicas realizadas en la sesion (409). C-6.
-	 *
-	 * <p>Ese conjunto decidio al cierre que autorizacion se consumio (06.04), y la enmienda no
-	 * vuelve a disparar el consumo. Cambiar que se presto es una compensacion economica en M17,
-	 * no una correccion clinica: lleva a otra accion y por eso tiene tipo propio.
+	 * La practica de un tratamiento no es una tecnica (400). Turno por practica (V83): en la
+	 * atencion se registran tecnicas, que no se cobran; lo que se cobra es la practica del turno.
 	 */
-	ENMIENDA_CAMBIA_PRACTICAS("enmienda-cambia-practicas"),
+	PRACTICA_NO_ES_TECNICA("practica-no-es-tecnica"),
 
 	// --- Deuda (M18) -----------------------------------------------------------------------
 	/** La obligacion ya estaba anulada. Anular dos veces no es idempotente: es un error. */

@@ -7,11 +7,11 @@ import com.akine.encounter.domain.TipoDatoParametro;
 import com.akine.encounter.domain.TratamientoAplicado;
 import com.akine.encounter.domain.TratamientoEnmendado;
 import com.akine.encounter.domain.TratamientoParametro;
-import com.akine.encounter.domain.exception.EnmiendaCambiaPracticasException;
 import com.akine.encounter.domain.TratamientoRealizado;
 import com.akine.encounter.domain.exception.EspacioNoAccesibleException;
 import com.akine.encounter.domain.exception.EspacioNoOperableException;
 import com.akine.encounter.domain.exception.ParametroInvalidoException;
+import com.akine.encounter.domain.exception.PracticaNoEsTecnicaException;
 import com.akine.encounter.domain.exception.PracticaNoUtilizableException;
 import com.akine.encounter.domain.exception.ProfesionalNoAsignableException;
 import com.akine.encounter.domain.exception.SesionAjenaException;
@@ -251,6 +251,20 @@ class TratamientoServiceTest {
 			assertThatThrownBy(() ->
 					service.registrar(actor, CONSULTORIO_ID, SESION_ID, aplicado(), 0L))
 					.isInstanceOf(PracticaNoUtilizableException.class);
+		}
+
+		@Test
+		@DisplayName("Turno por practica: una practica general no se registra como tratamiento, 400")
+		void registrar_una_practica_como_tratamiento_es_400() {
+			// Lo que se cobra es la practica del turno; en la atencion se registran tecnicas.
+			given(catalogo.findPractica(anyLong(), anyLong(), any()))
+					.willReturn(Optional.of(new CatalogoSnapshot(PRACTICA_ID, ORG_ID, "KIN-01",
+							"Kinesiologia", Instant.EPOCH, null, true, true, null, null, 0L, false)));
+
+			assertThatThrownBy(() ->
+					service.registrar(actor, CONSULTORIO_ID, SESION_ID, aplicado(), 0L))
+					.isInstanceOf(PracticaNoEsTecnicaException.class);
+			verify(tratamientos, never()).save(any());
 		}
 	}
 
@@ -532,23 +546,15 @@ class TratamientoServiceTest {
 	}
 
 	@Test
-	@DisplayName("C-6: la enmienda no puede cambiar el conjunto de practicas realizadas: 409")
-	void la_enmienda_no_cambia_las_practicas() {
-		// Esas practicas eligieron al cierre que autorizacion se consumio (06.04).
-		given(tratamientos.listarVigentes(ORG_ID, SESION_ID)).willReturn(List.of(tratamientoVigente()));
+	@DisplayName("Turno por practica: la enmienda puede quitar tecnicas, no cambian lo cobrado")
+	void la_enmienda_puede_quitar_tecnicas() {
+		// Las tecnicas no consumen autorizaciones: lo cobrado es la practica del turno.
+		TratamientoRealizado vigente = tratamientoVigente();
+		given(tratamientos.listarVigentes(ORG_ID, SESION_ID)).willReturn(List.of(vigente));
 
-		assertThatThrownBy(() -> service.aplicarEnmienda(actor, sesionAbierta(),
-				List.of(new TratamientoEnmendado(TRATAMIENTO_ID, new TratamientoAplicado(
-						PRACTICA_ID + 1, null, null, null, null, null, null, null, List.of()))),
-				"Era otra practica", Instant.EPOCH))
-				.isInstanceOf(EnmiendaCambiaPracticasException.class);
+		service.aplicarEnmienda(actor, sesionAbierta(), List.of(), "No hubo nada", Instant.EPOCH);
 
-		assertThatThrownBy(() -> service.aplicarEnmienda(actor, sesionAbierta(), List.of(),
-				"No hubo nada", Instant.EPOCH))
-				.as("quitar el unico tratamiento tambien cambia el conjunto")
-				.isInstanceOf(EnmiendaCambiaPracticasException.class);
-
-		verify(tratamientos, never()).save(any());
+		assertThat(vigente.estaVigente()).isFalse();
 	}
 
 	@Test
@@ -639,7 +645,7 @@ class TratamientoServiceTest {
 
 	private static CatalogoSnapshot practica(boolean vigente) {
 		return new CatalogoSnapshot(PRACTICA_ID, ORG_ID, "US-01", "Ultrasonido", Instant.EPOCH,
-				null, true, vigente, null, null, 0L);
+				null, true, vigente, null, null, 0L, true);
 	}
 
 	private static EspacioSnapshot espacio(long consultorioId, boolean enServicio) {
