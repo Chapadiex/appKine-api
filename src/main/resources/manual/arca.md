@@ -4,7 +4,7 @@ titulo: Facturación con ARCA
 grupo: Configuración
 rutas: ["/organizacion/arca"]
 permisos: [tenant:update]
-relacionadas: [organizacion]
+relacionadas: [organizacion, cuenta-corriente]
 palabras: [arca, afip, factura electrónica, facturación, cuit, punto de venta, certificado, monotributo, responsable inscripto, cae, homologación]
 ---
 
@@ -44,6 +44,15 @@ no tienen validez fiscal.
 
 Si ya tenés un certificado y su clave hechos por tu cuenta, cargá los dos juntos en **Cargar
 certificado**.
+
+### Elegir cómo se facturan los cobros
+
+1. En la pestaña **ARCA**, marcá o desmarcá **Facturar los cobros automáticamente**.
+2. Tocá **Guardar**.
+
+Marcado, cada cobro al paciente sale facturado apenas se registra. Desmarcado (lo de fábrica), se
+factura a demanda con **Facturar**, en **Ver el comprobante** del cobro (**Pagos y saldos**). Las liquidaciones a
+las obras sociales no se facturan desde acá.
 
 ### Probar la conexión
 

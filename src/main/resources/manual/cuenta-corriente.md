@@ -5,7 +5,7 @@ grupo: Economía
 rutas: ["/pacientes/:personaId/cuenta-corriente", "/pacientes/:personaId/cuenta-corriente/cobrar", "/pacientes/:personaId/cuenta-corriente/cobros"]
 permisos: [cobro:register]
 relacionadas: [padron, caja-diaria, presentaciones, productos-de-pack, recepcion-del-dia]
-palabras: [pagos y saldos, cuenta corriente, deuda del paciente, cuánto debe, cobrar, registrar cobro, comprobante, anular cobro, saldo a favor, anticipo, reintegro, coseguro]
+palabras: [pagos y saldos, cuenta corriente, deuda del paciente, cuánto debe, cobrar, registrar cobro, comprobante, anular cobro, saldo a favor, anticipo, reintegro, coseguro, factura, facturar, factura electrónica, nota de crédito, cae, arca]
 ---
 
 ## Para qué sirve
@@ -46,10 +46,19 @@ ya generada. La pantalla no muestra un total a propósito.
 4. Escribí el **Importe recibido**. **Completar con el total imputado** lo llena solo. Si pagó con
    dos medios, tocá **Agregar otro medio de pago**.
 5. Revisá **Totales**: **Imputado a deuda** y **Recibido por medios** tienen que dar lo mismo.
-   Tocá **Registrar el cobro**.
+   Tocá **Registrar el cobro**. Si no se puede tocar, mirá **Falta esto para poder cobrar**.
 
 Sale un comprobante con número correlativo por sede: es lo que se lleva el paciente. El efectivo
 necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
+
+### Cobrar un prepago desde la recepción
+
+1. En la recepción del día, tocá **Cobrar** en la fila del turno. Se abre **Registrar un
+   prepago**.
+2. Elegí el **Medio de pago** y revisá el importe: viene el sugerido y lo podés cambiar.
+3. Tocá **Registrar el prepago** y después **Volver a la recepción del día**.
+
+El prepago es un anticipo: se aplica solo a la deuda cuando se cierra la atención.
 
 ### Ver, anular o reintegrar un cobro
 
@@ -64,6 +73,30 @@ necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
 Anular no borra el comprobante: queda **Anulado**. Cada deuda recupera su saldo y los movimientos
 de caja se revierten **hoy**; si entró en efectivo, hace falta la caja abierta y la plata en el
 cajón.
+
+Para **Anular** y **Reintegrar saldo a favor** hace falta, además del permiso para registrar
+cobros, el permiso para operar la caja.
+
+### Facturar un cobro
+
+1. En la pestaña **Pagos** de la persona, tocá **Cobros** en la segunda fila de pestañas.
+2. En la fila del cobro, tocá **Ver el comprobante**.
+3. En **Factura electrónica**, tocá **Facturar**. AKINE pide la factura a ARCA y muestra el
+   número y el **CAE**.
+4. Tocá **Ver factura** para abrir el PDF e imprimirlo o mandárselo al paciente.
+
+La factura sale a **consumidor final**, con el DNI del paciente si lo tiene cargado: **C** si el
+centro es monotributista o exento, **B** si es responsable inscripto. Si el centro eligió facturar
+automáticamente, cada cobro sale facturado y no hace falta tocar nada.
+
+Si ARCA la rechaza, **Factura electrónica** muestra el motivo. Corregí lo que indica y tocá
+**Volver a facturar**: no se factura dos veces.
+
+### Anular un cobro facturado
+
+Al anular un cobro que tiene factura, AKINE emite sola la **nota de crédito** que la deja sin
+efecto, y se ve con su **CAE** en **Ver el comprobante**. Si no salió (por ejemplo, ARCA no
+respondió), abrí **Ver el comprobante** del cobro anulado y tocá **Emitir nota de crédito**.
 
 ### Anular una deuda
 
@@ -96,6 +129,7 @@ moneda. No mueve la caja.
 - **Anulada**: quedó sin efecto, con su motivo.
 - **Al día** / **Saldo pendiente**: si la persona debe algo, al lado del buscador.
 - **Vigente** / **Anulado**: el estado de cada cobro en **Cobros**.
+- **Facturado** / **Rechazada**: la factura del cobro salió con CAE, o ARCA la rechazó.
 
 ## Problemas comunes
 
@@ -108,3 +142,10 @@ moneda. No mueve la caja.
 - **La deuda ya no tiene el saldo que figuraba**: alguien cobró antes. Tocá **Recargar los saldos
   y volver a armar el cobro**.
 - **No veo Registrar un cobro**: hace falta el permiso para registrar cobros.
+- **No veo Anular ni Reintegrar saldo a favor** en un cobro: hace falta además el permiso para
+  operar la caja.
+- **«Este cobro ya devolvio parte de su saldo a favor, y anularlo sacaria esa plata dos veces del
+  cajon…»**: ese cobro ya no se anula. Si hay que corregir lo devuelto, se registra un ingreso
+  manual en la caja (**Movimientos → Registrar → Otro ingreso**).
+- **«El centro no tiene ARCA lista para facturar»**: falta cargar el CUIT, la condición frente al
+  IVA o el punto de venta en **Configuración → Organización → ARCA**.

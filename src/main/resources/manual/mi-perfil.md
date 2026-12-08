@@ -51,10 +51,11 @@ Tu rol decide qué pantallas y botones ves. Si cambiás de sede, el rol puede se
 ### Salir de AKINE en esta computadora
 
 1. Tocá tu nombre en la barra superior.
-2. Tocá **Cerrar sesión**, al pie del menú.
+2. Tocá **Cerrar sesión**, al final de ese menú.
 
 ## Problemas comunes
 
+- **«No pudimos cargar tus datos»**: tocá **Reintentar**.
 - **Quiero cambiar mi nombre, correo o foto**: todavía no se editan desde AKINE. Tu avatar son tus
   iniciales.
 - **No me llega el correo para cambiar la contraseña**: revisá la carpeta de correo no deseado y

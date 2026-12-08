@@ -105,6 +105,26 @@ class PrepagoDeRecepcionTest {
 	}
 
 	@Test
+	@DisplayName("Particular de un turno de practica: el arancel de la practica, no el precio de la oferta (V83)")
+	void particular_de_un_turno_de_practica_cobra_el_arancel() {
+		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.AVISO);
+		given(ofertas.precioDe(ORG, SEDE, 42L))
+				.willReturn(Optional.of(new PrecioDeOferta(42L, null, "ARS", true, false)));
+		Turno turno = turno(301L);
+		ReflectionTestUtils.setField(turno, "practicaId", 3L);
+		given(importes.particular(ORG, SEDE, 3L, turno.getInicio()))
+				.willReturn(Optional.of(new ImporteDeRecepcion(new BigDecimal("20000.00"), "ARS", true,
+						new BigDecimal("20000.00"), null)));
+
+		PrepagoView vista = prepago.de(ORG, SEDE, turno, particular(turno));
+
+		assertThat(vista.estado()).isEqualTo(PrepagoView.PENDIENTE);
+		assertThat(vista.importeSugerido()).isEqualByComparingTo("20000.00");
+		assertThat(vista.importeTotal()).isEqualByComparingTo("20000.00");
+		assertThat(vista.concepto()).isEqualTo(PrepagoView.PARTICULAR);
+	}
+
+	@Test
 	@DisplayName("OBLIGATORIO y con cobertura: PENDIENTE con el coseguro cotizado por billing")
 	void obligatorio_con_cobertura() {
 		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.OBLIGATORIO);

@@ -35,6 +35,9 @@ trata, su historial y, si está activo, lo editás, lo cerrás o lo reabrís.
 
 Se ofrecen como responsables los profesionales de tu sede.
 
+Para abrir un caso hace falta el permiso para escribir en la historia clínica. El botón se ve igual,
+pero sin ese permiso el sistema no te deja abrirlo.
+
 ### Entrar a un caso
 
 1. En la tarjeta **Casos clínicos** de la historia, buscá el caso o escribí en **Buscar casos**.
@@ -56,6 +59,8 @@ caso**. El motivo queda registrado con cada lectura.
 1. Con el caso activo, tocá :icono[agregar]: **Nuevo turno** en la cabecera.
 2. Se abre el panel **Nuevo turno** de la agenda con el paciente, el caso y su práctica ya
    cargados: elegí el horario y tocá **Confirmar turno**.
+
+**Nuevo turno** sólo aparece si tenés el permiso para gestionar turnos.
 
 ### Armar el equipo tratante
 

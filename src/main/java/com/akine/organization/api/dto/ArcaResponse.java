@@ -59,12 +59,16 @@ public record ArcaResponse(
 		Boolean ultimaPruebaOk,
 
 		@Schema(description = "Resultado de la ultima prueba, apto para mostrar", nullable = true)
-		String ultimaPruebaDetalle) {
+		String ultimaPruebaDetalle,
+
+		@Schema(description = "true: cada cobro nuevo se factura solo; false: a demanda, con el boton Facturar",
+				example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
+		boolean facturarCobrosAutomaticamente) {
 
 	public static ArcaResponse from(ArcaView v) {
 		return new ArcaResponse(v.organizationId(), v.version(), v.estado(), v.ambiente(), v.cuit(), v.condicionIva(),
 				v.puntoVenta(), v.condicionIva() == null ? null : v.condicionIva().letra(), v.cuitSugerido(),
 				v.certificadoSujeto(), v.certificadoVence(), v.pedidoPendiente(), v.ultimaPruebaEn(),
-				v.ultimaPruebaOk(), v.ultimaPruebaDetalle());
+				v.ultimaPruebaOk(), v.ultimaPruebaDetalle(), v.facturarCobrosAutomaticamente());
 	}
 }

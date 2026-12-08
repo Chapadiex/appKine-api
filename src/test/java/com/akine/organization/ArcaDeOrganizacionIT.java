@@ -50,11 +50,11 @@ class ArcaDeOrganizacionIT {
 		assertThat(filas(org)).isZero();
 
 		ArcaView guardada = arca.actualizar(org, "20-12345678-6", CondicionIva.MONOTRIBUTO, 2,
-				AmbienteArca.SIMULADO, 0, null);
+				AmbienteArca.SIMULADO, null, 0, null);
 		assertThat(guardada.version()).isEqualTo(1);
 		assertThat(guardada.estado()).isEqualTo(EstadoArca.LISTA);
 		assertThat(guardada.cuit()).as("normalizado").isEqualTo(CUIT);
-		assertThatThrownBy(() -> arca.actualizar(org, CUIT, CondicionIva.MONOTRIBUTO, 2, AmbienteArca.SIMULADO, 0, null))
+		assertThatThrownBy(() -> arca.actualizar(org, CUIT, CondicionIva.MONOTRIBUTO, 2, AmbienteArca.SIMULADO, null, 0, null))
 				.isInstanceOf(OptimisticLockingFailureException.class);
 
 		ArcaPruebaView prueba = arca.probar(org, null);
@@ -69,7 +69,7 @@ class ArcaDeOrganizacionIT {
 	@DisplayName("el pedido y el certificado quedan guardados, con la clave cifrada en la base")
 	void certificado() throws Exception {
 		long org = insertarOrganizacion();
-		arca.actualizar(org, CUIT, CondicionIva.RESPONSABLE_INSCRIPTO, 1, AmbienteArca.HOMOLOGACION, 0, null);
+		arca.actualizar(org, CUIT, CondicionIva.RESPONSABLE_INSCRIPTO, 1, AmbienteArca.HOMOLOGACION, null, 0, null);
 
 		ArcaService.SolicitudDeCertificadoArca pedido = arca.solicitarCertificado(org, 1, null);
 		assertThat(pedido.arca().estado()).isEqualTo(EstadoArca.ESPERANDO_CERTIFICADO);
@@ -90,7 +90,7 @@ class ArcaDeOrganizacionIT {
 	@DisplayName("la base rechaza un CUIT mal formado y un punto de venta fuera de rango (CHECK de V84)")
 	void checks_de_la_tabla() {
 		long org = insertarOrganizacion();
-		arca.actualizar(org, CUIT, CondicionIva.EXENTO, 1, AmbienteArca.SIMULADO, 0, null);
+		arca.actualizar(org, CUIT, CondicionIva.EXENTO, 1, AmbienteArca.SIMULADO, null, 0, null);
 
 		assertThatThrownBy(() -> jdbc.update(
 				"UPDATE organization_arca SET cuit = '2012345678' WHERE organization_id = ?", org))

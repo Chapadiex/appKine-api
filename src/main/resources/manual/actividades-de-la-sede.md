@@ -93,6 +93,7 @@ edita: si estaba mal, dalo de baja y cargalo de nuevo.
 ### Cargar la tarifa de honorarios por clase
 
 1. En la fila, tocá :icono[mas]: → **Configurar** y pasá a la pestaña **Honorarios por clase**.
+   Hace falta el permiso para administrar sedes, también para verla.
 2. Tocá :icono[agregar]: **Cargar una tarifa**.
 3. Completá **Importe por participante presente**, **Moneda** y **Rige desde**.
 4. Tocá **Cargar tarifa**.

@@ -32,6 +32,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Isolation;
@@ -118,6 +119,7 @@ public class CobroService {
 	private final AuditTrail auditTrail;
 	private final TransactionTemplate transaccionDeNegocio;
 	private final TransactionTemplate relecturaDelGanador;
+	private final ApplicationEventPublisher eventos;
 
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	public CobroService(
@@ -131,7 +133,8 @@ public class CobroService {
 			PacienteDirectory pacientes,
 			TurnoDirectory turnos,
 			AuditTrail auditTrail,
-			PlatformTransactionManager transactionManager) {
+			PlatformTransactionManager transactionManager,
+			ApplicationEventPublisher eventos) {
 
 		this.cobros = cobros;
 		this.obligaciones = obligaciones;
@@ -143,6 +146,7 @@ public class CobroService {
 		this.pacientes = pacientes;
 		this.turnos = turnos;
 		this.auditTrail = auditTrail;
+		this.eventos = eventos;
 		this.transaccionDeNegocio = FilaLockPrevia.transaccionDeNegocio(
 				transactionManager, Isolation.DEFAULT);
 		this.relecturaDelGanador = new TransactionTemplate(transactionManager);
@@ -335,6 +339,8 @@ public class CobroService {
 				AuditEvents.COBRO_REGISTRADO, AuditEvents.ENTITY_COBRO, cobro.getId(),
 				null, null, detalles, null, AuditEvents.correlationId(), cobradoEn));
 
+		// La facturacion escucha despues del commit: un cobro nunca espera a ARCA.
+		eventos.publishEvent(new CobroRegistrado(organizationId, consultorioId, cobro.getId(), actor.accountId()));
 		return new Registro(vista, true);
 	}
 

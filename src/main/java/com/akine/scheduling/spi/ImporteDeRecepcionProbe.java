@@ -29,6 +29,15 @@ public interface ImporteDeRecepcionProbe {
 			Long coberturaId, Instant momento);
 
 	/**
+	 * Lo que pagaria el paciente como particular un turno de esa practica: su arancel (V83). Vacio
+	 * si la practica no tiene arancel cargado ese dia.
+	 *
+	 * @param momento el inicio del turno; el dia se toma en la zona de la sede
+	 */
+	Optional<ImporteDeRecepcion> particular(
+			long organizationId, long consultorioId, long practicaId, Instant momento);
+
+	/**
 	 * @param importe   lo que paga el paciente; cero si la cobertura lo cubre entero; {@code null}
 	 *                  si termina como particular y la oferta no tiene precio ese dia
 	 * @param particular {@code true} si la regla termina cobrando el precio particular (tope

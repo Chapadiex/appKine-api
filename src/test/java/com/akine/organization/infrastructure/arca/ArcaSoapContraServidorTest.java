@@ -2,16 +2,19 @@ package com.akine.organization.infrastructure.arca;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 import com.akine.organization.application.ArcaServiceTestSoporte;
 import com.akine.organization.application.CertificadosArca;
 import com.akine.organization.application.ServicioArca;
 import com.akine.organization.spi.AmbienteArca;
+import com.akine.organization.spi.ArcaDelCentro;
 import com.sun.net.httpserver.HttpServer;
 
 import org.junit.jupiter.api.AfterEach;
@@ -131,6 +134,47 @@ class ArcaSoapContraServidorTest {
 		contestar(sobre("<FECompUltimoAutorizadoResult/>"));
 		assertThatThrownBy(() -> arca.ultimoAutorizado(AmbienteArca.HOMOLOGACION, TICKET, "20123456786", 2, 11))
 				.isInstanceOf(ServicioArca.FallaDeArca.class).hasMessageContaining("sin numero");
+	}
+
+	@Test
+	@DisplayName("solicitar CAE: Factura B exenta con su nota de credito asociada, y lee CAE y vencimiento")
+	void solicitar_cae() {
+		contestar(sobre("<FECAESolicitarResult><FeDetResp><FECAEDetResponse><Resultado>A</Resultado>"
+				+ "<CAE>71234567890123</CAE><CAEFchVto>20261218</CAEFchVto></FECAEDetResponse></FeDetResp>"
+				+ "</FECAESolicitarResult>"));
+
+		ServicioArca.Cae cae = arca.solicitarCae(AmbienteArca.PRODUCCION, TICKET, "20123456786",
+				new ServicioArca.Comprobante(3, 8, 12, LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 1),
+						new BigDecimal("8500"), true, 96, 30111222L,
+						new ArcaDelCentro.Asociado("20123456786", 3, 6, 11, LocalDate.of(2026, 12, 5))));
+
+		assertThat(cae).isEqualTo(new ServicioArca.Cae("71234567890123", LocalDate.of(2026, 12, 18)));
+		assertThat(ultimaAccion).isEqualTo("http://ar.gov.afip.dif.FEV1/FECAESolicitar");
+		assertThat(ultimoPedido).contains(
+				"<ar:CbteTipo>8</ar:CbteTipo>", "<ar:DocTipo>96</ar:DocTipo><ar:DocNro>30111222</ar:DocNro>",
+				"<ar:CbteDesde>12</ar:CbteDesde>", "<ar:ImpTotal>8500.00</ar:ImpTotal>",
+				"<ar:ImpNeto>0</ar:ImpNeto><ar:ImpOpEx>8500.00</ar:ImpOpEx>",
+				"<ar:FchServDesde>20261201</ar:FchServDesde>",
+				"<ar:CbteAsoc><ar:Tipo>6</ar:Tipo><ar:PtoVta>3</ar:PtoVta><ar:Nro>11</ar:Nro>",
+				"<ar:CondicionIVAReceptorId>5</ar:CondicionIVAReceptorId>")
+				.doesNotContain("\t");
+	}
+
+	@Test
+	@DisplayName("solicitar CAE rechazado: falla de autorizacion con el codigo y el mensaje de ARCA")
+	void solicitar_cae_rechazado() {
+		contestar(sobre("<FECAESolicitarResult><FeDetResp><FECAEDetResponse><Resultado>R</Resultado>"
+				+ "<Observaciones><Obs><Code>10016</Code><Msg>El numero no es el proximo</Msg></Obs></Observaciones>"
+				+ "</FECAEDetResponse></FeDetResp></FECAESolicitarResult>"));
+
+		assertThatThrownBy(() -> arca.solicitarCae(AmbienteArca.HOMOLOGACION, TICKET, "20123456786",
+				new ServicioArca.Comprobante(3, 11, 12, LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 8),
+						new BigDecimal("100.00"), false, 99, 0L, null)))
+				.isInstanceOf(ServicioArca.FallaDeArca.class)
+				.hasMessageContaining("10016 El numero no es el proximo")
+				.satisfies(e -> assertThat(((ServicioArca.FallaDeArca) e).getEtapa()).isEqualTo("AUTORIZACION"));
+		assertThat(ultimoPedido).contains("<ar:ImpNeto>100.00</ar:ImpNeto><ar:ImpOpEx>0</ar:ImpOpEx>")
+				.doesNotContain("CbtesAsoc");
 	}
 
 	@Test

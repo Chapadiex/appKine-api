@@ -30,6 +30,12 @@ Arma los **lotes** con los que la sede le reclama a una obra social o prepaga (e
 
 ## Tareas
 
+### Buscar un lote
+
+1. En **Presentaciones**, escribí en **Buscar por número de lote o de factura** y tocá **Buscar**.
+2. Con :icono[filtro]: **Filtros** podés filtrar además por **Estado**, **Financiador**,
+   **Período desde** y **Período hasta**.
+
 ### Abrir un lote nuevo
 
 ![El panel Abrir un borrador, con el financiador, el período y el botón marcados](captura:presentaciones/abrir-lote)
@@ -144,8 +150,8 @@ Cuando un débito fue por una parte de la prestación, el resto vuelve a la band
 otra vez. Si no lo vas a reclamar:
 
 1. Abrí un lote en borrador de ese financiador.
-2. En **Prestaciones elegibles**, buscá la que dice que vuelve por el saldo de un débito parcial y
-   tocá **Dar de baja**.
+2. En **Prestaciones elegibles**, buscá la que dice **Ya se cobró en parte: vuelve por el saldo
+   que dejó un débito parcial** y tocá **Dar de baja**.
 3. Escribí el **Motivo** y tocá **Dar de baja**.
 
 La deuda queda saldada y deja de aparecer. No se deshace.
@@ -170,14 +176,15 @@ parte** o **Anulada**.
 
 ## Problemas comunes
 
-- **No aparece Nuevo lote, o dice que no tenés permiso para consultar los financiadores**: hace
-  falta además el permiso de convenios. Los lotes existentes se ven igual.
+- **Dice que no tenés permiso para consultar los financiadores**: **Nuevo lote** se ve igual, pero
+  para armar uno hace falta además el permiso de convenios. Los lotes existentes se ven igual.
 - **«No hay prestaciones para agregar en este período»**: no hay deudas a cargo de ese financiador
   en el período, o ya están en otro lote vivo.
-- **No se puede cerrar el lote**: todavía queda saldo. Todo lo presentado tiene que quedar
+- **No puedo usar Marcar como pagada**: todavía queda saldo. Todo lo presentado tiene que quedar
   explicado por pagos, débitos o retenciones.
-- **«Lo imputado no suma lo ingresado»**: el total del ingreso tiene que ser la suma de lo que le
-  asignás a cada lote.
+- **No puedo registrar el ingreso de varios lotes**: mirá qué te pide el aviso. **«Marcá a qué
+  liquidaciones corresponde el ingreso.»**, **«Falta el importe de la liquidación N.º…»**, **«A la
+  liquidación N.º… no se le puede imputar más que su saldo.»** o **«Falta la fecha del pago.»**
 - **Una liquidación del estado de cuenta no se puede marcar**: es de otra sede. Cambiá de sede
   arriba para registrar su ingreso.
 - **«Ese número de factura ya esta en otro lote del mismo financiador»**: revisá el número.
