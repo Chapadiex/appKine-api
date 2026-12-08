@@ -108,14 +108,17 @@ class CoberturaPorOfertaIT {
 
 	@Test
 	@DisplayName("precio particular: dos altas concurrentes que se pisan -> una entra; y el "
-			+ "devengo particular cobra el precio vigente, no el de lista")
+			+ "devengo particular de la individual cobra el arancel de la practica (V83)")
 	void precio_particular_concurrente_y_devengado() {
 		Fixture f = crear(false);
+		// V83: una practica de la sede no lleva precio particular (su precio es el arancel de la
+		// practica); el precio por vigencia queda para la oferta grupal.
+		long grupal = ofertaGrupal(f);
 
 		List<Desenlace<OfertaPrecioParticularView>> desenlaces = enParalelo(List.of(
-				() -> precioService.crear(f.adminOffering(), f.org(), f.sede(), f.oferta(),
+				() -> precioService.crear(f.adminOffering(), f.org(), f.sede(), grupal,
 						new BigDecimal("9100.00"), null, hoy().minusDays(10), null),
-				() -> precioService.crear(f.adminOffering(), f.org(), f.sede(), f.oferta(),
+				() -> precioService.crear(f.adminOffering(), f.org(), f.sede(), grupal,
 						new BigDecimal("9200.00"), null, hoy().minusDays(5), null)));
 
 		assertThat(desenlaces.stream().filter(d -> !d.fallo()).count())
@@ -123,23 +126,23 @@ class CoberturaPorOfertaIT {
 		assertThat(desenlaces.stream().filter(Desenlace::fallo)
 				.filter(d -> causaEs(d.error(), PrecioParticularSolapadoException.class)).count())
 				.as("Desenlaces: %s", desenlaces).isEqualTo(1);
-		BigDecimal vigente = desenlaces.stream().filter(d -> !d.fallo()).findFirst().orElseThrow()
-				.valor().importe();
+		// V83: la individual se cobra por el arancel de su practica, no por el precio de la
+		// oferta (que queda para las clases grupales).
+		BigDecimal arancel = new BigDecimal("12000.00");
 
 		long sesion = insertarSesion(f);
 		cerrar(f, sesion);
 		assertThat(jdbc.queryForList("SELECT * FROM obligacion WHERE sesion_id = ?", sesion))
 				.singleElement().satisfies(fila -> {
 					assertThat(fila.get("concepto")).isEqualTo("PARTICULAR");
-					assertThat((BigDecimal) fila.get("importe_original")).isEqualByComparingTo(vigente);
+					assertThat((BigDecimal) fila.get("importe_original")).isEqualByComparingTo(arancel);
 				});
 
-		// CA-M16-009-06: cerrar el precio y cargar otro no toca lo ya devengado.
-		jdbc.update("UPDATE oferta_precio_particular SET importe = 1.00 WHERE oferta_id = ?",
-				f.oferta());
+		// CA-M16-009-06: cambiar el precio despues no toca lo ya devengado.
+		jdbc.update("UPDATE practica_arancel SET importe = 1.00 WHERE practica_id = ?", f.kine());
 		assertThat((BigDecimal) jdbc.queryForObject(
 				"SELECT importe_original FROM obligacion WHERE sesion_id = ?", BigDecimal.class,
-				sesion)).isEqualByComparingTo(vigente);
+				sesion)).isEqualByComparingTo(arancel);
 	}
 
 	// =================================================================================
@@ -169,7 +172,7 @@ class CoberturaPorOfertaIT {
 	private record Fixture(
 			long org, long sede, long profesionalCuenta, long profesionalMembership,
 			long adminCuenta, long persona, long historia, long oferta, long financiador,
-			long plan, long cobertura, long kine, long fono, long convenio, long arancel) {
+			long plan, long cobertura, long kine) {
 
 		com.akine.person.application.OperatingActor admin() {
 			return new com.akine.person.application.OperatingActor(adminCuenta, false, org, sede);
@@ -223,21 +226,24 @@ class CoberturaPorOfertaIT {
 				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, persona, profesional);
 
-		long servicio = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", "B3-" + s.toUpperCase(), "Servicio " + s);
+		long especialidad = insertar("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, "E-" + s, "Especialidad " + s);
+		long kine = practica(org, especialidad, "K-" + s);
+
+		// V83: la oferta individual es la practica de la sede (practica_id, sin servicio).
 		long oferta = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, consultorio_id, servicio_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', CAST(? AS boolean), false, false, true, false,
+				VALUES (?, ?, NULL, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', CAST(? AS boolean), false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, servicio, "Oferta " + s, admiteObraSocial ? 1 : 0);
+				""", org, sede, kine, "Oferta " + s, admiteObraSocial ? 1 : 0);
 
 		long financiador = insertar("""
 				INSERT INTO financiador (organization_id, codigo, nombre, tipo, active, version,
@@ -253,36 +259,36 @@ class CoberturaPorOfertaIT {
 				""", org, financiador, "P-" + s, "Plan " + s);
 		long cobertura = cobertura(org, persona, financiador, plan, "Plan " + s, s, true);
 
-		long especialidad = insertar("""
-				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
-				                          version, created_at, updated_at)
-				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, "E-" + s, "Especialidad " + s);
-		long kine = practica(org, especialidad, "K-" + s);
-		long fono = practica(org, especialidad, "F-" + s);
-		ofertaPractica(org, sede, oferta, kine, true);
-		ofertaPractica(org, sede, oferta, fono, false);
-
-		long convenio = insertar("""
-				INSERT INTO convenio (organization_id, consultorio_id, financiador_id, plan_id,
-				                      codigo, nombre, modalidad, vigencia_desde, moneda,
-				                      requiere_orden, requiere_autorizacion, requiere_credencial,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, ?, 'POR_PRESTACION', '2020-01-01', 'ARS', false, false, false, true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, financiador, plan, "CONV-" + s, "Convenio " + s);
-		long arancel = insertar("""
-				INSERT INTO convenio_arancel (organization_id, consultorio_id, convenio_id,
-				                              practica_id, importe_total, importe_financiador,
-				                              coseguro, moneda, vigencia_desde, active, version,
+		// V83: el arancel de la practica (sin servicio) es lo que cobra el cierre particular de la
+		// individual; el fallback a convenio_arancel ya no existe.
+		jdbc.update("""
+				INSERT INTO practica_arancel (organization_id, practica_id, importe, moneda, version,
 				                              created_at, updated_at)
-				VALUES (?, ?, ?, ?, 12000.00, 10500.00, 1500.00, 'ARS', '2020-01-01', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, convenio, kine);
+				VALUES (?, ?, 12000.00, 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, kine);
 
 		return new Fixture(org, sede, profesional, membership, admin, persona, historia, oferta,
-				financiador, plan, cobertura, kine, fono, convenio, arancel);
+				financiador, plan, cobertura, kine);
+	}
+
+	/** Una oferta grupal de la sede: conserva su servicio y no admite obra social (V83). */
+	private long ofertaGrupal(Fixture f) {
+		String s = UUID.randomUUID().toString().substring(0, 10);
+		long servicio = insertar("""
+				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
+				                      requiere_caso_clinico_default, genera_registro_clinico_default,
+				                      active, version, created_at, updated_at)
+				VALUES (?, ?, 'CLINICO', 'GRUPAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", "B3G-" + s.toUpperCase(), "Servicio grupal " + s);
+		return insertar("""
+				INSERT INTO oferta_servicio_consultorio
+				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
+				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
+				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, 'GRUPAL', 60, 10, 8500.00, 'ARS', false, false, false, true, false,
+				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", f.org(), f.sede(), servicio, "Grupal " + s);
 	}
 
 	private long coberturaSinConvenio(Fixture f) {
@@ -325,14 +331,6 @@ class CoberturaPorOfertaIT {
 				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, especialidad, codigo, "Practica " + codigo);
-	}
-
-	private void ofertaPractica(long org, long sede, long oferta, long practica, boolean principal) {
-		jdbc.update("""
-				INSERT INTO oferta_practica (organization_id, consultorio_id, oferta_id, practica_id,
-				                             principal, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, CAST(? AS boolean), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", org, sede, oferta, practica, principal ? 1 : 0);
 	}
 
 	private long cuenta(String prefijo) {
