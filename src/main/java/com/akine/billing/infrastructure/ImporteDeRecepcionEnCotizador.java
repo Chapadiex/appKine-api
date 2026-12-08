@@ -53,6 +53,14 @@ public class ImporteDeRecepcionEnCotizador implements ImporteDeRecepcionProbe {
 		}
 	}
 
+	@Override
+	public Optional<ImporteDeRecepcion> particular(
+			long organizationId, long consultorioId, long practicaId, Instant momento) {
+
+		return cotizador.precioParticularEnLaSede(organizationId, consultorioId, practicaId, momento)
+				.map(p -> new ImporteDeRecepcion(p.importe(), p.moneda(), true, p.importe(), null));
+	}
+
 	/** Nulo si falta una de las partes: un total a medias diria una cuenta que no es. */
 	private static BigDecimal sumar(BigDecimal cobertura, BigDecimal paciente) {
 		return cobertura == null || paciente == null ? null : cobertura.add(paciente);

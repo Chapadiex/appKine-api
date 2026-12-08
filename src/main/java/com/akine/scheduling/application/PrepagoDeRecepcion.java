@@ -113,7 +113,9 @@ public class PrepagoDeRecepcion {
 			Optional<PrecioDeOferta> precio = Optional.ofNullable(precios.get(turno.getOfertaId()));
 			PrepagoView cuenta = recepcion != null
 					? conRecepcion(organizationId, consultorioId, modo, turno, recepcion, precio)
-					: antesDeLaLlegada(modo, precio, turno);
+					: turno.getEstado().esTerminal()
+							? PrepagoView.noExigido()
+							: particularDe(organizationId, consultorioId, modo, turno, precio);
 			resultado.put(turno.getId(), registrado != null ? registrado(registrado, cuenta) : cuenta);
 		}
 		return resultado;
@@ -127,7 +129,7 @@ public class PrepagoDeRecepcion {
 			return PrepagoView.noExigido();
 		}
 		if (recepcion.getModalidad() != ModalidadRecepcion.COBERTURA) {
-			return particular(modo, precio);
+			return particularDe(organizationId, consultorioId, modo, turno, precio);
 		}
 		Optional<ImporteDeRecepcion> cotizado = importes.conCobertura(
 				organizationId, consultorioId, turno.getPersonaId(), turno.getOfertaId(),
@@ -161,6 +163,23 @@ public class PrepagoDeRecepcion {
 			ModoCobroPrevio modo, Optional<PrecioDeOferta> precio, Turno turno) {
 
 		return turno.getEstado().esTerminal() ? PrepagoView.noExigido() : particular(modo, precio);
+	}
+
+	/**
+	 * Como particular: un turno de practica (V83) cobra el arancel de la practica del turno; la
+	 * oferta individual ya no tiene precio propio. Una clase grupal sigue con el precio de la oferta.
+	 */
+	private PrepagoView particularDe(
+			long organizationId, long consultorioId, ModoCobroPrevio modo, Turno turno,
+			Optional<PrecioDeOferta> precio) {
+
+		if (turno.getPracticaId() == null) {
+			return particular(modo, precio);
+		}
+		return importes.particular(organizationId, consultorioId, turno.getPracticaId(), turno.getInicio())
+				.map(i -> conCuenta(pendiente(modo, i.importe(), i.moneda(), PrepagoView.PARTICULAR),
+						i.importe(), null))
+				.orElseGet(() -> particular(modo, Optional.empty()));
 	}
 
 	static PrepagoView particular(ModoCobroPrevio modo, Optional<PrecioDeOferta> precio) {
