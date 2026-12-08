@@ -60,7 +60,14 @@ public record SerieDeTurnosResponse(
 				+ "(U-22): hoy, las que caen en un dia que la sede cierra por feriado. Vacia si no se "
 				+ "omitio ninguna. No son turnos —nunca existieron—, y por eso `cantidad` puede ser "
 				+ "mayor que la cantidad de `turnos`.")
-		List<OcurrenciaOmitidaDeSerieResponse> ocurrenciasOmitidas) {
+		List<OcurrenciaOmitidaDeSerieResponse> ocurrenciasOmitidas,
+
+		@Schema(description = "Practica de la sede que la serie reserva. Ausente si la oferta es grupal.",
+				example = "412")
+		Long practicaId,
+
+		@Schema(description = "Nombre de la practica, del catalogo", example = "Kinesiologia")
+		String practicaNombre) {
 
 	public static SerieDeTurnosResponse de(SerieView vista) {
 		return new SerieDeTurnosResponse(
@@ -68,6 +75,7 @@ public record SerieDeTurnosResponse(
 				vista.profesionalId(), vista.frecuencia(), vista.diasSemana(), vista.hora(),
 				vista.fechaDesde(), vista.fechaHasta(), vista.cantidad(), vista.timezone(),
 				vista.creadaEn(), vista.turnos().stream().map(TurnoResponse::de).toList(),
-				vista.omitidas().stream().map(OcurrenciaOmitidaDeSerieResponse::de).toList());
+				vista.omitidas().stream().map(OcurrenciaOmitidaDeSerieResponse::de).toList(),
+				vista.practicaId(), vista.practicaNombre());
 	}
 }

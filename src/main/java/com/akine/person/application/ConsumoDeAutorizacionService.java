@@ -209,12 +209,16 @@ public class ConsumoDeAutorizacionService {
 					autorizacionId, previo.getId(), consumida.map(Autorizacion::saldo).orElse(null)));
 		});
 
-		boolean sinPracticas = hecho.practicasRealizadas().isEmpty();
+		if (hecho.practicasRealizadas().isEmpty()) {
+			// Sin practica no hay autorizacion que gastar: una atencion individual siempre trae la
+			// practica de su turno (AKINE-turno-por-practica), y una clase grupal no tiene ninguna
+			// ni va a obra social. Ya no se elige "la que vence antes" a ciegas.
+			return conDesenlace(resultados, ResultadoDeConsumo.sinAutorizacionElegible());
+		}
 		Set<Long> practicasPendientes = new HashSet<>(hecho.practicasRealizadas());
 		practicasPendientes.removeAll(practicasYaCubiertas);
-		if (!yaConsumidas.isEmpty() && (sinPracticas || practicasPendientes.isEmpty())) {
-			// Sin practicas la sesion consume una sola unidad (04.05), y ya la consumio. Con
-			// practicas, todas quedaron cubiertas por lo que ya esta en el ledger.
+		if (!yaConsumidas.isEmpty() && practicasPendientes.isEmpty()) {
+			// La practica ya quedo cubierta por lo que esta en el ledger.
 			return resultados;
 		}
 
@@ -263,11 +267,7 @@ public class ConsumoDeAutorizacionService {
 			return conDesenlace(resultados, ResultadoDeConsumo.autorizacionDeOtroCaso());
 		}
 
-		Collection<Autorizacion> involucradas = sinPracticas
-				// Sin practicas registradas se conserva 04.05: una unidad, en la que vence antes.
-				// Vacio es "no se sabe", no "ninguna": ver ConsumoPorSesion.
-				? List.of(candidatas.get(0))
-				: involucradasPorPractica(candidatas, practicasPendientes);
+		Collection<Autorizacion> involucradas = involucradasPorPractica(candidatas, practicasPendientes);
 
 		if (involucradas.isEmpty()) {
 			// Hay saldo vigente y NINGUNA autorizacion es de una practica que se aplico. NO se

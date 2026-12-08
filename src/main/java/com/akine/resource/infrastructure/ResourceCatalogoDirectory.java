@@ -84,6 +84,24 @@ public class ResourceCatalogoDirectory implements CatalogoDirectory {
 
 	@Override
 	@Transactional(readOnly = true)
+	public java.util.Map<Long, String> nombresDePracticas(
+			Long organizationId, java.util.Collection<Long> practicaIds) {
+
+		List<Long> ids = practicaIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+		if (ids.isEmpty()) {
+			return java.util.Map.of();
+		}
+		// Una sola consulta para toda la lista; el duenio se comprueba sobre la fila, como en resolverCodigo.
+		List<Long> owners = owners(organizationId);
+		java.util.Map<Long, String> nombres = new java.util.HashMap<>();
+		practicas.findAllById(ids).stream()
+				.filter(p -> owners.contains(p.getOrganizationId() == null ? OWNER_PLATAFORMA : p.getOrganizationId()))
+				.forEach(p -> nombres.put(p.getId(), p.getName()));
+		return nombres;
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Optional<CatalogoSnapshot> resolverCodigo(
 			Long organizationId, long nomencladorId, String codigo, Instant at) {
 

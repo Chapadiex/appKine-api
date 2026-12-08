@@ -5,7 +5,7 @@ import com.akine.offering.spi.OfertaDirectory;
 import com.akine.organization.spi.PermissionGuard;
 import com.akine.organization.spi.ZonaDeSede;
 import com.akine.offering.spi.PracticaDeOferta;
-import com.akine.offering.spi.PracticasDeOfertaDirectory;
+import com.akine.offering.spi.OfertaSnapshot;
 import com.akine.offering.spi.PrecioDeOferta;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.person.application.CoberturaParaOferta.Aplicable;
@@ -26,7 +26,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,13 +37,14 @@ import java.util.Optional;
  *
  * <pre>
  *   oferta de la sede del contexto (404 si no)
- *   practicas de la oferta (A-9), la principal primero y despues en orden de alta
+ *   practica de la oferta: la de la practica de la sede (V83, OfertaSnapshot.practicaId());
+ *     una grupal no tiene
  *   por cada cobertura FINANCIADA vigente de la persona (principal primero, B-2):
  *     la oferta no admite obra social   -&gt; no aplica, OFERTA_NO_ADMITE_OBRA_SOCIAL
- *     la oferta no declara practicas    -&gt; no aplica, OFERTA_SIN_PRACTICAS
- *     por cada practica: arancel con oferta (el especifico de la oferta manda, RF-M16-008)
- *     alguna resolvio                   -&gt; aplica, con la PRIMERA que resolvio
- *     ninguna                           -&gt; no aplica, con el motivo de la principal
+ *     la oferta no tiene practica       -&gt; no aplica, OFERTA_SIN_PRACTICAS
+ *     arancel de la practica bajo la cobertura
+ *     resolvio                          -&gt; aplica
+ *     no resolvio                       -&gt; no aplica, con su motivo
  *   condicion sugerida: COBERTURA si alguna aplica, si no PARTICULAR con el precio del dia
  * </pre>
  *
@@ -52,9 +52,8 @@ import java.util.Optional;
  * exactamente que una cobertura vigente pueda salir en {@code noAplicables}. Y RN-M08-005 —la
  * cobertura no implica que toda oferta sea facturable— es el primer corte, el de la oferta.
  *
- * <p><b>Mismo orden que el devengo (F-4) cuando la sesion cierra sin tratamientos o con la
- * principal entre los realizados</b>: la principal primero. Con otros tratamientos el devengo
- * usa los realizados; por eso viaja el detalle por practica, que explica una oferta con varias.
+ * <p><b>La misma practica que se cobra al cerrar</b>: el turno copia la de la oferta al reservar
+ * (AKINE-turno-por-practica). El detalle por practica sigue viajando con un solo elemento.
  *
  * <p>Solo lectura, sin auditoria: es una consulta preliminar, igual que la elegibilidad
  * administrativa. Se autoriza con {@code paciente:read} —como {@code GET .../coberturas}— y
@@ -66,7 +65,6 @@ public class CoberturaParaOfertaService {
 	private final PersonaRepositoryPort personas;
 	private final CoberturasAplicablesService coberturas;
 	private final OfertaDirectory ofertas;
-	private final PracticasDeOfertaDirectory practicasDeOferta;
 	private final PermissionGuard permissionGuard;
 	private final ConsultorioDirectory consultorios;
 	private final Clock clock;
@@ -76,11 +74,10 @@ public class CoberturaParaOfertaService {
 			PersonaRepositoryPort personas,
 			CoberturasAplicablesService coberturas,
 			OfertaDirectory ofertas,
-			PracticasDeOfertaDirectory practicasDeOferta,
 			PermissionGuard permissionGuard,
 			ConsultorioDirectory consultorios) {
 
-		this(personas, coberturas, ofertas, practicasDeOferta, permissionGuard, consultorios,
+		this(personas, coberturas, ofertas, permissionGuard, consultorios,
 				Clock.systemUTC());
 	}
 
@@ -89,7 +86,6 @@ public class CoberturaParaOfertaService {
 			PersonaRepositoryPort personas,
 			CoberturasAplicablesService coberturas,
 			OfertaDirectory ofertas,
-			PracticasDeOfertaDirectory practicasDeOferta,
 			PermissionGuard permissionGuard,
 			ConsultorioDirectory consultorios,
 			Clock clock) {
@@ -99,7 +95,6 @@ public class CoberturaParaOfertaService {
 		this.personas = personas;
 		this.coberturas = coberturas;
 		this.ofertas = ofertas;
-		this.practicasDeOferta = practicasDeOferta;
 		this.permissionGuard = permissionGuard;
 	}
 
@@ -118,7 +113,7 @@ public class CoberturaParaOfertaService {
 		long consultorioId = actor.consultorioId();
 		personas.findByIdAndOrganizationId(personaId, organizationId)
 				.orElseThrow(() -> new PersonaNotAccessibleException(personaId));
-		ofertas.find(organizationId, consultorioId, ofertaId)
+		OfertaSnapshot oferta = ofertas.find(organizationId, consultorioId, ofertaId)
 				.orElseThrow(() -> new OfertaNoAccesibleEnSedeException(ofertaId));
 
 		LocalDate dia = fecha == null
@@ -127,8 +122,10 @@ public class CoberturaParaOfertaService {
 		Optional<PrecioDeOferta> precio =
 				ofertas.precioVigenteEl(organizationId, consultorioId, ofertaId, dia);
 		boolean admiteObraSocial = precio.map(PrecioDeOferta::admiteObraSocial).orElse(false);
-		List<PracticaDeOferta> practicas = enOrden(
-				practicasDeOferta.practicasHabilitadas(organizationId, consultorioId, ofertaId));
+		// V83: la practica de la sede es UNA; una grupal no tiene.
+		List<PracticaDeOferta> practicas = oferta.practicaId() == null
+				? List.of()
+				: List.of(new PracticaDeOferta(oferta.practicaId(), true));
 
 		List<Aplicable> aplicables = new ArrayList<>();
 		List<NoAplicable> noAplicables = new ArrayList<>();
@@ -171,13 +168,6 @@ public class CoberturaParaOfertaService {
 				precio.filter(PrecioDeOferta::estaTarifada).map(PrecioDeOferta::moneda).orElse(null),
 				List.copyOf(aplicables),
 				List.copyOf(noAplicables));
-	}
-
-	/** DP-11: la principal primero; el resto en el orden de alta que trae el {@code spi}. */
-	static List<PracticaDeOferta> enOrden(List<PracticaDeOferta> declaradas) {
-		return declaradas.stream()
-				.sorted(Comparator.comparing((PracticaDeOferta p) -> !p.principal()))
-				.toList();
 	}
 
 	/** El coseguro de cada arancel se calcula contra el precio del dia (A − B, V39). */

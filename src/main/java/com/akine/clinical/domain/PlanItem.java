@@ -88,7 +88,8 @@ public class PlanItem extends MarcaTemporal {
 	@Column(name = "oferta_nombre", nullable = false, updatable = false, length = NOMBRE_MAXIMO)
 	private String ofertaNombre;
 
-	@Column(name = "servicio_id", nullable = false, updatable = false)
+	/** Servicio de la actividad; {@code null} si la oferta es una practica de la sede (V83). */
+	@Column(name = "servicio_id", updatable = false)
 	private Long servicioId;
 
 	/** Lo que la <b>decision clinica</b> estima. Es el dato de la etapa. */
@@ -140,7 +141,8 @@ public class PlanItem extends MarcaTemporal {
 		this.ofertaNombre = nombre.length() > NOMBRE_MAXIMO
 				? nombre.substring(0, NOMBRE_MAXIMO)
 				: nombre;
-		this.servicioId = exigirNoNulo(servicioId, "El item congela el servicio de la oferta");
+		// Una practica de la sede (oferta individual, V83) no tiene servicio: queda nulo.
+		this.servicioId = servicioId;
 
 		if (cantidadPlanificada <= 0 || cantidadPlanificada > CANTIDAD_MAXIMA) {
 			throw new IllegalArgumentException(
