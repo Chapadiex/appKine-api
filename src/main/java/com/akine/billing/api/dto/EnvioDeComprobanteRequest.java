@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
 public record EnvioDeComprobanteRequest(
 		@Schema(description = "Otro correo, solo para este envio. Vacio: el de la ficha del paciente",
 				example = "ana@example.com")
-		@Email(message = "El correo no tiene un formato valido")
-		@Size(max = 254, message = "El correo no puede superar los 254 caracteres")
+		@Email(message = "El correo del destinatario no tiene un formato valido")
+		@Size(max = 254, message = "El correo del destinatario no puede superar los 254 caracteres")
 		String destinatario) {
 }
