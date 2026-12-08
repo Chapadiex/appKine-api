@@ -433,6 +433,13 @@ akine:
       # genericos; en produccion poner el contacto real del despliegue.
       user-agent: ${AKINE_GEO_NOMINATIM_USER_AGENT:AKINE/0.1 (akine-tesis; contacto@akine.app)}
 
+  arca:
+    # Factura electronica con ARCA (07/12/2026, docs/diseno/AKINE-arca.md). El ambiente lo elige
+    # cada centro y por defecto es SIMULADO, que no sale a la red. Las URL de WSAA y WSFEv1 tienen
+    # default (ArcaProperties). Clave para cifrar la clave privada del certificado y el ticket de
+    # acceso; vacia, se deriva de AKINE_JWT_SECRET.
+    clave-cifrado: ${AKINE_ARCA_CLAVE:}
+
   pago:
     mercadopago:
       # Pago de la suscripcion con Mercado Pago Checkout Pro (27/11/2026,

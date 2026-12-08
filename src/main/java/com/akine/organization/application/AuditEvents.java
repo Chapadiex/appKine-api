@@ -116,6 +116,10 @@ final class AuditEvents {
 	static final String ORGANIZATION_IA_UPDATED = "ORGANIZATION_IA_UPDATED";
 	/** El centro cambio como recibe a sus pacientes (cobro previo). */
 	static final String ORGANIZATION_RECEPCION_UPDATED = "ORGANIZATION_RECEPCION_UPDATED";
+	/** Datos de ARCA del centro, su certificado y la prueba de conexion (07/12/2026). Sin secretos. */
+	static final String ORGANIZATION_ARCA_UPDATED = "ORGANIZATION_ARCA_UPDATED";
+	static final String ORGANIZATION_ARCA_CERTIFICADO = "ORGANIZATION_ARCA_CERTIFICADO";
+	static final String ORGANIZATION_ARCA_PRUEBA = "ORGANIZATION_ARCA_PRUEBA";
 	/** El centro cambio o restablecio la plantilla de permisos de un rol (04/12/2026). */
 	static final String ROL_PLANTILLA_UPDATED = "ROL_PLANTILLA_UPDATED";
 	static final String ROL_PLANTILLA_RESTABLECIDA = "ROL_PLANTILLA_RESTABLECIDA";

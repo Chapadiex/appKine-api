@@ -153,6 +153,14 @@
 			<version>${bouncycastle.version}</version>
 		</dependency>
 
+		<!-- Firma CMS del pedido de acceso a ARCA (WSAA) y CSR del certificado del centro
+		     (docs/diseno/AKINE-arca.md). Misma version que bcprov. -->
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcpkix-jdk18on</artifactId>
+			<version>${bouncycastle.version}</version>
+		</dependency>
+
 		<!-- ===== Correo saliente (AKINE-01.02b) =====
 		     Aporta spring-context-support (JavaMailSender), jakarta.mail-api y la
 		     implementacion Angus. Sin esto SmtpEmailSender no puede existir y el unico
