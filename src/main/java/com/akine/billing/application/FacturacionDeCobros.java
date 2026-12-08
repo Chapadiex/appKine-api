@@ -213,6 +213,14 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 	 * @throws PacienteSinCorreoException              el paciente no tiene correo (409)
 	 */
 	public String reenviar(OperatingActor actor, long consultorioId, long comprobanteId) {
+		return reenviar(actor, consultorioId, comprobanteId, null);
+	}
+
+	/**
+	 * Igual, pero a {@code otroCorreo} si viene: la recepcion lo corrige en el momento sin tocar la
+	 * ficha del paciente. Vacio o nulo es el correo de la ficha.
+	 */
+	public String reenviar(OperatingActor actor, long consultorioId, long comprobanteId, String otroCorreo) {
 		long organizationId = CajaAcceso.exigirContexto(actor);
 		ConsultorioSnapshot sede = acceso.exigirSedeDelTenant(organizationId, consultorioId);
 		exigirPermiso(actor, PermissionCodes.COBRO_REGISTER, organizationId, consultorioId);
@@ -221,10 +229,12 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 					.filter(ComprobanteFiscal::autorizado)
 					.orElseThrow(() -> new ComprobanteFiscalNotAccessibleException(comprobanteId));
 			String clave = "comprobante-reenvio:" + comprobanteId + ":" + Instant.now().toEpochMilli();
-			String destino = encolarEnvio(c, sede, clave).orElseThrow(PacienteSinCorreoException::new);
+			String elegido = otroCorreo == null || otroCorreo.isBlank() ? null : otroCorreo.strip();
+			String destino = encolarEnvio(c, sede, clave, elegido).orElseThrow(PacienteSinCorreoException::new);
 			auditTrail.record(new AuditEntry(organizationId, consultorioId, actor.accountId(),
 					AuditEvents.COMPROBANTE_FISCAL_REENVIADO, AuditEvents.ENTITY_COMPROBANTE_FISCAL, c.getId(),
-					null, null, Map.of("cobroId", c.getCobroId().toString()), null, AuditEvents.correlationId(),
+					null, null, Map.of("cobroId", c.getCobroId().toString(), "otroCorreo", Boolean.toString(elegido != null)),
+					null, AuditEvents.correlationId(),
 					Instant.now()));
 			return destino;
 		});
@@ -281,6 +291,12 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 	 * @return el correo de destino, o vacio si el paciente no tiene
 	 */
 	private Optional<String> encolarEnvio(ComprobanteFiscal c, ConsultorioSnapshot sede, String clave) {
+		return encolarEnvio(c, sede, clave, null);
+	}
+
+	/** {@code otroCorreo} reemplaza al de la ficha; sin el, hace falta que la ficha tenga uno. */
+	private Optional<String> encolarEnvio(ComprobanteFiscal c, ConsultorioSnapshot sede, String clave,
+			String otroCorreo) {
 		long organizationId = sede.organizationId();
 		Long personaId = cobros.findByIdInScope(organizationId, sede.id(), c.getCobroId())
 				.map(Cobro::getPersonaId).orElse(null);
@@ -288,13 +304,14 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 			return Optional.empty();
 		}
 		ContactoDePersona contacto = contactos.findAll(organizationId, List.of(personaId)).get(personaId);
-		if (contacto == null || !contacto.notificable()) {
+		if (otroCorreo == null && (contacto == null || !contacto.notificable())) {
 			log.info("Sin correo para enviar el comprobante {}", c.getId());
 			return Optional.empty();
 		}
+		String destino = otroCorreo != null ? otroCorreo : contacto.email();
 		boolean nota = c.getClase() == ClaseComprobanteFiscal.NOTA_DE_CREDITO;
 		Map<String, String> datos = new HashMap<>();
-		datos.put("nombre", contacto.nombre());
+		datos.put("nombre", contacto == null ? "" : contacto.nombre());
 		datos.put("organizacionNombre", arca.emisor(organizationId).map(ArcaDelCentro.Emisor::razonSocial)
 				.filter(r -> r != null && !r.isBlank()).orElse(sede.name()));
 		datos.put("comprobanteDescripcion", (nota ? "Nota de crédito " : "Factura ")
@@ -304,9 +321,9 @@ public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 		if (c.getFecha() != null) {
 			datos.put("comprobanteFecha", DIA.format(c.getFecha()));
 		}
-		outbox.enqueue(new NotificationEnqueueCommand(NotificationType.COMPROBANTE_FISCAL, contacto.email(), clave,
+		outbox.enqueue(new NotificationEnqueueCommand(NotificationType.COMPROBANTE_FISCAL, destino, clave,
 				organizationId, sede.id() + ":" + c.getId(), datos));
-		return Optional.of(contacto.email());
+		return Optional.of(destino);
 	}
 
 	private static String importe(BigDecimal importe, String moneda) {

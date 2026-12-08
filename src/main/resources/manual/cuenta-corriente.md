@@ -84,9 +84,11 @@ le llega la factura por correo con el PDF adjunto.
 
 1. En la pestaña **Pagos** de la persona, tocá **Cobros** en la segunda fila de pestañas.
 2. En la fila del cobro, tocá **Ver el comprobante**.
-3. En **Factura electrónica** se ven el número y el **CAE**. Tocá **Ver factura** para abrir el PDF
-   e imprimirlo.
-4. Tocá **Reenviar por correo** para mandársela otra vez al paciente. AKINE dice a qué correo sale.
+3. En **Factura electrónica** se ven el número y el **CAE**. Tocá **Ver PDF** para abrir la factura
+   e imprimirla.
+4. Tocá **Reenviar** para mandársela otra vez. Se abre un panel con el comprobante y el correo de
+   la ficha; si hace falta, cambiá el correo (sólo para este envío, la ficha no cambia) y tocá
+   **Enviar**.
 
 Si un cobro quedó sin factura (por ejemplo, ARCA no respondió), en **Factura electrónica** tocá
 **Facturar**.
@@ -152,7 +154,7 @@ moneda. No mueve la caja.
 - **«Este cobro ya devolvio parte de su saldo a favor, y anularlo sacaria esa plata dos veces del
   cajon…»**: ese cobro ya no se anula. Si hay que corregir lo devuelto, se registra un ingreso
   manual en la caja (**Movimientos → Registrar → Otro ingreso**).
-- **«El paciente no tiene correo cargado»**: agregá el correo en la ficha del paciente y volvé a
-  tocar **Reenviar por correo**.
+- **«El paciente no tiene correo cargado»**: escribí un correo en el panel de **Reenviar**, o
+  agregalo en la ficha del paciente.
 - **«El centro no tiene ARCA lista para facturar»**: falta cargar el CUIT, la condición frente al
   IVA o el punto de venta en **Configuración → Organización → ARCA**.
