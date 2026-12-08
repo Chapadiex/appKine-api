@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.222.0
+  version: 0.225.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -51277,9 +51277,18 @@ components:
           type: string
         direccion:
           type: string
+          description: Direccion de la sede en una linea; nula si la sede no la publica
         duracionMinutos:
           type: integer
           format: int32
+        latitud:
+          type: number
+          description: Latitud WGS84 de la sede; nula si la sede no publica su ubicacion
+          example: -31.420083
+        longitud:
+          type: number
+          description: Longitud WGS84 de la sede; nula si la sede no publica su ubicacion
+          example: -64.188776
         nombre:
           type: string
         ofertaId:
