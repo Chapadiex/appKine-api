@@ -38,7 +38,7 @@ public record OfertaSnapshot(
 		long id,
 		long organizationId,
 		long consultorioId,
-		long servicioId,
+		Long servicioId,
 		String nombreComercial,
 		int duracionMinutos,
 		int capacidad,
@@ -49,7 +49,22 @@ public record OfertaSnapshot(
 		boolean generaRegistroClinico,
 		LocalDate vigenciaDesde,
 		LocalDate vigenciaHasta,
-		boolean active) {
+		boolean active,
+		Long practicaId) {
+
+	/**
+	 * Forma anterior a V83, para los llamadores que todavía no distinguen práctica de servicio.
+	 * {@code practicaId} queda nulo.
+	 */
+	public OfertaSnapshot(
+			long id, long organizationId, long consultorioId, long servicioId, String nombreComercial,
+			int duracionMinutos, int capacidad, boolean grupal, boolean requiereProfesional,
+			boolean requiereEspacio, boolean requiereCasoClinico, boolean generaRegistroClinico,
+			LocalDate vigenciaDesde, LocalDate vigenciaHasta, boolean active) {
+		this(id, organizationId, consultorioId, (Long) servicioId, nombreComercial, duracionMinutos,
+				capacidad, grupal, requiereProfesional, requiereEspacio, requiereCasoClinico,
+				generaRegistroClinico, vigenciaDesde, vigenciaHasta, active, null);
+	}
 
 	/**
 	 * Cuanto dura un turno de esta oferta con ese profesional (TURNO - Tecnico §47): su duracion propia

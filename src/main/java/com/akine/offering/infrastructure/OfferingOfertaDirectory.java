@@ -3,7 +3,6 @@ package com.akine.offering.infrastructure;
 import com.akine.offering.application.OfertaPrecioParticularService;
 import com.akine.offering.domain.Habilitacion;
 import com.akine.offering.domain.Modalidad;
-import com.akine.offering.domain.OfertaDuracionProfesional;
 import com.akine.offering.domain.OfertaServicioConsultorio;
 import com.akine.offering.domain.Servicio;
 import com.akine.offering.spi.ClasificacionDeOferta;
@@ -47,7 +46,6 @@ public class OfferingOfertaDirectory implements OfertaDirectory {
 	private final OfertaRepository ofertas;
 	private final OfertaProfesionalHabilitadoRepository profesionales;
 	private final OfertaEspacioHabilitadoRepository espacios;
-	private final OfertaDuracionProfesionalRepository duraciones;
 	private final OfertaPrecioParticularService precios;
 	private final ConsultorioDirectory consultorios;
 	private final ServicioRepository servicios;
@@ -56,7 +54,6 @@ public class OfferingOfertaDirectory implements OfertaDirectory {
 			OfertaRepository ofertas,
 			OfertaProfesionalHabilitadoRepository profesionales,
 			OfertaEspacioHabilitadoRepository espacios,
-			OfertaDuracionProfesionalRepository duraciones,
 			OfertaPrecioParticularService precios,
 			ConsultorioDirectory consultorios,
 			ServicioRepository servicios) {
@@ -65,7 +62,6 @@ public class OfferingOfertaDirectory implements OfertaDirectory {
 		this.servicios = servicios;
 		this.profesionales = profesionales;
 		this.espacios = espacios;
-		this.duraciones = duraciones;
 		this.precios = precios;
 		this.consultorios = consultorios;
 	}
@@ -99,12 +95,20 @@ public class OfferingOfertaDirectory implements OfertaDirectory {
 				organizationId, consultorioId, Set.copyOf(ofertaIds));
 		// El servicio es del catalogo global: se lee por id, sin tenant, como lo referencia la oferta.
 		Map<Long, Servicio> porId = servicios.findAllById(encontradas.stream()
-						.map(OfertaServicioConsultorio::getServicioId).collect(Collectors.toSet()))
+						.map(OfertaServicioConsultorio::getServicioId)
+						.filter(java.util.Objects::nonNull)
+						.collect(Collectors.toSet()))
 				.stream()
 				.collect(Collectors.toMap(Servicio::getId, s -> s));
 		return encontradas.stream()
-				.filter(o -> porId.containsKey(o.getServicioId()))
+				.filter(o -> o.getServicioId() == null || porId.containsKey(o.getServicioId()))
 				.collect(Collectors.toMap(OfertaServicioConsultorio::getId, o -> {
+					if (o.getServicioId() == null) {
+						// Práctica de la sede (V83): sin servicio, se agrupa por la práctica y es clínica.
+						return new ClasificacionDeOferta(
+								o.getId(), o.getNombreComercial(), false,
+								null, o.getNombreComercial(), "CLINICO");
+					}
 					Servicio servicio = porId.get(o.getServicioId());
 					return new ClasificacionDeOferta(
 							o.getId(), o.getNombreComercial(), o.getModalidad() == Modalidad.GRUPAL,
@@ -168,11 +172,10 @@ public class OfferingOfertaDirectory implements OfertaDirectory {
 				.findAllByOrganizationIdAndOfertaIdAndActive(organizationId, ofertaId, true));
 	}
 
+	/** V83: la duración es una sola para todos los profesionales. Se borra en la Tarea 4. */
 	@Override
 	public Map<Long, Integer> duracionesPropias(long organizationId, long consultorioId, long ofertaId) {
-		return duraciones.findAllByOrganizationIdAndOfertaIdAndActive(organizationId, ofertaId, true).stream()
-				.collect(Collectors.toMap(
-						OfertaDuracionProfesional::getMembershipId, OfertaDuracionProfesional::getDuracionMinutos));
+		return Map.of();
 	}
 
 	@Override
@@ -224,6 +227,7 @@ public class OfferingOfertaDirectory implements OfertaDirectory {
 				oferta.isGeneraRegistroClinico(),
 				oferta.getVigenciaDesde(),
 				oferta.getVigenciaHasta(),
-				oferta.isActive());
+				oferta.isActive(),
+				oferta.getPracticaId());
 	}
 }

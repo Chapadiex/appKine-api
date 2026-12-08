@@ -21,7 +21,7 @@ public record ClasificacionDeOferta(
 		long ofertaId,
 		String nombreComercial,
 		boolean grupal,
-		long servicioId,
+		Long servicioId,
 		String servicioNombre,
 		String naturaleza) {
 

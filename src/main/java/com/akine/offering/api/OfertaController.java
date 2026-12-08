@@ -271,7 +271,8 @@ public class OfertaController {
 						request.requiereProfesional(),
 						request.requiereEspacio(),
 						request.vigenciaDesde(),
-						request.vigenciaHasta()));
+						request.vigenciaHasta(),
+						request.practicaId()));
 
 		return ResponseEntity
 				.created(URI.create(

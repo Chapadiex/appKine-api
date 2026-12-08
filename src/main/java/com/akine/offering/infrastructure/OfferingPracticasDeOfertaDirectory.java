@@ -8,45 +8,31 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Adaptador de {@link PracticasDeOfertaDirectory} sobre {@code oferta_practica} (A-9).
- *
- * <p>Resuelve la oferta primero, con la sede en el {@code WHERE}, igual que
- * {@link OfferingOfertaDirectory}: las filas de {@code oferta_practica} se filtran por
- * {@code (organization_id, oferta_id)}, y sin ese paso una oferta de otra sede del mismo tenant
- * responderia.
+ * Desde V83 una oferta individual tiene UNA práctica ({@code oferta.practica_id}) y una grupal
+ * ninguna. Este directorio la expone con la forma vieja —lista con la principal— mientras los
+ * consumidores migran a {@code OfertaSnapshot.practicaId()} y, para lo cobrado, a la práctica del
+ * turno.
  */
 @Component
 public class OfferingPracticasDeOfertaDirectory implements PracticasDeOfertaDirectory {
 
 	private final OfertaRepository ofertas;
-	private final OfertaPracticaRepository practicas;
 
-	public OfferingPracticasDeOfertaDirectory(
-			OfertaRepository ofertas, OfertaPracticaRepository practicas) {
+	public OfferingPracticasDeOfertaDirectory(OfertaRepository ofertas) {
 		this.ofertas = ofertas;
-		this.practicas = practicas;
 	}
 
 	@Override
 	public List<PracticaDeOferta> practicasHabilitadas(
 			long organizationId, long consultorioId, long ofertaId) {
-
-		if (ofertas.findByIdAndOrganizationIdAndConsultorioId(ofertaId, organizationId, consultorioId)
-				.isEmpty()) {
-			return List.of();
-		}
-		return practicas
-				.findAllByOrganizationIdAndOfertaIdAndActiveOrderByIdAsc(organizationId, ofertaId, true)
-				.stream()
-				.map(fila -> new PracticaDeOferta(fila.getPracticaId(), fila.isPrincipal()))
-				.toList();
+		return practicaPrincipal(organizationId, consultorioId, ofertaId)
+				.map(practicaId -> List.of(new PracticaDeOferta(practicaId, true)))
+				.orElse(List.of());
 	}
 
 	@Override
 	public Optional<Long> practicaPrincipal(long organizationId, long consultorioId, long ofertaId) {
-		return practicasHabilitadas(organizationId, consultorioId, ofertaId).stream()
-				.filter(PracticaDeOferta::principal)
-				.map(PracticaDeOferta::practicaId)
-				.findFirst();
+		return ofertas.findByIdAndOrganizationIdAndConsultorioId(ofertaId, organizationId, consultorioId)
+				.map(oferta -> oferta.getPracticaId());
 	}
 }
