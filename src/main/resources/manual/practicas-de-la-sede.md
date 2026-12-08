@@ -1,7 +1,7 @@
 ---
 id: practicas-de-la-sede
 titulo: Prácticas de la sede
-grupo: Actividades y prácticas
+grupo: Prácticas y clases
 rutas: ["/servicios/practicas"]
 permisos: []
 relacionadas: [catalogo-clinico, coberturas, agenda, recepcion-del-dia, actividades-de-la-sede, portal-del-paciente]
@@ -22,13 +22,13 @@ lo que se reserva en un turno individual y lo que se cobra: por ejemplo «Sesió
 Las prácticas vienen del catálogo clínico: son prácticas generales, como «Sesión de kinesiología»,
 «Kinesiología respiratoria» o «Fonoaudiología: sesión». Las **técnicas** (masoterapia, TENS,
 ultrasonido) no se habilitan acá: el profesional las registra dentro de la atención. Las clases y
-los grupos van en **Actividades**.
+los grupos van en **Clases grupales**.
 
 ## Tareas
 
 ### Habilitar una práctica en la sede
 
-1. Entrá a :icono[servicios]: **Actividades y prácticas → Prácticas de la sede** y tocá
+1. Entrá a :icono[servicios]: **Prácticas y clases → Prácticas** y tocá
    :icono[agregar]: **Habilitar una práctica**.
 2. En **Práctica**, escribí para buscar y elegí la práctica del catálogo.
 3. Cargá la **Duración (minutos)**: es el largo del turno.

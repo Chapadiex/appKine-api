@@ -47,7 +47,7 @@ tenés**.
 ### Saber qué puede reservar el paciente
 
 El paciente puede reservar **todas las prácticas de la sede**, las que se habilitan en
-**Actividades y prácticas → Prácticas de la sede**, con las reglas de esta pantalla. Para que una
+**Prácticas y clases → Prácticas**, con las reglas de esta pantalla. Para que una
 práctica deje de reservarse, dala de baja en la sede. Las clases grupales no se reservan desde el
 portal: el paciente ve las suyas.
 
