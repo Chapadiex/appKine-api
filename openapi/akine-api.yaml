@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.225.0
+  version: 0.226.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -9442,6 +9442,8 @@ paths:
       description: |-
         Declara que esta sede presta un servicio del catalogo global, y en que condiciones. Exige consultorio:manage sobre esa sede.
 
+        Con practicaId se da de alta una práctica del CENTRO (V86): vale en todas las sedes y exige consultorio:manage de toda la organización. La sede de la ruta es sólo el contexto.
+
         El servicio tiene que estar VIGENTE: sobre uno dado de baja responde 409 servicio-inactivo. Es el unico efecto que la baja de un servicio global tiene sobre los centros; las ofertas que ya existian siguen operando.
 
         LO QUE SE OMITE, HEREDA. modalidad, requiereCasoClinico y generaRegistroClinico toman el default del servicio si no vienen. Omitirlos NO es apagarlos.
@@ -9504,6 +9506,7 @@ paths:
     delete:
       description: |-
         Baja LOGICA con motivo obligatorio. Exige consultorio:manage sobre esa sede.
+        Una práctica del centro (V86) exige consultorio:manage de toda la organización: la baja vale en todas las sedes.
 
         RN-M27-007: la oferta deja de admitir reservas nuevas y CONSERVA sus historicos. RF-M27-002 prohibe el borrado fisico cuando hay referencias.
 
@@ -9566,7 +9569,7 @@ paths:
       - Servicios y ofertas
     put:
       description: |-
-        Exige consultorio:manage sobre esa sede.
+        Exige consultorio:manage sobre esa sede; una práctica del centro (V86) exige además consultorio:manage de toda la organización.
 
         El servicio NO se puede cambiar y por eso no esta en el cuerpo: cambiarlo convertiria esta oferta en otra cosa mientras conserva su id y sus historicos. Lo que corresponde es dar de baja esta y crear la que si presta el otro servicio.
 
@@ -41168,10 +41171,12 @@ components:
           type: integer
           format: int64
           description: "Práctica general del catálogo (tipo PRACTICA). Presente =\
-            \ práctica de la sede: sólo cuentan la duración, la vigencia y el nombre;\
-            \ el servidor fija lo demás (sin box ni profesionales propios, sin cobro\
-            \ previo propio, admite obra social). Una técnica responde 400; una prá\
-            ctica ya cargada en la sede, 409 practica-ya-habilitada-en-sede"
+            \ práctica del centro (V86): vale en todas las sedes, no lleva sede propia\
+            \ y exige consultorio:manage de toda la organización. Sólo cuentan la\
+            \ duración, la vigencia y el nombre; el servidor fija lo demás (sin box\
+            \ ni profesionales propios, sin cobro previo propio, admite obra social).\
+            \ Una técnica responde 400; una práctica ya cargada en el centro, 409\
+            \ practica-ya-habilitada-en-sede"
           example: 4
         precioBase:
           type: number
@@ -48843,9 +48848,12 @@ components:
             1
           example: 1
         consultorioId:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int64
-          description: Sede que presta el servicio
+          description: "Sede de la actividad grupal. Vacío en la práctica del centro\
+            \ (V86): vale en todas las sedes"
           example: 3
         deactivationReason:
           type: string
@@ -51174,6 +51182,12 @@ components:
       description: Horarios libres de un servicio. Las fechas se recortan a la ventana
         del centro
       properties:
+        consultorioId:
+          type: integer
+          format: int64
+          description: "Sede donde se reserva. Obligatoria cuando el servicio es una\
+            \ práctica del centro, que vale en todas las sedes, y el centro tiene\
+            \ más de una sede activa (V86)"
         desde:
           type: string
           format: date
@@ -51322,6 +51336,12 @@ components:
       type: object
       description: Reserva de un turno por el paciente
       properties:
+        consultorioId:
+          type: integer
+          format: int64
+          description: "Sede donde se reserva, como vino en el listado de servicios.\
+            \ Obligatoria cuando el servicio es una práctica del centro y el centro\
+            \ tiene más de una sede activa (V86)"
         inicio:
           type: string
           format: date-time
