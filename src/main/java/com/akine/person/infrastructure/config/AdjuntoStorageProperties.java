@@ -16,7 +16,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param baseDir  raiz del almacenamiento local. El adaptador crea los subdirectorios que
  *                 necesita y NUNCA compone la ruta con datos de origen externo
- * @param maxBytes tope de un archivo. El default de 10 MB cubre un PDF escaneado y una foto de
+ * @param maxBytes tope de un archivo. El default de 25 MB cubre un PDF escaneado y una foto de
  *                 telefono con holgura. <b>Tiene que quedar por DEBAJO de
  *                 {@code spring.servlet.multipart.max-file-size}</b>: si el tope del contenedor
  *                 fuera el mas chico, el rechazo llegaria como error de plataforma y el operador
@@ -25,5 +25,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties(prefix = "akine.person.adjuntos")
 public record AdjuntoStorageProperties(
 		@DefaultValue("./var/adjuntos") String baseDir,
-		@DefaultValue("10485760") long maxBytes) {
+		@DefaultValue("26214400") long maxBytes) {
 }

@@ -1,91 +1,126 @@
 package com.akine.clinical.domain;
 
 /**
- * La lista blanca de tipos de archivo que la Historia Clinica acepta, decidida por los BYTES.
+ * Qué tipo de archivo es, decidido por los BYTES, y qué archivos la Historia Clínica rechaza.
  *
- * <h2>Por que no se reusa {@code person.domain.TipoDeArchivo}</h2>
+ * <h2>Por qué no se reusa {@code person.domain.TipoDeArchivo}</h2>
  *
- * <p>Porque es de otro modulo y ArchUnit rechaza importarlo
- * ({@code modulos_solo_se_alcanzan_por_su_spi}), y porque promoverlo al {@code spi} de
- * {@code person} publicaria una decision de validacion de {@code person} como contrato hacia
- * todos los modulos. Tres firmas binarias duplicadas cuestan menos que eso. Es la misma
- * duplicacion deliberada que el adaptador de storage, y con la misma condicion de salida
- * escrita: <b>al tercer consumidor se extrae a {@code platform}</b>.
+ * <p>Porque es de otro módulo y ArchUnit rechaza importarlo
+ * ({@code modulos_solo_se_alcanzan_por_su_spi}). Es la misma duplicación deliberada que el
+ * adaptador de storage, con la misma condición de salida: al tercer consumidor se extrae a
+ * {@code platform}. Las dos clases tienen que decir lo mismo.
  *
- * <h2>El caso borde que esta clase cierra: "archivo malicioso"</h2>
+ * <h2>Se acepta cualquier documento o foto (decisión del usuario, 08/12/2026)</h2>
  *
- * <p>RN-M25-001 pide validar tipo y tamano. El reflejo —mirar la extension o el
- * {@code Content-Type} de la parte multipart— <b>no valida nada</b>: los dos los elige quien
- * sube. Un {@code .pdf} que en realidad es HTML con un {@code <script>}, servido despues desde el
- * mismo origen, es un XSS almacenado. Por eso se decide por la firma binaria del contenido y el
- * tipo declarado se descarta: lo que se guarda en {@code content_type} y lo que se devuelve al
- * descargar es el tipo DETECTADO.
- *
- * <h2>La lista es la misma que la del padron, y eso es una decision de alcance</h2>
- *
- * <p>PDF, PNG y JPEG. Cubre lo que un consultorio adjunta hoy: un informe en PDF, la foto de una
- * lesion, una radiografia digitalizada, una evolucion escaneada.
- *
- * <p><b>DICOM no esta, y no es un olvido.</b> Ningun RF de la etapa lo pide, su deteccion no es
- * una firma en el byte cero —el marcador {@code DICM} vive despues de un preambulo de 128 bytes—
- * y un visor DICOM es una funcionalidad entera, no un tipo MIME mas en una lista. Admitir el
- * formato sin poder mostrarlo solo convertiria a la historia clinica en un repositorio de
- * archivos que nadie puede abrir desde la aplicacion. Ampliarla es una decision, no un parche.
- *
- * <p>No se usa {@code Files.probeContentType} ni {@code URLConnection.guessContentTypeFromStream}:
- * el primero mira la extension en varias plataformas y el segundo tiene su propia tabla, mas
- * amplia que esta lista blanca. Una deteccion que reconoce mas tipos de los que se aceptan es
- * exactamente lo contrario de lo que hace falta.
+ * <p>Se rechazan sólo los programas ejecutables. El XSS almacenado (un HTML o SVG con script) lo
+ * cierra la descarga, que sale siempre con {@code attachment} y {@code nosniff}; además lo que no
+ * tiene firma conocida se guarda como {@code application/octet-stream} y nunca se muestra en línea.
+ * El tipo declarado por el cliente se sigue descartando. Ver {@code person.domain.TipoDeArchivo}.
  */
 public final class TipoDeContenidoClinico {
 
-	/** PDF: {@code %PDF-}. */
-	private static final byte[] FIRMA_PDF = {0x25, 0x50, 0x44, 0x46, 0x2D};
+	/** El tipo de todo archivo cuya firma no se reconoce: sólo se descarga. */
+	public static final String GENERICO = "application/octet-stream";
 
-	/** PNG: {@code \x89PNG\r\n\x1a\n}. */
+	private static final byte[] FIRMA_PDF = {0x25, 0x50, 0x44, 0x46, 0x2D};
 	private static final byte[] FIRMA_PNG = {
 			(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
-
-	/** JPEG: {@code \xFF\xD8\xFF}. Cubre JFIF, EXIF y las variantes de camara. */
 	private static final byte[] FIRMA_JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+	private static final byte[] FIRMA_GIF87 = {0x47, 0x49, 0x46, 0x38, 0x37, 0x61};
+	private static final byte[] FIRMA_GIF89 = {0x47, 0x49, 0x46, 0x38, 0x39, 0x61};
+	private static final byte[] FIRMA_RIFF = {0x52, 0x49, 0x46, 0x46};
+	private static final byte[] FIRMA_WEBP = {0x57, 0x45, 0x42, 0x50};
+	private static final byte[] FIRMA_FTYP = {0x66, 0x74, 0x79, 0x70};
+	private static final byte[] FIRMA_TIFF_LE = {0x49, 0x49, 0x2A, 0x00};
+	private static final byte[] FIRMA_TIFF_BE = {0x4D, 0x4D, 0x00, 0x2A};
+
+	/** Ejecutable de Windows (EXE, DLL, SCR): {@code MZ}. */
+	private static final byte[] FIRMA_MZ = {0x4D, 0x5A};
+	/** Ejecutable de Linux: {@code \x7fELF}. */
+	private static final byte[] FIRMA_ELF = {0x7F, 0x45, 0x4C, 0x46};
+	/** Ejecutables de macOS (Mach-O de 32 y 64 bits, en los dos órdenes, y universal). */
+	private static final byte[][] FIRMAS_MACHO = {
+			{(byte) 0xFE, (byte) 0xED, (byte) 0xFA, (byte) 0xCE},
+			{(byte) 0xFE, (byte) 0xED, (byte) 0xFA, (byte) 0xCF},
+			{(byte) 0xCE, (byte) 0xFA, (byte) 0xED, (byte) 0xFE},
+			{(byte) 0xCF, (byte) 0xFA, (byte) 0xED, (byte) 0xFE},
+			{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE}};
 
 	private TipoDeContenidoClinico() {
 		// Detector sin estado.
 	}
 
 	/**
-	 * El tipo MIME que corresponde a estos bytes, o {@code null} si no esta en la lista blanca.
+	 * El tipo MIME de estos bytes: el de la firma si se reconoce, {@link #GENERICO} si no.
 	 *
-	 * <p>Un contenido vacio devuelve {@code null}: no es un tipo desconocido, es que no hay
-	 * archivo, y el llamador lo trata igual que a un tipo rechazado.
+	 * <p>Devuelve {@code null} si el contenido está vacío o es un programa ejecutable: el llamador
+	 * lo rechaza con {@code TIPO_NO_PERMITIDO}.
 	 */
 	public static String detectar(byte[] contenido) {
-		if (contenido == null || contenido.length == 0) {
+		if (contenido == null || contenido.length == 0 || esEjecutable(contenido)) {
 			return null;
 		}
-		if (empiezaCon(contenido, FIRMA_PDF)) {
+		if (empiezaCon(contenido, 0, FIRMA_PDF)) {
 			return "application/pdf";
 		}
-		if (empiezaCon(contenido, FIRMA_PNG)) {
+		if (empiezaCon(contenido, 0, FIRMA_PNG)) {
 			return "image/png";
 		}
-		if (empiezaCon(contenido, FIRMA_JPEG)) {
+		if (empiezaCon(contenido, 0, FIRMA_JPEG)) {
 			return "image/jpeg";
 		}
-		return null;
+		if (empiezaCon(contenido, 0, FIRMA_GIF87) || empiezaCon(contenido, 0, FIRMA_GIF89)) {
+			return "image/gif";
+		}
+		if (empiezaCon(contenido, 0, FIRMA_RIFF) && empiezaCon(contenido, 8, FIRMA_WEBP)) {
+			return "image/webp";
+		}
+		if (empiezaCon(contenido, 0, FIRMA_TIFF_LE) || empiezaCon(contenido, 0, FIRMA_TIFF_BE)) {
+			return "image/tiff";
+		}
+		if (empiezaCon(contenido, 4, FIRMA_FTYP) && contenido.length >= 12) {
+			String marca = new String(contenido, 8, 4, java.nio.charset.StandardCharsets.US_ASCII);
+			switch (marca) {
+				case "heic", "heix", "heim", "heis", "hevc", "hevx" -> {
+					return "image/heic";
+				}
+				case "mif1", "msf1" -> {
+					return "image/heif";
+				}
+				case "avif", "avis" -> {
+					return "image/avif";
+				}
+				default -> {
+					// Un video MP4/MOV también es ftyp: no es una imagen, se descarga.
+				}
+			}
+		}
+		return GENERICO;
 	}
 
-	/** Los tipos aceptados, para poder decirlos en el mensaje de error y en el contrato. */
+	/** Lo que se acepta, para decirlo en el mensaje de error y en el contrato. */
 	public static String permitidos() {
-		return "application/pdf, image/png, image/jpeg";
+		return "cualquier documento o foto, salvo programas ejecutables";
 	}
 
-	private static boolean empiezaCon(byte[] contenido, byte[] firma) {
-		if (contenido.length < firma.length) {
+	private static boolean esEjecutable(byte[] contenido) {
+		if (empiezaCon(contenido, 0, FIRMA_MZ) || empiezaCon(contenido, 0, FIRMA_ELF)) {
+			return true;
+		}
+		for (byte[] firma : FIRMAS_MACHO) {
+			if (empiezaCon(contenido, 0, firma)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean empiezaCon(byte[] contenido, int desde, byte[] firma) {
+		if (contenido.length < desde + firma.length) {
 			return false;
 		}
 		for (int i = 0; i < firma.length; i++) {
-			if (contenido[i] != firma[i]) {
+			if (contenido[desde + i] != firma[i]) {
 				return false;
 			}
 		}

@@ -495,7 +495,7 @@ public class AdjuntoService {
 			// diagnostico. NO se usa para decidir: lo elige quien sube.
 			log.info("Adjunto rechazado por tipo: declarado={}", command.contentTypeDeclarado());
 			throw new ArchivoNoAceptadoException(MOTIVO_TIPO,
-					"El contenido del archivo no es de un tipo permitido. Se aceptan: "
+					"Se acepta "
 							+ TipoDeArchivo.permitidos() + ".");
 		}
 		return detectado;
