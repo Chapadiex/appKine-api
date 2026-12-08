@@ -1,12 +1,11 @@
 package com.akine.offering;
 
 import com.akine.TestcontainersConfiguration;
-import com.akine.activity.ActividadItFixture.Desenlace;
-import com.akine.activity.CarreraDirigida;
 import com.akine.offering.application.OfertaAltaCommand;
 import com.akine.offering.application.OfertaService;
 import com.akine.offering.application.OfertaView;
 import com.akine.offering.application.OperatingActor;
+import com.akine.offering.domain.exception.OfertaNombreComercialTakenException;
 import com.akine.offering.domain.exception.PracticaYaHabilitadaEnSedeException;
 import com.akine.scheduling.AgendaFixtures;
 import com.akine.scheduling.AgendaFixtures.Fixture;
@@ -17,10 +16,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,9 +32,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * misma sede. La regla la hace cumplir el unique {@code uk_oferta_practica_sede} de V83, no una
  * lectura previa: con una lectura, las dos verían "no existe" y entrarían las dos.
  *
- * <p>La primera alta queda sin commitear; la segunda se larga y tiene que quedar esperando el
- * índice único. Al commitear la primera, la segunda recibe 409 {@code practica-ya-habilitada-en-sede}
- * y no un 500.
+ * <p>Las dos altas salen juntas. Cualquiera sea el orden, entra una y la otra recibe 409
+ * ({@code practica-ya-habilitada-en-sede}, o el del nombre comercial si Postgres choca primero
+ * con ese unique: la práctica pone el nombre por defecto), nunca un 500.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
@@ -40,7 +43,6 @@ class PracticaDeSedeDuplicadaIT {
 
 	@Autowired private OfertaService ofertas;
 	@Autowired private JdbcTemplate jdbc;
-	@Autowired private TransactionTemplate transacciones;
 
 	@Test
 	@DisplayName("dos altas simultáneas de la misma práctica: entra una y la otra recibe 409")
@@ -54,20 +56,29 @@ class PracticaDeSedeDuplicadaIT {
 				null, null, null, null, 45, null, null, null, null,
 				null, null, null, null, null, null, null, practicaId);
 
-		AtomicReference<Future<Desenlace<OfertaView>>> segunda = new AtomicReference<>();
-		try (CarreraDirigida carrera = new CarreraDirigida(jdbc)) {
-			OfertaView primera = transacciones.execute(estado -> {
-				OfertaView creada = ofertas.crear(admin, fixture.organizationId(), fixture.consultorioId(), alta);
-				segunda.set(carrera.largarHastaBloquearse(
-						() -> ofertas.crear(admin, fixture.organizationId(), fixture.consultorioId(), alta),
-						"oferta_servicio_consultorio"));
-				return creada;
-			});
-
-			Desenlace<OfertaView> desenlace = CarreraDirigida.resultado(segunda.get());
-			assertThat(primera.practicaId()).isEqualTo(practicaId);
-			assertThat(desenlace.error()).isInstanceOf(PracticaYaHabilitadaEnSedeException.class);
+		CountDownLatch largada = new CountDownLatch(1);
+		Callable<Object> alta1 = () -> {
+			largada.await();
+			try {
+				return ofertas.crear(admin, fixture.organizationId(), fixture.consultorioId(), alta);
+			} catch (RuntimeException rechazo) {
+				return rechazo;
+			}
+		};
+		ExecutorService hilos = Executors.newFixedThreadPool(2);
+		List<Object> desenlaces;
+		try {
+			List<Future<Object>> futuros = List.of(hilos.submit(alta1), hilos.submit(alta1));
+			largada.countDown();
+			desenlaces = List.of(futuros.get(0).get(60, TimeUnit.SECONDS), futuros.get(1).get(60, TimeUnit.SECONDS));
+		} finally {
+			hilos.shutdownNow();
 		}
+
+		assertThat(desenlaces).as("desenlaces: %s", desenlaces).hasSize(2);
+		assertThat(desenlaces).filteredOn(OfertaView.class::isInstance).hasSize(1);
+		assertThat(desenlaces).filteredOn(d -> d instanceof PracticaYaHabilitadaEnSedeException
+				|| d instanceof OfertaNombreComercialTakenException).hasSize(1);
 
 		assertThat(jdbc.queryForObject(
 				"SELECT COUNT(*) FROM oferta_servicio_consultorio WHERE consultorio_id = ? AND practica_id = ?",
