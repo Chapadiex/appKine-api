@@ -33,7 +33,8 @@ La parte de la obra social se reclama en **Presentaciones**.
 Al lado de **Buscar por prestación o concepto** ves la situación de la persona: **Al día** o
 **Saldo pendiente**, con lo que debe. La tabla muestra cada cargo con su **Devengada**,
 **Prestación**, **Concepto**, **Importe**, **Saldo** y **Estado**. El **Precio al devengar** es el que regía ese día: cambiar el arancel de la práctica después no cambia una deuda
-ya generada. La pantalla no muestra un total a propósito.
+ya generada. La pantalla no muestra un total a propósito. Si la persona no tiene ningún cargo, la
+lista no aparece y queda sólo **Saldo a favor**.
 
 ### Registrar un cobro
 
@@ -63,7 +64,8 @@ El prepago es un anticipo: se aplica solo a la deuda cuando se cierra la atenci�
 ### Ver, anular o reintegrar un cobro
 
 1. En la pestaña **Pagos** de la persona, tocá **Cobros** en la segunda fila de pestañas.
-2. Tocá **Ver el comprobante** para ver cómo entró la plata y contra qué deudas se aplicó.
+2. Tocá **Ver el comprobante**: debajo de la fila se abre una tabla chica con cada medio de pago,
+   cada cargo que pagó y lo que quedó a favor, con el **Total cobrado** al pie y la factura abajo.
    **Cerrar el comprobante** lo oculta.
 3. Para dejarlo sin efecto, tocá :icono[mas]: y elegí **Anular**. Escribí el **Motivo de la
    anulacion** y tocá **Anular el cobro**.
@@ -140,8 +142,8 @@ moneda. No mueve la caja.
 
 ## Problemas comunes
 
-- **«Esta persona no tiene ningún cargo registrado»**: los cargos se generan al cerrar una
-  atención o al vender un pase. No se cargan a mano.
+- **No veo la lista de cargos**: la persona todavía no tiene ninguno. Los cargos se generan al
+  cerrar una atención o al vender un pase; no se cargan a mano.
 - **«La caja de esta sede no esta abierta»**: el efectivo necesita la caja abierta. Abrila en
   **Caja diaria** o elegí otro medio.
 - **«El servidor sumo los importes y no dan el total declarado»**: lo imputado y lo recibido no
