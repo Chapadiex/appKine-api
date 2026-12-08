@@ -195,7 +195,7 @@ akine:
       # Vigencia del access token. Es tambien la ventana durante la cual una cuenta recien
       # bloqueada conserva acceso (ADR-0017 D-3): subirlo la agranda, bajarlo multiplica
       # los refresh.
-      access-ttl: 10m
+      access-ttl: 60m
     rate-limit:
       # Limite de intentos sobre login, refresh, pedido de reset y reenvio de activacion.
       # La clave es ruta + IP y NUNCA el email: un limite por cuenta seria un oraculo de

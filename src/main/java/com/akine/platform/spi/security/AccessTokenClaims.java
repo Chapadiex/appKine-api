@@ -15,7 +15,7 @@ import java.time.Instant;
  * correlacionar auditoria. La verificacion real la hace {@code TenantContextFilter} contra la
  * base en cada request. Si alguien empieza a autorizar por este campo, la ventana de
  * revocacion de permisos deja de ser cero y pasa a ser el TTL del token: una membership
- * revocada seguiria funcionando hasta diez minutos. No lo hagas.
+ * revocada seguiria funcionando hasta una hora. No lo hagas.
  *
  * <p>Lo mismo vale, con mas fuerza todavia, para {@link #organizationId()} y
  * {@link #consultorioId()}: dicen QUE contexto se pide, no que ese contexto sea accesible.

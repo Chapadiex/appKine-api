@@ -98,7 +98,11 @@ public final class SanitizedPayload {
 			// DP-40 (U-43): el aviso al administrador de que se apago la renovacion de abonos dice
 			// cuantos y quien la habia autorizado (un colaborador, no la persona titular). Sin ids.
 			"abonosAfectados",
-			"renovacionAutorizadaPor");
+			"renovacionAutorizadaPor",
+			// 08/12/2026: el correo del comprobante fiscal (factura o nota de credito) con el PDF.
+			"comprobanteDescripcion",
+			"comprobanteImporte",
+			"comprobanteFecha");
 
 	/**
 	 * Claves que estuvieron en la lista blanca y salieron. {@link #of} las rechaza como a cualquier

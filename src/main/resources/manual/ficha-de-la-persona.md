@@ -33,11 +33,13 @@ el detalle. Cada dato aparece una sola vez, en su pestaña.
 - **Historia clínica**: sólo para pacientes y para quien puede leer historias.
 - **Datos declarados**: lo que cuenta o trae el paciente, cargado por recepción y sin revisar hasta
   que lo vea un profesional.
-- **Documentos**: los archivos administrativos (DNI escaneado, credenciales, órdenes).
 - **Coberturas**: agrupa dos pantallas, que se eligen en una segunda fila de pestañas:
   **Coberturas** y **Órdenes y autorizaciones**.
 - **Pagos**: agrupa **Pagos y saldos**, **Cobros** y **Pases**, según tu permiso. Si sólo podés ver
   una de ellas, la pestaña lleva su nombre.
+- **Documentos**, la última: los archivos administrativos (DNI escaneado, credenciales, órdenes).
+
+La segunda fila de pestañas son botones redondeados: el de la pantalla en la que estás va relleno.
 
 ### Mirar el resumen de la persona
 
@@ -94,10 +96,20 @@ Sin coberturas, la persona se atiende como particular, que siempre está disponi
 ### Registrar órdenes y autorizaciones
 
 1. En la pestaña **Coberturas**, tocá **Órdenes y autorizaciones** en la segunda fila.
-2. Las dos tablas están lado a lado: **Órdenes médicas** y **Autorizaciones**.
-3. Para cargar una, tocá :icono[agregar]: **orden** o :icono[agregar]: **autorización** en la
-   cabecera de su tabla. Se abre el panel **Registrar una orden** o **Registrar una autorización**.
-4. Si una nunca debió cargarse, abrí el menú :icono[mas]: de su fila y tocá **Dar de baja la orden**
+2. Órdenes y autorizaciones están en una sola lista. Cada autorización aparece debajo de la orden
+   a la que pertenece, marcada con ↳; las que no tienen orden van al final. Si la autorización vale
+   las mismas fechas que su orden, la **Vigencia** dice **Igual que la orden**.
+3. Para cargar una orden, tocá :icono[agregar]: **orden** en la cabecera de la lista. En el panel
+   **Registrar una orden** podés tocar **Adjuntar foto o archivo** antes de completar los datos:
+   sacale una foto al papel o elegí el archivo, copiá los datos mirándolo, y al **Registrar orden**
+   queda adjunto.
+4. Cuando llega la autorización de esa orden, tocá **Autorizar** en la fila de la orden. El panel
+   **Registrar una autorización** se abre con la orden, la cobertura, las sesiones y la vigencia ya
+   cargadas: completá el número y lo que cambie. Para una autorización sin orden, tocá
+   :icono[agregar]: **autorización** en la cabecera.
+5. Para mirar el papel adjunto, tocá **Ver** en la columna **Documento**: se abre al costado, sin
+   salir de la lista, con **Descargar** y **Cambiar documento**.
+6. Si una nunca debió cargarse, abrí el menú :icono[mas]: de su fila y tocá **Dar de baja la orden**
    o **Dar de baja la autorización**. Escribí el **Motivo** y confirmá la baja.
 
 Para registrar una autorización, el paciente tiene que tener una cobertura cargada.
@@ -105,10 +117,13 @@ Para registrar una autorización, el paciente tiene que tener una cobertura carg
 ### Subir, reclasificar o dar de baja un documento
 
 1. Tocá la pestaña **Documentos**.
-2. Para sumar uno, tocá **Subir un documento**, elegí el archivo y la **Categoría**, y tocá **Subir**.
-3. Para cambiar su categoría o su título, abrí el menú :icono[mas]: de la fila, tocá
+2. Para mirar uno, tocá **Ver** en su fila: se abre al costado (las fotos y los PDF se ven ahí
+   mismo). Para guardarlo en la computadora, tocá **Descargar** en el panel o en el menú
+   :icono[mas]: de la fila.
+3. Para sumar uno, tocá **Subir un documento**, elegí el archivo y la **Categoría**, y tocá **Subir**.
+4. Para cambiar su categoría o su título, abrí el menú :icono[mas]: de la fila, tocá
    **Reclasificar** y después **Guardar**.
-4. Para sacarlo, en el mismo menú tocá **Dar de baja**, escribí el **Motivo** y tocá **Dar de baja el
+5. Para sacarlo, en el mismo menú tocá **Dar de baja**, escribí el **Motivo** y tocá **Dar de baja el
    documento**.
 
 Hace falta el permiso para gestionar pacientes. El documento dado de baja no se borra.

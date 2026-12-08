@@ -13,6 +13,8 @@ import com.akine.billing.domain.EstadoComprobanteFiscal;
 import com.akine.billing.domain.MedioDePago;
 import com.akine.billing.domain.exception.ArcaNoConfiguradaException;
 import com.akine.billing.domain.exception.CobroNoAnuladoException;
+import com.akine.billing.domain.exception.PacienteSinCorreoException;
+import com.akine.notification.spi.NotificationType;
 import com.akine.organization.application.ArcaService;
 import com.akine.organization.spi.AmbienteArca;
 import com.akine.organization.spi.CondicionIva;
@@ -105,11 +107,13 @@ class FacturacionDeCobrosIT {
 	}
 
 	@Test
-	@DisplayName("a demanda: el cobro no se factura solo, y dos clicks a la vez dejan una factura con un numero")
+	@DisplayName("a demanda: un cobro de antes de configurar ARCA no tiene factura, y dos clicks a la vez dejan una con un numero")
 	void a_demanda_dos_clicks_a_la_vez() {
 		Fixture fixture = crearFixture();
-		configurarArca(fixture, false);
+		// Desde el 08/12/2026 todo cobro con ARCA lista se factura solo: el que se factura a demanda
+		// es el que se registro antes de configurarla.
 		CobroView cobro = cobrar(fixture);
+		configurarArca(fixture, false);
 		assertThat(facturacion.delCobro(fixture.actor(), fixture.consultorioId(), cobro.id())).isEmpty();
 
 		List<Object> resultados = enParalelo(List.of(
@@ -126,6 +130,46 @@ class FacturacionDeCobrosIT {
 	}
 
 	@Test
+	@DisplayName("con correo: la factura sale por correo con su PDF, y se puede reenviar")
+	void factura_por_correo_y_reenvio() {
+		Fixture fixture = crearFixture();
+		String correo = "paciente-" + fixture.personaId() + "@ejemplo.test";
+		jdbc.update("UPDATE persona SET email = ? WHERE id = ?", correo, fixture.personaId());
+		configurarArca(fixture, true);
+
+		CobroView cobro = cobrar(fixture);
+		ComprobanteFiscalView factura = facturacion.delCobro(fixture.actor(), fixture.consultorioId(), cobro.id())
+				.getFirst();
+		assertThat(enviosA(correo)).isEqualTo(1);
+
+		assertThat(facturacion.reenviar(fixture.actor(), fixture.consultorioId(), factura.id())).isEqualTo(correo);
+		assertThat(enviosA(correo)).isEqualTo(2);
+
+		assertThat(facturacion.adjunto(NotificationType.COMPROBANTE_FISCAL, fixture.organizationId(),
+				fixture.consultorioId() + ":" + factura.id()))
+				.hasValueSatisfying(archivo -> {
+					assertThat(archivo.tipoMime()).isEqualTo("application/pdf");
+					assertThat(archivo.nombre()).endsWith(".pdf");
+					assertThat(new String(archivo.contenido(), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+				});
+		assertThat(facturacion.adjunto(NotificationType.COMPROBANTE_FISCAL, fixture.organizationId(), "sin-formato"))
+				.isEmpty();
+	}
+
+	@Test
+	@DisplayName("sin correo: la factura sale igual y reenviarla responde paciente-sin-correo")
+	void reenvio_sin_correo() {
+		Fixture fixture = crearFixture();
+		configurarArca(fixture, true);
+		CobroView cobro = cobrar(fixture);
+		ComprobanteFiscalView factura = facturacion.delCobro(fixture.actor(), fixture.consultorioId(), cobro.id())
+				.getFirst();
+
+		assertThatThrownBy(() -> facturacion.reenviar(fixture.actor(), fixture.consultorioId(), factura.id()))
+				.isInstanceOf(PacienteSinCorreoException.class);
+	}
+
+	@Test
 	@DisplayName("sin ARCA configurada: facturar responde arca-no-configurada y no deja filas")
 	void sin_arca() {
 		Fixture fixture = crearFixture();
@@ -138,6 +182,12 @@ class FacturacionDeCobrosIT {
 	}
 
 	// =================================================================================
+
+	private int enviosA(String correo) {
+		return jdbc.queryForObject(
+				"SELECT COUNT(*) FROM notification_outbox WHERE tipo = 'COMPROBANTE_FISCAL' AND destinatario = ?",
+				Integer.class, correo);
+	}
 
 	private void configurarArca(Fixture fixture, boolean automatica) {
 		arca.actualizar(fixture.organizationId(), CUIT, CondicionIva.MONOTRIBUTO, fixture.puntoVenta(),

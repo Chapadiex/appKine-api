@@ -130,7 +130,14 @@ public enum NotificationType {
 	SUSCRIPCION_SUSPENDIDA(false),
 
 	/** Se cerro el acceso por falta de pago. Los datos se conservan. */
-	SUSCRIPCION_CERRADA(false);
+	SUSCRIPCION_CERRADA(false),
+	/**
+	 * Al paciente (08/12/2026): el comprobante de su cobro (factura o nota de credito) con el PDF
+	 * adjunto. La factura sale sola al autorizarse, y el centro puede reenviar cualquiera. La fila
+	 * lleva en {@code referenciaTokenId} el id del comprobante, no el archivo: lo genera
+	 * {@link AdjuntoDeNotificacion} en el momento del envio.
+	 */
+	COMPROBANTE_FISCAL(false);
 
 	private final boolean requiereEnlaceSeguro;
 
@@ -146,5 +153,13 @@ public enum NotificationType {
 	 */
 	public boolean requiereEnlaceSeguro() {
 		return requiereEnlaceSeguro;
+	}
+
+	/**
+	 * Indica si el correo lleva un archivo que arma {@link AdjuntoDeNotificacion} al enviar. Sin el
+	 * archivo el correo no sale: un aviso de factura sin la factura no sirve.
+	 */
+	public boolean llevaAdjunto() {
+		return this == COMPROBANTE_FISCAL;
 	}
 }

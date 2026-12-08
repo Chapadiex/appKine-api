@@ -35,7 +35,7 @@ Se llega desde tu nombre, arriba a la derecha: tocalo y elegí :icono[perfil]: *
    tocá **Cancelar**.
 
 Vas a salir también de esta computadora y vas a tener que volver a ingresar. En las demás puede
-tardar hasta diez minutos.
+tardar hasta una hora.
 
 > [!consejo]
 > Usalo si dejaste AKINE abierto en una computadora compartida o si sospechás que alguien usó tu

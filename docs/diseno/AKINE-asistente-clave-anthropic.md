@@ -2,7 +2,7 @@
 
 **Reemplazado** por [`AKINE-ia-con-key-propia.md`](AKINE-ia-con-key-propia.md) (§0): la tabla se migró en V88.
 
-Estado anterior: implementado en `asistente-pr5-clave-anthropic` (contrato 0.219.0, migración V81).
+Estado anterior: implementado en `asistente-pr5-clave-anthropic` (contrato 0.229.0, migración V87).
 
 ## 1. Qué resuelve
 

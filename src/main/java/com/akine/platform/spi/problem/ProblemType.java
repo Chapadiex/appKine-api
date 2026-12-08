@@ -459,6 +459,8 @@ public enum ProblemType {
 	ARCA_NO_CONFIGURADA("arca-no-configurada"),
 	/** La nota de credito se emite para un cobro anulado y este sigue vigente (409). ARCA, fase 2. */
 	COBRO_NO_ANULADO("cobro-no-anulado"),
+	/** Se reenvia un comprobante por correo y el paciente no tiene correo cargado (409). 08/12/2026. */
+	PACIENTE_SIN_CORREO("paciente-sin-correo"),
 	/**
 	 * Se intenta anular un cobro que ya reintegro parte de su saldo a favor (409). F-3.
 	 *

@@ -96,7 +96,7 @@ public class AuthSessionController {
 			description = """
 					Verifica las credenciales y emite el par de tokens de una sesion nueva.
 
-					El access token sale en el cuerpo y dura diez minutos. El refresh token NO \
+					El access token sale en el cuerpo y dura una hora. El refresh token NO \
 					sale en el cuerpo: viaja en la cookie akine_rt, que es httpOnly, Secure, \
 					SameSite=Strict y esta acotada a Path=/api/v1/auth. El cliente no puede \
 					leerla ni necesita hacerlo; para renovar solo llama a POST /auth/refresh con \
@@ -233,7 +233,7 @@ public class AuthSessionController {
 					NO renueva el refresh ni entrega una cookie nueva: la sesion es la misma, lo \
 					que cambia es el alcance del access. Lo que si hace es dejar el contexto \
 					recordado en la familia viva, para que la proxima renovacion vuelva sobre el \
-					mismo lugar en vez de devolver a la pantalla de seleccion cada diez minutos.
+					mismo lugar en vez de devolver a la pantalla de seleccion cada hora.
 
 					Sirve tambien para CAMBIAR de contexto sin volver a loguearse, y cada cambio \
 					queda auditado.
@@ -338,7 +338,7 @@ public class AuthSessionController {
 					cuenta: el identificador sale del principal y no hay parametro que lo cambie.
 
 					Los access token ya emitidos siguen siendo criptograficamente validos hasta \
-					diez minutos (ADR-0017): la revocacion es real sobre el refresh, no sobre el \
+					una hora (ADR-0017): la revocacion es real sobre el refresh, no sobre el \
 					access en vuelo.""")
 	@ApiResponses({
 			@ApiResponse(

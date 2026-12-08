@@ -242,7 +242,23 @@ public final class EmailTemplates {
 							+ " por falta de pago. No se borro nada: los datos se conservan."
 							+ "\n\nPara volver a entrar, renova el pago respondiendo este correo y el acceso "
 							+ "se habilita en el momento." + FIRMA);
-case ABONO_RENOVACION_APAGADA -> new EmailMessage(
+			// 08/12/2026: el comprobante del cobro, con el PDF adjunto (lo agrega el dispatcher). Que
+			// es, de cuanto y de cuando; nada de lo atendido.
+			case COMPROBANTE_FISCAL -> new EmailMessage(
+					destinatario,
+					payload.getOrDefault("comprobanteDescripcion", "Tu comprobante") + " de "
+							+ payload.getOrDefault("organizacionNombre", "AKINE"),
+					saludo + ",\n\nTe enviamos el comprobante de tu pago"
+							+ (payload.getOrDefault("comprobanteDescripcion", null) == null ? ""
+									: " (" + payload.getOrDefault("comprobanteDescripcion", null) + ")")
+							+ (payload.getOrDefault("comprobanteImporte", null) == null ? ""
+									: " por " + payload.getOrDefault("comprobanteImporte", null))
+							+ (payload.getOrDefault("comprobanteFecha", null) == null ? ""
+									: " del " + payload.getOrDefault("comprobanteFecha", null))
+							+ " en " + payload.getOrDefault("organizacionNombre", "el centro")
+							+ ". Lo encontras adjunto en PDF."
+							+ "\n\nSi tenes alguna duda, comunicate con el centro." + FIRMA);
+			case ABONO_RENOVACION_APAGADA -> new EmailMessage(
 					destinatario,
 					"Se apago la renovacion automatica de abonos"
 							+ (payload.getOrDefault("consultorioNombre", null) == null ? ""

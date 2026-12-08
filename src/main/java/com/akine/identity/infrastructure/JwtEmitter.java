@@ -71,8 +71,8 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <h2>Ventana de revocacion (D-3)</h2>
  * <p>No hay lista de revocacion por {@code jti}. Una cuenta bloqueada conserva su access token
- * criptograficamente valido hasta que vence: {@link JwtProperties#getAccessTtl()}, diez
- * minutos. Se acepta a cambio de no consultar la base en cada verificacion de firma.
+ * criptograficamente valido hasta que vence: {@link JwtProperties#getAccessTtl()}, una hora.
+ * Se acepta a cambio de no consultar la base en cada verificacion de firma.
  * <b>Para permisos y contexto la ventana es cero</b>, porque {@code TenantContextFilter}
  * revalida la membership contra la base en cada request.
  */
@@ -362,7 +362,7 @@ public class JwtEmitter implements AccessTokenIssuer, AccessTokenVerifier {
 		 * <p>Es tambien la ventana durante la cual una cuenta recien bloqueada conserva acceso
 		 * (D-3). Subirlo agranda esa ventana; bajarlo multiplica los refresh.
 		 */
-		private Duration accessTtl = Duration.ofMinutes(10);
+		private Duration accessTtl = Duration.ofMinutes(60);
 
 		public String getSecret() {
 			return secret;

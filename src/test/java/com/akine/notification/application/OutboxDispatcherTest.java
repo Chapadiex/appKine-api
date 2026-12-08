@@ -4,6 +4,7 @@ import com.akine.notification.domain.EmailMessage;
 import com.akine.notification.domain.SanitizedPayload;
 import com.akine.notification.domain.exception.EmailDeliveryException;
 import com.akine.notification.domain.port.EmailSender;
+import com.akine.notification.spi.AdjuntoDeNotificacion;
 import com.akine.notification.spi.NotificationType;
 import com.akine.notification.spi.SecureLinkResolver;
 import com.akine.notification.spi.VigenciaDeNotificacion;
@@ -286,5 +287,42 @@ class OutboxDispatcherTest {
 		verify(dispatchService).registrarFalloPermanente(eq(ID_ACTIVACION), anyString());
 		verify(dispatchService).registrarExito(ID_AVISO);
 		verify(emailSender).send(any());
+	}
+
+	/** El correo del comprobante: lleva el PDF que arma el modulo dueno al enviar. */
+	private PendingDelivery comprobante() {
+		return new PendingDelivery(3L, NotificationType.COMPROBANTE_FISCAL, DESTINATARIO,
+				SanitizedPayload.of(Map.of("nombre", "Ana", "comprobanteDescripcion", "Factura C 00012-00000001")),
+				"7:42", 0, 1L, "comprobante-emitido:42");
+	}
+
+	@Test
+	@DisplayName("el comprobante sale con el PDF que arma el modulo dueno, pedido con su referencia")
+	void comprobante_sale_con_adjunto() {
+		byte[] pdf = {1, 2, 3};
+		AdjuntoDeNotificacion adjuntos = (tipo, org, ref) -> "7:42".equals(ref) && org == 1L
+				? Optional.of(new AdjuntoDeNotificacion.Archivo("factura-c.pdf", "application/pdf", pdf))
+				: Optional.empty();
+		lote(comprobante());
+
+		new OutboxDispatcher(dispatchService, emailSender, linkResolver, List.of(), List.of(adjuntos)).runOnce();
+
+		ArgumentCaptor<EmailMessage> enviado = ArgumentCaptor.forClass(EmailMessage.class);
+		verify(emailSender).send(enviado.capture());
+		assertThat(enviado.getValue().adjuntos()).singleElement()
+				.satisfies(a -> assertThat(a.nombre()).isEqualTo("factura-c.pdf"));
+		assertThat(enviado.getValue().asunto()).contains("Factura C 00012-00000001");
+		verify(dispatchService).registrarExito(3L);
+	}
+
+	@Test
+	@DisplayName("sin el documento el comprobante no sale y no se reintenta: un aviso sin la factura no sirve")
+	void comprobante_sin_documento_falla_permanente() {
+		lote(comprobante());
+
+		new OutboxDispatcher(dispatchService, emailSender, linkResolver, List.of(), List.of()).runOnce();
+
+		verifyNoInteractions(emailSender);
+		assertThat(motivoPermanente()).contains("adjunto");
 	}
 }
