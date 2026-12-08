@@ -2,51 +2,47 @@
 id: actividades-de-la-sede
 titulo: Actividades de la sede
 grupo: Actividades y prácticas
-rutas: ["/servicios", "/servicios/ofertas", "/servicios/ofertas/:ofertaId/habilitaciones", "/servicios/ofertas/:ofertaId/practicas", "/servicios/ofertas/:ofertaId/precios", "/servicios/ofertas/:ofertaId/honorarios"]
+rutas: ["/servicios", "/servicios/ofertas", "/servicios/ofertas/:ofertaId/habilitaciones", "/servicios/ofertas/:ofertaId/precios", "/servicios/ofertas/:ofertaId/honorarios"]
 permisos: []
-relacionadas: [catalogo-de-servicios, catalogo-clinico, coberturas, espacios-y-boxes, colaboradores, productos-de-pack, honorarios]
-palabras: [actividad, oferta, publicar servicio, precio, duración, capacidad, vigencia, prepago, habilitaciones, precio particular]
+relacionadas: [practicas-de-la-sede, clases, productos-de-pack, catalogo-de-servicios, espacios-y-boxes, colaboradores, honorarios]
+palabras: [actividad, actividad grupal, clase, grupal, taller, pilates, yoga, gimnasia, publicar actividad, precio, duración, capacidad, cupo, vigencia, prepago, habilitaciones, precio particular, pack, abono]
 ---
 
 ## Para qué sirve
 
-Acá definís **cómo presta tu sede** cada servicio del catálogo: con qué nombre comercial, cuánto
-dura, para cuánta gente, a qué precio y desde cuándo. Lo que se reserva en la agenda es una
-actividad.
+Acá definís las **actividades grupales** de tu sede: clases, talleres y grupos como Pilates, Yoga o
+gimnasia para adultos mayores. Para cada una cargás el nombre comercial, cuánto dura, para cuánta
+gente, a qué precio y desde cuándo. Sobre una actividad después se programan las clases.
 
 > [!importante]
-> El **servicio** dice *qué existe* (está en el catálogo precargado, es de toda la organización).
-> La **actividad** dice *cómo lo hacemos acá*: es de esta sede y es lo único que se ofrece para
-> reservar.
+> Las actividades son **sólo grupales** y **nunca se cobran a una obra social**: se pagan como
+> particular, con un pack o con un abono. Lo que un paciente viene a hacer solo con un profesional
+> (una sesión de kinesiología, una evaluación) no es una actividad: es una **práctica de la sede** y
+> se habilita en **Actividades y prácticas → Prácticas de la sede**.
 
 ## Tareas
 
-### Publicar un servicio en la sede
+### Publicar una actividad en la sede
 
 ![El panel Nueva actividad de esta sede, con el servicio, el nombre comercial, la duración, el precio y el botón Dar de alta marcados](captura:actividades-de-la-sede/nueva-actividad)
 
 1. Entrá a :icono[servicios]: **Actividades y prácticas → Actividades** y tocá :icono[agregar]:
    **Publicar un servicio en la sede**.
-2. En **Servicio del catálogo**, escribí para buscar (yoga, kinesiología…) y elegí el servicio. La
-   lista viene agrupada por categoría. Al elegirlo se completan el **Nombre comercial** y la
-   **Duración (minutos)**, y si el servicio tiene su práctica, se asocia sola: abajo del campo dice
-   cuál es.
+2. En **Servicio del catálogo**, escribí para buscar (yoga, pilates, gimnasia…) y elegí el
+   servicio. La lista viene agrupada por categoría. Al elegirlo se completan el **Nombre
+   comercial** y la **Duración (minutos)**.
 3. Revisá el **Nombre comercial** (es el que ve el paciente) y la **Duración**, y cargá el
-   **Precio de la sesión**: lo que cobrás en particular.
-4. Dejá prendido **Admite obra social** si al reservar se elige la cobertura del paciente; apagado,
-   se atiende siempre como particular.
+   **Precio de la sesión**: lo que paga cada participante.
+4. Cargá la **Capacidad**: cuántas personas entran en cada clase.
 5. Tocá **Dar de alta**. Lo demás es opcional y casi siempre queda como viene del servicio.
 
 El alta es un solo formulario con cuatro secciones: **Actividad**, **Cómo se atiende**, **Cobro** y
 **Vigencia**. El :icono[ayuda]: de cada sección explica sus campos. El servicio no se cambia
 después: otro servicio es otra actividad.
 
-- **Cómo se atiende**: **Modalidad** (viene marcada la del servicio), **Capacidad** (sólo se
-  habilita en una grupal; una individual es de a una persona), **Profesional asignado**, **Espacio
-  o box**, **Caso clínico** y **Registro clínico**. **Como el servicio** toma el valor por defecto
-  del servicio; no es apagar.
-- **Cobro**: el **Esquema de cobro**: **Por sesión**, **Por clase asistida**, **Pack de sesiones**
-  o **Abono por período**. El "?" explica cada uno.
+- **Cómo se atiende**: **Capacidad**, **Profesional asignado** y **Espacio o box**.
+- **Cobro**: el **Esquema de cobro**: **Por clase asistida**, **Pack de sesiones** o **Abono por
+  período**. El "?" explica cada uno.
 - **Vigencia**: **Vigente desde** y **Vigente hasta**.
 
 > [!consejo]
@@ -55,7 +51,7 @@ después: otro servicio es otra actividad.
 
 ### Buscar una actividad
 
-1. Escribí en **Buscar por nombre o servicio**, o tocá una modalidad en los filtros rápidos.
+1. Escribí en **Buscar por nombre o servicio**.
 2. En :icono[filtro]: **Filtros** elegí qué **Mostrar** (**Solo las activas**, **Solo las dadas de
    baja** o **Todas**) y el **Servicio**.
 
@@ -65,35 +61,22 @@ que ya terminaron su vigencia.
 ### Editar una actividad
 
 1. En la fila, tocá **Editar**.
-2. Cambiá lo que haga falta: nombre, modalidad, duración, capacidad, precio, esquema de cobro o
-   vigencia.
+2. Cambiá lo que haga falta: nombre, duración, capacidad, precio, esquema de cobro o vigencia.
 3. Tocá **Guardar cambios**.
 
-### Elegir quién la presta y en qué espacios
+### Elegir quién la da y en qué espacios
 
 1. En la fila de la actividad, tocá :icono[mas]: y elegí **Configurar**. Se abre la pestaña
    **Habilitaciones**.
-2. En **Profesionales**, marcá quiénes pueden prestarla. Si alguno la hace en otro tiempo, cargá su
-   **Duración propia (min)**.
+2. En **Profesionales**, marcá quiénes pueden dar la clase.
 3. Tocá **Guardar los profesionales**.
 4. En **Espacios**, marcá los boxes o salas donde se puede dar y tocá **Guardar los espacios**.
 
 > [!importante]
-> No marcar a nadie **no** significa que no la pueda prestar nadie: significa que la puede prestar
+> No marcar a nadie **no** significa que no la pueda dar nadie: significa que la puede dar
 > **cualquier** profesional con vínculo vigente en la sede. Lo mismo con los espacios.
 
 La **Capacidad** real es la menor entre la de la actividad y la del espacio más chico habilitado.
-
-### La práctica que se factura
-
-![La pestaña Prácticas, con el buscador del catálogo, la práctica principal y el botón Guardar las prácticas marcados](captura:actividades-de-la-sede/practicas)
-
-La actividad es lo que el centro vende; la **práctica** es lo que el financiador reconoce y paga.
-Cuando elegís el servicio al publicar la actividad, su práctica se asocia sola. Las prácticas se
-administran en :icono[servicios]: **Actividades y prácticas → Prácticas**.
-
-Sin práctica, la actividad no le cobra nada a ninguna obra social: es lo correcto para algo como
-Pilates particular.
 
 ### Cargar un precio particular por período
 
@@ -130,17 +113,17 @@ atenderlo. En la lista, la actividad dice **Exige prepago**.
 1. En la fila, tocá :icono[mas]: y elegí **Dar de baja**.
 2. Escribí el **Motivo de la baja** y confirmá con **Dar de baja**.
 
-Deja de admitir reservas nuevas, pero lo ya reservado sigue valiendo. Si querés que deje de
-ofrecerse un tiempo, mejor editá su **Vigente hasta**.
+Deja de admitir clases e inscripciones nuevas, pero lo ya programado sigue valiendo. Si querés que
+deje de ofrecerse un tiempo, mejor editá su **Vigente hasta**.
 
 ## Qué significa cada estado
 
-- **Activa y vigente**: se ofrece hoy para reservar.
+- **Activa y vigente**: se ofrece hoy y se le pueden programar clases.
 - **Activa, todavía sin vigencia**: está cargada y arranca sola en su fecha de inicio. No es un
   error.
 - **Activa, vigencia terminada**: sigue activa, pero ya pasó su fecha de fin y no se ofrece.
-- **Activa, sin vigencia hoy**: hoy queda fuera de su ventana y no aparece para reservar.
-- **Dada de baja**: no admite reservas nuevas; conserva su historia.
+- **Activa, sin vigencia hoy**: hoy queda fuera de su ventana.
+- **Dada de baja**: no admite clases nuevas; conserva su historia.
 
 En precios y tarifas: **Rige hoy**, **Todavía no rige**, **Ya no rige** y **Dado de baja** /
 **Dada de baja**.
@@ -151,9 +134,13 @@ En precios y tarifas: **Rige hoy**, **Todavía no rige**, **Ya no rige** y **Dad
   sede. Pedíselo a quien administra el centro.
 - **«Todavía no elegiste un consultorio»**: las actividades son de una sede. Tocá **Elegir un
   consultorio**.
+- **Busco «Kinesiología» y no aparece**: las sesiones individuales no son actividades. Habilitá la
+  práctica en **Actividades y prácticas → Prácticas de la sede**.
 - **El servicio no aparece en la lista para elegir**: solo salen los servicios activos del catálogo
   precargado. Si falta uno, pedíselo a quien administra el centro.
+- **Quiero cobrarle la clase a la obra social**: no se puede. Las actividades se cobran como
+  particular, con pack o con abono.
 - **«Se superpone con otro precio de la actividad»**: dos precios no pueden cubrir el mismo día.
   Cerrale el fin al que ya está y cargá el nuevo desde el día siguiente.
-- **Una actividad grupal acepta una sola persona**: subí la **Capacidad** a más de 1, y revisá que
-  el espacio habilitado más chico también admita más gente.
+- **Una actividad acepta una sola persona**: subí la **Capacidad** a más de 1, y revisá que el
+  espacio habilitado más chico también admita más gente.

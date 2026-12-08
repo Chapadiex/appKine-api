@@ -5,8 +5,8 @@ grupo: Atención
 rutas: ["/atencion/turnos/:turnoId", "/atencion/sesiones/:sesionId", "/atencion/sesiones/:sesionId/enmienda", "/atencion/sesiones/:sesionId/versiones"]
 permisos: [sesion:register]
 servicio: KINESIOLOGIA
-relacionadas: [agenda, recepcion-del-dia, atender-sin-turno, historias-clinicas, caso-clinico, glosario]
-palabras: [sesión, atender, guardar, quitar tratamiento, papelera, diagnóstico, crear diagnóstico, seguir con el caso, registrar sesión, evolución, dolor, cerrar atención, nota de cierre, enmienda, dictado, tratamiento aplicado]
+relacionadas: [agenda, recepcion-del-dia, atender-sin-turno, historias-clinicas, caso-clinico, practicas-de-la-sede, glosario]
+palabras: [sesión, atender, guardar, quitar tratamiento, papelera, diagnóstico, crear diagnóstico, seguir con el caso, registrar sesión, evolución, dolor, cerrar atención, nota de cierre, enmienda, dictado, tratamiento aplicado, técnica, qué se cobra, se hizo, se cobra]
 ---
 
 ## Para qué sirve
@@ -18,6 +18,10 @@ aplicó, sus notas y el cierre. Se llega desde el turno o desde las sesiones de 
 > **Turno no es sesión.** El turno es la reserva en la agenda; la **sesión** es la atención que
 > realmente ocurrió, y es lo que se registra acá. Marcar al paciente como llegado en recepción no
 > crea la sesión.
+
+El turno es de una **práctica** (por ejemplo «Sesión de kinesiología») y esa práctica es lo que se
+cobra. Lo que hacés en la sesión lo registrás como **técnicas** en el tratamiento aplicado: quedan
+en la historia clínica y no cambian el cobro.
 
 ## Tareas
 
@@ -36,9 +40,8 @@ aplicó, sus notas y el cierre. Se llega desde el turno o desde las sesiones de 
    del centro.
 5. Tocá **Iniciar atención** (o **Crear diagnóstico e iniciar**).
 
-Si la prestación exige un caso, no vas a poder seguir sin elegir o crear uno. El caso se elige al
-iniciar; si ya hay un caso activo de la misma actividad, podés cerrarlo y empezar con el nuevo o
-mantener los dos.
+El caso se elige al iniciar; si ya hay un caso activo de la misma práctica, podés cerrarlo y
+empezar con el nuevo o mantener los dos.
 
 La atención se ve entera en una sola pantalla: arriba la **Evaluación** y el **Tratamiento
 aplicado**; abajo el **Examen físico**, las **Notas** y el **Cierre**. En la fila del título están el
@@ -71,16 +74,20 @@ rápida** y **Evaluación completa** sólo cambian cuánto ves; pasar de una a o
 Aplicar sólo completa los campos: no guarda nada hasta que tocás **Guardar**. El micrófono aparece
 si el centro tiene el dictado habilitado.
 
-### Registrar mediciones y tratamientos
+### Registrar mediciones y técnicas aplicadas
 
 1. En **Examen físico**, elegí la **Medida**, el **Lado** (sin lado, izquierda o derecha) y el
    valor, y tocá :icono[agregar]: (o Enter en el valor). Al lado ves lo que dio **La vez pasada**.
-2. En **Tratamiento aplicado**, elegí la **Práctica**, la zona, el lado y los minutos, y tocá
-   :icono[agregar]:. **Más datos** suma técnica, espacio, parámetros (**Agregar un parámetro**) y
-   una observación.
-3. Para sacar una medición o un tratamiento cargado por error, tocá :icono[papelera]: en su fila.
+2. En **Tratamiento aplicado**, elegí la **Técnica** (masoterapia, TENS, ultrasonido…), la zona,
+   el lado y los minutos, y tocá :icono[agregar]:. **Más datos** suma espacio, parámetros
+   (**Agregar un parámetro**) y una observación. Podés cargar todas las técnicas que hiciste.
+3. Para sacar una medición o una técnica cargada por error, tocá :icono[papelera]: en su fila.
 
 Las tablas muestran tres filas; si hay más, se desplazan por dentro.
+
+> [!importante]
+> Las técnicas **no se cobran**: cargar una, dos o cinco no cambia lo que paga el paciente ni la
+> obra social. Se cobra la práctica del turno.
 
 Registrar un tratamiento no mueve el plan de tratamiento: lo planificado no es lo realizado.
 
@@ -95,13 +102,20 @@ Registrar un tratamiento no mueve el plan de tratamiento: lo planificado no es l
 5. Si vino, se abre el panel **Cerrar la atención** con lo opcional: **Tolerancia**, **Próxima
    conducta**, **Respuesta al tratamiento** e **Indicaciones**. Podés tocar el micrófono de
    **Dictar el cierre** para cargarlos de viva voz.
-6. Tocá **Confirmar el cierre**. **Volver** te deja seguir con la atención.
+6. Revisá los dos bloques del panel: **Se hizo** lista las técnicas que registraste, y **Se
+   cobra** muestra la práctica del turno con su arancel, lo que paga la obra social y el coseguro.
+7. Tocá **Confirmar el cierre**. **Volver** te deja seguir con la atención.
+
+Si la práctica que se cobra no es la que corresponde (se reservó una sesión y se hizo una
+evaluación), pedile a la recepción que la cambie **antes** de cerrar: con la atención cerrada, la
+práctica ya no se cambia.
 
 Las **Notas** se guardan solas después de un momento sin escribir, o con **Guardar**.
 
 > [!importante]
 > Cerrar le da a la sesión su número dentro de la historia clínica y la deja sin poder editarse. Una
-> sesión cerrada sólo se corrige con una enmienda. **Cerrar no cobra nada**: lo económico va aparte.
+> sesión cerrada sólo se corrige con una enmienda. **Cerrar no cobra nada**: genera la deuda de la
+> práctica del turno, y el cobro se registra aparte.
 
 ### Adjuntar el documento de la obra social
 
@@ -123,8 +137,8 @@ la historia clínica.
    evaluación, la nota o lo opcional del cierre.
 3. Tocá **Guardar la enmienda**.
 
-Tratamientos y mediciones no cambian con una enmienda, ni la asistencia, los números de sesión, la
-actividad, el profesional o las fechas. Cada enmienda crea una versión nueva y ninguna anterior se
+Las técnicas y las mediciones no cambian con una enmienda, ni la asistencia, los números de
+sesión, la práctica, el profesional o las fechas. Cada enmienda crea una versión nueva y ninguna anterior se
 borra: las ves con :icono[capas]: (**Versiones**), en la misma fila. Enmendar no vuelve a cobrar ni
 consume autorizaciones.
 
@@ -132,7 +146,7 @@ consume autorizaciones.
 
 1. En la atención cerrada, tocá :icono[calendario]: (**Programar próxima sesión**) en la fila del
    título.
-2. Se abre **Nuevo turno** con el paciente y la prestación ya cargados: elegí el horario y tocá
+2. Se abre **Nuevo turno** con el paciente y la práctica ya cargados: elegí el horario y tocá
    **Confirmar turno**.
 
 ## Qué significa cada estado
@@ -150,8 +164,10 @@ consume autorizaciones.
   atención empieza dentro del caso nuevo.
 - **El diagnóstico que busco no está en la lista**: escribilo y elegí **Agregar «…»**. Queda en el
   catálogo del centro para la próxima vez.
-- **No deja cerrar porque falta el precio**: la actividad no tiene precio particular cargado. Tocá
-  **Cargar el precio de la actividad** o pedíselo a quien administra los servicios.
+- **No deja cerrar porque falta el precio**: la práctica del turno no tiene arancel. Se carga en
+  **Coberturas → Aranceles**; pedíselo a quien administra las coberturas.
+- **Busco una técnica en el tratamiento aplicado y no está**: si el centro la usa y no figura,
+  se da de alta como técnica propia en el catálogo clínico, pestaña **Técnicas**.
 - **No puedo escribir en esta atención**: es de otro profesional; sólo quien la atiende puede
   escribir en ella.
 - **No deja cerrar con el paciente presente**: las **Notas** están vacías. Escribí qué se hizo en
