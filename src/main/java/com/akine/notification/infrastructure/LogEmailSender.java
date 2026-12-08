@@ -32,11 +32,12 @@ public class LogEmailSender implements EmailSender {
 
 	@Override
 	public void send(EmailMessage mensaje) {
-		log.info("[email:log] envio simulado de={} para={} asunto=\"{}\" cuerpo=<omitido {} caracteres>",
+		log.info("[email:log] envio simulado de={} para={} asunto=\"{}\" cuerpo=<omitido {} caracteres> adjuntos={}",
 				remitente,
 				ErrorSanitizer.maskEmail(mensaje.destinatario()),
 				mensaje.asunto(),
-				mensaje.cuerpo().length());
+				mensaje.cuerpo().length(),
+				mensaje.adjuntos().size());
 	}
 
 	@Override

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailParseException;
 import org.springframework.mail.MailSendException;
@@ -161,11 +162,14 @@ public class SmtpEmailSender implements EmailSender {
 		MimeMessage mime = mailSender.createMimeMessage();
 		try {
 			MimeMessageHelper helper =
-					new MimeMessageHelper(mime, false, StandardCharsets.UTF_8.name());
+					new MimeMessageHelper(mime, !mensaje.adjuntos().isEmpty(), StandardCharsets.UTF_8.name());
 			helper.setFrom(remitente);
 			helper.setTo(destino);
 			helper.setSubject(mensaje.asunto());
 			helper.setText(mensaje.cuerpo(), false);
+			for (EmailMessage.Adjunto adjunto : mensaje.adjuntos()) {
+				helper.addAttachment(adjunto.nombre(), new ByteArrayResource(adjunto.contenido()), adjunto.tipoMime());
+			}
 			return mime;
 		} catch (MessagingException e) {
 			// Un MIME que no se puede armar no se arma mejor al quinto intento.

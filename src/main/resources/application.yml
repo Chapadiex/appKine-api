@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.229.0
+    version: 0.230.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -195,7 +195,7 @@ akine:
       # Vigencia del access token. Es tambien la ventana durante la cual una cuenta recien
       # bloqueada conserva acceso (ADR-0017 D-3): subirlo la agranda, bajarlo multiplica
       # los refresh.
-      access-ttl: 10m
+      access-ttl: 60m
     rate-limit:
       # Limite de intentos sobre login, refresh, pedido de reset y reenvio de activacion.
       # La clave es ruta + IP y NUNCA el email: un limite por cuenta seria un oraculo de

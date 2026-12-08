@@ -9,8 +9,9 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * Lo que la facturacion hace sola (docs/diseno/AKINE-arca-facturas.md §4): factura el cobro nuevo si
- * el centro lo eligio, y emite la nota de credito del cobro anulado que tenia factura, siempre. Corre
+ * Lo que la facturacion hace sola (docs/diseno/AKINE-arca-facturas.md §4): factura todo cobro nuevo
+ * cuando el centro tiene ARCA lista (desde el 08/12/2026, siempre: el interruptor del centro ya no
+ * decide), y emite la nota de credito del cobro anulado que tenia factura, siempre. Corre
  * despues del commit y nada de lo que pase aca vuelve atras el cobro: una falla queda en el
  * comprobante (rechazado, con su motivo) o en el log, y se reintenta desde la pantalla.
  */
@@ -33,7 +34,7 @@ class FacturacionAutomatica {
 	void alRegistrar(CobroRegistrado evento) {
 		try {
 			boolean automatica = arca.emisor(evento.organizationId())
-					.filter(e -> e.lista() && e.facturarCobrosAutomaticamente()).isPresent();
+					.filter(ArcaDelCentro.Emisor::lista).isPresent();
 			if (automatica) {
 				facturacion.emitirFactura(acceso.exigirSedeDelTenant(evento.organizationId(), evento.consultorioId()),
 						evento.cobroId(), evento.cuentaId());

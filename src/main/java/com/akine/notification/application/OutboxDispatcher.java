@@ -5,6 +5,7 @@ import com.akine.notification.domain.EmailTemplates;
 import com.akine.notification.domain.ErrorSanitizer;
 import com.akine.notification.domain.exception.EmailDeliveryException;
 import com.akine.notification.domain.port.EmailSender;
+import com.akine.notification.spi.AdjuntoDeNotificacion;
 import com.akine.notification.spi.SecureLinkResolver;
 import com.akine.notification.spi.VigenciaDeNotificacion;
 import org.slf4j.Logger;
@@ -67,28 +68,41 @@ public class OutboxDispatcher {
 	private final EmailSender emailSender;
 	private final SecureLinkResolver linkResolver;
 	private final List<VigenciaDeNotificacion> vigencias;
+	private final List<AdjuntoDeNotificacion> adjuntos;
 
 	/** Sin revalidacion de origen: lo usan los tests que no la ejercitan. */
 	public OutboxDispatcher(
 			OutboxDispatchService dispatchService,
 			EmailSender emailSender,
 			SecureLinkResolver linkResolver) {
-		this(dispatchService, emailSender, linkResolver, List.of());
+		this(dispatchService, emailSender, linkResolver, List.of(), List.of());
+	}
+
+	/** Sin adjuntos: lo usan los tests que no los ejercitan. */
+	public OutboxDispatcher(
+			OutboxDispatchService dispatchService,
+			EmailSender emailSender,
+			SecureLinkResolver linkResolver,
+			List<VigenciaDeNotificacion> vigencias) {
+		this(dispatchService, emailSender, linkResolver, vigencias, List.of());
 	}
 
 	/**
 	 * @param vigencias una por modulo dueno de hechos que se pueden deshacer; puede estar vacia
+	 * @param adjuntos  uno por modulo dueno de un documento que viaja adjunto; puede estar vacia
 	 */
 	@Autowired
 	public OutboxDispatcher(
 			OutboxDispatchService dispatchService,
 			EmailSender emailSender,
 			SecureLinkResolver linkResolver,
-			List<VigenciaDeNotificacion> vigencias) {
+			List<VigenciaDeNotificacion> vigencias,
+			List<AdjuntoDeNotificacion> adjuntos) {
 		this.dispatchService = dispatchService;
 		this.emailSender = emailSender;
 		this.linkResolver = linkResolver;
 		this.vigencias = List.copyOf(vigencias);
+		this.adjuntos = List.copyOf(adjuntos);
 	}
 
 	/**
@@ -128,6 +142,17 @@ public class OutboxDispatcher {
 			}
 			EmailMessage mensaje = EmailTemplates.render(
 					pendiente.tipo(), pendiente.destinatario(), pendiente.payload(), enlace);
+			if (pendiente.tipo().llevaAdjunto()) {
+				Optional<AdjuntoDeNotificacion.Archivo> archivo = resolverAdjunto(pendiente);
+				if (archivo.isEmpty()) {
+					// El documento ya no existe o nadie lo atiende: reintentar no lo hace aparecer.
+					dispatchService.registrarFalloPermanente(pendiente.id(),
+							"El documento adjunto ya no esta disponible");
+					return;
+				}
+				AdjuntoDeNotificacion.Archivo a = archivo.get();
+				mensaje = mensaje.conAdjunto(new EmailMessage.Adjunto(a.nombre(), a.tipoMime(), a.contenido()));
+			}
 			emailSender.send(mensaje);
 			dispatchService.registrarExito(pendiente.id());
 			soltarEnlace(pendiente);
@@ -160,6 +185,21 @@ public class OutboxDispatcher {
 			Optional<String> motivo = vigencia.motivoDeNoVigencia(enCurso);
 			if (motivo.isPresent()) {
 				return motivo;
+			}
+		}
+		return Optional.empty();
+	}
+
+	/**
+	 * El primer archivo que algun modulo arme para esta fila. Una excepcion del implementador sube al
+	 * catch generico de {@link #entregar}: la fila vuelve a la cola como fallo transitorio.
+	 */
+	private Optional<AdjuntoDeNotificacion.Archivo> resolverAdjunto(PendingDelivery pendiente) {
+		for (AdjuntoDeNotificacion adjunto : adjuntos) {
+			Optional<AdjuntoDeNotificacion.Archivo> archivo =
+					adjunto.adjunto(pendiente.tipo(), pendiente.organizationId(), pendiente.referenciaTokenId());
+			if (archivo.isPresent()) {
+				return archivo;
 			}
 		}
 		return Optional.empty();

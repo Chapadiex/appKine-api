@@ -1,10 +1,14 @@
 package com.akine.billing.application;
 
+import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -17,6 +21,7 @@ import com.akine.billing.domain.exception.CobroAnuladoException;
 import com.akine.billing.domain.exception.CobroNoAnuladoException;
 import com.akine.billing.domain.exception.CobroNotAccessibleException;
 import com.akine.billing.domain.exception.ComprobanteFiscalNotAccessibleException;
+import com.akine.billing.domain.exception.PacienteSinCorreoException;
 import com.akine.billing.domain.port.CobroRepositoryPort;
 import com.akine.billing.domain.port.ComprobanteFiscalRepositoryPort;
 import com.akine.organization.spi.ArcaDelCentro;
@@ -24,6 +29,12 @@ import com.akine.organization.spi.ClaseDeComprobante;
 import com.akine.organization.spi.ConsultorioSnapshot;
 import com.akine.organization.spi.PermissionGuard;
 import com.akine.organization.spi.PermissionQuery;
+import com.akine.notification.spi.AdjuntoDeNotificacion;
+import com.akine.notification.spi.NotificationEnqueueCommand;
+import com.akine.notification.spi.NotificationOutbox;
+import com.akine.notification.spi.NotificationType;
+import com.akine.person.spi.ContactoDePersona;
+import com.akine.person.spi.ContactoDirectory;
 import com.akine.person.spi.PacienteDirectory;
 import com.akine.person.spi.PacienteSnapshot;
 import com.akine.platform.spi.audit.AuditEntry;
@@ -57,7 +68,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * factura autorizada y emite la nota de credito.
  */
 @Service
-public class FacturacionDeCobros {
+public class FacturacionDeCobros implements AdjuntoDeNotificacion {
 
 	private static final Logger log = LoggerFactory.getLogger(FacturacionDeCobros.class);
 
@@ -73,6 +84,8 @@ public class FacturacionDeCobros {
 	private final PermissionGuard permissionGuard;
 	private final ImpresorDeComprobanteFiscal impresor;
 	private final AuditTrail auditTrail;
+	private final ContactoDirectory contactos;
+	private final NotificationOutbox outbox;
 	private final TransactionTemplate nueva;
 	private final TransactionTemplate lectura;
 
@@ -86,6 +99,8 @@ public class FacturacionDeCobros {
 			PermissionGuard permissionGuard,
 			ImpresorDeComprobanteFiscal impresor,
 			AuditTrail auditTrail,
+			ContactoDirectory contactos,
+			NotificationOutbox outbox,
 			PlatformTransactionManager transactionManager) {
 		this.comprobantes = comprobantes;
 		this.cobros = cobros;
@@ -95,6 +110,8 @@ public class FacturacionDeCobros {
 		this.permissionGuard = permissionGuard;
 		this.impresor = impresor;
 		this.auditTrail = auditTrail;
+		this.contactos = contactos;
+		this.outbox = outbox;
 		this.nueva = new TransactionTemplate(transactionManager);
 		this.nueva.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 		this.nueva.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -171,24 +188,124 @@ public class FacturacionDeCobros {
 		long organizationId = CajaAcceso.exigirContexto(actor);
 		ConsultorioSnapshot sede = acceso.exigirSedeDelTenant(organizationId, consultorioId);
 		exigirPermiso(actor, PermissionCodes.COBRO_REGISTER, organizationId, consultorioId);
-		ImpresorDeComprobanteFiscal.Impresion impresion = lectura.execute(estado -> {
-			ComprobanteFiscal c = comprobantes.enLaSede(organizationId, consultorioId, comprobanteId)
-					.filter(ComprobanteFiscal::autorizado)
-					.orElseThrow(() -> new ComprobanteFiscalNotAccessibleException(comprobanteId));
-			String asociado = c.getComprobanteAsociadoId() == null ? null
-					: comprobantes.enLaSede(organizationId, consultorioId, c.getComprobanteAsociadoId())
-							.map(f -> "Factura " + ComprobanteFiscalView.letra(f.getTipoComprobante()) + " "
-									+ ComprobanteFiscalView.numero(f.getPuntoVenta(), f.getNumero()))
-							.orElse(null);
-			return impresion(c, sede, arca.emisor(organizationId), asociado);
-		});
-		String nombre = (impresion.titulo().replace(' ', '-') + "-" + impresion.letra() + "-" + impresion.numero())
-				.toLowerCase() + ".pdf";
-		return new ComprobanteImpreso(nombre, impresor.imprimir(impresion));
+		return imprimir(sede, comprobanteId)
+				.orElseThrow(() -> new ComprobanteFiscalNotAccessibleException(comprobanteId));
 	}
 
 	/** El PDF y el nombre con el que se descarga. */
 	public record ComprobanteImpreso(String nombreArchivo, byte[] contenido) {
+	}
+
+	/**
+	 * Vuelve a mandar el comprobante autorizado al correo del paciente (08/12/2026). Cada pedido es un
+	 * envio nuevo: el centro lo pide a mano y espera que salga, aunque ya haya salido antes.
+	 *
+	 * @return el correo al que se mando
+	 * @throws ComprobanteFiscalNotAccessibleException no existe, es de otra sede o no esta autorizado (404)
+	 * @throws PacienteSinCorreoException              el paciente no tiene correo (409)
+	 */
+	public String reenviar(OperatingActor actor, long consultorioId, long comprobanteId) {
+		long organizationId = CajaAcceso.exigirContexto(actor);
+		ConsultorioSnapshot sede = acceso.exigirSedeDelTenant(organizationId, consultorioId);
+		exigirPermiso(actor, PermissionCodes.COBRO_REGISTER, organizationId, consultorioId);
+		return nueva.execute(estado -> {
+			ComprobanteFiscal c = comprobantes.enLaSede(organizationId, consultorioId, comprobanteId)
+					.filter(ComprobanteFiscal::autorizado)
+					.orElseThrow(() -> new ComprobanteFiscalNotAccessibleException(comprobanteId));
+			String clave = "comprobante-reenvio:" + comprobanteId + ":" + Instant.now().toEpochMilli();
+			String destino = encolarEnvio(c, sede, clave).orElseThrow(PacienteSinCorreoException::new);
+			auditTrail.record(new AuditEntry(organizationId, consultorioId, actor.accountId(),
+					AuditEvents.COMPROBANTE_FISCAL_REENVIADO, AuditEvents.ENTITY_COMPROBANTE_FISCAL, c.getId(),
+					null, null, Map.of("cobroId", c.getCobroId().toString()), null, AuditEvents.correlationId(),
+					Instant.now()));
+			return destino;
+		});
+	}
+
+	/**
+	 * El PDF que viaja en el correo del comprobante. La referencia es {@code consultorioId:comprobanteId};
+	 * lo pide el outbox al enviar, sin actor, y por eso no exige permiso.
+	 */
+	@Override
+	public Optional<AdjuntoDeNotificacion.Archivo> adjunto(NotificationType tipo, Long organizationId,
+			String referencia) {
+		if (tipo != NotificationType.COMPROBANTE_FISCAL || organizationId == null || referencia == null) {
+			return Optional.empty();
+		}
+		String[] partes = referencia.split(":");
+		if (partes.length != 2) {
+			return Optional.empty();
+		}
+		ConsultorioSnapshot sede = acceso.exigirSedeDelTenant(organizationId, Long.parseLong(partes[0]));
+		return imprimir(sede, Long.parseLong(partes[1]))
+				.map(impreso -> new AdjuntoDeNotificacion.Archivo(impreso.nombreArchivo(), "application/pdf",
+						impreso.contenido()));
+	}
+
+	/** El PDF de un comprobante autorizado de la sede, o vacio si no existe o no esta autorizado. */
+	private Optional<ComprobanteImpreso> imprimir(ConsultorioSnapshot sede, long comprobanteId) {
+		long organizationId = sede.organizationId();
+		long consultorioId = sede.id();
+		ImpresorDeComprobanteFiscal.Impresion impresion = lectura.execute(estado -> comprobantes
+				.enLaSede(organizationId, consultorioId, comprobanteId)
+				.filter(ComprobanteFiscal::autorizado)
+				.map(c -> {
+					String asociado = c.getComprobanteAsociadoId() == null ? null
+							: comprobantes.enLaSede(organizationId, consultorioId, c.getComprobanteAsociadoId())
+									.map(f -> "Factura " + ComprobanteFiscalView.letra(f.getTipoComprobante()) + " "
+											+ ComprobanteFiscalView.numero(f.getPuntoVenta(), f.getNumero()))
+									.orElse(null);
+					return impresion(c, sede, arca.emisor(organizationId), asociado);
+				})
+				.orElse(null));
+		if (impresion == null) {
+			return Optional.empty();
+		}
+		String nombre = (impresion.titulo().replace(' ', '-') + "-" + impresion.letra() + "-" + impresion.numero())
+				.toLowerCase(Locale.ROOT) + ".pdf";
+		return Optional.of(new ComprobanteImpreso(nombre, impresor.imprimir(impresion)));
+	}
+
+	/**
+	 * Encola el correo del comprobante al paciente del cobro, si tiene correo. Corre dentro de una
+	 * transaccion: el outbox exige propagacion {@code MANDATORY}.
+	 *
+	 * @return el correo de destino, o vacio si el paciente no tiene
+	 */
+	private Optional<String> encolarEnvio(ComprobanteFiscal c, ConsultorioSnapshot sede, String clave) {
+		long organizationId = sede.organizationId();
+		Long personaId = cobros.findByIdInScope(organizationId, sede.id(), c.getCobroId())
+				.map(Cobro::getPersonaId).orElse(null);
+		if (personaId == null) {
+			return Optional.empty();
+		}
+		ContactoDePersona contacto = contactos.findAll(organizationId, List.of(personaId)).get(personaId);
+		if (contacto == null || !contacto.notificable()) {
+			log.info("Sin correo para enviar el comprobante {}", c.getId());
+			return Optional.empty();
+		}
+		boolean nota = c.getClase() == ClaseComprobanteFiscal.NOTA_DE_CREDITO;
+		Map<String, String> datos = new HashMap<>();
+		datos.put("nombre", contacto.nombre());
+		datos.put("organizacionNombre", arca.emisor(organizationId).map(ArcaDelCentro.Emisor::razonSocial)
+				.filter(r -> r != null && !r.isBlank()).orElse(sede.name()));
+		datos.put("comprobanteDescripcion", (nota ? "Nota de credito " : "Factura ")
+				+ ComprobanteFiscalView.letra(c.getTipoComprobante()) + " "
+				+ ComprobanteFiscalView.numero(c.getPuntoVenta(), c.getNumero()));
+		datos.put("comprobanteImporte", importe(c.getImporte(), c.getMoneda()));
+		if (c.getFecha() != null) {
+			datos.put("comprobanteFecha", DateTimeFormatter.ofPattern("dd/MM/yyyy").format(c.getFecha()));
+		}
+		outbox.enqueue(new NotificationEnqueueCommand(NotificationType.COMPROBANTE_FISCAL, contacto.email(), clave,
+				organizationId, sede.id() + ":" + c.getId(), datos));
+		return Optional.of(contacto.email());
+	}
+
+	private static String importe(BigDecimal importe, String moneda) {
+		NumberFormat formato = NumberFormat.getNumberInstance(Locale.forLanguageTag("es-AR"));
+		formato.setMinimumFractionDigits(2);
+		formato.setMaximumFractionDigits(2);
+		return ("ARS".equals(moneda) ? "$ " : moneda + " ") + formato.format(importe);
 	}
 
 	// =================================================================================
@@ -199,6 +316,7 @@ public class FacturacionDeCobros {
 	void emitirFactura(ConsultorioSnapshot sede, long cobroId, Long cuentaId) {
 		long organizationId = sede.organizationId();
 		long consultorioId = sede.id();
+		Long[] autorizada = new Long[1];
 		nueva.executeWithoutResult(estado -> {
 			Cobro cobro = cobros.findByIdInScope(organizationId, consultorioId, cobroId)
 					.orElseThrow(() -> new CobroNotAccessibleException(cobroId));
@@ -223,7 +341,26 @@ public class FacturacionDeCobros {
 					factura.getImporte(), factura.getMoneda(), factura.getReceptorDocTipo(),
 					factura.getReceptorDocNro(), null));
 			aplicar(factura, resultado, cuentaId);
+			autorizada[0] = factura.autorizado() ? factura.getId() : null;
 		});
+		if (autorizada[0] != null) {
+			enviarAlPaciente(sede, autorizada[0]);
+		}
+	}
+
+	/**
+	 * Encola el correo de la factura recien autorizada (08/12/2026), en su propia transaccion: si el
+	 * outbox rechaza algo, la factura ya quedo autorizada y no vuelve atras. La clave idempotente es
+	 * la del comprobante, asi un reintento de la emision no manda dos correos.
+	 */
+	private void enviarAlPaciente(ConsultorioSnapshot sede, long comprobanteId) {
+		try {
+			nueva.executeWithoutResult(estado -> comprobantes.enLaSede(sede.organizationId(), sede.id(), comprobanteId)
+					.ifPresent(c -> encolarEnvio(c, sede, "comprobante-emitido:" + comprobanteId)));
+		}
+		catch (RuntimeException falla) {
+			log.warn("No se pudo encolar el correo del comprobante {}: {}", comprobanteId, falla.toString());
+		}
 	}
 
 	/**

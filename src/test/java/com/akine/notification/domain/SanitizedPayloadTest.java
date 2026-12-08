@@ -51,6 +51,8 @@ class SanitizedPayloadTest {
 						"productoNombre", "paseVencimiento", "creditosDisponibles", "renovacionAutomatica",
 						// DP-40 (U-43): al administrador, cuantos abonos y quien los habia autorizado.
 						"abonosAfectados", "renovacionAutorizadaPor",
+						// 08/12/2026: el comprobante fiscal que viaja adjunto.
+						"comprobanteDescripcion", "comprobanteImporte", "comprobanteFecha",
 						// Prueba gratis (18/11/2026).
 						"pruebaVencimiento", "pedidoServicios", "pedidoSedes",
 						// Pago con Mercado Pago a revisar (27/11/2026): motivo y estado.

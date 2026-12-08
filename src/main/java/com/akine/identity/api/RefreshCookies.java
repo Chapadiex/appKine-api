@@ -55,7 +55,7 @@ final class RefreshCookies {
 	 * <p>{@code maxAge} se calcula contra el vencimiento ABSOLUTO de la sesion y no contra el
 	 * TTL de configuracion: la rotacion no extiende la sesion (ADR-0017), asi que la cookie que
 	 * entrega un refresh rotado tiene que morir cuando muere la familia, no doce horas despues
-	 * de cada renovacion. Sin esta cuenta, refrescar cada diez minutos daria una sesion eterna
+	 * de cada renovacion. Sin esta cuenta, refrescar cada hora daria una sesion eterna
 	 * del lado del navegador.
 	 */
 	static String instalar(String refreshPlano, Instant expiraEn, Instant ahora) {
