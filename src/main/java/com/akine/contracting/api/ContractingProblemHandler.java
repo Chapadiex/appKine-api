@@ -1,10 +1,5 @@
 package com.akine.contracting.api;
 
-import com.akine.contracting.api.dto.FilaImportacionArancelResponse;
-import com.akine.contracting.application.ImportacionArancelesRechazadaException;
-import com.akine.contracting.domain.exception.ArancelNotAccessibleException;
-import com.akine.contracting.domain.exception.ArancelSolapadoException;
-import com.akine.contracting.domain.exception.ArancelYaInactivoException;
 import com.akine.contracting.domain.exception.ConvenioCodigoTakenException;
 import com.akine.contracting.domain.exception.ConvenioNotAccessibleException;
 import com.akine.contracting.domain.exception.ConvenioSolapadoException;
@@ -15,14 +10,11 @@ import com.akine.contracting.domain.exception.FinanciadorInactivoException;
 import com.akine.contracting.domain.exception.FinanciadorNombreTakenException;
 import com.akine.contracting.domain.exception.FinanciadorNotAccessibleException;
 import com.akine.contracting.domain.exception.FinanciadorYaInactivoException;
-import com.akine.contracting.domain.exception.OfertaNoAccesibleException;
-import com.akine.contracting.domain.exception.OfertaSinObraSocialException;
 import com.akine.contracting.domain.exception.PlanCodigoTakenException;
 import com.akine.contracting.domain.exception.PlanNombreTakenException;
 import com.akine.contracting.domain.exception.PlanNotAccessibleException;
 import com.akine.contracting.domain.exception.PlanYaInactivoException;
 import com.akine.contracting.domain.exception.PracticaNoAccesibleException;
-import com.akine.contracting.domain.exception.PracticaNoHabilitadaEnOfertaException;
 import com.akine.contracting.domain.exception.ReglaCoberturaNotAccessibleException;
 import com.akine.contracting.domain.exception.ReglaCoberturaSolapadaException;
 import com.akine.contracting.domain.exception.SedeNoAccesibleException;
@@ -78,18 +70,10 @@ public class ContractingProblemHandler {
 	private static final URI CONVENIO_CODIGO_TAKEN = ProblemType.CONVENIO_CODIGO_TAKEN.uri();
 	private static final URI CONVENIO_SOLAPADO = ProblemType.CONVENIO_SOLAPADO.uri();
 	private static final URI CONVENIO_INACTIVO = ProblemType.CONVENIO_INACTIVO.uri();
-	private static final URI PRACTICA_NO_HABILITADA_EN_OFERTA =
-			ProblemType.PRACTICA_NO_HABILITADA_EN_OFERTA.uri();
-	private static final URI OFERTA_SIN_OBRA_SOCIAL = ProblemType.OFERTA_SIN_OBRA_SOCIAL.uri();
 	private static final URI CONVENIO_ALREADY_INACTIVE =
 			ProblemType.CONVENIO_ALREADY_INACTIVE.uri();
-	private static final URI ARANCEL_SOLAPADO = ProblemType.ARANCEL_SOLAPADO.uri();
 	private static final URI REGLA_COBERTURA_SOLAPADA =
 			ProblemType.REGLA_COBERTURA_SOLAPADA.uri();
-	private static final URI ARANCEL_INACTIVO = ProblemType.ARANCEL_INACTIVO.uri();
-	private static final URI ARANCEL_ALREADY_INACTIVE = ProblemType.ARANCEL_ALREADY_INACTIVE.uri();
-	private static final URI IMPORTACION_RECHAZADA =
-			ProblemType.IMPORTACION_ARANCELES_RECHAZADA.uri();
 
 	// =================================================================================
 	// No accesibles — 404
@@ -257,12 +241,6 @@ public class ContractingProblemHandler {
 		return noEncontrado("El convenio no existe.");
 	}
 
-	@ExceptionHandler(ArancelNotAccessibleException.class)
-	public ProblemDetail handleArancelNoAccesible(ArancelNotAccessibleException exception) {
-		log.debug("Arancel no accesible: arancelId={}", exception.getArancelId());
-		return noEncontrado("El arancel no existe.");
-	}
-
 	/**
 	 * La practica del catalogo clinico no existe o no la ve este tenant.
 	 *
@@ -334,79 +312,6 @@ public class ContractingProblemHandler {
 		return problem;
 	}
 
-	@ExceptionHandler(ArancelSolapadoException.class)
-	public ProblemDetail handleArancelSolapado(ArancelSolapadoException exception) {
-		log.debug("Arancel solapado con arancelId={}", exception.getArancelExistenteId());
-
-		ProblemDetail problem = conflicto(
-				"Ya hay un arancel de esa practica en este convenio cuyo periodo se pisa con el que "
-						+ "se pide (" + exception.getPeriodoExistente() + "). Dos aranceles de la "
-						+ "misma practica pueden convivir, pero no pisarse: cerra la vigencia del "
-						+ "que esta.",
-				"Arancel solapado",
-				ARANCEL_SOLAPADO);
-
-		problem.setProperty("arancelExistenteId", exception.getArancelExistenteId());
-		problem.setProperty("periodoExistente", exception.getPeriodoExistente());
-		return problem;
-	}
-
-	/** B-3: la oferta de un arancel por oferta no es de esta sede o no existe. */
-	@ExceptionHandler(OfertaNoAccesibleException.class)
-	public ProblemDetail handleOfertaNoAccesible(OfertaNoAccesibleException exception) {
-		log.debug("Oferta no accesible: ofertaId={}", exception.getOfertaId());
-		return noEncontrado("La oferta no existe en esta sede.");
-	}
-
-	/**
-	 * B-7 (RF-M16-007): la confirmacion encontro filas que no entran y no escribio ninguna. Viaja el
-	 * desenlace de TODAS las filas, tal como las vio el servidor bajo el lock.
-	 */
-	@ExceptionHandler(ImportacionArancelesRechazadaException.class)
-	public ProblemDetail handleImportacionRechazada(
-			ImportacionArancelesRechazadaException exception) {
-
-		log.debug(exception.getMessage());
-		long rechazadas = exception.getFilas().stream().filter(f -> f.rechazada()).count();
-		ProblemDetail problem = conflicto(
-				rechazadas + " de " + exception.getFilas().size() + " filas no entran, y la "
-						+ "importacion es todo o nada: no se cargo ningun arancel. Corregi las "
-						+ "filas rechazadas y volve a confirmar.",
-				"Importacion de aranceles rechazada",
-				IMPORTACION_RECHAZADA);
-		problem.setProperty("filas", exception.getFilas().stream()
-				.map(FilaImportacionArancelResponse::de)
-				.toList());
-		return problem;
-	}
-
-	@ExceptionHandler(PracticaNoHabilitadaEnOfertaException.class)
-	public ProblemDetail handlePracticaNoHabilitadaEnOferta(
-			PracticaNoHabilitadaEnOfertaException exception) {
-
-		log.debug("Arancel por oferta con practica no declarada: practicaId={} ofertaId={}",
-				exception.getPracticaId(), exception.getOfertaId());
-		ProblemDetail problem = conflicto(
-				"La oferta no declara esa practica. Agregala a las practicas de la oferta o elegi "
-						+ "una de las que ya presta.",
-				"Practica no habilitada en la oferta",
-				PRACTICA_NO_HABILITADA_EN_OFERTA);
-		problem.setProperty("practicaId", exception.getPracticaId());
-		problem.setProperty("ofertaId", exception.getOfertaId());
-		return problem;
-	}
-
-	@ExceptionHandler(OfertaSinObraSocialException.class)
-	public ProblemDetail handleOfertaSinObraSocial(OfertaSinObraSocialException exception) {
-		log.debug("Arancel por oferta sobre una oferta sin obra social: ofertaId={}",
-				exception.getOfertaId());
-		return conflicto(
-				"La oferta no admite obra social: se cobra siempre particular y un arancel de "
-						+ "convenio para ella no se aplicaria nunca.",
-				"La oferta no admite obra social",
-				OFERTA_SIN_OBRA_SOCIAL);
-	}
-
 	@ExceptionHandler(ConvenioYaInactivoException.class)
 	public ProblemDetail handleConvenioYaInactivo(ConvenioYaInactivoException exception) {
 		log.debug("Operacion sobre convenio ya inactivo: convenioId={} operacion={}",
@@ -423,23 +328,6 @@ public class ContractingProblemHandler {
 								+ "snapshot.",
 						"Convenio dado de baja",
 						CONVENIO_INACTIVO);
-	}
-
-	@ExceptionHandler(ArancelYaInactivoException.class)
-	public ProblemDetail handleArancelYaInactivo(ArancelYaInactivoException exception) {
-		log.debug("Operacion sobre arancel ya inactivo: arancelId={} operacion={}",
-				exception.getArancelId(), exception.getOperacion());
-
-		return "dar de baja".equals(exception.getOperacion())
-				? conflicto(
-						"El arancel ya estaba dado de baja.",
-						"Arancel ya dado de baja",
-						ARANCEL_ALREADY_INACTIVE)
-				: conflicto(
-						"El arancel esta dado de baja: no admite ediciones. Para volver a tarifar "
-								+ "esa practica se carga uno nuevo.",
-						"Arancel dado de baja",
-						ARANCEL_INACTIVO);
 	}
 
 	// =================================================================================

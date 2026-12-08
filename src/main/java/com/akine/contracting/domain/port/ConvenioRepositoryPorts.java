@@ -1,7 +1,6 @@
 package com.akine.contracting.domain.port;
 
 import com.akine.contracting.domain.Convenio;
-import com.akine.contracting.domain.ConvenioArancel;
 import com.akine.contracting.domain.ConvenioLock;
 
 import java.util.List;
@@ -69,7 +68,7 @@ public final class ConvenioRepositoryPorts {
 		 * mismo plan despues de una baja.
 		 *
 		 * <p>Ordenado por {@code vigencia_desde DESC, id DESC}: es el desempate determinista de la
-		 * resolucion. Ver {@code ArancelService#resolver}.
+		 * resolucion. Ver {@code ResolutorDeArancel#convenioAplicable}.
 		 */
 		List<Convenio> findActivosPorAlcance(
 				Long organizationId, Long consultorioId, Long financiadorId, Long planId);
@@ -79,40 +78,6 @@ public final class ConvenioRepositoryPorts {
 		 * hay uno activo por plan ({@code uk_convenio_del_plan_activo}).
 		 */
 		Optional<Convenio> findDelPlan(Long organizationId, Long planId);
-	}
-
-	/** Acceso a los aranceles de un convenio (M16). */
-	public interface ConvenioArancelRepositoryPort {
-
-		ConvenioArancel save(ConvenioArancel arancel);
-
-		ConvenioArancel saveAndFlush(ConvenioArancel arancel);
-
-		/** Un arancel de ESE convenio y ESE tenant, activo o no. */
-		Optional<ConvenioArancel> findByIdAndScope(
-				Long id, Long organizationId, Long convenioId);
-
-		/** Los aranceles de un convenio, activos e historicos, del mas nuevo al mas viejo. */
-		List<ConvenioArancel> findAllByConvenio(Long organizationId, Long convenioId);
-
-		/**
-		 * Los aranceles ACTIVOS de esa practica en ese convenio.
-		 *
-		 * <p>Es el conjunto contra el que se valida el no-solapamiento y el que resuelve
-		 * RF-M16-010. Mismas dos advertencias que {@code findActivosPorAlcance}: se lee despues del
-		 * lock, y devuelve solo activos.
-		 */
-		List<ConvenioArancel> findActivosPorPractica(
-				Long organizationId, Long convenioId, Long practicaId);
-
-		/**
-		 * Cuantos aranceles ACTIVOS cuelgan del convenio.
-		 *
-		 * <p>La baja de un convenio no se bloquea por tenerlos —obligar a darlos de baja uno por
-		 * uno es burocracia sin garantia a cambio, mismo criterio que la baja de un financiador en
-		 * 03.03— pero el numero queda en la auditoria.
-		 */
-		long countActivosDeConvenio(Long organizationId, Long convenioId);
 	}
 
 	/**

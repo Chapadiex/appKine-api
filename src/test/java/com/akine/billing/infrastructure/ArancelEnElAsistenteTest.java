@@ -305,7 +305,7 @@ class ArancelEnElAsistenteTest {
 		assertThat(r.filas()).extracting(f -> f.get("oferta")).containsExactly("Kinesiología", "Kinesiología deportiva");
 		when(pacientes.find(ORG, 20L)).thenReturn(Optional.of(mock(PacienteSnapshot.class)));
 		var c = new Cotizacion(42L, "Kinesiología", BigDecimal.TEN, "ARS", Cotizacion.COBERTURA, null, 5L, "F", "P", "C", "PLAN", BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, 8, 2, HOY, null, List.of());
-		when(cotizador.cotizarPractica(ORG, SEDE, 20L, 42L, 5L, HOY, java.util.Set.of(900L))).thenReturn(c);
+		when(cotizador.cotizarPractica(ORG, SEDE, 20L, 42L, 5L, HOY, 900L)).thenReturn(c);
 		var persona = herramienta.ejecutar(ACTOR, Map.of("practica", "tens", "oferta_id", 42, "persona_id", 20, "cobertura_id", 5), CTX);
 		assertThat(persona.filas()).singleElement().satisfies(f -> assertThat(f).containsEntry("practica", "Electroestimulación")
 				.containsEntry("sesiones_cubiertas_en_el_mes", 2).containsEntry("mes", "2026-11"));

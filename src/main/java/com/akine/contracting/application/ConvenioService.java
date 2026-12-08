@@ -16,7 +16,6 @@ import com.akine.contracting.domain.exception.PlanYaInactivoException;
 import com.akine.contracting.domain.exception.SedeNoAccesibleException;
 import com.akine.contracting.domain.port.ContractingRepositoryPorts.FinanciadorRepositoryPort;
 import com.akine.contracting.domain.port.ContractingRepositoryPorts.PlanCoberturaRepositoryPort;
-import com.akine.contracting.domain.port.ConvenioRepositoryPorts.ConvenioArancelRepositoryPort;
 import com.akine.contracting.domain.port.ConvenioRepositoryPorts.ConvenioLockRepositoryPort;
 import com.akine.contracting.domain.port.ConvenioRepositoryPorts.ConvenioRepositoryPort;
 import com.akine.organization.spi.ConsultorioDirectory;
@@ -108,7 +107,6 @@ public class ConvenioService {
 	private static final Logger log = LoggerFactory.getLogger(ConvenioService.class);
 
 	private final ConvenioRepositoryPort convenios;
-	private final ConvenioArancelRepositoryPort aranceles;
 	private final ConvenioLockRepositoryPort locks;
 	private final ConvenioLockIniciador lockIniciador;
 	private final FinanciadorRepositoryPort financiadores;
@@ -123,7 +121,6 @@ public class ConvenioService {
 	@SuppressWarnings("java:S107")
 	public ConvenioService(
 			ConvenioRepositoryPort convenios,
-			ConvenioArancelRepositoryPort aranceles,
 			ConvenioLockRepositoryPort locks,
 			ConvenioLockIniciador lockIniciador,
 			FinanciadorRepositoryPort financiadores,
@@ -133,7 +130,7 @@ public class ConvenioService {
 			AuditTrail auditTrail,
 			PlatformTransactionManager transactionManager) {
 
-		this(convenios, aranceles, locks, lockIniciador, financiadores, planes, consultorios,
+		this(convenios, locks, lockIniciador, financiadores, planes, consultorios,
 				permissionGuard, auditTrail, transactionManager, Clock.systemUTC());
 	}
 
@@ -141,7 +138,6 @@ public class ConvenioService {
 	@SuppressWarnings("java:S107")
 	ConvenioService(
 			ConvenioRepositoryPort convenios,
-			ConvenioArancelRepositoryPort aranceles,
 			ConvenioLockRepositoryPort locks,
 			ConvenioLockIniciador lockIniciador,
 			FinanciadorRepositoryPort financiadores,
@@ -154,7 +150,6 @@ public class ConvenioService {
 
 		this.clock = clock;
 		this.convenios = convenios;
-		this.aranceles = aranceles;
 		this.locks = locks;
 		this.lockIniciador = lockIniciador;
 		this.financiadores = financiadores;
@@ -385,11 +380,6 @@ public class ConvenioService {
 	 * {@code deleted_key}— y libera tambien el PERIODO, porque el no-solapamiento solo mira los
 	 * activos: se puede volver a firmar con el mismo plan para las mismas fechas.
 	 *
-	 * <p><b>No cascadea a los aranceles y no se bloquea por tenerlos.</b> Dejan de resolver porque
-	 * su convenio dejo de resolver, que es suficiente; obligar a darlos de baja uno por uno seria
-	 * burocracia sin garantia a cambio. El numero queda en la auditoria, mismo criterio que la baja
-	 * de un financiador en 03.03.
-	 *
 	 * <p><b>Lo ya liquidado bajo este convenio no se toca.</b> Sigue explicandose con la copia
 	 * congelada que guardo al devengar; este metodo no tiene forma de alcanzarlo, porque esta clase
 	 * no conoce a {@code billing}.
@@ -408,15 +398,13 @@ public class ConvenioService {
 		Convenio convenio = cargar(organizationId, consultorioId, convenioId);
 		exigirOperable(convenio, "dar de baja");
 
-		long arancelesActivos = aranceles.countActivosDeConvenio(organizationId, convenioId);
 		convenio.deactivate(Instant.now(), exigirMotivo(motivo));
 		Convenio guardado = convenios.save(convenio);
 
 		auditar(AuditEvents.CONVENIO_DEACTIVATED, guardado, actor, "ACTIVO", "INACTIVO", motivo,
-				Map.of("arancelesActivos", String.valueOf(arancelesActivos)));
+				Map.of());
 
-		log.info("Convenio dado de baja: convenioId={} arancelesActivos={}",
-				convenioId, arancelesActivos);
+		log.info("Convenio dado de baja: convenioId={}", convenioId);
 		return ConvenioView.de(guardado, hoyEnLaSede(organizationId, consultorioId));
 	}
 

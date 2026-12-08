@@ -23,14 +23,6 @@ public record ReglaCoberturaResponse(
 		@Schema(description = "Nombre del plan", example = "210", nullable = true)
 		String planNombre,
 
-		@Schema(description = "Servicio al que se limita. Nulo = cualquier practica", example = "7",
-				nullable = true)
-		Long servicioId,
-
-		@Schema(description = "Nombre del servicio", example = "Kinesiología y rehabilitación",
-				nullable = true)
-		String servicioNombre,
-
 		@Schema(description = "Practica puntual. Nulo = todas", example = "412",
 				nullable = true)
 		Long practicaId,
@@ -65,8 +57,8 @@ public record ReglaCoberturaResponse(
 
 	public static ReglaCoberturaResponse de(ReglaView view) {
 		return new ReglaCoberturaResponse(
-				view.id(), view.financiadorId(), view.planId(), view.planNombre(), view.servicioId(),
-				view.servicioNombre(), view.practicaId(), view.practicaNombre(), view.consultorioId(),
+				view.id(), view.financiadorId(), view.planId(), view.planNombre(),
+				view.practicaId(), view.practicaNombre(), view.consultorioId(),
 				view.consultorioNombre(), view.tipo(), view.valor(), view.vigenciaDesde(),
 				view.vigenciaHasta(), view.vigente(), view.version());
 	}

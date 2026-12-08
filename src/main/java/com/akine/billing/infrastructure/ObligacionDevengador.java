@@ -11,8 +11,8 @@ import com.akine.billing.domain.port.ObligacionRepositoryPort;
 import com.akine.contracting.spi.ArancelCongelado;
 import com.akine.contracting.spi.ArancelDirectory;
 import com.akine.contracting.spi.Coseguro;
+import com.akine.billing.domain.exception.PracticaSinArancelException;
 import com.akine.encounter.spi.CierreDeSesionObserver;
-import com.akine.encounter.spi.OfertaSinPrecioException;
 import com.akine.encounter.spi.PrecioParticularDelCierre;
 import com.akine.encounter.spi.SesionCerrada;
 import com.akine.organization.spi.ConsultorioDirectory;
@@ -41,20 +41,19 @@ import java.util.Optional;
  * <pre>
  *   1. sin asistencia                         -&gt; nada
  *   2. la sesion ya tiene deuda               -&gt; nada (idempotencia por hecho de origen)
- *   3. la oferta no admite obra social, o la recepcion del turno se resolvio como
+ *   3. atencion de un participante de clase   -&gt; PARTICULAR al precio de la oferta grupal
+ *                                                (V83: una clase nunca va a la obra social)
+ *   4. la oferta no admite obra social, o la recepcion del turno se resolvio como
  *      Particular (E-7, RF-M08-007)          -&gt; PARTICULAR
- *   4. practicas candidatas (DP-11)
- *   5. primera practica con cobertura aplicable (B-2) y arancel congelado
+ *   5. la practica del turno (V83) con cobertura aplicable (B-2) y arancel congelado
  *                                             -&gt; FINANCIADOR (importe_financiador)
- *                                                + COSEGURO  max(precio de la oferta - B, 0),
- *                                                cada una si es &gt; 0 (V39)
- *   6. ninguna                                -&gt; PARTICULAR (precio de la oferta, como 07.01)
+ *                                                + COSEGURO  arancel - B, cada una si es &gt; 0
+ *   6. ninguna                                -&gt; PARTICULAR (arancel de la practica; sin
+ *                                                arancel, 409 practica-sin-arancel)
  * </pre>
  *
- * <p><b>B-3:</b> el arancel se resuelve CON la oferta de la sesion: si el convenio pacto un arancel
- * especifico para esa oferta (RF-M16-008), manda sobre el general de la practica, y el snapshot
- * congela ese. El precio particular es el vigente el dia del cierre (RF-M16-009), y lo trae
- * {@code encounter} en {@link SesionCerrada#precioDeLaOferta()}.
+ * <p>Las tecnicas realizadas en la atencion no se cobran nunca: se cobra la practica del turno,
+ * que llega en {@link SesionCerrada#practicaId()}.
  *
  * <p><b>Una obligacion por responsable y por sesion, no una por practica.</b> No hay RF que diga si
  * el financiador paga por sesion o por practica; se toma la mas conservadora: facturar de mas a un
@@ -68,14 +67,14 @@ import java.util.Optional;
  *       es una politica de centro que no existe.</li>
  *   <li><b><s>Sin precio no hay deuda particular.</s> Reemplazada por DP-17 (AKINE E-7b): toda
  *       prestacion cerrada genera deuda.</b> Si la deuda del paciente es el precio particular y la
- *       oferta no lo tiene ese dia, el cierre se bloquea con 409 {@code oferta-sin-precio}. Lo
- *       valida {@code encounter} antes de numerar, preguntandole a este mismo bean por
- *       {@link #exigePrecioParticular}; aca queda solo como red (ver {@code devengarParticular}).
- *       La parte del convenio no necesita el precio de la oferta: sale del arancel.</li>
+ *       practica no tiene arancel, el cierre se bloquea con 409 {@code practica-sin-arancel} (V83;
+ *       antes {@code oferta-sin-precio}). Se valida antes de numerar, cuando {@code encounter}
+ *       pregunta por {@link #exigePrecioParticular}; aca queda tambien como red (ver
+ *       {@code devengarParticular}).</li>
  *   <li><b>Un observador que falla hace fallar el cierre</b> (contrapartida asumida en 07.01 y que
- *       F-4 mantiene). Por eso <b>ningun desenlace de negocio lanza</b>: sin cobertura, sin
- *       convenio, sin arancel o sin practica, el devengo cae a particular. Lo unico que propaga es
- *       un fallo tecnico, que tiene que revertir el cierre entero.</li>
+ *       F-4 mantiene). Por eso, salvo la practica sin arancel, <b>ningun desenlace de negocio
+ *       lanza</b>: sin cobertura, sin convenio o sin regla, el devengo cae a particular. Lo demas
+ *       que propaga es un fallo tecnico, que tiene que revertir el cierre entero.</li>
  * </ol>
  */
 @Component
@@ -114,17 +113,15 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 			return;
 		}
 
+		if (cierre.esDeOrigenGrupal()) {
+			// V83 (decision del usuario del 07/12): una clase nunca va a la obra social. La atencion
+			// clinica de un participante devenga particular, al precio de la oferta grupal.
+			devengarParticularDeClase(cierre);
+			return;
+		}
 		Optional<Cubierta> cubierta = cubiertaQueCorresponde(cierre);
 		if (cubierta.isPresent()) {
-			// AKINE-08.05 + RF-M21-009: tambien la atencion de un participante de clase, que asi
-			// entra sola a la bandeja de presentaciones con su renglon por paciente (CA-M21-009-06).
 			devengarPorConvenio(cierre, cubierta.get());
-		} else if (cierre.esDeOrigenGrupal()) {
-			// AKINE-08.05 (U-42): sin cobertura, la atencion grupal NO devenga particular. La clase
-			// se cobra por su esquema —pase, abono, clase— sobre la ASISTENCIA (08.06 a 08.08), y
-			// devengar tambien aca cobraria dos veces la misma clase.
-			log.info("Sesion de origen grupal sin cobertura: no se devenga particular (U-42). "
-					+ "sesionId={} claseId={}", cierre.sesionId(), cierre.claseId());
 		} else {
 			devengarParticular(cierre);
 		}
@@ -133,27 +130,39 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 	/**
 	 * DP-17 (AKINE E-7b): la regla con la que {@code encounter} decide, ANTES de numerar, si el
 	 * cierre necesita precio particular. Es la misma que usa {@link #alCerrar} para elegir entre
-	 * convenio y particular —{@link #cubiertaQueCorresponde}—, y por eso vive en este bean: con dos
-	 * reglas, una oferta sin precio podria pasar la validacion y caer igual a particular.
+	 * convenio y particular —{@link #cubiertaQueCorresponde}—, y por eso vive en este bean.
 	 *
-	 * <p>Una practica sin cargo bajo el convenio (total cero) no exige precio: hay cobertura y la
-	 * deuda es cero por convenio, no por falta de un dato.
+	 * <p>V83: en una individual el precio particular es el arancel de la practica del turno, no el
+	 * de la oferta. Si hace falta y no esta, se lanza aca mismo el 409 {@code practica-sin-arancel}
+	 * —antes de numerar— en vez de responder {@code true}, que {@code encounter} traduce al
+	 * {@code oferta-sin-precio} de antes. Una practica sin cargo bajo el convenio (total cero) no
+	 * exige precio: hay cobertura y la deuda es cero por convenio, no por falta de un dato.
+	 *
+	 * @throws PracticaSinArancelException si la individual se cobra particular y su practica no
+	 *                                     tiene arancel
 	 */
 	@Override
 	public boolean exigePrecioParticular(SesionCerrada cierreSinNumero) {
-		// AKINE-08.05: sin deuda no hay precio que exigir. Bloquear el cierre clinico de una atencion
-		// grupal por el precio de una deuda que no se va a devengar seria DP-06 al reves.
-		// V66: si la practica tiene arancel propio, ese es el precio particular y la oferta no
-		// necesita uno.
-		return cierreSinNumero.asistio() && !cierreSinNumero.esDeOrigenGrupal()
-				&& cubiertaQueCorresponde(cierreSinNumero).isEmpty()
-				&& arancelParticular(cierreSinNumero).isEmpty();
+		// AKINE-08.05: la atencion de un participante de clase sin precio no devenga (ver
+		// devengarParticularDeClase): bloquear su cierre clinico por eso seria DP-06 al reves.
+		if (!cierreSinNumero.asistio() || cierreSinNumero.esDeOrigenGrupal()
+				|| cubiertaQueCorresponde(cierreSinNumero).isPresent()) {
+			return false;
+		}
+		if (arancelParticular(cierreSinNumero).isEmpty()) {
+			throw new PracticaSinArancelException(cierreSinNumero.practicaId(),
+					diaLocalDeLaSede(cierreSinNumero));
+		}
+		return false;
 	}
 
-	/** V66: el arancel de la practica que se cobraria como particular, si la practica lo tiene. */
+	/** V83: el arancel de la practica del turno, que es el precio particular de la individual. */
 	private Optional<BigDecimal> arancelParticular(SesionCerrada cierre) {
+		if (cierre.practicaId() == null) {
+			return Optional.empty();
+		}
 		return cotizador.arancelParticular(cierre.organizationId(), cierre.consultorioId(),
-				cierre.ofertaId(), cierre.practicasRealizadas(), diaLocalDeLaSede(cierre));
+				cierre.practicaId(), diaLocalDeLaSede(cierre));
 	}
 
 	/**
@@ -164,6 +173,7 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 	 */
 	private Optional<Cubierta> cubiertaQueCorresponde(SesionCerrada cierre) {
 		return cierre.ofertaAdmiteObraSocial() && !cierre.particularPorRecepcion()
+				&& cierre.practicaId() != null
 				? cubierta(cierre)
 				: Optional.empty();
 	}
@@ -173,17 +183,33 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 	// =================================================================================
 
 	private void devengarParticular(SesionCerrada cierre) {
-		BigDecimal precio = arancelParticular(cierre).orElse(cierre.precioDeLaOferta());
-		if (precio == null || precio.signum() <= 0) {
-			// DP-17: inalcanzable en el flujo normal —el cierre ya pregunto exigePrecioParticular
-			// y, sin precio, respondio 409 antes de numerar—. Si se llega es porque una lectura
-			// viva cambio entre la validacion y el devengo (un arancel dado de baja en el medio).
-			// Se lanza el mismo 409: revierte el cierre entero en vez de dejar una prestacion sin
-			// deuda, que es justo lo que DP-17 prohibe.
-			throw new OfertaSinPrecioException(cierre.ofertaId(), diaLocalDeLaSede(cierre),
-					OfertaSinPrecioException.Motivo.de(cierre));
+		Optional<BigDecimal> arancel = arancelParticular(cierre);
+		if (arancel.isEmpty()) {
+			// DP-17: en el flujo normal el cierre ya pregunto exigePrecioParticular y respondio
+			// 409 antes de numerar. Se llega si la oferta tenia precio (encounter no pregunta) o
+			// si una lectura viva cambio en el medio. Se lanza el mismo 409: revierte el cierre
+			// entero en vez de dejar una prestacion sin deuda, que es justo lo que DP-17 prohibe.
+			throw new PracticaSinArancelException(cierre.practicaId(), diaLocalDeLaSede(cierre));
 		}
+		guardarParticular(cierre, arancel.get());
+	}
 
+	/**
+	 * La atencion clinica de un participante de clase: siempre particular, al precio de la oferta
+	 * grupal. Sin precio no se devenga y no se bloquea el cierre: la clase se cobra por su esquema
+	 * (pase, abono, clase) sobre la asistencia.
+	 */
+	private void devengarParticularDeClase(SesionCerrada cierre) {
+		BigDecimal precio = cierre.precioDeLaOferta();
+		if (precio == null || precio.signum() <= 0) {
+			log.info("Sesion de clase sin precio de la oferta: no se devenga particular. "
+					+ "sesionId={} claseId={}", cierre.sesionId(), cierre.claseId());
+			return;
+		}
+		guardarParticular(cierre, precio);
+	}
+
+	private void guardarParticular(SesionCerrada cierre, BigDecimal precio) {
 		Obligacion obligacion = obligaciones.save(new Obligacion(
 				cierre.organizationId(),
 				cierre.consultorioId(),
@@ -208,18 +234,13 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 
 	private void devengarPorConvenio(SesionCerrada cierre, Cubierta cubierta) {
 		ArancelCongelado arancel = cubierta.arancel();
-		// Obras sociales simples, paso 2: el coseguro es A - B, con A el precio de la oferta del
-		// dia del cierre. El total del snapshot es B + coseguro, asi las partes siguen sumando.
+		// V83: A es el arancel de la practica y el coseguro (A - B) ya viene calculado por la misma
+		// regla que muestra la pantalla Coberturas. El total del snapshot es B + coseguro, asi las
+		// partes siguen sumando.
 		BigDecimal financiador = arancel.importeFinanciador();
-		// V66: con una regla de cobertura, A es el arancel de la practica y el coseguro ya viene
-		// calculado por la misma regla que muestra la pantalla Coberturas.
 		BigDecimal coseguro = arancel.porRegla()
 				? arancel.coseguro()
-				: Coseguro.de(cierre.precioDeLaOferta(), financiador);
-		if (!arancel.porRegla() && cierre.precioDeLaOferta() == null) {
-			log.warn("La oferta no tiene precio el dia del cierre: coseguro en cero. sesionId={} "
-					+ "ofertaId={}", cierre.sesionId(), cierre.ofertaId());
-		}
+				: Coseguro.de(arancel.importeTotal(), financiador);
 		SnapshotDeConvenio snapshot = new SnapshotDeConvenio(
 				arancel.convenioId(),
 				arancel.convenioCodigo(),
@@ -248,12 +269,6 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 			return;
 		}
 
-		if (cubierta.alertaPracticaNoHabilitada()) {
-			// DP-11: alerta, nunca rechazo. Queda ademas en la fila, que es donde se ve.
-			log.warn("Practica facturada que la oferta no declara: sesionId={} ofertaId={} "
-					+ "practicaId={}", cierre.sesionId(), cierre.ofertaId(), arancel.practicaId());
-		}
-
 		devengarParte(cierre, ConceptoObligacion.FINANCIADOR, arancel.financiadorId(), cubierta,
 				snapshot);
 		devengarParte(cierre, ConceptoObligacion.COSEGURO, null, cubierta, snapshot);
@@ -280,7 +295,9 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 				nombre(cierre),
 				cierre.cerradaEn(),
 				snapshot,
-				cubierta.alertaPracticaNoHabilitada()));
+				// V83: la practica que se cobra es la del turno, que es la de la oferta. La alerta
+				// de DP-11 (practica realizada que la oferta no declara) ya no puede darse.
+				false));
 		auditoria.devengada(obligacion, cierre.cerradaPorCuentaId(), cierre.cerradaEn());
 
 		log.info("Obligacion devengada: obligacionId={} sesionId={} personaId={} concepto={} "
@@ -294,8 +311,8 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 	// =================================================================================
 
 	/**
-	 * La primera practica candidata con una cobertura aplicable y un arancel que se pueda congelar,
-	 * sin el tope del mes alcanzado. La regla —candidatas de DP-11, la elegida primero, el tope— es
+	 * La primera cobertura aplicable de la practica del turno con un arancel que se pueda congelar,
+	 * sin el tope del mes alcanzado. La regla —la elegida primero, el tope— es
 	 * {@link CotizadorDeAtencion#resolver}, la misma con la que el asistente cotiza; el congelado
 	 * es de este bean, que es quien guarda la copia.
 	 *
@@ -307,7 +324,7 @@ public class ObligacionDevengador implements CierreDeSesionObserver, PrecioParti
 		LocalDate dia = diaLocalDeLaSede(cierre);
 		CotizadorDeAtencion.Resolucion resolucion = cotizador.resolver(
 				cierre.organizationId(), cierre.consultorioId(), cierre.personaId(), cierre.ofertaId(),
-				cierre.practicasRealizadas(), cierre.coberturaElegidaId(), dia,
+				cierre.practicaId(), cierre.coberturaElegidaId(), dia,
 				(cobertura, practicaId) -> aranceles.congelar(
 						cierre.organizationId(), cierre.consultorioId(),
 						cobertura.referencia().financiadorId(), cobertura.referencia().planId(),

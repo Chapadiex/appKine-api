@@ -189,7 +189,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 			ResultadoDeHerramienta resultado;
 			if (personaId != null) {
 				Cotizacion c = practica == null ? cotizador.cotizar(org, sede, personaId, o.id(), coberturaId, fecha)
-						: cotizador.cotizarPractica(org, sede, personaId, o.id(), coberturaId, fecha, Set.of(practica.id()));
+						: cotizador.cotizarPractica(org, sede, personaId, o.id(), coberturaId, fecha, practica.id());
 				Map<String, Object> f = fila(c, personaId, fecha, precios);
 				if (soloPersona && !Cotizacion.COBERTURA.equals(c.condicion())) { sinCobertura.add(f); continue; }
 				resultado = new ResultadoDeHerramienta(List.of(f), List.of(), precios, false);
@@ -257,7 +257,7 @@ class ArancelEnElAsistente implements HerramientaDelAgente {
 
 		Optional<PrecioDeOferta> precioDeOferta = ofertas.precioVigenteEl(org, sede, oferta.id(), fecha);
 		BigDecimal precio = practicaElegida == null ? precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null)
-				: cotizador.arancelParticular(org, sede, oferta.id(), Set.of(practicaElegida.id()), fecha)
+				: cotizador.arancelParticular(org, sede, practicaElegida.id(), fecha)
 						.orElse(precioDeOferta.map(PrecioDeOferta::precioBase).orElse(null));
 		boolean admite = precioDeOferta.map(PrecioDeOferta::admiteObraSocial).orElse(false);
 

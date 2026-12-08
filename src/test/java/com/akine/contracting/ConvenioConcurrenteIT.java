@@ -3,15 +3,11 @@ package com.akine.contracting;
 import com.akine.TestcontainersConfiguration;
 import com.akine.contracting.ConvenioFixtures.Desenlace;
 import com.akine.contracting.ConvenioFixtures.Escenario;
-import com.akine.contracting.application.ArancelCommands.ArancelAltaCommand;
-import com.akine.contracting.application.ArancelService;
-import com.akine.contracting.application.ArancelView;
 import com.akine.contracting.application.ConvenioAltaCommand;
 import com.akine.contracting.application.ConvenioService;
 import com.akine.contracting.application.ConvenioView;
 import com.akine.contracting.application.OperatingActor;
 import com.akine.contracting.domain.ModalidadConvenio;
-import com.akine.contracting.domain.exception.ArancelSolapadoException;
 import com.akine.contracting.domain.exception.ConvenioSolapadoException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,7 +18,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -76,7 +71,6 @@ class ConvenioConcurrenteIT {
 	private static final LocalDate DICIEMBRE = LocalDate.of(2027, 12, 31);
 
 	@Autowired private ConvenioService convenioService;
-	@Autowired private ArancelService arancelService;
 	@Autowired private JdbcTemplate jdbc;
 
 	private ConvenioFixtures fixtures;
@@ -169,54 +163,6 @@ class ConvenioConcurrenteIT {
 				.isEqualTo(2);
 	}
 
-	@Test
-	@DisplayName("dos aranceles concurrentes de la MISMA practica que se pisan: entra uno solo")
-	void dos_aranceles_solapados_no_pasan_los_dos() {
-		Escenario escenario = fixtures.crear();
-		OperatingActor actor = actor(escenario);
-		long convenioId = convenioService.crear(
-				actor, escenario.consultorioId(), alta(escenario, "A", ENERO, DICIEMBRE)).id();
-
-		List<Desenlace<ArancelView>> desenlaces = enParalelo(List.of(
-				() -> arancelService.crear(actor, escenario.consultorioId(), convenioId,
-						arancel(escenario, "12000.00", ENERO, JUNIO_30)),
-				() -> arancelService.crear(actor, escenario.consultorioId(), convenioId,
-						arancel(escenario, "18000.00", MARZO, DICIEMBRE))));
-
-		assertThat(desenlaces.stream().filter(d -> !d.fallo()).count())
-				.as("exactamente un arancel entra. Desenlaces: %s", desenlaces)
-				.isEqualTo(1);
-		assertThat(desenlaces.stream()
-				.filter(Desenlace::fallo)
-				.filter(d -> causaEs(d.error(), ArancelSolapadoException.class))
-				.count())
-				.as("y el otro recibe arancel-solapado. Desenlaces: %s", desenlaces)
-				.isEqualTo(1);
-	}
-
-	@Test
-	@DisplayName("dos aranceles concurrentes de PRACTICAS distintas entran los dos")
-	void aranceles_de_practicas_distintas_conviven() {
-		// El lock es por SEDE, asi que estas dos altas se serializan entre si. Que se serialicen no
-		// puede significar que una se rechace: compiten por el lock, no por el periodo.
-		Escenario escenario = fixtures.crear();
-		long otraPracticaId = fixtures.otraPractica(escenario);
-		OperatingActor actor = actor(escenario);
-		long convenioId = convenioService.crear(
-				actor, escenario.consultorioId(), alta(escenario, "A", ENERO, DICIEMBRE)).id();
-
-		List<Desenlace<ArancelView>> desenlaces = enParalelo(List.of(
-				() -> arancelService.crear(actor, escenario.consultorioId(), convenioId,
-						arancel(escenario, "12000.00", ENERO, DICIEMBRE)),
-				() -> arancelService.crear(actor, escenario.consultorioId(), convenioId,
-						new ArancelAltaCommand(otraPracticaId, new BigDecimal("9000.00"),
-								new BigDecimal("9000.00"), BigDecimal.ZERO, ENERO, DICIEMBRE))));
-
-		assertThat(desenlaces.stream().filter(d -> !d.fallo()).count())
-				.as("los dos entran: son practicas distintas. Desenlaces: %s", desenlaces)
-				.isEqualTo(2);
-	}
-
 	// =================================================================================
 	// Apoyo
 	// =================================================================================
@@ -233,13 +179,6 @@ class ConvenioConcurrenteIT {
 				escenario.financiadorId(), escenario.planId(), "CONV-" + sufijo, "Convenio " + sufijo,
 				ModalidadConvenio.POR_PRESTACION, desde, hasta, "ARS",
 				null, null, null, null, null, null);
-	}
-
-	private static ArancelAltaCommand arancel(
-			Escenario escenario, String importe, LocalDate desde, LocalDate hasta) {
-
-		return new ArancelAltaCommand(escenario.practicaId(), new BigDecimal(importe),
-				new BigDecimal(importe), BigDecimal.ZERO, desde, hasta);
 	}
 
 	private long contarConvenios(Escenario escenario) {

@@ -3,12 +3,6 @@ package com.akine.person;
 import com.akine.testsupport.InsertarConId;
 import com.akine.TestcontainersConfiguration;
 import com.akine.contracting.ConvenioFixtures.Desenlace;
-import com.akine.contracting.application.ArancelCommands.ArancelAltaCommand;
-import com.akine.contracting.application.ArancelService;
-import com.akine.contracting.application.ArancelView;
-import com.akine.contracting.domain.exception.ArancelSolapadoException;
-import com.akine.contracting.domain.exception.OfertaNoAccesibleException;
-import com.akine.contracting.spi.ResolucionDeArancel;
 import com.akine.encounter.application.SesionService;
 import com.akine.encounter.domain.Asistencia;
 import com.akine.encounter.domain.CierreDeSesion;
@@ -57,7 +51,6 @@ class CoberturaPorOfertaIT {
 	private static final String ZONA = "America/Argentina/Cordoba";
 
 	@Autowired private CoberturaParaOfertaService coberturaParaOferta;
-	@Autowired private ArancelService arancelService;
 	@Autowired private OfertaPrecioParticularService precioService;
 	@Autowired private SesionService sesionService;
 	@Autowired private JdbcTemplate jdbc;
@@ -90,35 +83,6 @@ class CoberturaPorOfertaIT {
 	// =================================================================================
 
 	@Test
-	@DisplayName("oferta con dos practicas: la principal sin arancel, la otra con arancel -> la "
-			+ "cobertura aplica con la segunda; la cobertura sin convenio no aplica")
-	void oferta_con_varias_practicas() {
-		Fixture f = crear(true);
-		// El arancel del fixture es de KINE (la principal). Se da de baja y se carga uno de FONO.
-		jdbc.update("UPDATE convenio_arancel SET active = false, deleted_at = CURRENT_TIMESTAMP, "
-				+ "deactivation_reason = 'IT' WHERE id = ?", f.arancel());
-		arancelGeneral(f, f.fono(), "9000.00", "8000.00", "1000.00");
-		long sinConvenio = coberturaSinConvenio(f);
-
-		CoberturaParaOferta r = coberturaParaOferta.resolver(
-				f.admin(), f.persona(), f.oferta(), hoy());
-
-		assertThat(r.condicionSugerida()).isEqualTo(Condicion.COBERTURA);
-		assertThat(r.aplicables()).singleElement().satisfies(a -> {
-			assertThat(a.coberturaId()).isEqualTo(f.cobertura());
-			assertThat(a.practicaId()).isEqualTo(f.fono());
-			assertThat(a.arancel().importeTotal()).as("A 8500 = B 8000 + coseguro 500 (V39)").isEqualByComparingTo("8500.00");
-			assertThat(a.practicas()).extracting(CoberturaParaOferta.Practica::practicaId)
-					.containsExactly(f.kine(), f.fono());
-			assertThat(a.practicas().getFirst().motivo()).isEqualTo(Motivo.SIN_ARANCEL_VIGENTE);
-		});
-		assertThat(r.noAplicables()).singleElement().satisfies(n -> {
-			assertThat(n.coberturaId()).isEqualTo(sinConvenio);
-			assertThat(n.motivo()).isEqualTo(Motivo.SIN_CONVENIO_VIGENTE);
-		});
-	}
-
-	@Test
 	@DisplayName("CA-M08-006-06 / 007-06: oferta sin obra social -> PARTICULAR con el precio, y la "
 			+ "cobertura del paciente queda intacta")
 	void pilates_particular_sin_tocar_la_cobertura() {
@@ -136,67 +100,6 @@ class CoberturaPorOfertaIT {
 		assertThat(jdbc.queryForMap(
 				"SELECT active, version FROM cobertura_paciente WHERE id = ?", f.cobertura()))
 				.isEqualTo(antes);
-	}
-
-	// =================================================================================
-	// RF-M16-008: arancel por oferta
-	// =================================================================================
-
-	@Test
-	@DisplayName("arancel de la oferta: manda al resolver con oferta, no sin ella, y es el que "
-			+ "congela el devengo de F-4")
-	void arancel_de_la_oferta_manda_y_se_devenga() {
-		Fixture f = crear(true);
-		ArancelView deLaOferta = arancelService.crear(f.admin2(), f.sede(), f.convenio(),
-				new ArancelAltaCommand(f.kine(), new BigDecimal("8500.00"),
-						new BigDecimal("6500.00"), new BigDecimal("2000.00"),
-						LocalDate.of(2020, 1, 1), null, f.oferta()));
-
-		ResolucionDeArancel conOferta = arancelService.resolver(f.admin2(), f.sede(),
-				f.financiador(), f.plan(), f.kine(), f.oferta(), hoy());
-		ResolucionDeArancel sinOferta = arancelService.resolver(f.admin2(), f.sede(),
-				f.financiador(), f.plan(), f.kine(), hoy());
-		assertThat(conOferta.arancel().arancelId()).isEqualTo(deLaOferta.id());
-		assertThat(sinOferta.arancel().arancelId()).isEqualTo(f.arancel());
-
-		CoberturaParaOferta r = coberturaParaOferta.resolver(
-				f.admin(), f.persona(), f.oferta(), hoy());
-		assertThat(r.aplicables()).singleElement().satisfies(a ->
-				assertThat(a.arancel().ofertaId()).isEqualTo(f.oferta()));
-
-		long sesion = insertarSesion(f);
-		cerrar(f, sesion);
-		List<Map<String, Object>> filas = jdbc.queryForList(
-				"SELECT * FROM obligacion WHERE sesion_id = ? ORDER BY id", sesion);
-		assertThat(filas).hasSize(2).allSatisfy(fila ->
-				assertThat(((Number) fila.get("snapshot_arancel_id")).longValue())
-						.isEqualTo(deLaOferta.id()));
-		assertThat((BigDecimal) filas.get(0).get("importe_original")).isEqualByComparingTo("6500.00");
-		assertThat((BigDecimal) filas.get(1).get("importe_original")).isEqualByComparingTo("2000.00");
-	}
-
-	@Test
-	@DisplayName("dos aranceles concurrentes de la MISMA oferta que se pisan: uno entra, el otro "
-			+ "arancel-solapado; el general no compite")
-	void arancel_por_oferta_concurrente() {
-		Fixture f = crear(true);
-
-		List<Desenlace<ArancelView>> desenlaces = enParalelo(List.of(
-				() -> arancelService.crear(f.admin2(), f.sede(), f.convenio(),
-						altaDeOferta(f, LocalDate.of(2026, 1, 1), null)),
-				() -> arancelService.crear(f.admin2(), f.sede(), f.convenio(),
-						altaDeOferta(f, LocalDate.of(2026, 6, 1), null))));
-
-		assertThat(desenlaces.stream().filter(d -> !d.fallo()).count())
-				.as("exactamente uno entra. Desenlaces: %s", desenlaces).isEqualTo(1);
-		assertThat(desenlaces.stream().filter(Desenlace::fallo)
-				.filter(d -> causaEs(d.error(), ArancelSolapadoException.class)).count())
-				.as("y el otro recibe arancel-solapado. Desenlaces: %s", desenlaces).isEqualTo(1);
-		assertThat(jdbc.queryForObject("""
-				SELECT COUNT(*) FROM convenio_arancel
-				 WHERE convenio_id = ? AND practica_id = ? AND active = true
-				""", Integer.class, f.convenio(), f.kine()))
-				.as("el general del fixture + uno de la oferta").isEqualTo(2);
 	}
 
 	// =================================================================================
@@ -251,10 +154,6 @@ class CoberturaPorOfertaIT {
 
 		assertThatThrownBy(() -> coberturaParaOferta.resolver(b.admin(), a.persona(), b.oferta(),
 				hoy())).isInstanceOf(PersonaNotAccessibleException.class);
-		assertThatThrownBy(() -> arancelService.crear(b.admin2(), b.sede(), b.convenio(),
-				new ArancelAltaCommand(b.kine(), new BigDecimal("1.00"), new BigDecimal("1.00"),
-						BigDecimal.ZERO, LocalDate.of(2020, 1, 1), null, a.oferta())))
-				.isInstanceOf(OfertaNoAccesibleException.class);
 		assertThatThrownBy(() -> precioService.crear(b.adminOffering(), b.org(), b.sede(),
 				a.oferta(), new BigDecimal("1.00"), "ARS", hoy(), null))
 				.isInstanceOf(OfertaNotAccessibleException.class);
@@ -417,18 +316,6 @@ class CoberturaPorOfertaIT {
 				        ?, '2020-01-01', CAST(? AS boolean), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", org, persona, financiador, "OS-" + s, "Financiador " + s, plan, "P-" + s,
 				planNombre, "AF-" + s, principal ? 1 : 0);
-	}
-
-	private void arancelGeneral(Fixture f, long practica, String total, String financiador,
-			String coseguro) {
-		arancelService.crear(f.admin2(), f.sede(), f.convenio(), new ArancelAltaCommand(practica,
-				new BigDecimal(total), new BigDecimal(financiador), new BigDecimal(coseguro),
-				LocalDate.of(2020, 1, 1), null));
-	}
-
-	private static ArancelAltaCommand altaDeOferta(Fixture f, LocalDate desde, LocalDate hasta) {
-		return new ArancelAltaCommand(f.kine(), new BigDecimal("15000.00"),
-				new BigDecimal("13000.00"), new BigDecimal("2000.00"), desde, hasta, f.oferta());
 	}
 
 	private long practica(long org, long especialidad, String codigo) {
