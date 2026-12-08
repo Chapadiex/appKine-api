@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.225.0
+    version: 0.226.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -432,6 +432,13 @@ akine:
       # Identificacion de la aplicacion con un contacto. Nominatim bloquea a los User-Agent
       # genericos; en produccion poner el contacto real del despliegue.
       user-agent: ${AKINE_GEO_NOMINATIM_USER_AGENT:AKINE/0.1 (akine-tesis; contacto@akine.app)}
+
+  arca:
+    # Factura electronica con ARCA (07/12/2026, docs/diseno/AKINE-arca.md). El ambiente lo elige
+    # cada centro y por defecto es SIMULADO, que no sale a la red. Las URL de WSAA y WSFEv1 tienen
+    # default (ArcaProperties). Clave para cifrar la clave privada del certificado y el ticket de
+    # acceso; vacia, se deriva de AKINE_JWT_SECRET.
+    clave-cifrado: ${AKINE_ARCA_CLAVE:}
 
   pago:
     mercadopago:
