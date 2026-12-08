@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <p>Los escenarios de DP-12, DP-13 y caso entran por el <b>cierre real de la sesion</b>
  * ({@code SesionService#cerrar}): es lo unico que prueba el cableado entero —{@code encounter} lee
- * los tratamientos y el caso, pregunta a {@code clinical}, {@code person} descuenta y
+ * la practica que se cobra (V83: la del turno o la oferta; las tecnicas no consumen) y el caso, pregunta a {@code clinical}, {@code person} descuenta y
  * {@code billing} devenga—. Los de idempotencia, cobertura y la rafaga concurrente entran por el
  * servicio de consumo, porque lo que miden es la regla y no el cierre.
  *
@@ -78,16 +78,16 @@ class ConsumoPorAutorizacionIT {
 	// =================================================================================
 
 	@Test
-	@DisplayName("una sesion con practicas de dos autorizaciones consume una unidad de cada una")
+	@DisplayName("practicas de dos autorizaciones en un consumo: una unidad de cada una (DP-12)")
 	void dos_autorizaciones_una_de_cada_una() {
+		// V83: el cierre consume solo por la practica del turno, asi que dos practicas en un mismo
+		// consumo ya no llegan por el cierre. La regla de DP-12 se prueba en el servicio de consumo.
 		Fixture f = crearFixture();
 		long kinesio = autorizar(f, f.coberturaId(), f.practica1(), "K-1", 10, 0);
 		long fono = autorizar(f, f.coberturaId(), f.practica2(), "F-1", 10, 0);
-		long sesion = insertarSesion(f, null);
-		tratar(f, sesion, f.practica1());
-		tratar(f, sesion, f.practica2());
+		long sesion = 860_000L + Math.abs(UUID.randomUUID().hashCode() % 100_000);
 
-		cerrar(f, sesion);
+		consumir(f, sesion, Set.of(f.practica1(), f.practica2()));
 
 		assertThat(consumida(kinesio)).isEqualTo(1);
 		assertThat(consumida(fono)).isEqualTo(1);
@@ -96,19 +96,21 @@ class ConsumoPorAutorizacionIT {
 	}
 
 	@Test
-	@DisplayName("dos tratamientos de la practica de una misma autorizacion consumen UNA unidad")
+	@DisplayName("el cierre consume UNA unidad de la practica del turno; las tecnicas no consumen")
 	void misma_autorizacion_una_unidad() {
 		Fixture f = crearFixture();
 		long kinesio = autorizar(f, f.coberturaId(), f.practica1(), "K-2", 10, 0);
+		long fono = autorizar(f, f.coberturaId(), f.practica2(), "F-2", 10, 0);
 		long sesion = insertarSesion(f, null);
-		tratar(f, sesion, f.practica1());
-		tratar(f, sesion, f.practica1());
+		tratar(f, sesion, f.tecnica());
+		tratar(f, sesion, f.tecnica());
 
 		cerrar(f, sesion);
 
 		assertThat(consumida(kinesio)).isEqualTo(1);
+		assertThat(consumida(fono)).as("no es la practica del turno").isZero();
 		assertThat(consumosDeLaSesion(f, sesion)).isEqualTo(1);
-		assertLedgerCoherente(kinesio);
+		assertLedgerCoherente(kinesio, fono);
 	}
 
 	// =================================================================================
@@ -116,27 +118,23 @@ class ConsumoPorAutorizacionIT {
 	// =================================================================================
 
 	@Test
-	@DisplayName("el re-disparo del mismo cierre no vuelve a descontar ninguna de las dos")
+	@DisplayName("el re-disparo del mismo cierre no vuelve a descontar")
 	void redisparo_idempotente() {
 		Fixture f = crearFixture();
 		long kinesio = autorizar(f, f.coberturaId(), f.practica1(), "K-3", 10, 0);
-		long fono = autorizar(f, f.coberturaId(), f.practica2(), "F-3", 10, 0);
 		long sesion = insertarSesion(f, null);
-		tratar(f, sesion, f.practica1());
-		tratar(f, sesion, f.practica2());
+		tratar(f, sesion, f.tecnica());
 		cerrar(f, sesion);
 
 		// El cierre repetido sale temprano (RN-M14-005) y el re-disparo directo del consumo
 		// reconoce lo que ya esta en el ledger.
 		cerrar(f, sesion);
-		List<ResultadoDeConsumo> otraVez =
-				consumir(f, sesion, Set.of(f.practica1(), f.practica2()));
+		List<ResultadoDeConsumo> otraVez = consumir(f, sesion, Set.of(f.practica1()));
 
 		assertThat(otraVez).extracting(ResultadoDeConsumo::desenlace)
 				.containsOnly(ResultadoDeConsumo.YA_CONSUMIDA);
 		assertThat(consumida(kinesio)).isEqualTo(1);
-		assertThat(consumida(fono)).isEqualTo(1);
-		assertLedgerCoherente(kinesio, fono);
+		assertLedgerCoherente(kinesio);
 	}
 
 	@Test
@@ -176,7 +174,7 @@ class ConsumoPorAutorizacionIT {
 		long kinesio = autorizar(f, f.coberturaId(), f.practica1(), "K-4", 10, 0);
 		long fono = autorizar(f, f.coberturaId(), f.practica2(), "F-4", 5, 0);
 		long sesion = insertarSesion(f, null);
-		tratar(f, sesion, f.practica1());
+		tratar(f, sesion, f.tecnica());
 		cerrar(f, sesion);
 
 		Map<String, Object> deuda = jdbc.queryForMap(
@@ -238,12 +236,12 @@ class ConsumoPorAutorizacionIT {
 	void la_ultima_unidad_disputada_por_dos_cierres() {
 		Fixture f = crearFixture();
 		long ultima = autorizar(f, f.coberturaId(), f.practica1(), "U-1", 1, 0);
-		long holgada = autorizar(f, f.coberturaId(), f.practica2(), "U-2", 10, 0);
+		// V83: el cierre consume solo por la practica del turno; la de otra practica no se toca.
+		long ajena = autorizar(f, f.coberturaId(), f.practica2(), "U-2", 10, 0);
 		long sesionA = insertarSesion(f, null);
 		long sesionB = insertarSesion(f, null);
 		for (long sesion : List.of(sesionA, sesionB)) {
-			tratar(f, sesion, f.practica1());
-			tratar(f, sesion, f.practica2());
+			tratar(f, sesion, f.tecnica());
 		}
 
 		List<Desenlace<SesionView>> desenlaces = enParalelo(List.of(
@@ -253,8 +251,8 @@ class ConsumoPorAutorizacionIT {
 		assertThat(desenlaces).as("el cierre no falla por el consumo (DP-06): %s", desenlaces)
 				.noneMatch(Desenlace::fallo);
 		assertThat(consumida(ultima)).as("la ultima unidad se gasta UNA vez").isEqualTo(1);
-		assertThat(consumida(holgada)).as("la otra autorizacion se consume en las dos").isEqualTo(2);
-		assertLedgerCoherente(ultima, holgada);
+		assertThat(consumida(ajena)).as("no es la practica del turno").isZero();
+		assertLedgerCoherente(ultima, ajena);
 	}
 
 	@Test
@@ -316,7 +314,7 @@ class ConsumoPorAutorizacionIT {
 		vincularAPlan(f, otroCaso, delOtroCaso);
 
 		long sesion = insertarSesion(f, casoDeLaSesion);
-		tratar(f, sesion, f.practica1());
+		tratar(f, sesion, f.tecnica());
 		cerrar(f, sesion);
 
 		assertThat(consumida(delOtroCaso)).as("es de otro caso (RF-M17-007)").isZero();
@@ -324,7 +322,7 @@ class ConsumoPorAutorizacionIT {
 
 		// Control: una sesion DEL otro caso si la gasta.
 		long sesionDelOtro = insertarSesion(f, otroCaso);
-		tratar(f, sesionDelOtro, f.practica1());
+		tratar(f, sesionDelOtro, f.tecnica());
 		cerrar(f, sesionDelOtro);
 		assertThat(consumida(delOtroCaso)).isEqualTo(1);
 		assertLedgerCoherente(delOtroCaso, libre);
@@ -462,12 +460,12 @@ class ConsumoPorAutorizacionIT {
 			long adminCuentaId,
 			long personaId,
 			long historiaClinicaId,
-			long servicioId,
 			long ofertaId,
 			long coberturaId,
 			long otraCoberturaId,
 			long practica1,
-			long practica2) {
+			long practica2,
+			long tecnica) {
 
 		com.akine.encounter.application.OperatingActor profesional() {
 			return new com.akine.encounter.application.OperatingActor(
@@ -519,21 +517,34 @@ class ConsumoPorAutorizacionIT {
 				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", new Object[]{org, persona, profesional});
 
-		long servicio = insertar("""
-				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
-				                      requiere_caso_clinico_default, genera_registro_clinico_default,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, 'CLINICO', 'INDIVIDUAL', false, false, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", new Object[]{"C4-" + s.toUpperCase(), "Servicio " + s});
+		long especialidad = insertar("""
+				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
+				                          version, created_at, updated_at)
+				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", new Object[]{org, "E-" + s, "Especialidad " + s});
+		long practica1 = practica(org, especialidad, "P1-" + s, "PRACTICA");
+		long practica2 = practica(org, especialidad, "P2-" + s, "PRACTICA");
+		// Las tecnicas registradas en la atencion no consumen ni se cobran (V83).
+		long tecnica = practica(org, especialidad, "T-" + s, "TECNICA");
+
+		// V83: la oferta individual es la practica1 de la sede, sin servicio. El cierre cobra y
+		// consume por esa practica.
 		long oferta = insertar("""
 				INSERT INTO oferta_servicio_consultorio
-				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				       (organization_id, consultorio_id, servicio_id, practica_id, nombre_comercial, modalidad,
 				        duracion_minutos, capacidad, precio_base, moneda, admite_obra_social,
 				        requiere_caso_clinico, genera_registro_clinico, requiere_profesional,
 				        requiere_espacio, vigencia_desde, active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, true, false,
+				VALUES (?, ?, NULL, ?, ?, 'INDIVIDUAL', 60, 1, 8500.00, 'ARS', false, false, false, true, false,
 				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", new Object[]{org, sede, servicio, "Oferta " + s});
+				""", new Object[]{org, sede, practica1, "Oferta " + s});
+		// Sin arancel de la practica el cierre da 409 practica-sin-arancel (V83).
+		jdbc.update("""
+				INSERT INTO practica_arancel (organization_id, practica_id, importe, moneda, version,
+				                              created_at, updated_at)
+				VALUES (?, ?, 8500.00, 'ARS', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", org, practica1);
 
 		long financiador = insertar("""
 				INSERT INTO financiador (organization_id, codigo, nombre, tipo, active, version,
@@ -550,17 +561,8 @@ class ConsumoPorAutorizacionIT {
 		long cobertura = cobertura(org, persona, financiador, plan, s, true);
 		long otraCobertura = cobertura(org, persona, financiador, plan, s + "b", false);
 
-		long especialidad = insertar("""
-				INSERT INTO especialidad (organization_id, codigo, name, valid_from, active,
-				                          version, created_at, updated_at)
-				VALUES (?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", new Object[]{org, "E-" + s, "Especialidad " + s});
-		long practica1 = practica(org, especialidad, "P1-" + s);
-		long practica2 = practica(org, especialidad, "P2-" + s);
-
-		return new Fixture(org, sede, profesional, membership, admin, persona, historia, servicio,
-				oferta, cobertura, otraCobertura, practica1, practica2);
+		return new Fixture(org, sede, profesional, membership, admin, persona, historia,
+				oferta, cobertura, otraCobertura, practica1, practica2, tecnica);
 	}
 
 	private long cuenta(String prefijo) {
@@ -599,13 +601,13 @@ class ConsumoPorAutorizacionIT {
 				plan, "P-" + s, "Plan P-" + s, "AF-" + s, principal ? 1 : 0});
 	}
 
-	private long practica(long org, long especialidad, String codigo) {
+	private long practica(long org, long especialidad, String codigo, String tipo) {
 		return insertar("""
 				INSERT INTO practica (organization_id, especialidad_id, codigo, name, valid_from,
-				                      active, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', true, 0,
+				                      tipo, active, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, '2020-01-01 00:00:00.000000', ?, true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", new Object[]{org, especialidad, codigo, "Practica " + codigo});
+				""", new Object[]{org, especialidad, codigo, "Practica " + codigo, tipo});
 	}
 
 	private long insertarSesion(Fixture f, Long casoId) {
@@ -664,10 +666,9 @@ class ConsumoPorAutorizacionIT {
 				        oferta_consultorio_id, oferta_nombre, servicio_id, cantidad_planificada,
 				        origen_autorizacion, autorizacion_id, cantidad_autorizada,
 				        created_at, updated_at)
-				VALUES (?, ?, ?, ?, 'Oferta sintetica', ?, 10, 'AUTORIZACION', ?, 10,
+				VALUES (?, ?, ?, ?, 'Oferta sintetica', NULL, 10, 'AUTORIZACION', ?, 10,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", f.organizationId(), version, f.ofertaId(), f.consultorioId(), f.servicioId(),
-				autorizacionId);
+				""", f.organizationId(), version, f.ofertaId(), f.consultorioId(), autorizacionId);
 	}
 
 	private long insertar(String insert, Object[] args) {
