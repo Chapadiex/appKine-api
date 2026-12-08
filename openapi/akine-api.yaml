@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.230.0
+  version: 0.231.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -6786,8 +6786,9 @@ paths:
     post:
       description: "Vuelve a mandar el comprobante autorizado al correo del paciente,\
         \ con el PDF adjunto. La factura ya sale sola al autorizarse; esto la manda\
-        \ otra vez. Cada pedido es un envio nuevo. El correo sale despues, por el\
-        \ outbox: 202 dice que quedo en cola, no que llego."
+        \ otra vez. Cada pedido es un envio nuevo, y con `destinatario` sale a ese\
+        \ correo sin tocar la ficha. El correo sale despues, por el outbox: 202 dice\
+        \ que quedo en cola, no que llego."
       operationId: reenviarComprobanteFiscal
       parameters:
       - in: path
@@ -6802,6 +6803,11 @@ paths:
         schema:
           type: integer
           format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnvioDeComprobanteRequest"
       responses:
         "202":
           content:
@@ -6812,6 +6818,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/EnvioDeComprobante"
           description: El correo quedo en cola; dice a que direccion sale
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El correo no tiene un formato valido
         "403":
           content:
             application/json:
@@ -6838,7 +6853,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: El paciente no tiene correo cargado (`paciente-sin-correo`)
+          description: Sin `destinatario` y el paciente no tiene correo cargado (`paciente-sin-correo`)
       summary: Reenviar un comprobante por correo
       tags:
       - Facturas
@@ -44796,6 +44811,18 @@ components:
           description: Correo del paciente al que sale el comprobante
       required:
       - destinatario
+    EnvioDeComprobanteRequest:
+      type: object
+      description: A donde reenviar el comprobante
+      properties:
+        destinatario:
+          type: string
+          format: email
+          description: "Otro correo, solo para este envio. Vacio: el de la ficha del\
+            \ paciente"
+          example: ana@example.com
+          maxLength: 254
+          minLength: 0
     EquipoDelCasoRequest:
       type: object
       description: Reemplazo completo del equipo tratante de un caso

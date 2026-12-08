@@ -3,6 +3,7 @@ package com.akine.billing.api;
 import java.util.List;
 
 import com.akine.billing.api.dto.ComprobanteFiscalResponse;
+import com.akine.billing.api.dto.EnvioDeComprobanteRequest;
 import com.akine.billing.api.dto.EnvioDeComprobanteResponse;
 import com.akine.billing.application.FacturacionDeCobros;
 
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import jakarta.validation.Valid;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -24,6 +26,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -160,17 +163,23 @@ public class ComprobanteFiscalController {
 			description = """
 					Vuelve a mandar el comprobante autorizado al correo del paciente, con el PDF adjunto. \
 					La factura ya sale sola al autorizarse; esto la manda otra vez. Cada pedido es un envio \
-					nuevo. El correo sale despues, por el outbox: 202 dice que quedo en cola, no que llego.""")
+					nuevo, y con `destinatario` sale a ese correo sin tocar la ficha. El correo sale despues, \
+					por el outbox: 202 dice que quedo en cola, no que llego.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "202", description = "El correo quedo en cola; dice a que direccion sale"),
+			@ApiResponse(responseCode = "400", description = "El correo no tiene un formato valido",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(responseCode = "403", description = "Sin `cobro:register` en esa sede, o sin contexto",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(responseCode = "404", description = "No existe, es de otra sede o todavia no esta autorizado",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "409", description = "El paciente no tiene correo cargado (`paciente-sin-correo`)",
+			@ApiResponse(responseCode = "409", description =
+					"Sin `destinatario` y el paciente no tiene correo cargado (`paciente-sin-correo`)",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
 	public EnvioDeComprobanteResponse reenviarComprobanteFiscal(@PathVariable long consultorioId,
-			@PathVariable long comprobanteId) {
-		return new EnvioDeComprobanteResponse(facturacion.reenviar(apiActor.current(), consultorioId, comprobanteId));
+			@PathVariable long comprobanteId,
+			@Valid @RequestBody(required = false) EnvioDeComprobanteRequest pedido) {
+		return new EnvioDeComprobanteResponse(facturacion.reenviar(apiActor.current(), consultorioId, comprobanteId,
+				pedido == null ? null : pedido.destinatario()));
 	}
 }
