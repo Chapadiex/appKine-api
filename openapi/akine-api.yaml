@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.234.0
+  version: 0.235.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -8605,6 +8605,55 @@ paths:
       summary: "Turnos que dejaria afuera la baja de una excepcion, sin aplicarla"
       tags:
       - Excepciones de disponibilidad
+  /api/v1/consultorios/{consultorioId}/financiadores/estados-de-cuenta:
+    get:
+      description: |-
+        Una fila por obra social con liquidaciones presentadas o con prestaciones sin presentar: presentado, debitado, retenido, cobrado, saldo y lo que falta presentar. Las que deben primero, de mayor a menor saldo; saldo cero es al dia. El detalle de cada una es `verEstadoDeCuentaDeFinanciador`.
+
+        **De toda la organizacion**, igual que el estado de cuenta. La sede de la ruta solo decide el acceso.
+      operationId: listarEstadosDeCuentaDeFinanciadores
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResumenDeFinanciador"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResumenDeFinanciador"
+          description: "Las obras sociales, las que deben primero"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe
+      summary: Que obra social esta al dia y cual debe
+      tags:
+      - Liquidaciones
   /api/v1/consultorios/{consultorioId}/financiadores/{financiadorId}/cuenta-corriente:
     get:
       description: |-
@@ -57182,6 +57231,44 @@ components:
           description: Una fila por moneda. Vacio si no hubo egresos en el periodo
           items:
             $ref: "#/components/schemas/TotalesDeEgresos"
+    ResumenDeFinanciador:
+      type: object
+      description: Una obra social en el resumen de quien esta al dia y quien debe.
+        De toda la organizacion.
+      properties:
+        financiadorId:
+          type: integer
+          format: int64
+          example: 31
+        financiadorNombre:
+          type: string
+          example: OSDE
+        prestacionesSinPresentar:
+          type: integer
+          format: int32
+          example: 14
+        saldo:
+          type: number
+          description: "Lo presentado que todavia no se explico: presentado - debitado\
+            \ - retenido - cobrado. Cero es al dia."
+          example: 99000.0
+        sinPresentar:
+          type: number
+          description: Lo atendido que todavia no esta en ninguna liquidacion
+          example: 42000.0
+        totalCobrado:
+          type: number
+          example: 380000.0
+        totalDebitado:
+          type: number
+          example: 12000.0
+        totalPresentado:
+          type: number
+          example: 500000.0
+        totalRetenido:
+          type: number
+          description: Retenciones y descuentos
+          example: 9000.0
     ResumenDeHonorarios:
       type: object
       description: "Los numeros de la tira de honorarios (DP-45). Es honorario y su\

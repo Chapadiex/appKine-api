@@ -177,6 +177,47 @@ public final class LiquidacionDtos {
 	}
 
 	@Schema(
+			name = "ResumenDeFinanciador",
+			description = "Una obra social en el resumen de quien esta al dia y quien debe. De toda la organizacion.")
+	public record ResumenDeFinanciadorResponse(
+
+			@Schema(example = "31")
+			long financiadorId,
+
+			@Schema(example = "OSDE")
+			String financiadorNombre,
+
+			@Schema(example = "500000.00")
+			BigDecimal totalPresentado,
+
+			@Schema(example = "12000.00")
+			BigDecimal totalDebitado,
+
+			@Schema(description = "Retenciones y descuentos", example = "9000.00")
+			BigDecimal totalRetenido,
+
+			@Schema(example = "380000.00")
+			BigDecimal totalCobrado,
+
+			@Schema(description = "Lo presentado que todavia no se explico: presentado - debitado - retenido - cobrado. "
+					+ "Cero es al dia.", example = "99000.00")
+			BigDecimal saldo,
+
+			@Schema(description = "Lo atendido que todavia no esta en ninguna liquidacion", example = "42000.00")
+			BigDecimal sinPresentar,
+
+			@Schema(example = "14")
+			int prestacionesSinPresentar) {
+
+		public static ResumenDeFinanciadorResponse de(LiquidacionService.ResumenDeFinanciador fila) {
+			return new ResumenDeFinanciadorResponse(
+					fila.financiadorId(), fila.financiadorNombre(), fila.totalPresentado(), fila.totalDebitado(),
+					fila.totalRetenido(), fila.totalCobrado(), fila.saldo(), fila.sinPresentar(),
+					fila.prestacionesSinPresentar());
+		}
+	}
+
+	@Schema(
 			name = "EstadoDeCuentaDeFinanciador",
 			description = "Cuanto debe una obra social y desde cuando. De toda la organizacion.")
 	public record EstadoDeCuentaResponse(
