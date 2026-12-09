@@ -89,7 +89,7 @@
 
 ### 3.3 Pedido de alta con slug propuesto
 
-- `solicitud_de_prueba.slug_propuesto varchar(64) COLLATE akine_ci NULL` (V91). Global como la
+- `solicitud_de_prueba.slug_propuesto varchar(64) COLLATE akine_ci NULL` (V92). Global como la
   tabla (ADR-0023: el pedido no tiene organización hasta aprobarse).
 - `POST /api/v1/public/solicitudes-de-prueba` acepta `slug` opcional. Se normaliza y se valida el
   formato y los reservados (400 si no cumple). **No** se exige que esté libre: la disponibilidad es
@@ -98,10 +98,10 @@
   `motivo ∈ LIBRE|OCUPADO|RESERVADO|INVALIDO` y `slug` ya normalizado. Público, con rate limit
   (cupo general, clave por patrón de ruta y no por slug). No filtra nada del tenant: "ocupado" es
   lo que cualquiera averigua tipeando el subdominio.
-- La respuesta de la bandeja (`SolicitudDePruebaResponse`) trae `slugPropuesto`.
+- La respuesta de la bandeja (`SolicitudDePruebaResponse`) trae `slug` (el propuesto; columna `slug_propuesto`, V92).
 - **Aprobar** = `POST /api/v1/platform/organizations` (`AltaDeCentroController`) con `solicitudId`. Se agrega `slug`
   opcional: el corregido por la plataforma. Slug efectivo = `slug` del pedido de alta → si no,
-  `slugPropuesto` de la solicitud → si no, derivado del nombre. Explícito ocupado → 409; carrera
+  `slug` propuesto en la solicitud → si no, derivado del nombre. Explícito ocupado → 409; carrera
   contra el índice único → la misma `OrganizationSlugTakenException` que ya traduce
   `provisionTenant`, la transacción entera vuelve atrás (no queda la solicitud aprobada a medias).
 - Al confirmar el alta se invalida la entrada del slug en el caché de hosts (incluida una negativa
@@ -212,7 +212,7 @@ adaptada a AKINE.
 5. **Baja lógica.** No hay borrados. El cambio de slug de la migración deja historial con el valor
    anterior. Una organización dada de baja deja de resolver su subdominio (404), sin tocar sus datos.
 6. **Contrato.** Aditivo: endpoints nuevos (`host-context`, `disponibilidad`), campos nuevos
-   opcionales (`slug` en el pedido y en el alta de centro, `slugPropuesto` en la respuesta), y
+   opcionales (`slug` en el pedido, en su respuesta y en el alta de centro), y
    valores nuevos del enum `ProblemType` (`organization-slug-invalid`, `wrong-tenant-host`). Minor:
    **0.233.0 → 0.234.0**. Las restricciones de los DTO existentes no se angostan (el tope de 30 lo
    aplica el servicio con su 400), para no volver incompatible un campo publicado.
