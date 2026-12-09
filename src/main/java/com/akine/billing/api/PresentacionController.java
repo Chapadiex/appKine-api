@@ -18,6 +18,7 @@ import com.akine.billing.application.PresentacionCsv;
 import com.akine.billing.application.PresentacionService;
 import com.akine.billing.application.PresentacionView;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -628,6 +629,7 @@ public class PresentacionController {
 			@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
 			@RequestParam(defaultValue = "50") int limite,
 			@RequestParam(defaultValue = "0") int desplazamiento,
+			@Parameter(description = "Texto a buscar en el numero de lote o de factura, el estado (tambien por su texto en espanol) o el nombre del financiador")
 			@RequestParam(required = false) String q) {
 
 		return presentaciones.buscar(

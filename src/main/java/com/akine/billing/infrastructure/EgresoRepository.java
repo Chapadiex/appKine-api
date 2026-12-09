@@ -113,7 +113,9 @@ public interface EgresoRepository extends JpaRepository<Egreso, Long>, EgresoRep
 			        OR beneficiario_nombre LIKE :patron
 			        OR beneficiario_documento LIKE :patron
 			        OR concepto LIKE :patron
-			        OR comprobante_numero LIKE :patron)
+			        OR comprobante_numero LIKE :patron
+			        OR estado = ANY(string_to_array(CAST(:estadosPorTexto AS varchar), ','))
+			        OR categoria = ANY(string_to_array(CAST(:categoriasPorTexto AS varchar), ',')))
 			 ORDER BY registrado_en DESC, id DESC
 			 LIMIT :limite OFFSET :desplazamiento
 			""", nativeQuery = true)
@@ -127,6 +129,8 @@ public interface EgresoRepository extends JpaRepository<Egreso, Long>, EgresoRep
 			@Param("desde") Instant desde,
 			@Param("hasta") Instant hasta,
 			@Param("patron") String patron,
+			@Param("estadosPorTexto") String estadosPorTexto,
+			@Param("categoriasPorTexto") String categoriasPorTexto,
 			@Param("limite") int limite,
 			@Param("desplazamiento") int desplazamiento);
 

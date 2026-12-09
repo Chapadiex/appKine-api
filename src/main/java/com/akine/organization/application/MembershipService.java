@@ -235,6 +235,33 @@ public class MembershipService implements MembershipProvisioning,
 			"vigenteDesde", Comparator.comparing(MembershipView::validFrom,
 					Comparator.nullsLast(Comparator.naturalOrder())));
 
+	/** Rol tal como la pantalla de colaboradores lo muestra: la busqueda lo compara contra esto. */
+	static String etiquetaDeRol(String roleCode) {
+		if (roleCode == null) {
+			return null;
+		}
+		return switch (roleCode) {
+			case "ORG_ADMIN" -> "Administrador de la organizacion";
+			case "CONSULTORIO_ADMIN" -> "Administrador de sede";
+			case "PROFESIONAL" -> "Profesional";
+			case "ADMINISTRATIVO" -> "Administrativo";
+			default -> roleCode;
+		};
+	}
+
+	/** Estado tal como la pantalla lo muestra (Activa / Suspendida / Revocada). */
+	static String etiquetaDeEstado(String estado) {
+		if (estado == null) {
+			return null;
+		}
+		return switch (estado) {
+			case "ACTIVA" -> "Activa";
+			case "SUSPENDIDA" -> "Suspendida";
+			case "REVOCADA" -> "Revocada";
+			default -> estado;
+		};
+	}
+
 	/**
 	 * Colaboradores con busqueda y orden (DP-45, punto 1). Sin {@code q} ni orden es exactamente
 	 * {@link #list(OperatingActor, long, Pageable)}.
@@ -269,7 +296,10 @@ public class MembershipService implements MembershipProvisioning,
 						.map(membership -> MembershipView.de(
 								membership, cuentas.get(membership.getAccountId())))
 						.toList(),
-				vista -> TextoDeBusqueda.algunoContiene(q, vista.accountName(), vista.accountEmail()),
+				vista -> TextoDeBusqueda.algunoContiene(q, vista.accountName(), vista.accountEmail(),
+						etiquetaDeRol(vista.roleCode()), etiquetaDeEstado(vista.estado()),
+						vista.consultorioId() == null ? "Toda la organizacion" : null,
+						vista.revokedReason()),
 				orden,
 				ORDEN_DE_COLABORADORES,
 				Comparator.comparingLong(MembershipView::id));

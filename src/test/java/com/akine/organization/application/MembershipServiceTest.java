@@ -913,6 +913,26 @@ class MembershipServiceTest {
 	}
 
 	@Test
+	@DisplayName("La busqueda q encuentra por lo que la tabla muestra: rol y estado en espanol, sin acentos ni mayusculas")
+	void la_busqueda_encuentra_por_rol_y_estado_legibles() {
+		Membership revocada = deOtraCuenta(RoleCode.CONSULTORIO_ADMIN);
+		revocada.revocar(ACCOUNT_ID, "mudanza", Instant.now().minusSeconds(10));
+		given(membershipRepository.findAllByOrganizationIdAndRoleCodeNot(
+				org.mockito.ArgumentMatchers.eq(ORG_ID), org.mockito.ArgumentMatchers.eq(RoleCode.PACIENTE), any()))
+				.willReturn(new org.springframework.data.domain.PageImpl<>(List.of(revocada)));
+		given(accountDirectory.identidadesDe(List.of(OTRA_CUENTA))).willReturn(
+				java.util.Map.of(OTRA_CUENTA, new AccountIdentity(OTRA_CUENTA, "Ana Perez", "ana@ejemplo.test")));
+		var pagina = org.springframework.data.domain.PageRequest.of(0, 20);
+
+		for (String q : List.of("ADMINISTRADOR DE SEDE", "revocada", "mudanza", "ana@", "toda la organizacion")) {
+			assertThat(service.list(actor, ORG_ID, q, Optional.empty(), pagina).getContent())
+					.as(q).hasSize(1);
+		}
+		assertThat(service.list(actor, ORG_ID, "profesional", Optional.empty(), pagina).getContent())
+				.isEmpty();
+	}
+
+	@Test
 	@DisplayName("Una LECTURA amparada por soporte audita por fuera de la transaccion de lectura")
 	void el_uso_del_soporte_en_una_lectura_se_audita_aparte() {
 		// La matriz §7 exige auditar CADA operacion amparada, no solo el otorgamiento.

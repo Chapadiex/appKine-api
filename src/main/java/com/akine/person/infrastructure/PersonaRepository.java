@@ -102,6 +102,8 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 			   AND (p.documento_clave LIKE :patronClave
 			        OR p.apellido_clave LIKE :patronNombre
 			        OR p.nombre_clave LIKE :patronNombre
+			        OR (p.apellido_clave || ' ' || p.nombre_clave) LIKE :patronNombre
+			        OR (p.nombre_clave || ' ' || p.apellido_clave) LIKE :patronNombre
 			        OR p.telefono_clave LIKE :patronClave
 			        OR UPPER(p.email) LIKE :patronNombre
 			        OR EXISTS (SELECT 1 FROM cobertura_paciente cp
@@ -176,6 +178,8 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 			   AND (p.documento_clave LIKE :patronClave
 			        OR p.apellido_clave LIKE :patronNombre
 			        OR p.nombre_clave LIKE :patronNombre
+			        OR (p.apellido_clave || ' ' || p.nombre_clave) LIKE :patronNombre
+			        OR (p.nombre_clave || ' ' || p.apellido_clave) LIKE :patronNombre
 			        OR p.telefono_clave LIKE :patronClave
 			        OR UPPER(p.email) LIKE :patronNombre
 			        OR EXISTS (SELECT 1 FROM cobertura_paciente cp

@@ -63,7 +63,7 @@ public class CatalogoFinanciadorController {
 			description = """
 					Lo que el centro puede adoptar: las entradas ACTIVAS del catalogo de la \
 					plataforma, con sus planes ACTIVOS, ordenadas por nombre. q busca por nombre, \
-					codigo y CUIT.
+					codigo, CUIT, motivo de baja y nombre o codigo de sus planes.
 
 					Por cada entrada, financiadorAdoptadoId es la copia VIGENTE que este centro ya \
 					adopto (null si no la adopto), y actualizacionDisponible avisa que la entrada \
@@ -80,7 +80,7 @@ public class CatalogoFinanciadorController {
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<List<CatalogoFinanciadorResponse>> list(
-			@Parameter(description = "Texto a buscar en nombre, codigo y CUIT", example = "osde")
+			@Parameter(description = "Texto a buscar en nombre, codigo, CUIT, motivo de baja y nombre o codigo de sus planes", example = "osde")
 			@RequestParam(required = false) String q,
 			@Parameter(description = "Filtro por clasificacion. Si se omite, todos")
 			@RequestParam(required = false) TipoFinanciador tipo) {

@@ -65,7 +65,8 @@ class BusquedaYOrdenIT extends BaseEscenarioDiferido {
 				.containsExactly("Sala Grande", "Box Ñandú", "box chico");
 
 		Respuesta porNombre = get(ruta + "?q=box&sort=nombre,desc", sesion.token());
-		assertThat(textos(porNombre, "name")).containsExactly("Box Ñandú", "box chico");
+		// "box" tambien es el tipo (etiqueta "Box") de los tres espacios creados con el tipo por defecto.
+		assertThat(textos(porNombre, "name")).containsExactly("Sala Grande", "Box Ñandú", "box chico");
 
 		assertValidacion(get(ruta + "?sort=notes,asc", sesion.token()));
 		assertValidacion(get(ruta + "?sort=nombre", sesion.token()));

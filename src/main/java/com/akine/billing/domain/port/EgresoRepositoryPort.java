@@ -66,6 +66,9 @@ public interface EgresoRepositoryPort {
 	 * @param estado             {@code null} no filtra
 	 * @param categoria          {@code null} no filtra
 	 * @param beneficiarioClave  {@code null} no filtra
+	 * @param estadosPorTexto    codigos de estado (separados por coma) cuya etiqueta en pantalla
+	 *                           contiene el texto buscado; {@code null} si no se busco texto
+	 * @param categoriasPorTexto idem para la categoria
 	 * @param desde / hasta      recorte por {@code registrado_en} en el rango semiabierto
 	 *                           {@code [desde, hasta)}: el dia de la sede ya convertido a
 	 *                           instantes ({@code CajaAcceso.inicioDelDia}); {@code null} no filtra
@@ -74,6 +77,7 @@ public interface EgresoRepositoryPort {
 	List<Egreso> buscar(
 			long organizationId, long consultorioId, String estado, String categoria,
 			String beneficiarioClave, Instant desde, Instant hasta, String patron,
+			String estadosPorTexto, String categoriasPorTexto,
 			int limite, int desplazamiento);
 
 	/**

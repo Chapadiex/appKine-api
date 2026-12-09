@@ -82,8 +82,11 @@ class MovimientosDePlataformaRepository implements MovimientosDePlataformaPort {
 	private static String where(Filtro filtro, List<Object> parametros) {
 		StringBuilder sql = new StringBuilder(" WHERE 1 = 1");
 		if (filtro.q() != null && !filtro.q().isBlank()) {
-			sql.append(" AND m.centro LIKE ?");
-			parametros.add("%" + filtro.q().strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+			sql.append(" AND (m.centro LIKE ? OR m.detalle LIKE ? OR m.nota LIKE ?)");
+			String patron = "%" + filtro.q().strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+			parametros.add(patron);
+			parametros.add(patron);
+			parametros.add(patron);
 		}
 		if (filtro.tipo() != null) {
 			sql.append(" AND m.tipo = ?");

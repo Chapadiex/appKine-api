@@ -91,6 +91,18 @@ class PersonaBusquedaAfiliadoIT {
 	}
 
 	@Test
+	@DisplayName("q encuentra por nombre y apellido juntos, en cualquier orden y sin acentos")
+	void encuentra_por_nombre_completo() {
+		long org = datos.organizacion();
+		long ana = datos.persona(org, "Alvarez", "Ana", "30000001");
+		datos.persona(org, "Benitez", "Beto", "30000002");
+
+		for (String tipeado : List.of("Ana Alvarez", "ALVAREZ ANA", "alvarez, ana".replace(",", ""), "Alvarez Ana")) {
+			assertThat(ids(org, tipeado)).as("tipeado como '%s'", tipeado).containsExactly(ana);
+		}
+	}
+
+	@Test
 	@DisplayName("B1-E2 un fragmento del numero, final o medio, tambien encuentra")
 	void b1_e2_match_contiene() {
 		long org = datos.organizacion();

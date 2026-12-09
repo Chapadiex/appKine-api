@@ -64,7 +64,7 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
 			   and (:status is null or s.status = :status)
 			   and (:plan is null or p.code = :plan)
 			   and (:recortar = false or o.id in :ids)
-			   and (o.name like :patron or o.slug like :patron)
+			   and (o.name like :patron or o.slug like :patron or p.name like :patron or p.code like :patron)
 			""",
 			countQuery = """
 			select count(o)
@@ -75,7 +75,7 @@ public interface OrganizationRepository extends JpaRepository<Organization, Long
 			   and (:status is null or s.status = :status)
 			   and (:plan is null or p.code = :plan)
 			   and (:recortar = false or o.id in :ids)
-			   and (o.name like :patron or o.slug like :patron)
+			   and (o.name like :patron or o.slug like :patron or p.name like :patron or p.code like :patron)
 			""")
 	Page<OrganizationListing> listForPlatform(
 			@Param("patron") String patron,

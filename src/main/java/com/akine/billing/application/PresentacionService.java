@@ -546,9 +546,9 @@ public class PresentacionService {
 
 	/**
 	 * La bandeja con busqueda por texto (DP-45). {@code q} busca "contiene" en el numero de
-	 * factura y, si es un numero, el lote con ese numero. No busca en el nombre del financiador:
-	 * es de {@code contracting} y el {@code spi} lo resuelve por id, no por texto; para eso esta el
-	 * filtro {@code financiadorId}. Mismo orden y mismo corte que siempre.
+	 * factura, en el estado tal como lo muestra la pantalla, en el nombre del financiador (el spi
+	 * de {@code contracting} lo da por plan: un financiador sin planes no se encuentra por nombre)
+	 * y, si es un numero, el lote con ese numero. Mismo orden y mismo corte que siempre.
 	 */
 	@Transactional(readOnly = true)
 	public List<PresentacionView> buscar(
@@ -565,12 +565,34 @@ public class PresentacionService {
 		return presentaciones.buscar(
 						organizationId, consultorioId, estado, financiadorId, desde, hasta,
 						TextoDeBusqueda.patronLike(q), numeroDelLote(q),
+						codigosDeEstadoPorEtiqueta(q),
+						acceso.financiadoresPorNombre(organizationId, q),
 						acotar(limite), Math.max(desplazamiento, 0))
 				.stream()
 				.map(presentacion -> PresentacionView.de(presentacion, nombres.computeIfAbsent(
 						presentacion.getFinanciadorId(),
 						id -> acceso.nombreDe(organizationId, id))))
 				.toList();
+	}
+
+	/** Etiquetas con que la pantalla muestra el estado del lote ({@code etiquetas-de-presentacion.ts}). */
+	static final Map<String, String> ETIQUETAS_DE_ESTADO = Map.of(
+			"BORRADOR", "Borrador",
+			"PRESENTADA", "Presentada",
+			"FACTURADA", "Presentada con factura",
+			"CONCILIADA", "Pagada",
+			"ANULADA", "Anulada");
+
+	/** Codigos de estado, separados por coma, cuya etiqueta contiene {@code q}; {@code null} sin texto. */
+	static String codigosDeEstadoPorEtiqueta(String q) {
+		if (!TextoDeBusqueda.hay(q)) {
+			return null;
+		}
+		return ETIQUETAS_DE_ESTADO.entrySet().stream()
+				.filter(e -> TextoDeBusqueda.contiene(e.getValue(), q))
+				.map(Map.Entry::getKey)
+				.sorted()
+				.collect(java.util.stream.Collectors.joining(","));
 	}
 
 	/** El texto como numero de lote, si lo es; si no, {@code null}, que no coincide con nada. */

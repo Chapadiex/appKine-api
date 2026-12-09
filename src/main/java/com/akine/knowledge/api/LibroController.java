@@ -66,7 +66,7 @@ public class LibroController {
 
 	@GetMapping
 	@Operation(operationId = "listarLibros", summary = "Listar los libros de la biblioteca",
-			description = "`q` busca en titulo y autores; `estado=INACTIVO` lista los dados de baja. "
+			description = "`q` busca en titulo, autores, edicion, area y motivo de error; `estado=INACTIVO` lista los dados de baja. "
 					+ "`sort` ordena por titulo, creadoEn o estado.")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Pagina de libros"),

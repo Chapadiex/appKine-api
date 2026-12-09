@@ -313,8 +313,8 @@ public class EgresoService {
 
 	/**
 	 * La bandeja con busqueda por texto (DP-45). {@code q} busca "contiene", sin mayusculas ni
-	 * acentos, en el nombre y el documento del beneficiario, en el concepto y en el numero de
-	 * comprobante. Mismo orden y mismo corte que siempre.
+	 * acentos, en el nombre y el documento del beneficiario, en el concepto, en el numero de
+	 * comprobante y en la categoria y el estado tal como los muestra la pantalla. Mismo orden y mismo corte que siempre.
 	 */
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	@Transactional(readOnly = true)
@@ -335,10 +335,47 @@ public class EgresoService {
 						organizationId, consultorioId, estado, categoria, clave,
 						CajaAcceso.inicioDelDia(sede, desde), CajaAcceso.finDelDia(sede, hasta),
 						TextoDeBusqueda.patronLike(q),
+						codigosPorEtiqueta(q, ETIQUETAS_DE_ESTADO),
+						codigosPorEtiqueta(q, ETIQUETAS_DE_CATEGORIA),
 						Math.min(Math.max(limite, 1), LIMITE_MAXIMO), Math.max(desplazamiento, 0))
 				.stream()
 				.map(EgresoView::de)
 				.toList();
+	}
+
+	/**
+	 * Etiquetas con que la pantalla de egresos muestra el estado y la categoria (las mismas de
+	 * {@code etiquetas-de-egreso.ts}): la busqueda por texto tambien las encuentra.
+	 */
+	static final Map<String, String> ETIQUETAS_DE_ESTADO = Map.of(
+			"BORRADOR", "Borrador",
+			"CONFIRMADO", "Confirmado, a pagar",
+			"PAGADO", "Pagado",
+			"ANULADO", "Anulado");
+
+	static final Map<String, String> ETIQUETAS_DE_CATEGORIA = Map.of(
+			"HONORARIOS_PROFESIONALES", "Honorarios profesionales",
+			"SUELDOS", "Sueldos",
+			"ALQUILER", "Alquiler",
+			"SERVICIOS", "Servicios (luz, agua, internet)",
+			"INSUMOS", "Insumos",
+			"IMPUESTOS", "Impuestos",
+			"MANTENIMIENTO", "Mantenimiento",
+			"OTRO", "Otro");
+
+	/**
+	 * Los codigos, separados por coma, cuya etiqueta contiene {@code q} (sin mayusculas ni
+	 * acentos). {@code null} si no hay texto; cadena vacia si ninguno coincide.
+	 */
+	static String codigosPorEtiqueta(String q, Map<String, String> etiquetas) {
+		if (!TextoDeBusqueda.hay(q)) {
+			return null;
+		}
+		return etiquetas.entrySet().stream()
+				.filter(e -> TextoDeBusqueda.contiene(e.getValue(), q))
+				.map(Map.Entry::getKey)
+				.sorted()
+				.collect(java.util.stream.Collectors.joining(","));
 	}
 
 	/** Ventana maxima del resumen: la misma del reporte, un anio con sus dos extremos. */

@@ -276,7 +276,7 @@ public class EspacioController {
 			@Parameter(description = "Elementos por pagina, acotado a 100", example = "20")
 			@RequestParam(defaultValue = ApiPaging.TAMANO_POR_DEFECTO) int size,
 
-			@Parameter(description = "Texto a buscar en el nombre del espacio", example = "box")
+			@Parameter(description = "Texto a buscar en el nombre, las notas, el tipo, la capacidad o el motivo de baja del espacio", example = "box")
 			@RequestParam(required = false) String q,
 
 			@Parameter(description = OrdenDeListado.DESCRIPCION + "nombre ascendente.",
@@ -287,13 +287,43 @@ public class EspacioController {
 		var orden = OrdenDeListado.leer(sort, ORDEN_DE_ESPACIOS.keySet());
 		List<EspacioView> espacios = ListadoEnMemoria.filtrarYOrdenar(
 				espacioService.list(apiActor.current(), orgId, consultorioId, estado),
-				espacio -> TextoDeBusqueda.contiene(espacio.name(), q),
+				espacio -> coincideConLoQueMuestraLaTabla(espacio, q),
 				orden,
 				ORDEN_DE_ESPACIOS,
 				Comparator.comparingLong(EspacioView::id));
 
 		return ResponseEntity.ok(
 				EspacioPageResponse.of(espacios, ApiPaging.pagina(page), ApiPaging.tamano(size)));
+	}
+
+	/**
+	 * La busqueda compara contra lo que la tabla muestra: nombre, notas, tipo (con el texto de la
+	 * pantalla), capacidad y el motivo de la baja. El estado y la vigencia dependen de la hora y de
+	 * la zona de la sede y los arma la pantalla: no se buscan aca.
+	 */
+	static boolean coincideConLoQueMuestraLaTabla(EspacioView espacio, String q) {
+		return TextoDeBusqueda.algunoContiene(q,
+				espacio.name(),
+				espacio.notes(),
+				etiquetaDeTipo(espacio.tipo()),
+				espacio.capacidad() == 1 ? "1 persona a la vez" : espacio.capacidad() + " personas a la vez",
+				"INACTIVO".equals(espacio.estado()) ? espacio.deactivationReason() : null);
+	}
+
+	/** El tipo como lo escribe la pantalla (Box, Sala grupal...). */
+	static String etiquetaDeTipo(String tipo) {
+		if (tipo == null) {
+			return null;
+		}
+		return switch (tipo) {
+			case "BOX" -> "Box";
+			case "GIMNASIO" -> "Gimnasio";
+			case "GABINETE" -> "Gabinete";
+			case "SALA_GRUPAL" -> "Sala grupal";
+			case "PILETA" -> "Pileta";
+			case "OTRO" -> "Otro";
+			default -> tipo;
+		};
 	}
 
 	/** DP-45: los campos por los que se ordena el listado, con su comparador ascendente. */

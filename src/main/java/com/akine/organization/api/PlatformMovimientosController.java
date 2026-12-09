@@ -57,7 +57,7 @@ public class PlatformMovimientosController {
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<MovimientosDePlataformaResponse> listar(
-			@Parameter(description = "Texto a buscar en el nombre del centro") @RequestParam(required = false) String q,
+			@Parameter(description = "Texto a buscar en el nombre del centro, el detalle o la nota del movimiento") @RequestParam(required = false) String q,
 			@Parameter(description = "COBRO o CARGO", schema = @Schema(allowableValues = {"COBRO", "CARGO"}))
 			@RequestParam(required = false) String tipo,
 			@Parameter(description = "MANUAL, MERCADO_PAGO o DEBITO_AUTOMATICO",

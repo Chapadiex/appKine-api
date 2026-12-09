@@ -143,7 +143,7 @@ public class FinanciadorController {
 	public ResponseEntity<List<FinanciadorResponse>> list(
 
 			@Parameter(
-					description = "Texto a buscar en nombre, codigo y CUIT. Vacio trae todo",
+					description = "Texto a buscar en nombre, codigo, CUIT, observaciones, email y telefono de contacto. Vacio trae todo",
 					example = "osde")
 			@RequestParam(required = false) String q,
 

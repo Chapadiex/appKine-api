@@ -142,7 +142,7 @@ public class MembershipController {
 			@Parameter(description = "Elementos por pagina. Se acota a 100", example = "20")
 			@RequestParam(defaultValue = ApiPaging.TAMANO_POR_DEFECTO) int size,
 
-			@Parameter(description = "Texto a buscar en el nombre o el correo del colaborador",
+			@Parameter(description = "Texto a buscar en el nombre, el correo, el rol, el estado, el alcance o el motivo de revocacion del colaborador",
 					example = "perez")
 			@RequestParam(required = false) String q,
 

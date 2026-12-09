@@ -10,6 +10,7 @@ import com.akine.billing.api.dto.ResumenDeEgresosResponse;
 import com.akine.billing.application.EgresoService;
 import com.akine.billing.application.PagoEgresoService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -358,6 +359,7 @@ public class EgresoController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
 			@RequestParam(defaultValue = "50") int limite,
 			@RequestParam(defaultValue = "0") int desplazamiento,
+			@Parameter(description = "Texto a buscar en el beneficiario (nombre y documento), el concepto, el comprobante, la categoria o el estado (tambien por su texto en espanol)")
 			@RequestParam(required = false) String q) {
 
 		return ResponseEntity.ok(

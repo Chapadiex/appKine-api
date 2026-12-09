@@ -20,7 +20,11 @@ public interface FinanciadorCatalogoRepository
 			SELECT * FROM financiador_catalogo
 			 WHERE (:activoFiltro = -1 OR active = (:activoFiltro = 1))
 			   AND (CAST(:tipo AS varchar) IS NULL OR tipo = :tipo)
-			   AND (nombre LIKE :patron OR codigo LIKE :patron OR cuit LIKE :patron)
+			   AND (nombre LIKE :patron OR codigo LIKE :patron OR cuit LIKE :patron
+			        OR deactivation_reason LIKE :patron
+			        OR EXISTS (SELECT 1 FROM plan_catalogo p
+			                    WHERE p.financiador_catalogo_id = financiador_catalogo.id
+			                      AND (p.nombre LIKE :patron OR p.codigo LIKE :patron)))
 			 ORDER BY nombre ASC
 			""", nativeQuery = true)
 	List<FinanciadorCatalogo> buscar(
