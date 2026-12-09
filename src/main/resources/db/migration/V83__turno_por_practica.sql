@@ -10,8 +10,29 @@
 --   * oferta_practica y oferta_duracion_profesional dejan de existir: una practica y una
 --     duracion por oferta.
 --
--- No migra datos: las bases se recrean desde V1 (decision del usuario). Sobre una base con
--- ofertas individuales cargadas el CHECK de la oferta no se cumpliria.
+-- Datos existentes (#282, 08/12/2026). La primera version no migraba datos y sobre una base con
+-- ofertas individuales el CHECK de la oferta no se cumplia, asi que ninguna migracion posterior
+-- llegaba a correr. Ahora la V83 hace el backfill adentro, sin borrar ofertas, turnos ni precios:
+--
+--   * Cada oferta INDIVIDUAL pasa a apuntar a una practica (tabla temporal v83_oferta_mapeo):
+--       1. la practica general de la V83 cuyo nombre (o un alias fijo, abajo) coincide con el
+--          nombre comercial de la oferta o, si no, con el nombre de su servicio;
+--       2. si no hay coincidencia, o si otra oferta de la misma sede ya ocupa esa practica
+--          (uk_oferta_practica_sede), una practica PROPIA de la organizacion con el nombre de la
+--          oferta: la existente con ese nombre o una nueva (codigo V83_OFERTA_<id>).
+--     No se decide nada clinico: lo que no coincide por nombre queda como practica del centro.
+--   * turno, turno_serie y lista_espera_turno copian la practica de su oferta.
+--   * El arancel de cada practica nueva sale de lo que la oferta cobraba: su precio vigente o,
+--     si no tenia, el arancel de su practica principal vieja. Uno existente no se pisa.
+--   * Las reglas de cobertura de un servicio que valian para "todas sus practicas" se reescriben
+--     sobre las practicas a las que fueron sus ofertas; sin servicio valdrian para todo.
+--   * Las grupales con obra social pasan a admite_obra_social = false (decision del 07/12).
+--   * Si algo no se puede mapear, RAISE EXCEPTION con la oferta y la organizacion.
+--
+-- CHECKSUM: este cambio altera el checksum de la V83. Donde la version anterior ya se aplico con
+-- exito (bases recreadas desde V1, sin ofertas individuales viejas) hay que correr
+-- `flyway repair` antes de migrar. No tiene efecto sobre el esquema: el backfill no hace nada en
+-- una base que ya paso la V83.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Practicas y tecnicas
@@ -101,6 +122,191 @@ ALTER TABLE oferta_servicio_consultorio ADD COLUMN practica_id bigint;
 ALTER TABLE oferta_servicio_consultorio ALTER COLUMN servicio_id DROP NOT NULL;
 ALTER TABLE oferta_servicio_consultorio
     ADD CONSTRAINT fk_oferta_practica FOREIGN KEY (practica_id) REFERENCES practica (id);
+
+-- 2.1 Backfill de las ofertas existentes (#282). En una base vacia no hace nada.
+
+-- Clave de comparacion de nombres: sin mayusculas, tildes ni espacios repetidos.
+CREATE FUNCTION pg_temp.v83_clave(nombre text) RETURNS text
+    LANGUAGE sql IMMUTABLE AS
+$$ SELECT lower(btrim(regexp_replace(translate(nombre COLLATE "C", 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun'),
+                                     '\s+', ' ', 'g'))) $$;
+
+-- Nombres que se reconocen como una practica general: el de cada una y unos alias fijos.
+CREATE TEMPORARY TABLE v83_alias_practica
+(
+    clave text PRIMARY KEY,
+    codigo varchar(48) NOT NULL
+);
+
+INSERT INTO v83_alias_practica (clave, codigo)
+SELECT DISTINCT ON (pg_temp.v83_clave(p.name)) pg_temp.v83_clave(p.name), p.codigo
+FROM practica p
+WHERE p.organization_id IS NULL AND p.tipo = 'PRACTICA' AND p.active
+ORDER BY pg_temp.v83_clave(p.name), p.id;
+
+INSERT INTO v83_alias_practica (clave, codigo) VALUES
+    ('kinesiologia general', 'KIN_SESION'),
+    ('kinesiologia', 'KIN_SESION'),
+    ('fisiokinesioterapia', 'KIN_SESION'),
+    ('evaluacion kinesiologica', 'KIN_EVAL'),
+    ('rehabilitacion respiratoria', 'KIN_RESPIRAT'),
+    ('estimulacion temprana', 'KIN_PEDIATRICA'),
+    ('drenaje linfatico manual', 'KIN_LINFATICO'),
+    ('kinesiologia dermatofuncional', 'KIN_LINFATICO'),
+    ('kinesiologia domiciliaria', 'KIN_DOMICILIO'),
+    ('hidroterapia', 'KIN_HIDRO')
+ON CONFLICT (clave) DO NOTHING;
+
+CREATE TEMPORARY TABLE v83_oferta_mapeo
+(
+    oferta_id bigint PRIMARY KEY,
+    organization_id bigint NOT NULL,
+    consultorio_id bigint NOT NULL,
+    deleted_key timestamptz NOT NULL,
+    servicio_id bigint NOT NULL,
+    nombre varchar(160) NOT NULL,
+    practica_vieja_id bigint,
+    especialidad_id bigint NOT NULL,
+    practica_id bigint,
+    prioridad integer
+);
+
+-- La practica principal vieja solo aporta la especialidad de una practica propia y, mas abajo, el
+-- arancel que se cobraba: no decide el mapeo.
+INSERT INTO v83_oferta_mapeo (oferta_id, organization_id, consultorio_id, deleted_key, servicio_id, nombre,
+                              practica_vieja_id, especialidad_id)
+SELECT o.id, o.organization_id, o.consultorio_id, o.deleted_key, o.servicio_id, o.nombre_comercial,
+       pv.id, coalesce(pv.especialidad_id, 1)
+FROM oferta_servicio_consultorio o
+LEFT JOIN LATERAL (
+    SELECT pr.id, pr.especialidad_id
+    FROM oferta_practica op
+    JOIN practica pr ON pr.id = op.practica_id
+    WHERE op.organization_id = o.organization_id AND op.oferta_id = o.id AND op.principal
+    ORDER BY op.active DESC, op.id
+    LIMIT 1
+) pv ON true
+WHERE o.modalidad = 'INDIVIDUAL';
+
+-- Paso 1: practica general por nombre de la oferta (prioridad 1) o de su servicio (prioridad 2).
+UPDATE v83_oferta_mapeo m
+SET practica_id = c.practica_id,
+    prioridad = c.prioridad
+FROM (
+    SELECT DISTINCT ON (m2.oferta_id) m2.oferta_id, p.id AS practica_id, x.prioridad
+    FROM v83_oferta_mapeo m2
+    JOIN servicio s ON s.id = m2.servicio_id
+    CROSS JOIN LATERAL (VALUES (1, pg_temp.v83_clave(m2.nombre)), (2, pg_temp.v83_clave(s.nombre))) x(prioridad, clave)
+    JOIN v83_alias_practica a ON a.clave = x.clave
+    JOIN practica p ON p.organization_id IS NULL AND p.codigo = a.codigo AND p.tipo = 'PRACTICA' AND p.active
+    ORDER BY m2.oferta_id, x.prioridad
+) c
+WHERE m.oferta_id = c.oferta_id;
+
+-- Dos ofertas de la misma sede no pueden ir a la misma practica (uk_oferta_practica_sede): se la
+-- queda la de mejor coincidencia y, a igualdad, la mas vieja. Las otras siguen al paso 2.
+UPDATE v83_oferta_mapeo m
+SET practica_id = NULL,
+    prioridad = NULL
+FROM (
+    SELECT oferta_id,
+           row_number() OVER (PARTITION BY organization_id, consultorio_id, deleted_key, practica_id
+                              ORDER BY prioridad, oferta_id) AS orden
+    FROM v83_oferta_mapeo
+    WHERE practica_id IS NOT NULL
+) r
+WHERE m.oferta_id = r.oferta_id
+  AND r.orden > 1;
+
+-- Paso 2: practica propia de la organizacion con el nombre de la oferta. Si ya hay una vigente con
+-- ese nombre se usa; si no, se crea una por nombre (las sedes que tengan una oferta con el mismo
+-- nombre comparten la practica, como la comparte el centro desde V86).
+UPDATE v83_oferta_mapeo m
+SET practica_id = c.practica_id,
+    prioridad = 3
+FROM (
+    SELECT DISTINCT ON (m2.oferta_id) m2.oferta_id, p.id AS practica_id
+    FROM v83_oferta_mapeo m2
+    JOIN practica p ON p.organization_id = m2.organization_id AND p.active AND p.tipo = 'PRACTICA'
+                   AND pg_temp.v83_clave(p.name) = pg_temp.v83_clave(m2.nombre)
+    WHERE m2.practica_id IS NULL
+    ORDER BY m2.oferta_id, p.id
+) c
+WHERE m.oferta_id = c.oferta_id;
+
+INSERT INTO practica (organization_id, especialidad_id, codigo, name, descripcion, valid_from, active,
+                      tipo, version, created_at, updated_at)
+SELECT DISTINCT ON (m.organization_id, pg_temp.v83_clave(m.nombre))
+       m.organization_id, m.especialidad_id, 'V83_OFERTA_' || m.oferta_id, m.nombre,
+       left('Práctica del centro creada al migrar la oferta «' || m.nombre || '» (V83)', 280),
+       o.created_at, true, 'PRACTICA', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+FROM v83_oferta_mapeo m
+JOIN oferta_servicio_consultorio o ON o.id = m.oferta_id
+WHERE m.practica_id IS NULL
+ORDER BY m.organization_id, pg_temp.v83_clave(m.nombre), m.oferta_id;
+
+UPDATE v83_oferta_mapeo m
+SET practica_id = p.id,
+    prioridad = 4
+FROM practica p
+WHERE m.practica_id IS NULL
+  AND p.organization_id = m.organization_id
+  AND p.codigo COLLATE "C" LIKE 'V83\_OFERTA\_%'
+  AND p.deleted_at IS NULL
+  AND pg_temp.v83_clave(p.name) = pg_temp.v83_clave(m.nombre);
+
+DO $$
+DECLARE
+    fila record;
+BEGIN
+    SELECT m.oferta_id, m.nombre, m.organization_id INTO fila
+    FROM v83_oferta_mapeo m WHERE m.practica_id IS NULL ORDER BY m.oferta_id LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'V83: la oferta % (%) de la organizacion % no se pudo llevar a una practica',
+            fila.oferta_id, fila.nombre, fila.organization_id;
+    END IF;
+    SELECT m.oferta_id, m.nombre, m.organization_id, m.consultorio_id INTO fila
+    FROM v83_oferta_mapeo m
+    WHERE EXISTS (SELECT 1 FROM v83_oferta_mapeo otra
+                  WHERE otra.oferta_id <> m.oferta_id AND otra.organization_id = m.organization_id
+                    AND otra.consultorio_id = m.consultorio_id AND otra.deleted_key = m.deleted_key
+                    AND otra.practica_id = m.practica_id)
+    ORDER BY m.oferta_id LIMIT 1;
+    IF FOUND THEN
+        RAISE EXCEPTION 'V83: la oferta % (%) de la organizacion % comparte practica con otra oferta de la sede %',
+            fila.oferta_id, fila.nombre, fila.organization_id, fila.consultorio_id;
+    END IF;
+END
+$$;
+
+-- La oferta individual queda como practica de la sede: sin servicio y sin box, como la crea la
+-- aplicacion. Precio base, precios particulares y prepago historico no se tocan.
+UPDATE oferta_servicio_consultorio o
+SET practica_id = m.practica_id,
+    servicio_id = NULL,
+    requiere_profesional = true,
+    requiere_espacio = false,
+    version = o.version + 1,
+    updated_at = CURRENT_TIMESTAMP
+FROM v83_oferta_mapeo m
+WHERE o.id = m.oferta_id;
+
+DO $$
+DECLARE
+    cantidad integer;
+BEGIN
+    UPDATE oferta_servicio_consultorio
+    SET admite_obra_social = false,
+        version = version + 1,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE modalidad = 'GRUPAL' AND admite_obra_social = true;
+    GET DIAGNOSTICS cantidad = ROW_COUNT;
+    IF cantidad > 0 THEN
+        RAISE NOTICE 'V83: % ofertas grupales dejan de admitir obra social', cantidad;
+    END IF;
+END
+$$;
+
 ALTER TABLE oferta_servicio_consultorio
     ADD CONSTRAINT ck_oferta_practica_o_servicio CHECK (
         ((modalidad = 'INDIVIDUAL') and (practica_id is not null) and (servicio_id is null))
@@ -134,6 +340,23 @@ ALTER TABLE lista_espera_turno ADD COLUMN practica_id bigint;
 ALTER TABLE lista_espera_turno ADD CONSTRAINT fk_lista_espera_practica FOREIGN KEY (practica_id) REFERENCES practica (id);
 CREATE INDEX ix_lista_espera_practica ON lista_espera_turno (practica_id);
 
+-- Backfill (#282): cada turno, serie y espera de una oferta individual toma la practica de su
+-- oferta. Los de clases quedan en NULL.
+UPDATE turno t
+SET practica_id = o.practica_id
+FROM oferta_servicio_consultorio o
+WHERE o.id = t.oferta_id AND o.practica_id IS NOT NULL;
+
+UPDATE turno_serie t
+SET practica_id = o.practica_id
+FROM oferta_servicio_consultorio o
+WHERE o.id = t.oferta_id AND o.practica_id IS NOT NULL;
+
+UPDATE lista_espera_turno t
+SET practica_id = o.practica_id
+FROM oferta_servicio_consultorio o
+WHERE o.id = t.oferta_id AND o.practica_id IS NOT NULL;
+
 COMMENT ON COLUMN obligacion.practica_id IS 'Practica facturada: la del turno (V83). NULL en lo que no es una practica (clases, packs)';
 
 -- ---------------------------------------------------------------------------------------------
@@ -143,8 +366,87 @@ COMMENT ON COLUMN obligacion.practica_id IS 'Practica facturada: la del turno (V
 ALTER TABLE plan_item ALTER COLUMN servicio_id DROP NOT NULL;
 COMMENT ON COLUMN plan_item.servicio_id IS 'Servicio de la actividad. NULL cuando el item es una practica de la sede (V83)';
 
+-- Backfill (#282). Sin servicio, una regla "todas las practicas del servicio S" pasaria a valer para
+-- todas las practicas de la organizacion. Se reescribe sobre las practicas a las que fueron las
+-- ofertas individuales de S: la fila original toma la primera y se copia para las demas. Si S no
+-- tenia ofertas individuales, la regla solo alcanzaba a clases, que desde aca no se cobran a una
+-- obra social: se borra y se avisa. Las reglas con practica, o sin servicio, no cambian.
+CREATE TEMPORARY TABLE v83_regla_destino AS
+SELECT r.id AS regla_id,
+       d.practica_id,
+       row_number() OVER (PARTITION BY r.id ORDER BY d.practica_id) AS orden
+FROM regla_cobertura r
+JOIN (SELECT DISTINCT organization_id, servicio_id, practica_id FROM v83_oferta_mapeo) d
+  ON d.organization_id = r.organization_id AND d.servicio_id = r.servicio_id
+WHERE r.servicio_id IS NOT NULL AND r.practica_id IS NULL;
+
+INSERT INTO regla_cobertura (organization_id, financiador_id, plan_id, servicio_id, practica_id, consultorio_id,
+                             tipo, valor, vigencia_desde, vigencia_hasta, version, created_at, updated_at)
+SELECT r.organization_id, r.financiador_id, r.plan_id, r.servicio_id, d.practica_id, r.consultorio_id,
+       r.tipo, r.valor, r.vigencia_desde, r.vigencia_hasta, 0, r.created_at, CURRENT_TIMESTAMP
+FROM v83_regla_destino d
+JOIN regla_cobertura r ON r.id = d.regla_id
+WHERE d.orden > 1;
+
+UPDATE regla_cobertura r
+SET practica_id = d.practica_id,
+    version = r.version + 1,
+    updated_at = CURRENT_TIMESTAMP
+FROM v83_regla_destino d
+WHERE r.id = d.regla_id AND d.orden = 1;
+
+DO $$
+DECLARE
+    fila record;
+BEGIN
+    FOR fila IN
+        DELETE FROM regla_cobertura r
+        WHERE r.servicio_id IS NOT NULL AND r.practica_id IS NULL
+        RETURNING r.id, r.organization_id, r.servicio_id, r.financiador_id
+    LOOP
+        RAISE NOTICE 'V83: se borra la regla de cobertura % (organizacion %, financiador %): su servicio % no tiene practicas individuales',
+            fila.id, fila.organization_id, fila.financiador_id, fila.servicio_id;
+    END LOOP;
+END
+$$;
+
+DROP TABLE v83_regla_destino;
+
 ALTER TABLE practica_arancel DROP COLUMN servicio_id;
 ALTER TABLE regla_cobertura DROP COLUMN servicio_id;
+
+-- Backfill (#282): cada practica que quedo en una oferta individual y no tiene arancel en la
+-- organizacion toma lo que la oferta cobraba: su precio particular vigente hoy o su precio base y,
+-- si no tenia precio, el arancel de su practica principal vieja (V66). Si varias ofertas van a la
+-- misma practica decide la vigente mas vieja, la que conserva V86. Un arancel existente no se pisa.
+INSERT INTO practica_arancel (organization_id, practica_id, importe, moneda, version, created_at, updated_at)
+SELECT DISTINCT ON (m.organization_id, m.practica_id)
+       m.organization_id, m.practica_id,
+       coalesce(pp.importe, o.precio_base, pv.importe),
+       CASE WHEN pp.importe IS NOT NULL THEN pp.moneda
+            WHEN o.precio_base IS NOT NULL THEN o.moneda
+            ELSE pv.moneda END,
+       0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+FROM v83_oferta_mapeo m
+JOIN oferta_servicio_consultorio o ON o.id = m.oferta_id
+LEFT JOIN LATERAL (
+    SELECT p.importe, p.moneda
+    FROM oferta_precio_particular p
+    WHERE p.organization_id = o.organization_id AND p.oferta_id = o.id AND p.active
+      AND p.vigencia_desde <= CURRENT_DATE
+      AND (p.vigencia_hasta IS NULL OR p.vigencia_hasta >= CURRENT_DATE)
+    ORDER BY p.vigencia_desde DESC, p.id DESC
+    LIMIT 1
+) pp ON true
+LEFT JOIN practica_arancel pv ON pv.organization_id = m.organization_id AND pv.practica_id = m.practica_vieja_id
+WHERE coalesce(pp.importe, o.precio_base, pv.importe) IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM practica_arancel a
+                  WHERE a.organization_id = m.organization_id AND a.practica_id = m.practica_id)
+ORDER BY m.organization_id, m.practica_id, o.active DESC, o.id;
+
+DROP TABLE v83_oferta_mapeo;
+DROP TABLE v83_alias_practica;
+DROP FUNCTION pg_temp.v83_clave(text);
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. Vista del asistente: la oferta individual toma nombre y precio de su practica

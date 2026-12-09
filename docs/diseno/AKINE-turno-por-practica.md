@@ -43,7 +43,7 @@ Hoy no se entiende **qué trabajo se hizo y qué se cobra**:
   **dejan de cobrarse a obras sociales** (decisión del usuario, §5.2).
 - Cobrar varias prácticas por sesión. Si un día hace falta, es otra etapa.
 - Reemplazar la oferta por una tabla nueva (`practica_sede`): es el camino B, descartado.
-- Migrar datos existentes: se recrean las bases.
+- ~~Migrar datos existentes: se recrean las bases.~~ Desde #282 la V83 sí migra datos: ver §10.
 
 **Anti-objetivos (sería fracaso aunque funcione)**
 
@@ -183,7 +183,8 @@ Vocabulario: nunca "oferta" ni "servicio" para una individual.
 
 ### 5.6 Datos y siembra
 
-- V83 reescribe catálogo y esquema; **no migra datos**. Bases locales y del CI se recrean desde V1.
+- V83 reescribe catálogo y esquema y, desde #282, **migra los datos existentes** (§10). Bases locales y del CI se
+  recrean desde V1.
 - Se borran los servicios globales clínicos de V38 (categorías de kinesiología y evaluaciones); quedan
   los de actividades (Pilates, Yoga, gimnasia, talleres, adultos mayores, acuáticas, recreativas,
   infantiles, embarazo, entrenamiento, preparación física, flexibilidad).
@@ -250,3 +251,46 @@ que decía "una práctica va una vez por sede":
   activa y pide `consultorioId` en disponibilidad y reserva (opcional si hay una sola sede).
 
 Decisiones, migración de datos y riesgos: `AKINE-practica-del-centro.md`.
+
+## 10. Backfill de datos existentes (#282, 08/12/2026)
+
+La primera V83 no migraba datos: sobre una base con ofertas individuales el CHECK
+`ck_oferta_practica_o_servicio` fallaba y ninguna migración posterior llegaba a correr (base de
+prueba del servidor: 16 ofertas en 5 organizaciones). El arreglo va **dentro** de la V83.
+
+**Mapeo por oferta, no por servicio ni por código** (decisión del coordinador, no clínica):
+
+1. Práctica general de la V83 cuyo nombre coincide con el nombre comercial de la oferta o, si no,
+   con el de su servicio. La comparación ignora mayúsculas, tildes y espacios, y suma unos alias
+   fijos: «Kinesiología general», «Kinesiología» y «Fisiokinesioterapia» → `KIN_SESION`; «Evaluación
+   kinesiológica» → `KIN_EVAL`; «Rehabilitación respiratoria» → `KIN_RESPIRAT`; «Estimulación
+   temprana» → `KIN_PEDIATRICA`; «Drenaje linfático manual» y «Kinesiología dermatofuncional» →
+   `KIN_LINFATICO`; «Kinesiología domiciliaria» → `KIN_DOMICILIO`; «Hidroterapia» → `KIN_HIDRO`.
+2. Si no coincide, o si otra oferta de la misma sede ya ocupa esa práctica
+   (`uk_oferta_practica_sede`; gana la coincidencia por nombre de oferta y, a igualdad, la más vieja),
+   **práctica propia de la organización** (`tipo = PRACTICA`) con el nombre de la oferta: la vigente
+   que ya tenga ese nombre o una nueva con código `V83_OFERTA_<id>`. Las sedes con una oferta del
+   mismo nombre comparten la práctica. Su especialidad sale de la práctica principal vieja
+   (`oferta_practica`), o Kinesiología.
+3. Si algo queda sin práctica, o dos ofertas de una sede quedan con la misma, `RAISE EXCEPTION` con la
+   oferta y la organización: nada se borra en silencio.
+
+**Lo que depende de la oferta:**
+
+| Tabla | Qué hace la V83 |
+|---|---|
+| `oferta_servicio_consultorio` | Individual: `practica_id` del mapeo, `servicio_id` NULL, sin box (`requiere_espacio = false`, `requiere_profesional = true`). Precio base, precios particulares y prepago histórico no se tocan. Grupal con obra social: `admite_obra_social = false` (aviso en el log). |
+| `turno`, `turno_serie`, `lista_espera_turno` | `practica_id` = la de su oferta; las de clases, NULL. |
+| `practica_arancel` | Cada práctica del mapeo sin arancel toma lo que su oferta cobraba: precio particular vigente, precio base o, sin precio, el arancel de su práctica principal vieja. Si varias ofertas van a la misma, decide la vigente más vieja (la que conserva V86). Un arancel existente no se pisa. |
+| `regla_cobertura` | Una regla de un servicio sin práctica ("todas las prácticas del servicio") se reescribe sobre las prácticas a las que fueron sus ofertas individuales; sin servicio valdría para todo. Si el servicio no tenía individuales (solo clases, que ya no se cobran a obra social), se borra con aviso en el log. Las reglas con práctica o sin servicio no cambian. |
+| `plan_item`, `obligacion` | Sin cambios: el plan cuenta por oferta y la obligación ya guarda su práctica. |
+
+Después, V86 deja una práctica del centro por práctica: si dos sedes iban a la misma, la más nueva
+queda de baja lógica y sus turnos la siguen referenciando.
+
+**Checksum.** El cambio altera el checksum de la V83: donde la versión anterior ya se aplicó hace
+falta `flyway repair`. No cambia el esquema: en una base que ya pasó la V83 el backfill no corre.
+
+Prueba: `MigracionV83ConDatosIT` (base hasta V82 con tres ofertas individuales sobre el mismo
+servicio, una que choca en la sede, otra sede y una clase; y el caso de base vacía).
+
