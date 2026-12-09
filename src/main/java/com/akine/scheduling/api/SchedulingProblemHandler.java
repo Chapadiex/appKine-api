@@ -322,7 +322,7 @@ public class SchedulingProblemHandler {
 		log.debug("Cambio de practica con atencion cerrada: turnoId={}", exception.getTurnoId());
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
 		problem.setType(TURNO_CON_ATENCION_CERRADA);
-		problem.setTitle("La atencion del turno ya se cerro");
+		problem.setTitle("La practica del turno ya no se puede cambiar");
 		return problem;
 	}
 

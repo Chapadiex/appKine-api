@@ -431,7 +431,8 @@ public class MedicionService {
 			OperatingActor actor, long organizationId, long consultorioId, long sesionId) {
 
 		Sesion sesion = sesionLegible(actor, organizationId, consultorioId, sesionId);
-		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId));
+		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId),
+				AutoriaDeLaAtencion.esAdministrador(memberships, organizationId, actor.accountId()));
 		if (sesion.estaCerrada()) {
 			throw new SesionCerradaException(sesion.getId());
 		}

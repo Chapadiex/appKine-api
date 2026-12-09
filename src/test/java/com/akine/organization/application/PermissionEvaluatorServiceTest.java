@@ -633,6 +633,8 @@ class PermissionEvaluatorServiceTest {
 							"paciente:read",
 							// DP-47: carga lo que declara el paciente, sin leer la historia.
 							"hc:declarar",
+							// 08/12/2026: el administrador tiene también los permisos clínicos.
+							"hc:read", "hc:write", "sesion:register", "sesion:amend", "evolucion:sugerir",
 							// `convenio:manage` se sumo en AKINE-03.03, cuando nacio `contracting`,
 							// el modulo que lo evalua. La matriz §2 se lo da al ORG_ADMIN en la fila
 							// Administrar Convenios y la enmienda esta en la matriz §13.
