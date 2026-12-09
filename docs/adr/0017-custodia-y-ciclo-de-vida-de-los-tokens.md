@@ -37,9 +37,12 @@ todavía **no fue usado**, se devuelve ese mismo sucesor sin rotar de nuevo. Res
 pestañas del navegador sin desloguear a nadie y no debilita la detección: usado el sucesor, la
 presentación repetida vuelve a ser reuso.
 
-**Cookie `akine_rt`: `httpOnly` + `Secure` + `SameSite=Strict`, `Path=/api/v1/auth`** — no viaja a
-ningún endpoint de negocio. Sin prefijo `__Host-`, que exigiría `Path=/`. **CSRF sin sync-token:**
-`SameSite=Strict`, más un filtro que valida `Origin` (`Referer` como fallback) contra los orígenes CORS
+**Cookie `akine_rt`: `httpOnly` + `Secure` + `SameSite=Lax`, `Path=/api/v1/auth`** — no viaja a
+ningún endpoint de negocio. *Enmienda 08/12/2026:* era `SameSite=Strict`; pasó a `Lax` porque los dos
+solo difieren en navegaciones GET de primer nivel, que con este `Path` nunca alcanzan la cookie, y
+`Strict` hacía que algunos navegadores (WebKit sobre todo) no la mandaran en el refresh de una página
+abierta desde otro sitio o restaurada: el usuario terminaba en "sesión expirada". Sin prefijo `__Host-`, que exigiría `Path=/`. **CSRF sin sync-token:**
+`SameSite=Lax` (no viaja en un `POST` de otro sitio), más un filtro que valida `Origin` (`Referer` como fallback) contra los orígenes CORS
 permitidos, más `POST` con `Content-Type: application/json`, no submitible por `<form>`. Esto **es** la
 reactivación de CSRF para el endpoint de refresh que pide el ADR-0001 del frontend. **Persistencia solo como SHA-256:** `refresh_token.token_hash` y
 `token_verificacion.token_hash` guardan el hash hex; el valor plano existe solo en la respuesta y en el

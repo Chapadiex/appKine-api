@@ -101,7 +101,7 @@ class PasswordResetControllerTest {
 		String cookie = resultado.getResponse().getHeader(HttpHeaders.SET_COOKIE);
 		assertThat(cookie).startsWith("akine_rt=;");
 		assertThat(cookie).contains("Max-Age=0").contains("HttpOnly").contains("Secure")
-				.contains("SameSite=Strict").contains("Path=/api/v1/auth");
+				.contains("SameSite=Lax").contains("Path=/api/v1/auth");
 
 		verify(passwordResetService).confirmar("token-del-correo", "kinesiologia-2026");
 	}

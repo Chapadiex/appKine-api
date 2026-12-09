@@ -98,7 +98,7 @@ public class AuthSessionController {
 
 					El access token sale en el cuerpo y dura una hora. El refresh token NO \
 					sale en el cuerpo: viaja en la cookie akine_rt, que es httpOnly, Secure, \
-					SameSite=Strict y esta acotada a Path=/api/v1/auth. El cliente no puede \
+					SameSite=Lax y esta acotada a Path=/api/v1/auth. El cliente no puede \
 					leerla ni necesita hacerlo; para renovar solo llama a POST /auth/refresh con \
 					credentials incluidas.
 
