@@ -99,18 +99,16 @@ final class ControlDeLaFicha {
 	static PropuestaDeFicha controlar(String dictado, List<ItemDeFicha> propuestos, int anioActual) {
 		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(dictado);
 		List<String> dictadoPalabras = TextoDeDictado.palabras(unidades);
-		Set<String> cubiertas = new HashSet<>();
 		List<int[]> rangos = new ArrayList<>();
 		List<Aceptado> validos = new ArrayList<>();
 		Map<String, ItemDeFicha> negados = new LinkedHashMap<>();
 		for (ItemDeFicha propuesto : propuestos) {
 			List<String> citaPalabras = TextoDeDictado.palabras(TextoDeDictado.unidades(propuesto.cita()));
-			int[] rango = citaPalabras.isEmpty() ? null : rango(dictadoPalabras, citaPalabras);
+			int[] rango = citaPalabras.isEmpty() ? null : rango(dictadoPalabras, citaPalabras, rangos);
 			Valido valido = validar(propuesto, rango == null ? null : fraseDe(dictado, unidades, rango), anioActual);
 			if (valido == null) {
 				continue;
 			}
-			cubiertas.addAll(ControlDelDictado.palabras(propuesto.cita()));
 			rangos.add(rango);
 			if (propuesto.campo() != CampoDeFicha.OBSERVACION && negado(valido.item())) {
 				anotar(propuesto, "negado: va a observaciones como NEGADO");
@@ -140,7 +138,7 @@ final class ControlDeLaFicha {
 				items.add(perdido);
 			}
 		}
-		for (String frase : CoberturaDeLaFicha.sinUbicar(dictado, cubiertas, rangos)) {
+		for (String frase : CoberturaDeLaFicha.sinUbicar(dictado, rangos)) {
 			if (yaDichas.add(TextoDeDictado.normalizar(frase))) {
 				items.add(ItemDeFicha.observacion(frase, OrigenDeItemDeFicha.SIN_UBICAR));
 			}
@@ -531,13 +529,26 @@ final class ControlDeLaFicha {
 				.anyMatch(p -> p.length() >= LARGO_DE_PALABRA_CON_CONTENIDO || p.chars().allMatch(Character::isDigit));
 	}
 
-	/** {@code [inicio, fin)} de la cita en las palabras del dictado, la primera vez que aparece; {@code null} si no esta. */
-	private static int[] rango(List<String> dictado, List<String> cita) {
+	/**
+	 * {@code [inicio, fin)} de la cita en las palabras del dictado: la primera ocurrencia que no pise la de
+	 * una cita ya aceptada (si la misma frase se dijo dos veces, cada item toma la suya) y, si todas estan
+	 * usadas, la primera. {@code null} si la cita no esta en el dictado.
+	 */
+	private static int[] rango(List<String> dictado, List<String> cita, List<int[]> usados) {
+		int[] primera = null;
 		for (int i = 0; i + cita.size() <= dictado.size(); i++) {
-			if (dictado.subList(i, i + cita.size()).equals(cita)) {
-				return new int[] {i, i + cita.size()};
+			if (!dictado.subList(i, i + cita.size()).equals(cita)) {
+				continue;
+			}
+			int[] candidato = {i, i + cita.size()};
+			if (primera == null) {
+				primera = candidato;
+			}
+			boolean usada = usados.stream().anyMatch(u -> u[0] < candidato[1] && candidato[0] < u[1]);
+			if (!usada) {
+				return candidato;
 			}
 		}
-		return null;
+		return primera;
 	}
 }

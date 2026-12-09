@@ -9,27 +9,22 @@ import java.util.regex.Pattern;
 /**
  * Lo que el dictado dijo y ninguna cita aceptada cubre, para sumarlo a observaciones sin perderlo.
  *
- * <p>Dos pasos, de lo grueso a lo fino:
- * <ol>
- * <li>Las <b>frases</b> sin cubrir, como en la evaluacion ({@link ControlDelDictado#sinUbicar}): se
- * devuelven enteras.</li>
- * <li>En las demas frases, cada <b>corrida de palabras</b> con contenido que ninguna cita cubre
- * ("pesa setenta y dos kilos y medio" cuando el peso no se acepto). El tramo va tal cual se dijo,
- * desde la primera palabra sin cubrir hasta la ultima, sin pasar del separador ni de la cita siguiente,
- * y sin partir palabras.</li>
- * </ol>
+ * <p>La cobertura es por <b>posicion</b>: una palabra esta cubierta solo si cae dentro de la cita de un
+ * item aceptado, en el lugar del dictado donde esa cita se dijo. Que la misma palabra aparezca en otra
+ * cita no la cubre (la evaluacion si compara por palabras: {@link ControlDelDictado#sinUbicar}). Cada
+ * <b>corrida de palabras</b> con contenido que ninguna cita cubre ("pesa setenta y dos kilos y medio"
+ * cuando el peso no se acepto) vuelve como observacion, tal cual se dijo, desde la primera palabra sin
+ * cubrir hasta la ultima, sin pasar de un separador ni de la cita siguiente y sin partir palabras.
  *
- * <p>Una palabra esta cubierta si cae dentro de una cita aceptada o si es una palabra con contenido que
- * alguna cita ya dijo (la misma regla permisiva de {@link ControlDelDictado}). Los conectores y las
- * muletillas ("y", "o sea", "eh", "bueno") no hacen una observacion por si solos y se recortan de los
- * bordes de cada tramo.
+ * <p>Los conectores y las muletillas ("y", "o sea", "eh", "bueno") no hacen una observacion por si solos
+ * y se recortan de los bordes de cada tramo.
  */
 final class CoberturaDeLaFicha {
 
 	private static final Pattern SEPARADOR = Pattern.compile("[.;:,\\n]");
 
 	/** Relleno del habla: no cuenta como contenido aunque tenga cuatro letras o mas. */
-	private static final Set<String> RELLENO = Set.of("bueno", "sea", "dale", "ehh", "mmm", "ajá", "aja",
+	static final Set<String> RELLENO = Set.of("bueno", "sea", "dale", "ehh", "mmm", "ajá", "aja",
 			"menos", "reconoce", "reconocio", "aclara", "indica", "manifiesta");
 
 	/** Hasta cuantas palabras puede haber entre dos tramos para pegarlos: mas seria repetir lo ya cargado. */
@@ -37,7 +32,7 @@ final class CoberturaDeLaFicha {
 	private static final Pattern FIN_DE_FRASE = Pattern.compile("[.;!?\\n]");
 
 	/** Se recortan del inicio y del final de un tramo. */
-	private static final Set<String> CONECTORES = Set.of("y", "e", "o", "u", "ni", "pero", "eh", "ehh", "em", "mm",
+	static final Set<String> CONECTORES = Set.of("y", "e", "o", "u", "ni", "pero", "eh", "ehh", "em", "mm",
 			"mmm", "este", "bueno", "sea", "entonces", "tambien", "ademas");
 
 	private CoberturaDeLaFicha() {
@@ -47,49 +42,27 @@ final class CoberturaDeLaFicha {
 	}
 
 	/**
-	 * @param cubiertas palabras ({@link ControlDelDictado#palabras}) de las citas aceptadas
 	 * @param rangos {@code [inicio, fin)} de cada cita aceptada, en unidades de {@link TextoDeDictado#unidades}
 	 * @return los tramos del dictado, tal como se dijeron, en el orden en que se dijeron
 	 */
-	static List<String> sinUbicar(String dictado, Set<String> cubiertas, List<int[]> rangos) {
+	static List<String> sinUbicar(String dictado, List<int[]> rangos) {
 		List<Tramo> tramos = new ArrayList<>();
 		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(dictado);
 
-		// 1. Las frases sin cubrir, enteras. Sus unidades no se vuelven a mirar.
-		BitSet enFrases = new BitSet(unidades.size());
-		int desde = 0;
-		for (String frase : ControlDelDictado.sinUbicar(dictado, cubiertas)) {
-			int inicio = dictado.indexOf(frase, desde);
-			if (inicio < 0) {
-				continue;
-			}
-			desde = inicio + frase.length();
-			// "Bueno" o "eh" solos no son un dato: no hacen una observacion.
-			if (TextoDeDictado.unidades(frase).stream().noneMatch(u -> conContenido(u.palabra()))) {
-				continue;
-			}
-			tramos.add(new Tramo(inicio, desde, frase));
-			for (int i = 0; i < unidades.size(); i++) {
-				if (unidades.get(i).inicio() >= inicio && unidades.get(i).fin() <= desde) {
-					enFrases.set(i);
-				}
-			}
-		}
-
-		// 2. Las corridas de palabras sin cubrir de las otras frases.
+		// Una palabra esta cubierta solo si cae, por POSICION, dentro de una cita aceptada: que la misma
+		// palabra aparezca en otra cita ("infarto" en una frase del padre) no cubre esta frase.
 		BitSet cubierta = new BitSet(unidades.size());
 		for (int[] rango : rangos) {
 			cubierta.set(rango[0], rango[1]);
 		}
 		int i = 0;
 		while (i < unidades.size()) {
-			if (cubierta.get(i) || enFrases.get(i) || cubiertaPorPalabra(unidades.get(i), cubiertas)) {
+			if (cubierta.get(i)) {
 				i++;
 				continue;
 			}
 			int fin = i;
-			while (fin + 1 < unidades.size() && !cubierta.get(fin + 1) && !enFrases.get(fin + 1)
-					&& !cubiertaPorPalabra(unidades.get(fin + 1), cubiertas)
+			while (fin + 1 < unidades.size() && !cubierta.get(fin + 1)
 					&& !hayCorteEntre(dictado, unidades.get(fin), unidades.get(fin + 1))) {
 				fin++;
 			}
@@ -148,10 +121,6 @@ final class CoberturaDeLaFicha {
 			return false;
 		}
 		return unidades.stream().filter(u -> u.inicio() >= a.fin() && u.fin() <= b.inicio()).count() <= HUECO_MAXIMO;
-	}
-
-	private static boolean cubiertaPorPalabra(TextoDeDictado.Unidad unidad, Set<String> cubiertas) {
-		return conContenido(unidad.palabra()) && ControlDelDictado.cubierta(unidad.palabra(), cubiertas);
 	}
 
 	private static boolean conContenido(String palabra) {
