@@ -453,4 +453,215 @@ class ControlDeLaFichaTest {
 			assertThat(i.tipo()).isEqualTo("FAMILIAR");
 		});
 	}
+
+	// ------------------------------------------------------------------ S1b: correcciones de la corrida 1
+
+	@Test
+	void una_condicion_con_codigo_exige_que_la_cita_la_nombre() {
+		// n-largo-02: un infarto no es cardiopatia.
+		List<ItemDeFicha> items = controlar("Le pusieron dos stents después de un infarto.",
+				item(CONDICION, "CARDIOPATIA", "después de un infarto"));
+
+		assertThat(campos(items)).containsExactly("OBSERVACION:Le pusieron dos stents después de un infarto:SIN_UBICAR");
+	}
+
+	@Test
+	void una_condicion_con_codigo_se_carga_con_cualquiera_de_sus_sinonimos() {
+		assertThat(campos(controlar("Tiene presión alta.", item(CONDICION, "HIPERTENSION", "tiene presión alta"))))
+				.containsExactly("CONDICION:HIPERTENSION:MODELO");
+		assertThat(campos(controlar("Tiene problemas del corazón.", item(CONDICION, "CARDIOPATIA", "tiene problemas del corazón"))))
+				.containsExactly("CONDICION:CARDIOPATIA:MODELO");
+		assertThat(campos(controlar("Toma sintrom.", item(CONDICION, "ANTICOAGULADO", "toma sintrom"))))
+				.containsExactly("CONDICION:ANTICOAGULADO:MODELO");
+		assertThat(campos(controlar("Tiene asma.", item(CONDICION, "RESPIRATORIA", "tiene asma"))))
+				.containsExactly("CONDICION:RESPIRATORIA:MODELO");
+	}
+
+	@Test
+	void una_condicion_tipica_tambien_exige_su_raiz_en_la_cita() {
+		assertThat(campos(controlar("Le duele la rodilla.", item(CONDICION, "Artrosis", "le duele la rodilla"))))
+				.doesNotContain("CONDICION:Artrosis:MODELO");
+		assertThat(campos(controlar("Tiene hernia de disco.", item(CONDICION, "Hernia de disco", "tiene hernia de disco"))))
+				.containsExactly("CONDICION:Hernia de disco:MODELO");
+	}
+
+	@Test
+	void todas_las_palabras_con_contenido_del_valor_tienen_que_estar_en_la_cita() {
+		// n-largo-02: "dos stents después de un infarto" con una cita que no dice el infarto.
+		List<ItemDeFicha> items = controlar("Le pusieron dos stents hace cuatro años, en 2022, después de un infarto.",
+				new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "dos stents después de un infarto", 2022, null,
+						"Le pusieron dos stents hace cuatro años, en 2022", MODELO));
+
+		assertThat(items).noneMatch(i -> i.campo() == ANTECEDENTE);
+		assertThat(items).extracting(ItemDeFicha::origen).containsOnly(SIN_UBICAR);
+	}
+
+	@Test
+	void la_raiz_de_cuatro_letras_deja_pasar_operacion_por_opero() {
+		List<ItemDeFicha> items = controlar("Se operó de menisco.", antecedente("QUIRURGICO", "operación de menisco", "se operó de menisco"));
+
+		assertThat(campos(items)).containsExactly("ANTECEDENTE:operación de menisco:MODELO");
+	}
+
+	@Test
+	void un_valor_con_una_palabra_que_la_cita_no_dice_se_descarta_en_todos_los_campos_de_texto() {
+		// h1-002: "cirugía" no está en la cita.
+		assertThat(campos(controlar("Quirúrgicos, pero la mano derecha en el 20-25.",
+				antecedente("QUIRURGICO", "cirugía de mano derecha", "la mano derecha en el 20-25"))))
+				.noneMatch(c -> c.startsWith("ANTECEDENTE"));
+		assertThat(campos(controlar("Es jubilado.", item(OCUPACION, "jubilado de la fábrica", "es jubilado"))))
+				.noneMatch(c -> c.startsWith("OCUPACION"));
+		assertThat(campos(controlar("Camina todos los días.", item(DETALLE_ACTIVIDAD, "camina cuarenta minutos", "camina todos los días"))))
+				.noneMatch(c -> c.startsWith("DETALLE"));
+		assertThat(campos(controlar("Tiene lupus.", item(OTRA_CONDICION, "lupus eritematoso", "tiene lupus"))))
+				.noneMatch(c -> c.startsWith("OTRA"));
+		assertThat(campos(controlar("Duerme mal.", item(OBSERVACION, "duerme mal por el estrés", "duerme mal"))))
+				.containsExactly("OBSERVACION:Duerme mal:SIN_UBICAR");
+	}
+
+	@Test
+	void sedentario_no_se_descarta_por_los_negadores_de_nada_de_actividad() {
+		for (String dicho : List.of("nada de actividad", "no hace actividad física", "sin actividad", "no hace ninguna actividad",
+				"sin actividad física", "no practica deporte", "no hace ejercicio")) {
+			assertThat(campos(controlar(dicho + ".", item(ACTIVIDAD, "SEDENTARIO", dicho)))).as(dicho)
+					.containsExactly("ACTIVIDAD:SEDENTARIO:MODELO");
+		}
+		assertThat(campos(controlar("No es sedentario.", item(ACTIVIDAD, "SEDENTARIO", "no es sedentario"))))
+				.containsExactly("OBSERVACION:no es sedentario:NEGADO");
+	}
+
+	@Test
+	void y_medio_suma_medio_kilo_o_medio_metro() {
+		// n-pa-02 y n-largo-03
+		assertThat(campos(controlar("Pesa setenta y dos kilos y medio.", item(PESO, "72.5", "Pesa setenta y dos kilos y medio"))))
+				.containsExactly("PESO:72.5:MODELO");
+		assertThat(campos(controlar("Pesa 62 kilos y medio.", item(PESO, "62,5", "pesa 62 kilos y medio"))))
+				.containsExactly("PESO:62.5:MODELO");
+		assertThat(campos(controlar("Mide un metro y medio.", item(ALTURA, "150", "mide un metro y medio"))))
+				.containsExactly("ALTURA:150:MODELO");
+		assertThat(campos(controlar("Pesa setenta y dos kilos y medio.", item(PESO, "72", "pesa setenta y dos kilos y medio"))))
+				.contains("PESO:72:MODELO");
+		assertThat(campos(controlar("Mide un metro y medio.", item(ALTURA, "100", "mide un metro y medio"))))
+				.doesNotContain("ALTURA:100:MODELO");
+	}
+
+	@Test
+	void un_metro_con_cuarenta_y_cinco_es_145() {
+		assertThat(campos(controlar("Mide un metro con cuarenta y cinco.", item(ALTURA, "145", "mide un metro con cuarenta y cinco"))))
+				.containsExactly("ALTURA:145:MODELO");
+	}
+
+	private static ItemDeFicha cirugiaEn(Integer anio, String cita) {
+		return new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "operación de vesícula", anio, null, cita, MODELO);
+	}
+
+	@Test
+	void los_anios_dichos_en_letras_en_dos_cifras_o_partidos_se_aceptan() {
+		assertThat(controlar("Se operó de la vesícula en el dos mil quince.", cirugiaEn(2015, "se operó de la vesícula en el dos mil quince")).get(0).anio())
+				.as("dos mil quince").isEqualTo(2015);
+		assertThat(controlar("Se operó de la vesícula en 20-25.", cirugiaEn(2025, "se operó de la vesícula en 20-25")).get(0).anio())
+				.as("20-25").isEqualTo(2025);
+		assertThat(controlar("Se operó de la vesícula en el veintitrés.", cirugiaEn(2023, "se operó de la vesícula en el veintitrés")).get(0).anio())
+				.as("en el veintitrés").isEqualTo(2023);
+		assertThat(controlar("Se operó de la vesícula en el 23.", cirugiaEn(2023, "se operó de la vesícula en el 23")).get(0).anio())
+				.as("en el 23").isEqualTo(2023);
+		assertThat(controlar("Se operó de la vesícula en mil novecientos ochenta.", cirugiaEn(1980, "se operó de la vesícula en mil novecientos ochenta")).get(0).anio())
+				.as("mil novecientos ochenta").isEqualTo(1980);
+	}
+
+	@Test
+	void el_anio_de_dos_cifras_es_19xx_si_el_20xx_todavia_no_llego() {
+		assertThat(controlar("Se operó de la vesícula en el 98.", cirugiaEn(1998, "se operó de la vesícula en el 98")).get(0).anio())
+				.isEqualTo(1998);
+		assertThat(controlar("Se operó de la vesícula en el 27.", cirugiaEn(1927, "se operó de la vesícula en el 27")).get(0).anio())
+				.isEqualTo(1927);
+		// 2027 todavia no llego (ANIO = 2026) y no es el que dice la cita.
+		assertThat(controlar("Se operó de la vesícula en el 27.", cirugiaEn(2027, "se operó de la vesícula en el 27")).get(0).anio())
+				.isNull();
+		assertThat(controlar("Se operó de la vesícula en el 23.", cirugiaEn(2019, "se operó de la vesícula en el 23")).get(0).anio())
+				.isNull();
+	}
+
+	@Test
+	void el_item_con_cita_con_muletillas_y_anio_en_letras_se_carga_con_su_anio() {
+		// n-mul-05
+		List<ItemDeFicha> items = controlar("O sea, se operó, eh, de la vesícula, este, en el dos mil quince.",
+				new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "operación de vesícula", 2015, "vesícula",
+						"se operó, eh, de la vesícula, este, en el dos mil quince", MODELO));
+
+		assertThat(items).singleElement().satisfies(i -> {
+			assertThat(i.anio()).isEqualTo(2015);
+			assertThat(i.zona()).isEqualTo("vesícula");
+		});
+	}
+
+	// ------------------------------------------------------------------ cobertura por palabras
+
+	@Test
+	void una_corrida_sin_cubrir_dentro_de_una_frase_va_a_observaciones_tal_cual() {
+		// n-pa-02 con el peso no aceptado (la cita no dice el valor).
+		List<ItemDeFicha> items = controlar("Pesa setenta y dos kilos y medio y mide un metro con cuarenta y cinco.",
+				item(PESO, "90", "pesa setenta y dos kilos y medio"),
+				item(ALTURA, "145", "mide un metro con cuarenta y cinco"));
+
+		assertThat(campos(items)).containsExactly("ALTURA:145:MODELO",
+				"OBSERVACION:Pesa setenta y dos kilos y medio:SIN_UBICAR");
+	}
+
+	@Test
+	void el_segundo_hecho_de_una_frase_sin_cubrir_va_a_observaciones() {
+		// n-les-03: solo el primer item.
+		List<ItemDeFicha> items = controlar(
+				"Se lesionó el ligamento cruzado anterior de la rodilla izquierda en 2022 y se operó en 2023.",
+				new ItemDeFicha(ANTECEDENTE, "MEDICO", "lesión del ligamento cruzado anterior", 2022, "rodilla izquierda",
+						"Se lesionó el ligamento cruzado anterior de la rodilla izquierda en 2022", MODELO));
+
+		assertThat(campos(items)).containsExactly("ANTECEDENTE:lesión del ligamento cruzado anterior:MODELO",
+				"OBSERVACION:se operó en 2023:SIN_UBICAR");
+	}
+
+	@Test
+	void los_conectores_y_las_muletillas_no_hacen_una_observacion_por_si_solos() {
+		List<ItemDeFicha> items = controlar("Tiene diabetes, y, eh, bueno, o sea, este, tiene asma.",
+				item(CONDICION, "DIABETES", "Tiene diabetes"), item(CONDICION, "RESPIRATORIA", "tiene asma"));
+
+		assertThat(campos(items)).containsExactly("CONDICION:DIABETES:MODELO", "CONDICION:RESPIRATORIA:MODELO");
+	}
+
+	@Test
+	void una_conjuncion_entre_dos_citas_no_genera_nada() {
+		List<ItemDeFicha> items = controlar("Es docente y pesa 82 kilos.",
+				item(OCUPACION, "docente", "es docente"), item(PESO, "82", "pesa 82 kilos"));
+
+		assertThat(items).extracting(ItemDeFicha::origen).containsOnly(MODELO);
+	}
+
+	@Test
+	void el_tramo_no_cubierto_se_recorta_en_los_conectores_de_los_bordes_y_no_parte_palabras() {
+		List<ItemDeFicha> items = controlar("Es docente y también le duele la espalda baja y toma enalapril.",
+				item(OCUPACION, "docente", "es docente"), antecedente("MEDICACION", "enalapril", "toma enalapril"));
+
+		assertThat(campos(items)).containsExactly("OCUPACION:docente:MODELO", "ANTECEDENTE:enalapril:MODELO",
+				"OBSERVACION:le duele la espalda baja:SIN_UBICAR");
+	}
+
+	@Test
+	void una_observacion_por_corrida_sin_duplicar_con_lo_negado_ni_con_las_frases() {
+		String dictado = "Pesa 82 kilos y le duele la espalda. No es alérgico a nada.";
+
+		List<ItemDeFicha> items = controlar(dictado, item(PESO, "82", "pesa 82 kilos"),
+				antecedente("ALERGIA", "alérgico", "no es alérgico a nada"));
+
+		assertThat(campos(items)).containsExactly("PESO:82:MODELO", "OBSERVACION:no es alérgico a nada:NEGADO",
+				"OBSERVACION:le duele la espalda:SIN_UBICAR");
+	}
+
+	@Test
+	void una_frase_entera_sin_cubrir_sigue_saliendo_entera() {
+		List<ItemDeFicha> items = controlar("Pesa 82 kilos. Le duele la rodilla izquierda cuando camina.",
+				item(PESO, "82", "pesa 82 kilos"));
+
+		assertThat(campos(items)).containsExactly("PESO:82:MODELO",
+				"OBSERVACION:Le duele la rodilla izquierda cuando camina:SIN_UBICAR");
+	}
 }

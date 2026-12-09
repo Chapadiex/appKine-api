@@ -59,9 +59,17 @@ final class ControlDeLaFicha {
 	private static final Set<CampoDeFicha> DE_UN_SOLO_VALOR = EnumSet.of(CampoDeFicha.OCUPACION,
 			CampoDeFicha.PESO, CampoDeFicha.ALTURA, CampoDeFicha.ACTIVIDAD, CampoDeFicha.DETALLE_ACTIVIDAD);
 
-	/** "Nada de actividad" es el sedentarismo dicho con un negador: no lo niega. */
+	/** "Nada de actividad", "sin actividad" y "no hace actividad" son el sedentarismo dicho con un negador: no lo niegan. */
 	private static final Pattern SEDENTARISMO_DICHO = Pattern.compile(
-			"\\bnada de (?:actividad|deporte)\\b|\\bno (?:hace|practica) (?:ningun |ninguna )?(?:actividad|deporte)\\b");
+			"\\b(?:nada de|sin) (?:actividad|deporte|ejercicio)\\b"
+					+ "|\\bno (?:hace|practica|realiza) (?:ningun |ninguna |nada de )?(?:actividad|deporte|ejercicio)\\b");
+	private static final Pattern ANIO_PARTIDO = Pattern.compile("(?<!\\d)(19|20)\\s*[-.]?\\s*(\\d{2})(?!\\d)");
+	private static final Pattern ANIO_DE_DOS_CIFRAS = Pattern.compile("\\b(?:en el|del) (\\d{2})(?!\\d)");
+	private static final Pattern Y_MEDIO = Pattern.compile(
+			"(\\d+)\\s*(?:kilos?|kgs?|kilogramos?|centimetros?|cm)?\\s+y\\s+medio\\b");
+	private static final Pattern METRO_Y_MEDIO = Pattern.compile("(?<!\\p{L})(?:1|un|uno)\\s+metros?\\s+y\\s+medio\\b");
+	/** La raiz con la que se compara cada palabra de un valor con su cita. */
+	private static final int RAIZ_DE_VALOR = 4;
 	private static final Pattern CORTE_DE_FRASE = Pattern.compile("[.,;:!?¿¡()]+");
 	private static final Pattern NO_ALFANUMERICO_NI_CORTE = Pattern.compile("[^a-z0-9|]+");
 	private static final Pattern NUMERO = Pattern.compile("(\\d+)(?:[.,](\\d+))?");
@@ -84,8 +92,9 @@ final class ControlDeLaFicha {
 
 	static PropuestaDeFicha controlar(String dictado, List<ItemDeFicha> propuestos, int anioActual) {
 		String dictadoNormal = TextoDeDictado.normalizar(dictado);
-		List<String> dictadoPalabras = TextoDeDictado.palabras(dictadoNormal);
+		List<String> dictadoPalabras = TextoDeDictado.palabras(TextoDeDictado.unidades(dictado));
 		Set<String> cubiertas = new HashSet<>();
+		List<int[]> rangos = new ArrayList<>();
 		List<Aceptado> validos = new ArrayList<>();
 		Map<String, ItemDeFicha> negados = new LinkedHashMap<>();
 		for (ItemDeFicha propuesto : propuestos) {
@@ -94,6 +103,8 @@ final class ControlDeLaFicha {
 				continue;
 			}
 			cubiertas.addAll(ControlDelDictado.palabras(propuesto.cita()));
+			int[] rango = rango(dictadoPalabras, TextoDeDictado.palabras(TextoDeDictado.unidades(propuesto.cita())));
+			rangos.add(rango);
 			if (propuesto.campo() != CampoDeFicha.OBSERVACION && negado(valido.item())) {
 				negados.putIfAbsent(TextoDeDictado.normalizar(propuesto.cita()),
 						ItemDeFicha.observacion(propuesto.cita().strip(), OrigenDeItemDeFicha.NEGADO));
@@ -104,7 +115,6 @@ final class ControlDeLaFicha {
 				item = new ItemDeFicha(CampoDeFicha.OTRA_CONDICION, null, propuesto.cita().strip(), null, null,
 						item.cita(), OrigenDeItemDeFicha.MODELO);
 			}
-			int[] rango = rango(dictadoPalabras, TextoDeDictado.palabras(TextoDeDictado.normalizar(item.cita())));
 			validos.add(new Aceptado(item, validos.size(), rango[0], rango[1]));
 		}
 
@@ -121,7 +131,7 @@ final class ControlDeLaFicha {
 				items.add(perdido);
 			}
 		}
-		for (String frase : ControlDelDictado.sinUbicar(dictado, cubiertas)) {
+		for (String frase : CoberturaDeLaFicha.sinUbicar(dictado, cubiertas, rangos)) {
 			if (yaDichas.add(TextoDeDictado.normalizar(frase))) {
 				items.add(ItemDeFicha.observacion(frase, OrigenDeItemDeFicha.SIN_UBICAR));
 			}
@@ -162,33 +172,91 @@ final class ControlDeLaFicha {
 			}
 			case CONDICION -> {
 				String condicion = condicionDelCatalogo(valor);
-				return condicion == null
-						? new Valido(solo(item, CampoDeFicha.CONDICION, valor).item(), true)
-						: solo(item, CampoDeFicha.CONDICION, condicion);
+				if (condicion == null) {
+					return new Valido(solo(item, CampoDeFicha.CONDICION, valor).item(), true);
+				}
+				// Un codigo de la lista solo vale si la cita nombra esa condicion ("infarto" no es cardiopatia).
+				return citaNombra(condicion, citaPlana) ? solo(item, CampoDeFicha.CONDICION, condicion) : null;
 			}
 			case DETALLE_ACTIVIDAD -> {
-				return valor.length() > CatalogoDeLaFicha.DETALLE_MAX || !ControlDelDictado.estaDicho(valor, citaPlana)
+				return valor.length() > CatalogoDeLaFicha.DETALLE_MAX || !valorSaleDeLaCita(valor, citaPlana)
 						? null : solo(item, CampoDeFicha.DETALLE_ACTIVIDAD, valor);
 			}
 			case ANTECEDENTE -> {
 				String tipo = TextoDeDictado.sinTildes(item.tipo() == null ? "" : item.tipo().strip())
 						.toUpperCase(Locale.ROOT);
-				if (!CatalogoDeLaFicha.TIPOS.contains(tipo) || !ControlDelDictado.estaDicho(valor, citaPlana)) {
+				if (!CatalogoDeLaFicha.TIPOS.contains(tipo) || !valorSaleDeLaCita(valor, citaPlana)) {
 					return null;
 				}
 				String zona = item.zona() != null && ControlDelDictado.estaDicho(item.zona(), citaPlana)
 						? item.zona().strip() : null;
 				Integer anio = item.anio() != null && item.anio() >= CatalogoDeLaFicha.ANIO_MIN
-						&& item.anio() <= anioActual && numerosDe(citaPlana).contains(String.valueOf(item.anio()))
+						&& item.anio() <= anioActual && anioDicho(citaPlana, item.anio(), anioActual)
 						? item.anio() : null;
 				return new Valido(new ItemDeFicha(CampoDeFicha.ANTECEDENTE, tipo, valor, anio, zona, citaPlana.strip(),
 						OrigenDeItemDeFicha.MODELO), false);
 			}
 			case OCUPACION, OTRA_CONDICION, OBSERVACION -> {
-				return ControlDelDictado.estaDicho(valor, citaPlana) ? solo(item, item.campo(), valor) : null;
+				return valorSaleDeLaCita(valor, citaPlana) ? solo(item, item.campo(), valor) : null;
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Si un texto sale de su cita: la mayoria de sus palabras con contenido ({@link ControlDelDictado#estaDicho})
+	 * y ademas <b>todas</b> ellas, por la raiz de cuatro letras para que "operacion" case con "opero". El
+	 * modelo suele agregar palabras de su cosecha ("despues de un infarto"): eso no es lo dicho.
+	 */
+	static boolean valorSaleDeLaCita(String valor, String cita) {
+		if (!ControlDelDictado.estaDicho(valor, cita)) {
+			return false;
+		}
+		List<String> delaCita = TextoDeDictado.palabras(TextoDeDictado.unidades(cita));
+		for (String palabra : TextoDeDictado.palabras(TextoDeDictado.unidades(valor))) {
+			if (!ControlDelDictado.esPalabraConContenido(palabra)) {
+				continue;
+			}
+			String raiz = palabra.substring(0, Math.min(RAIZ_DE_VALOR, palabra.length()));
+			if (delaCita.stream().noneMatch(c -> c.startsWith(raiz))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Si la cita contiene una raiz de las palabras con las que se nombra la condicion. */
+	private static boolean citaNombra(String condicion, String cita) {
+		String plano = TextoDeDictado.sinTildes(cita);
+		List<String> raices = CatalogoDeLaFicha.SINONIMOS_DE_CONDICION.containsKey(condicion)
+				? CatalogoDeLaFicha.SINONIMOS_DE_CONDICION.get(condicion)
+				: CatalogoDeLaFicha.RAICES_DE_TIPICAS.getOrDefault(condicion, List.of());
+		return raices.stream().anyMatch(plano::contains);
+	}
+
+	/**
+	 * Si la cita dice ese anio: en cifras, en letras ("dos mil quince"), partido por el transcriptor
+	 * ("20-25") o con dos cifras ("en el veintitres", "en el 98": 20xx, o 19xx si 20xx todavia no llego).
+	 */
+	private static boolean anioDicho(String cita, int anio, int anioActual) {
+		if (numerosDe(cita).contains(String.valueOf(anio))) {
+			return true;
+		}
+		String plano = TextoDeDictado.sinTildes(TextoDeDictado.conNumerosEnCifras(cita));
+		Matcher partido = ANIO_PARTIDO.matcher(plano);
+		while (partido.find()) {
+			if (Integer.parseInt(partido.group(1) + partido.group(2)) == anio) {
+				return true;
+			}
+		}
+		Matcher corto = ANIO_DE_DOS_CIFRAS.matcher(plano);
+		while (corto.find()) {
+			int dos = Integer.parseInt(corto.group(1));
+			if ((2000 + dos <= anioActual ? 2000 + dos : 1900 + dos) == anio) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Un item sin tipo, anio ni zona, que solo el antecedente usa. */
@@ -234,9 +302,15 @@ final class ControlDeLaFicha {
 	/** Los numeros que dice un texto, con "setenta y dos" como 72 y "82,5" como 82.5. */
 	private static Set<String> numerosDe(String texto) {
 		Set<String> numeros = new HashSet<>();
-		Matcher m = NUMERO.matcher(TextoDeDictado.conNumerosEnCifras(texto));
+		String convertido = TextoDeDictado.conNumerosEnCifras(texto);
+		Matcher m = NUMERO.matcher(convertido);
 		while (m.find()) {
 			numeros.add(numero(new BigDecimal(m.group(1) + (m.group(2) == null ? "" : "." + m.group(2)))));
+		}
+		// "setenta y dos kilos y medio" son 72,5.
+		Matcher medio = Y_MEDIO.matcher(TextoDeDictado.sinTildes(convertido));
+		while (medio.find()) {
+			numeros.add(numero(new BigDecimal(medio.group(1)).add(new BigDecimal("0.5"))));
 		}
 		return numeros;
 	}
@@ -248,6 +322,10 @@ final class ControlDeLaFicha {
 	private static List<BigDecimal> alturasDe(String texto) {
 		String t = UN_METRO.matcher(TextoDeDictado.conNumerosEnCifras(texto).toLowerCase(Locale.ROOT)).replaceAll("1");
 		List<BigDecimal> alturas = new ArrayList<>();
+		// "un metro y medio" son 150 cm.
+		if (METRO_Y_MEDIO.matcher(t).find()) {
+			return List.of(BigDecimal.valueOf(150));
+		}
 		Matcher m = ALTURA.matcher(t);
 		while (m.find()) {
 			BigDecimal valor = new BigDecimal(m.group(1) + (m.group(2) == null ? "" : "." + m.group(2)));

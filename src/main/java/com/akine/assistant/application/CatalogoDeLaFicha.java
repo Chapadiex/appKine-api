@@ -1,6 +1,7 @@
 package com.akine.assistant.application;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -29,6 +30,34 @@ final class CatalogoDeLaFicha {
 	/** Nombres de {@code TIPICAS_POR_PALABRA} del front ({@code dictado-de-ficha.ts}): condiciones sin codigo. */
 	static final List<String> CONDICIONES_TIPICAS = List.of("Artrosis", "Artritis", "Hernia de disco",
 			"Escoliosis", "Fibromialgia", "Prótesis / implante", "Celiaquía", "Depresión / ansiedad");
+
+	/**
+	 * Palabras con las que se nombra cada condicion con codigo: raices sin tildes y en minuscula
+	 * ("diabet" cubre diabetes y diabetico). Son las de {@code SINONIMOS_DE_CONDICION} del front
+	 * ({@code dictado-de-ficha.ts}).
+	 */
+	static final Map<String, List<String>> SINONIMOS_DE_CONDICION = Map.of(
+			"DIABETES", List.of("diabet"),
+			"HIPERTENSION", List.of("hipertens", "presion alta"),
+			"CARDIOPATIA", List.of("cardiopat", "cardiac", "problemas del corazon", "problema del corazon"),
+			"MARCAPASOS", List.of("marcapaso"),
+			"OSTEOPOROSIS", List.of("osteoporo"),
+			"ANTICOAGULADO", List.of("anticoagul", "sintrom"),
+			"EMBARAZO", List.of("embaraz"),
+			"CANCER", List.of("cancer", "oncolog", "tumor"),
+			"EPILEPSIA", List.of("epilep", "convulsion"),
+			"RESPIRATORIA", List.of("asma", "epoc", "enfisema"));
+
+	/** Raices de cada condicion tipica, por su nombre: las de {@code TIPICAS_POR_PALABRA} del front. */
+	static final Map<String, List<String>> RAICES_DE_TIPICAS = Map.of(
+			"Artrosis", List.of("artrosis"),
+			"Artritis", List.of("artritis"),
+			"Hernia de disco", List.of("hernia"),
+			"Escoliosis", List.of("escoliosis"),
+			"Fibromialgia", List.of("fibromialgia"),
+			"Prótesis / implante", List.of("protesis", "implante"),
+			"Celiaquía", List.of("celiac", "celiaqu"),
+			"Depresión / ansiedad", List.of("depresi", "ansiedad"));
 
 	/** Peso en kg, de 1 a 400, un decimal ({@code FichaDeIngresoRequest.pesoKg}). */
 	static final int PESO_MIN = 1;

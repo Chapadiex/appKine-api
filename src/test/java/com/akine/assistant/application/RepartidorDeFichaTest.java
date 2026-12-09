@@ -165,4 +165,15 @@ class RepartidorDeFichaTest {
 
 		assertThatThrownBy(() -> sinIa.repartir(7L, "dolor 5")).isInstanceOf(DictadoNoDisponibleException.class);
 	}
+
+	@Test
+	void el_prompt_pide_el_nivel_solo_con_palabras_de_nivel_y_las_lesiones_como_medicas() throws Exception {
+		String prompt = new String(getClass().getResourceAsStream("/asistente/prompt-ficha-dictada.txt").readAllBytes(),
+				StandardCharsets.UTF_8);
+
+		assertThat(prompt).contains("NUNCA deduzcas el nivel de una frecuencia", "nada de actividad",
+				"son tipo MEDICO, no OTRO", "no hagas DETALLE_ACTIVIDAD con eso", "\"anio\" siempre con cuatro cifras",
+				"Hechos distintos van en items distintos", "la ocupacion actual, corta",
+				"solo lleva palabras de su propia cita", "un infarto no es CARDIOPATIA");
+	}
 }

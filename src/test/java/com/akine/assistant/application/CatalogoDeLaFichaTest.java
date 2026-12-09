@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -58,5 +59,22 @@ class CatalogoDeLaFichaTest {
 				.isEqualTo(String.valueOf(CatalogoDeLaFicha.ALTURA_MAX));
 		assertThat(altura.getAccessor().getAnnotation(Digits.class).fraction()).isEqualTo(CatalogoDeLaFicha.DECIMALES_MAX);
 		assertThat(detalle.getAccessor().getAnnotation(Size.class).max()).isEqualTo(CatalogoDeLaFicha.DETALLE_MAX);
+	}
+
+	@Test
+	void los_sinonimos_cubren_cada_condicion_y_cada_raiz_esta_sin_tildes() {
+		assertThat(CatalogoDeLaFicha.SINONIMOS_DE_CONDICION.keySet())
+				.containsExactlyInAnyOrderElementsOf(CatalogoDeLaFicha.CONDICIONES_CON_CODIGO);
+		assertThat(CatalogoDeLaFicha.RAICES_DE_TIPICAS.keySet())
+				.containsExactlyInAnyOrderElementsOf(CatalogoDeLaFicha.CONDICIONES_TIPICAS);
+		java.util.stream.Stream.concat(CatalogoDeLaFicha.SINONIMOS_DE_CONDICION.values().stream(),
+				CatalogoDeLaFicha.RAICES_DE_TIPICAS.values().stream()).flatMap(List::stream)
+				.forEach(raiz -> assertThat(raiz).isEqualTo(TextoDeDictado.sinTildes(raiz)).isNotBlank());
+	}
+
+	@Test
+	void los_codigos_de_condicion_con_sinonimos_son_los_de_clinical() {
+		assertThat(CatalogoDeLaFicha.SINONIMOS_DE_CONDICION.keySet()).containsExactlyInAnyOrderElementsOf(
+				Arrays.stream(EnfermedadDeIngreso.values()).map(Enum::name).toList());
 	}
 }

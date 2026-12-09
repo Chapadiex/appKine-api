@@ -150,11 +150,16 @@ final class ControlDelDictado {
 		return palabras(dictado).stream().anyMatch(palabras::contains);
 	}
 
+	/** Si una palabra ya normalizada dice algo por si sola: cuatro letras o mas y que no sea de relleno. */
+	static boolean esPalabraConContenido(String palabra) {
+		return palabra.length() >= 4 && !VACIAS.contains(palabra);
+	}
+
 	private static List<String> conContenido(String texto) {
 		return palabras(texto).stream().filter(p -> p.length() >= 4 && !VACIAS.contains(p)).toList();
 	}
 
-	private static boolean cubierta(String palabra, Set<String> cubiertas) {
+	static boolean cubierta(String palabra, Set<String> cubiertas) {
 		if (cubiertas.contains(palabra)) {
 			return true;
 		}
