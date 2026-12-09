@@ -84,10 +84,21 @@ public enum ProblemType {
 	MISSING_TENANT_CONTEXT("missing-tenant-context"),
 	/** Origin ausente o fuera de la lista blanca en un endpoint que se autentica por cookie. */
 	CSRF_REJECTED("csrf-rejected"),
+	/**
+	 * Con subdominios por tenant (09/12/2026): la cuenta no puede operar desde este host. En el
+	 * dominio raiz solo entra la plataforma; en el subdominio de un centro, solo sus miembros. 403,
+	 * con {@code centros} (slug y nombre de los de la cuenta) cuando lo responde el login.
+	 */
+	WRONG_TENANT_HOST("wrong-tenant-host"),
 
 	// --- Organizacion, plan y suscripcion ------------------------------------------------
 	/** El slug de organizacion ya esta tomado. */
 	ORGANIZATION_SLUG_TAKEN("organization-slug-taken"),
+	/**
+	 * El slug no cumple el formato de subdominio o es reservado (400). {@code motivo}:
+	 * {@code INVALIDO} o {@code RESERVADO}.
+	 */
+	ORGANIZATION_SLUG_INVALID("organization-slug-invalid"),
 	/** La transicion de suscripcion pedida no existe en la maquina de estados. */
 	INVALID_SUBSCRIPTION_TRANSITION("invalid-subscription-transition"),
 	/** Se alcanzo un limite del plan contratado. */

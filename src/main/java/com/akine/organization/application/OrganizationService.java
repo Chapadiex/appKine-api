@@ -16,6 +16,8 @@ import com.akine.organization.domain.port.SubscriptionRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionTransitionRepositoryPort;
 import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
+import com.akine.platform.spi.tenant.InvalidacionDeTenants;
+import com.akine.platform.spi.tenant.ReglasDeSlug;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -59,7 +61,14 @@ public class OrganizationService {
 	private final ContratacionService contratacionService;
 	private final com.akine.organization.domain.port.SubscriptionCobroRepositoryPort cobroRepository;
 	private final com.akine.organization.domain.port.IaCredencialRepositoryPort iaCredenciales;
+	private final ReglasDeSlug reglasDeSlug;
+	private final InvalidacionDeTenants invalidacionDeTenants;
 
+	/**
+	 * {@code reglasDeSlug} e {@code invalidacionDeTenants} toleran {@code null} (lista base de
+	 * reservados y ninguna invalidacion): los tests unitarios que arman el servicio con
+	 * {@code @InjectMocks} no los conocen. En la aplicacion los publica {@code platform}.
+	 */
 	public OrganizationService(
 			OrganizationRepositoryPort organizationRepository,
 			ConsultorioRepositoryPort consultorioRepository,
@@ -69,8 +78,12 @@ public class OrganizationService {
 			AuditTrail auditTrail,
 			ContratacionService contratacionService,
 			com.akine.organization.domain.port.SubscriptionCobroRepositoryPort cobroRepository,
-			com.akine.organization.domain.port.IaCredencialRepositoryPort iaCredenciales) {
+			com.akine.organization.domain.port.IaCredencialRepositoryPort iaCredenciales,
+			ReglasDeSlug reglasDeSlug,
+			InvalidacionDeTenants invalidacionDeTenants) {
 		this.iaCredenciales = iaCredenciales;
+		this.reglasDeSlug = reglasDeSlug == null ? new ReglasDeSlug() : reglasDeSlug;
+		this.invalidacionDeTenants = invalidacionDeTenants == null ? slug -> { } : invalidacionDeTenants;
 		this.contratacionService = contratacionService;
 		this.cobroRepository = cobroRepository;
 		this.organizationRepository = organizationRepository;
@@ -130,9 +143,11 @@ public class OrganizationService {
 			String name, String slug, String timezone, Plan plan,
 			String consultorioName, Long actorAccountId, Instant pruebaHasta) {
 
+		// El slug es el subdominio del centro (09/12/2026): el derivado ya cumple las reglas y el
+		// explicito se rechaza con 400 si no las cumple, en vez de recortarse en silencio.
 		String slugFinal = slug == null || slug.isBlank()
-				? Slugs.derivar(name, organizationRepository::existsBySlug)
-				: Slugs.normalizar(slug);
+				? Slugs.derivar(name, organizationRepository::existsBySlug, reglasDeSlug)
+				: Slugs.exigirValido(slug, reglasDeSlug);
 		// La zona se valida contra la base IANA igual que la de una sede: desde U-38 (DP-43) es la
 		// que da "hoy" a todo lo que la organizacion hace sin sede.
 		String zona = timezone == null || timezone.isBlank()
@@ -199,6 +214,9 @@ public class OrganizationService {
 
 		log.info("Organizacion creada: organizationId={} slug={} planCode={}",
 				organization.getId(), slugFinal, plan.getCode());
+		// Alguien pudo haber probado el subdominio antes de que existiera: esa respuesta negativa
+		// queda en el cache de hosts hasta su TTL. Se descarta apenas el alta se confirma.
+		InvalidarAlConfirmar.registrar(invalidacionDeTenants, slugFinal);
 
 		return new ProvisionedTenant(organization, consultorio, subscription);
 	}
@@ -262,6 +280,8 @@ public class OrganizationService {
 		organization.update(nombreFinal, zonaFinal);
 		organization.updateDatosFiscales(legalName, taxId, fiscalAddressLine);
 		organizationRepository.save(organization);
+		// El nombre viaja en el contexto del subdominio (GET /public/host-context).
+		InvalidarAlConfirmar.registrar(invalidacionDeTenants, organization.getSlug());
 
 		// Se audita aunque no haya cambiado nada: el intento de edicion tambien es un hecho, y
 		// omitirlo dejaria un hueco en el historial justo cuando alguien lo revisa.
@@ -437,7 +457,7 @@ public class OrganizationService {
 	}
 
 	/**
-	 * Exige que un slug explicito este disponible, sin escribir nada.
+	 * Exige que un slug explicito sea valido y este disponible, sin escribir nada.
 	 *
 	 * <p>Solo mira los slugs que manda el llamador: cuando se deriva del nombre, la colision ya
 	 * la resuelve {@link Slugs#derivar} con un sufijo numerico y rechazar ahi seria inventar un
@@ -448,6 +468,8 @@ public class OrganizationService {
 	 * registro self-service pueda validarlo <b>antes</b> de mirar si el email tiene cuenta, que
 	 * es lo que hace que la respuesta sea la misma exista o no la cuenta (ADR-0018).
 	 *
+	 * @throws com.akine.organization.domain.exception.OrganizationSlugInvalidException formato
+	 *         invalido o reservado (400)
 	 * @throws OrganizationSlugTakenException si el slug ya lo usa otro tenant (409)
 	 */
 	@Transactional(readOnly = true)
@@ -455,11 +477,35 @@ public class OrganizationService {
 		if (slug == null || slug.isBlank()) {
 			return;
 		}
-		String normalizado = Slugs.normalizar(slug);
+		String normalizado = Slugs.exigirValido(slug, reglasDeSlug);
 		if (organizationRepository.existsBySlug(normalizado)) {
 			log.info("Slug de organizacion ya tomado: slug={}", normalizado);
 			throw new OrganizationSlugTakenException(normalizado);
 		}
+	}
+
+	/**
+	 * Si un slug se puede pedir para un centro nuevo (chequeo en vivo de la landing, 09/12/2026).
+	 *
+	 * <p>Consultivo: no reserva nada, y entre esta respuesta y el alta otro puede tomarlo. Lo que
+	 * dice no es secreto: que un subdominio esta ocupado lo averigua cualquiera tipeandolo.
+	 *
+	 * @param slug lo que tipeo la persona; se normaliza igual que en el alta
+	 */
+	@Transactional(readOnly = true)
+	public DisponibilidadDeSlug disponibilidad(String slug) {
+		String normalizado = Slugs.normalizar(slug);
+		return switch (reglasDeSlug.evaluar(normalizado)) {
+			case INVALIDO -> new DisponibilidadDeSlug(normalizado, DisponibilidadDeSlug.Motivo.INVALIDO);
+			case RESERVADO -> new DisponibilidadDeSlug(normalizado, DisponibilidadDeSlug.Motivo.RESERVADO);
+			case VALIDO -> new DisponibilidadDeSlug(normalizado, organizationRepository.existsBySlug(normalizado)
+					? DisponibilidadDeSlug.Motivo.OCUPADO : DisponibilidadDeSlug.Motivo.LIBRE);
+		};
+	}
+
+	/** El slug normalizado y valido, o 400 (lo usa el pedido de la landing). */
+	String exigirSlugValido(String slug) {
+		return Slugs.exigirValido(slug, reglasDeSlug);
 	}
 
 	/** Organizacion vigente, o el mismo 404 que si no existiera. */
