@@ -4,6 +4,7 @@ import com.akine.scheduling.api.dto.AltaEnListaDeEsperaRequest;
 import com.akine.scheduling.api.dto.AsignarDesdeListaDeEsperaRequest;
 import com.akine.scheduling.api.dto.DescartarDeListaDeEsperaRequest;
 import com.akine.scheduling.api.dto.EntradaDeEsperaResponse;
+import com.akine.scheduling.api.dto.HuecoLiberadoResponse;
 import com.akine.scheduling.api.dto.ListaDeEsperaPageResponse;
 import com.akine.scheduling.application.AltaEnListaDeEsperaCommand;
 import com.akine.scheduling.application.ListaDeEsperaService;
@@ -119,6 +120,24 @@ public class ListaDeEsperaController {
 		return ResponseEntity.ok(service.coincidencias(
 						apiActor.current(), consultorioId, turnoId, ofertaId, inicio, profesionalId).stream()
 				.map(EntradaDeEsperaResponse::de)
+				.toList());
+	}
+
+	@GetMapping("/huecos-liberados")
+	@Operation(
+			operationId = "huecosLiberadosDeListaDeEspera",
+			summary = "Horarios que libero una cancelacion y le sirven a alguien que espera",
+			description = """
+					Los turnos cancelados de los proximos 30 dias cuyo horario sigue libre y que al menos una \
+					entrada activa acepta, del mas cercano al mas lejano. Cuenta toda cancelacion: desde el \
+					panel, el portal del paciente, una serie o un lote. Se calcula al leer. Exige `turno:read`.""")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Horarios liberados"),
+			@ApiResponse(responseCode = "403", description = "Sin `turno:read` en esa sede", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "404", description = "La sede no existe o es de otro tenant", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
+	public ResponseEntity<List<HuecoLiberadoResponse>> huecosLiberados(@PathVariable long consultorioId) {
+		return ResponseEntity.ok(service.huecosLiberados(apiActor.current(), consultorioId).stream()
+				.map(HuecoLiberadoResponse::de)
 				.toList());
 	}
 
