@@ -51,6 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 				"akine.asistente.enabled=true",
 				"akine.ia.modelo-de-prueba=true",
 				"akine.asistente.agente.proveedor=prueba",
+				"akine.asistente.huellas.clave=clave-sintetica-de-prueba",
 				"akine.dictado.enabled=true",
 				"akine.dictado.transcriptor.tipo=prueba"})
 @ActiveProfiles("local")
@@ -120,6 +121,26 @@ class AsistenteIT {
 		HttpResponse<String> conNull = post("/api/v1/consultorios/" + centroA.consultorioId() + "/asistente/consultas",
 				centroA.token(), "{\"pregunta\":\"hola\",\"historial\":[null]}");
 		assertThat(conNull.statusCode()).as(conNull.body()).isEqualTo(400);
+	}
+
+	@Test
+	void una_pregunta_repetida_suma_en_la_misma_fila() throws Exception {
+		// La responde el codigo, sin modelo.
+		preguntar(centroB, centroB.consultorioId(), "¿qué podés hacer por mí?", 200);
+		preguntar(centroB, centroB.consultorioId(), "Que podes hacer por mi", 200);
+
+		// El contador escribe en otro hilo.
+		String sql = "SELECT COALESCE(sum(veces), 0) || '/' || count(*) FROM asistente_forma_de_pregunta "
+				+ "WHERE organization_id = ? AND NOT con_historial";
+		String contado = null;
+		for (int i = 0; i < 100; i++) {
+			contado = jdbc.queryForObject(sql, String.class, centroB.organizationId());
+			if ("2/1".equals(contado)) {
+				break;
+			}
+			Thread.sleep(50);
+		}
+		assertThat(contado).isEqualTo("2/1");
 	}
 
 	// ------------------------------------------------------------------ soporte

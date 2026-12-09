@@ -135,6 +135,21 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void cuenta_la_forma_de_la_pregunta_salvo_el_reenvio_tras_una_aclaracion_y_los_errores() {
+		HuellasDePregunta huellas = mock(HuellasDePregunta.class);
+		AgenteDelAsistente agente = agente(new ModeloGrabado());
+		agente.huellas(huellas);
+
+		agente.responder(ACTOR, CTX, "¿qué podés hacer por mí?", List.of(), null);
+		agente.responder(ACTOR, CTX, "¿qué podés hacer por mí?", List.of(), 5L);
+		assertThatThrownBy(() -> agente.responder(ACTOR, CTX, "vino Pérez?", List.of(), null))
+				.isInstanceOf(ModeloNoDisponibleException.class);
+
+		verify(huellas).contar(7L, 3L, "¿qué podés hacer por mí?", false, List.of());
+		org.mockito.Mockito.verifyNoMoreInteractions(huellas);
+	}
+
+	@Test
 	void si_el_modelo_se_cae_despues_de_buscar_responde_con_lo_que_hay_y_no_con_503() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Pérez\"}"));
 
