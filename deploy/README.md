@@ -1,11 +1,11 @@
 # AKINE en un servidor
 
 Todo el sistema en un host con Docker Compose: PostgreSQL, backend, frontend y Caddy con HTTPS
-automático. Opcionalmente, Ollama y Whisper para la IA local.
+automático. Opcionalmente, Whisper para el dictado por voz.
 
 ```
 internet ──443/80──> caddy ──> akine-web (nginx: app + proxy /api) ──> akine-api ──> postgres
-                                                                       └──> ollama / whisper (perfil ia)
+                                                                       └──> whisper (perfil ia)
 ```
 
 Sólo Caddy publica puertos. La base, el backend y el actuator quedan dentro de la red de Docker.
@@ -113,18 +113,19 @@ anterior en `.env` y `docker compose up -d`. Si la versión nueva migró la base
 puede no arrancar contra el esquema nuevo: `docs/operaciones/rollback.md` dice cuándo alcanza con la
 imagen y cuándo hay que restaurar.
 
-## IA local (opcional)
+## IA (opcional)
+
+Las funciones de IA usan Claude con la clave de cada centro (o la que le carga la plataforma): el
+despliegue no tiene una propia. Sólo el dictado necesita un servicio local, Whisper:
 
 ```bash
 docker compose --profile ia up -d
-docker compose exec ollama ollama pull qwen3:4b-instruct
 docker compose exec whisper curl -X POST http://localhost:8000/v1/models/deepdml/faster-whisper-large-v3-turbo-ct2
 ```
 
 Después, prender en `.env.api` las funciones (`AKINE_ASISTENTE_ENABLED`, `AKINE_DICTADO_ENABLED`,
 etc.) y reiniciar el backend. Cada centro además las activa en Organización → Inteligencia
-artificial y acepta el consentimiento. Sin GPU cada respuesta del modelo local tarda varios
-segundos: el asistente rinde mejor con Claude (`AKINE_ANTHROPIC_API_KEY`).
+artificial y acepta el consentimiento.
 
 ## Comandos útiles
 

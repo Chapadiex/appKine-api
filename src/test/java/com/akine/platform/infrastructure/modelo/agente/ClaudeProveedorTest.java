@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Test;
 /** Traduccion ida y vuelta entre los puertos del agente y el SDK de Anthropic, sin red. */
 class ClaudeProveedorTest {
 
-	private static final AgenteProperties PROPS = new AgenteProperties("claude", "", "high", 8, 30,
-			new AgenteProperties.Claude("", "claude-opus-5-5", 16000), null);
+	private static final AgenteProperties PROPS = new AgenteProperties("claude", "high", 8, 30,
+			new AgenteProperties.Claude("claude-opus-5-5", 16000));
 
 	private static final String ESQUEMA = """
 			{"type":"object","properties":{"fecha":{"type":"string"}},"required":["fecha"],
@@ -181,7 +181,7 @@ class ClaudeProveedorTest {
 
 	@Test
 	void unEffortInvalidoFallaAlArrancar() {
-		assertThatThrownBy(() -> new AgenteProperties("claude", "", "altisimo", 8, 30, null, null))
+		assertThatThrownBy(() -> new AgenteProperties("claude", "altisimo", 8, 30, null))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 
@@ -190,14 +190,14 @@ class ClaudeProveedorTest {
 		var pedido = new PedidoAlAgente("s", List.of(), List.of(new MensajeDelAgente.DelUsuario("hola")),
 				Duration.ofSeconds(1));
 
-		assertThatThrownBy(() -> new ClaudeProveedor(PROPS).responder(pedido))
+		assertThatThrownBy(() -> new ClaudeProveedor("", PROPS, null, null, "5m").responder(pedido))
 				.isInstanceOf(ModeloNoDisponibleException.class);
 	}
 
 	@Test
 	void laKeyRevocadaElModeloInexistenteYLasCaidasPasanAlAlternativoPeroUn400No() {
-		assertThat(List.of(401, 403, 404, 408, 429, 500, 529)).allMatch(ClaudeProveedor::pasaAlAlternativo);
-		assertThat(List.of(400, 413, 422)).noneMatch(ClaudeProveedor::pasaAlAlternativo);
+		assertThat(List.of(401, 403, 404, 408, 429, 500, 529)).allMatch(ClaudeProveedor::noDisponible);
+		assertThat(List.of(400, 413, 422)).noneMatch(ClaudeProveedor::noDisponible);
 	}
 
 	private static JsonNode cuerpo(MessageCreateParams params) throws Exception {
@@ -209,7 +209,7 @@ class ClaudeProveedorTest {
 	}
 
 	@org.junit.jupiter.api.Test
-	void sin_credito_pasa_al_alternativo_y_otro_400_no() {
+	void sin_credito_es_no_disponible_y_otro_400_no() {
 		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(400,
 				"400: Your credit balance is too low to access the Anthropic API.")).isTrue();
 		org.assertj.core.api.Assertions.assertThat(ClaudeProveedor.sinCredito(400, "400: messages: field required"))

@@ -75,7 +75,7 @@ class ParticularEnObligacionIT {
 			assertThat((BigDecimal) fila.get("importe_original")).isEqualByComparingTo("8500.00");
 		});
 		assertThat(consumida(autorizacion)).isZero();
-		assertThat(consumosDeLaSesion(sesion)).isZero();
+		assertThat(consumosDeLaSesion(f, sesion)).isZero();
 		// RN-M13-004: Particular no toca la cobertura maestra.
 		assertThat(jdbc.queryForObject("SELECT CAST(active AS integer) FROM cobertura_paciente WHERE id = ?",
 				Integer.class, f.cobertura())).isEqualTo(1);
@@ -111,7 +111,7 @@ class ParticularEnObligacionIT {
 						org.assertj.core.api.Assertions.tuple(ids.get(0), f.profesionalCuentaId()),
 						org.assertj.core.api.Assertions.tuple(ids.get(1), f.profesionalCuentaId()));
 		assertThat(consumida(autorizacion)).isEqualTo(1);
-		assertThat(consumosDeLaSesion(sesion)).isEqualTo(1);
+		assertThat(consumosDeLaSesion(f, sesion)).isEqualTo(1);
 	}
 
 	// =================================================================================
@@ -138,11 +138,14 @@ class ParticularEnObligacionIT {
 				Integer.class, autorizacionId);
 	}
 
-	private int consumosDeLaSesion(long sesionId) {
+	// Acotado a la organizacion: otros ITs escriben movimientos SESION con referencias inventadas
+	// en la misma base, y por referencia sola chocaban con el id de esta sesion.
+	private int consumosDeLaSesion(Fixture f, long sesionId) {
 		return jdbc.queryForObject("""
 				SELECT COUNT(*) FROM autorizacion_movimiento
-				 WHERE tipo = 'CONSUMO' AND tipo_origen = 'SESION' AND referencia_origen = CAST(? AS bigint)
-				""", Integer.class, String.valueOf(sesionId));
+				 WHERE organization_id = ? AND tipo = 'CONSUMO' AND tipo_origen = 'SESION'
+				   AND referencia_origen = CAST(? AS bigint)
+				""", Integer.class, f.organizationId(), String.valueOf(sesionId));
 	}
 
 	private static LocalDate hoy() {

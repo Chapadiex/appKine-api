@@ -4,7 +4,8 @@ import com.akine.knowledge.application.Interpretacion.Aclarar;
 import com.akine.knowledge.application.Interpretacion.Buscar;
 import com.akine.platform.spi.modelo.MensajeChat;
 import com.akine.platform.spi.modelo.MensajeChat.Rol;
-import com.akine.platform.spi.modelo.ModeloDeLenguaje;
+import com.akine.platform.spi.modelo.FuncionDeIa;
+import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.platform.spi.modelo.OpcionesGeneracion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +24,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -129,13 +129,13 @@ public class Interpretador {
 	private record Leida(String tema, boolean temaNuevo, Intencion intencion, String preguntaCompleta) {
 	}
 
-	private final Supplier<ModeloDeLenguaje> modelo;
+	private final ModelosPorCentro modelos;
 	private final SondaDeEvidencia sonda;
 	private final double corteVector;
 	private final String prompt;
 
-	public Interpretador(Supplier<ModeloDeLenguaje> modelo, SondaDeEvidencia sonda, double corteVector) {
-		this.modelo = modelo;
+	public Interpretador(ModelosPorCentro modelos, SondaDeEvidencia sonda, double corteVector) {
+		this.modelos = modelos;
 		this.sonda = sonda;
 		this.corteVector = corteVector;
 		this.prompt = ConsultaService.recurso("knowledge/prompt-interpretacion.txt");
@@ -176,7 +176,9 @@ public class Interpretador {
 		}
 		Leida leida;
 		try {
-			leida = leer(modelo.get().completar(mensajes(consulta, historial), OPCIONES, plazo));
+			// La interpretacion es un paso previo: la pregunta cuenta como una consulta con la generacion.
+			leida = leer(modelos.paraPasoPrevio(orgId, FuncionDeIa.BIBLIOTECA)
+					.completar(mensajes(consulta, historial), OPCIONES, plazo));
 		}
 		catch (RuntimeException e) {
 			log.info("Interpretacion fallida, se usa el respaldo: {}", e.getClass().getSimpleName());

@@ -13,7 +13,7 @@
 # Topologia:
 #
 #   internet ──443/80──> caddy ──> akine-web (nginx: SPA + proxy /api) ──> akine-api ──> postgres
-#                                                                          └──> ollama / whisper (perfil ia)
+#                                                                          └──> whisper (perfil ia)
 #
 # Solo Caddy publica puertos. Ni el backend, ni la base, ni el actuator quedan expuestos.
 #
@@ -76,11 +76,7 @@ services:
       # Caddy y el nginx del frontend viven en esta subred: solo desde ahi se cree X-Forwarded-For.
       # Sin esto el rate limit de login es global para todo el sistema (AGENT.md, Imagen Docker).
       AKINE_TRUSTED_PROXIES: ${AKINE_SUBRED:-172.30.0.0/24}
-      # IA local (si se levanta el perfil ia). Las funciones siguen apagadas hasta prender sus
-      # AKINE_*_ENABLED en .env.
-      AKINE_ASISTENTE_OLLAMA_URL: http://ollama:11434
-      AKINE_ASISTENTE_AGENTE_COMPATIBLE_URL: ${AKINE_ASISTENTE_AGENTE_COMPATIBLE_URL:-http://ollama:11434/v1}
-      AKINE_EVOLUCION_SUGERENCIAS_OLLAMA_URL: http://ollama:11434
+      # Dictado (si se levanta el perfil ia). Sigue apagado hasta prender AKINE_DICTADO_ENABLED.
       AKINE_DICTADO_WHISPER_URL: http://whisper:8000
       JAVA_OPTS: ${AKINE_JAVA_OPTS:--XX:MaxRAMPercentage=75.0 -XX:+ExitOnOutOfMemoryError}
     volumes:
@@ -118,14 +114,6 @@ services:
     networks: [akine]
 
   # ---- Opcionales: docker compose --profile ia up -d ----------------------------------------
-  ollama:
-    profiles: [ia]
-    image: ollama/ollama@sha256:910d0d8107b538fb0894e63163eb195de0cc7aefcbc666dc62d3b18f71124592
-    restart: unless-stopped
-    volumes:
-      - ollama-data:/root/.ollama
-    networks: [akine]
-
   whisper:
     profiles: [ia]
     image: ghcr.io/speaches-ai/speaches@sha256:1d4f852ff5b148d675bcd751f414835c0bcef2541c1df8ffdeb43714968aafe6
@@ -154,7 +142,5 @@ volumes:
     name: akine-prod-caddy-data
   caddy-config:
     name: akine-prod-caddy-config
-  ollama-data:
-    name: akine-prod-ollama
   whisper-data:
     name: akine-prod-whisper

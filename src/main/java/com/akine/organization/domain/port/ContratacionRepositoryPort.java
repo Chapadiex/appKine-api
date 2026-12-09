@@ -49,7 +49,8 @@ public interface ContratacionRepositoryPort {
 	 * (01/12/2026, filtros del listado de plataforma). Un centro sin contratacion definida tiene todo.
 	 * Cada condicion en {@code null} no filtra.
 	 */
-	Set<Long> centrosCon(Servicio servicio, Adicional adicional, Boolean conAdicional);
+	Set<Long> centrosCon(Servicio servicio, Adicional adicional, Boolean conAdicional,
+			com.akine.organization.spi.NivelIa nivelIa);
 
 	/**
 	 * Los servicios de cada centro dado, con la misma regla que {@link #serviciosDe}: sin contratacion

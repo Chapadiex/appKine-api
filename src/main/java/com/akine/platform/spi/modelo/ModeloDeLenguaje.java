@@ -6,11 +6,24 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * Puerto del modelo de lenguaje local (Ollama), compartido por los modulos que lo usan (D-3). Cada
- * consumidor arma su instancia con {@link FabricaDeModelos} desde sus propias propiedades, y traduce
+ * Puerto del modelo de lenguaje (Claude, con la credencial del centro), compartido por los modulos que lo
+ * usan. Cada consumidor lo pide por centro con {@link ModelosPorCentro} y traduce
  * {@link ModeloNoDisponibleException} a su problema tipado.
  */
 public interface ModeloDeLenguaje {
+
+	/**
+	 * Un modelo que avisa a {@code alConsumir} despues de cada respuesta exitosa, con los tokens reales. Una
+	 * falla del aviso no rompe la respuesta. Por defecto, el mismo modelo, que no informa nada.
+	 */
+	default ModeloDeLenguaje observado(java.util.function.Consumer<ConsumoDeIa> alConsumir) {
+		return this;
+	}
+
+	/** Nombre del modelo, para dejarlo registrado junto a lo que genero. */
+	default String nombre() {
+		return "desconocido";
+	}
 
 	/**
 	 * Respuesta completa.
@@ -31,8 +44,8 @@ public interface ModeloDeLenguaje {
 
 	/**
 	 * El texto que devolvio el modelo en modo JSON, sin validar: puede no ser JSON valido y lo valida
-	 * quien lo pide. Con {@code esquemaJson} no nulo se le pasa ese esquema en {@code format}; nulo,
-	 * {@code format: "json"}.
+	 * quien lo pide. Con {@code esquemaJson} no nulo se le pasa ese esquema como salida estructurada; nulo,
+	 * se le pide solo un objeto JSON.
 	 *
 	 * @throws ModeloNoDisponibleException si el servidor no responde, responde con error o vence el
 	 *         plazo

@@ -12,6 +12,7 @@ import com.akine.organization.domain.port.SubscriptionRepositoryPort;
 import com.akine.organization.domain.port.SubscriptionTransitionRepositoryPort;
 import com.akine.organization.spi.Adicional;
 import com.akine.organization.spi.LimitCode;
+import com.akine.organization.spi.NivelIa;
 import com.akine.organization.spi.PruebasGratis;
 import com.akine.organization.spi.Servicio;
 import com.akine.organization.spi.ServiciosDelCentro;
@@ -45,14 +46,18 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 	private final AuditTrail auditTrail;
 	private final DebitoAutomaticoRepositoryPort debitos;
 
+	private final org.springframework.context.ApplicationEventPublisher eventos;
+
 	public ContratacionService(
 			ContratacionRepositoryPort contratacionRepository,
 			SubscriptionRepositoryPort subscriptionRepository,
 			SubscriptionTransitionRepositoryPort transitionRepository,
 			PlanCatalogService planCatalogService,
 			AuditTrail auditTrail,
-			DebitoAutomaticoRepositoryPort debitos) {
+			DebitoAutomaticoRepositoryPort debitos,
+			org.springframework.context.ApplicationEventPublisher eventos) {
 		this.debitos = debitos;
+		this.eventos = eventos;
 		this.contratacionRepository = contratacionRepository;
 		this.subscriptionRepository = subscriptionRepository;
 		this.transitionRepository = transitionRepository;
@@ -98,8 +103,8 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 
 	/** Los centros con el servicio y con o sin la IA (filtros del listado de plataforma). */
 	@Transactional(readOnly = true)
-	public Set<Long> centrosCon(Servicio servicio, Boolean ia) {
-		return contratacionRepository.centrosCon(servicio, Adicional.IA, ia);
+	public Set<Long> centrosCon(Servicio servicio, Boolean ia, NivelIa nivelIa) {
+		return contratacionRepository.centrosCon(servicio, Adicional.IA, ia, nivelIa);
 	}
 
 	/** Estado del debito vivo y si tiene un problema, por centro, para el listado de la plataforma (V68). */
@@ -180,7 +185,10 @@ public class ContratacionService implements PruebasGratis, ServiciosDelCentro {
 					actorAccountId, ahora));
 		}
 		Adicional.exigirExcluyentes(adicionales);
+		Set<Adicional> adicionalesAntes = contratacionRepository.adicionalesDe(organizationId);
 		contratacionRepository.reemplazar(organizationId, servicios, adicionales);
+		// Despues del commit, dejar la IA integrada archiva la clave de plataforma (IaAlCambiarElPlan).
+		eventos.publishEvent(new AdicionalesCambiados(organizationId, adicionalesAntes, Set.copyOf(adicionales)));
 
 		Map<String, String> detalles = new LinkedHashMap<>();
 		detalles.put("plan", plan.getCode());

@@ -84,7 +84,7 @@ class CierreSinPrecioIT {
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sesion_version WHERE sesion_id = ?",
 				Integer.class, sesion)).isZero();
 		assertThat(consumida(autorizacion)).isZero();
-		assertThat(consumosDeLaSesion(sesion)).isZero();
+		assertThat(consumosDeLaSesion(f, sesion)).isZero();
 		assertThat(obligacionesDe(sesion)).isEmpty();
 
 		// Se carga el arancel de la practica y el MISMO cierre pasa: numero 1, sin hueco, y la deuda
@@ -152,11 +152,13 @@ class CierreSinPrecioIT {
 				Integer.class, autorizacionId);
 	}
 
-	private int consumosDeLaSesion(long sesionId) {
+	// Acotado a la organizacion: otros ITs escriben movimientos SESION con referencias inventadas.
+	private int consumosDeLaSesion(Fixture f, long sesionId) {
 		return jdbc.queryForObject("""
 				SELECT COUNT(*) FROM autorizacion_movimiento
-				 WHERE tipo = 'CONSUMO' AND tipo_origen = 'SESION' AND referencia_origen = CAST(? AS bigint)
-				""", Integer.class, String.valueOf(sesionId));
+				 WHERE organization_id = ? AND tipo = 'CONSUMO' AND tipo_origen = 'SESION'
+				   AND referencia_origen = CAST(? AS bigint)
+				""", Integer.class, f.organizationId(), String.valueOf(sesionId));
 	}
 
 	private static LocalDate hoy() {

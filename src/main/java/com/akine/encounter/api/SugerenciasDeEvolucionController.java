@@ -58,7 +58,7 @@ class SugerenciasDeEvolucionController {
 			description = """
 					Elige hasta 3 hallazgos de la evolucion del caso (los que tiene sentido respaldar \
 					con bibliografia), busca en la biblioteca del centro una vez por hallazgo y le pide \
-					al modelo local hasta 5 sugerencias que citen esos pasajes. Un validador sin modelo \
+					al servicio de IA del plan del centro hasta 5 sugerencias que citen esos pasajes. Un validador sin modelo \
 					descarta las que citan un pasaje de otro hallazgo, inventan numeros, prescriben o \
 					exceden el largo; las demas se guardan PENDIENTE y se devuelven.
 
@@ -69,7 +69,8 @@ class SugerenciasDeEvolucionController {
 					EXIGE evolucion:sugerir, hc:read Y RELACION ASISTENCIAL O JUSTIFICACION. Se audita \
 					(SUGERENCIAS_DE_EVOLUCION_GENERADAS), sin texto clinico. Un pedido a la vez por \
 					cuenta (429 generacion-en-curso). Si el modelo no responde en el plazo, 503 \
-					modelo-no-disponible; con el cupo lleno, 503 modelo-ocupado.
+					modelo-no-disponible; si el centro no tiene IA o su credencial no sirve, 503 \
+					asistente-sin-servicio.
 
 					Con la funcion apagada en el despliegue (o la evolucion o la biblioteca apagadas) \
 					responde 404.""")
@@ -90,7 +91,7 @@ class SugerenciasDeEvolucionController {
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(responseCode = "503", description = "El modelo no respondio (modelo-no-disponible) o "
-					+ "su cupo esta lleno (modelo-ocupado)",
+					+ "el centro no tiene servicio de IA (asistente-sin-servicio)",
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<SugerenciaDeEvolucionGeneracionResponse> generar(

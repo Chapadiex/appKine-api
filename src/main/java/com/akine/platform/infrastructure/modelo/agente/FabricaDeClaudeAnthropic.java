@@ -27,36 +27,31 @@ class FabricaDeClaudeAnthropic implements FabricaDeClaude {
 	}
 
 	FabricaDeClaudeAnthropic(AgenteProperties properties, String ttlDelCache) {
-		// Se valida al arrancar y no con la primera pregunta de un centro con clave propia.
+		// Se valida al arrancar y no con la primera pregunta de un centro.
 		ClaudeProveedor.controlDeCache(ttlDelCache);
 		this.properties = properties;
 		this.ttlDelCache = ttlDelCache;
 	}
 
 	@Override
-	public String modelo() {
-		return properties.claude().modelo();
+	public ProveedorDeAgenteConCierre conClave(String claveDeApi, String modelo, String effort) {
+		return new ClaudeProveedor(claveDeApi, properties, modelo, effort, ttlDelCache);
 	}
 
 	@Override
-	public ProveedorDeAgenteConCierre conClave(String claveDeApi) {
-		return new ClaudeProveedor(claveDeApi, properties, ttlDelCache);
-	}
-
-	@Override
-	public VerificacionDeClave verificar(String claveDeApi, Duration plazo) {
+	public VerificacionDeClave verificar(String claveDeApi, String modelo, Duration plazo) {
 		if (claveDeApi == null || claveDeApi.isBlank()) {
 			return new VerificacionDeClave(Resultado.RECHAZADA, "No hay clave.");
 		}
 		AnthropicClient cliente = AnthropicOkHttpClient.builder().apiKey(claveDeApi).maxRetries(0).timeout(plazo)
 				.build();
 		try {
-			cliente.models().retrieve(modelo(), RequestOptions.builder().timeout(plazo).build());
-			return new VerificacionDeClave(Resultado.VALIDA, "Anthropic aceptó la clave y el modelo " + modelo()
+			cliente.models().retrieve(modelo, RequestOptions.builder().timeout(plazo).build());
+			return new VerificacionDeClave(Resultado.VALIDA, "Anthropic aceptó la clave y el modelo " + modelo
 					+ " está disponible.");
 		}
 		catch (AnthropicServiceException e) {
-			return segun(e.statusCode());
+			return segun(e.statusCode(), modelo);
 		}
 		catch (AnthropicIoException | AnthropicRetryableException e) {
 			// Sin el mensaje de la excepcion: no trae la clave, pero tampoco hace falta en la respuesta.
@@ -69,14 +64,14 @@ class FabricaDeClaudeAnthropic implements FabricaDeClaude {
 		}
 	}
 
-	VerificacionDeClave segun(int status) {
+	VerificacionDeClave segun(int status, String modelo) {
 		return switch (status) {
 			case 401 -> new VerificacionDeClave(Resultado.RECHAZADA,
 					"Anthropic no reconoce la clave: revisala en Claude Console o creá una nueva.");
 			case 403 -> new VerificacionDeClave(Resultado.RECHAZADA,
 					"Anthropic reconoce la clave pero no le da permiso: revisá la organización y el rol en Claude Console.");
 			case 404 -> new VerificacionDeClave(Resultado.SIN_MODELO,
-					"La clave es válida pero no tiene acceso al modelo " + modelo() + ".");
+					"La clave es válida pero no tiene acceso al modelo " + modelo + ".");
 			case 429 -> new VerificacionDeClave(Resultado.SIN_RESPUESTA,
 					"Anthropic limitó los pedidos de esta clave (429). Volvé a intentar en un momento.");
 			default -> new VerificacionDeClave(Resultado.SIN_RESPUESTA,

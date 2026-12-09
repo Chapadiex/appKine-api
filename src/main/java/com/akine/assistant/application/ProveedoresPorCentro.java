@@ -1,10 +1,15 @@
 package com.akine.assistant.application;
 
-/** Los proveedores del agente para un centro: los que eligio, o los del servidor. */
+import com.akine.assistant.domain.exception.AsistenteSinServicioException;
+
+/** El proveedor del agente de cada centro: el que corresponde a su plan. */
 @FunctionalInterface
 public interface ProveedoresPorCentro {
 
-	/** @param organizationId {@code null} si la consulta no tiene organizacion: los del servidor */
+	/**
+	 * @param organizationId {@code null} si la consulta no tiene organizacion: no hay servicio
+	 * @throws AsistenteSinServicioException si el centro no tiene con que responder (503)
+	 */
 	ProveedoresDelAgente para(Long organizationId);
 
 	/** Los mismos para todos. */

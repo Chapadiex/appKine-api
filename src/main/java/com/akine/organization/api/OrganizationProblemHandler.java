@@ -33,6 +33,14 @@ import com.akine.organization.domain.exception.OrganizationNotFoundException;
 import com.akine.organization.domain.exception.OrganizationSlugTakenException;
 import com.akine.organization.domain.exception.PlanLimitExceededException;
 import com.akine.organization.domain.exception.ServicioNoContratadoException;
+import com.akine.organization.domain.exception.ClaveDeAnthropicInvalidaException;
+import com.akine.organization.domain.exception.ClaveDeIaNoCargadaException;
+import com.akine.organization.domain.exception.ClaveNoVerificadaException;
+import com.akine.organization.domain.exception.DemasiadasVerificacionesException;
+import com.akine.organization.domain.exception.IaModalidadNoPermiteClaveException;
+import com.akine.organization.domain.exception.IaNoIncluidaException;
+import com.akine.organization.domain.exception.IaSinWorkspaceException;
+import com.akine.platform.spi.modelo.agente.AdminDeAnthropicException;
 import com.akine.organization.domain.exception.PedidoDeCambioDePlanNotFoundException;
 import com.akine.organization.domain.exception.PedidoDePlanPendienteException;
 import com.akine.organization.domain.exception.PedidoExcedeLimitesException;
@@ -402,6 +410,86 @@ public class OrganizationProblemHandler {
 	}
 
 	/** Funcionalidad no incluida en el plan vigente. Se publica cual, para poder ofrecer upgrade. */
+	// --- IA por plan (docs/diseno/AKINE-ia-con-key-propia.md) ----------------------------------------
+
+	/** Cargar, borrar o probar la clave de Anthropic sin tener IA propia: 409. */
+	@ExceptionHandler(IaModalidadNoPermiteClaveException.class)
+	public ProblemDetail handleIaModalidadNoPermiteClave(IaModalidadNoPermiteClaveException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("El nivel de IA del centro no permite cargar una clave");
+		problem.setType(ProblemType.IA_MODALIDAD_NO_PERMITE_CLAVE.uri());
+		problem.setProperty("nivelIa", exception.getNivelIa().name());
+		return problem;
+	}
+
+	/** La plataforma solo opera la IA de un centro con IA integrada: 409. */
+	@ExceptionHandler(IaNoIncluidaException.class)
+	public ProblemDetail handleIaNoIncluida(IaNoIncluidaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("El centro no tiene IA integrada");
+		problem.setType(ProblemType.IA_NO_INCLUIDA.uri());
+		problem.setProperty("nivelIa", exception.getNivelIa().name());
+		return problem;
+	}
+
+	@ExceptionHandler(IaSinWorkspaceException.class)
+	public ProblemDetail handleIaSinWorkspace(IaSinWorkspaceException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("Workspace de Anthropic del centro");
+		problem.setType(ProblemType.CONFLICT.uri());
+		return problem;
+	}
+
+	/** Admin API de Anthropic sin configurar (409), rechazada o con un pedido invalido (502) o sin respuesta (503). */
+	@ExceptionHandler(AdminDeAnthropicException.class)
+	public ProblemDetail handleAdminDeAnthropic(AdminDeAnthropicException exception) {
+		HttpStatus status = switch (exception.getMotivo()) {
+			case NO_CONFIGURADA -> HttpStatus.CONFLICT;
+			case RECHAZADA, NO_ENCONTRADO, PEDIDO_INVALIDO -> HttpStatus.BAD_GATEWAY;
+			case SIN_RESPUESTA -> HttpStatus.SERVICE_UNAVAILABLE;
+		};
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+		problem.setTitle("Admin API de Anthropic");
+		problem.setType(ProblemType.ADMIN_DE_ANTHROPIC.uri());
+		problem.setProperty("motivo", exception.getMotivo().name());
+		return problem;
+	}
+
+	@ExceptionHandler(ClaveDeIaNoCargadaException.class)
+	public ProblemDetail handleClaveDeIaNoCargada(ClaveDeIaNoCargadaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+		problem.setTitle("El centro no cargo su clave");
+		problem.setType(ProblemType.CONFLICT.uri());
+		return problem;
+	}
+
+	/** Una clave que no es de API o que Anthropic rechaza. El mensaje nunca incluye la clave. */
+	@ExceptionHandler(ClaveDeAnthropicInvalidaException.class)
+	public ProblemDetail handleClaveDeAnthropicInvalida(ClaveDeAnthropicInvalidaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+		problem.setTitle("Clave de Anthropic invalida");
+		problem.setType(ProblemType.VALIDATION_ERROR.uri());
+		return problem;
+	}
+
+	@ExceptionHandler(ClaveNoVerificadaException.class)
+	public ProblemDetail handleClaveNoVerificada(ClaveNoVerificadaException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+				exception.getMessage());
+		problem.setTitle("No se pudo verificar la clave");
+		problem.setType(ProblemType.CLAVE_NO_VERIFICADA.uri());
+		return problem;
+	}
+
+	@ExceptionHandler(DemasiadasVerificacionesException.class)
+	public ProblemDetail handleDemasiadasVerificaciones(DemasiadasVerificacionesException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
+				exception.getMessage());
+		problem.setTitle("Demasiados intentos");
+		problem.setType(ProblemType.RATE_LIMITED.uri());
+		return problem;
+	}
+
 	/**
 	 * El centro no contrato el servicio o el adicional (18/11/2026). Mismo {@code type} que una
 	 * funcionalidad fuera del plan, con la propiedad {@code servicio}.

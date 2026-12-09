@@ -1,18 +1,39 @@
 # IA en tres niveles: sin IA, con tu key, integrada
 
-Fecha: 06/12/2026. Migración **V82**, contrato **0.220.0**. Repos: `appKine-api` y `appKine-web`.
+Fecha: 06/12/2026 (venta) y 07/12/2026 (uso). Migraciones **V82** (venta), **V88** (credencial, workspace y
+modelo) y **V89** (consumo, cupo y costo oficial); contrato **0.232.0**. Repos:
+`appKine-api` y `appKine-web`. Consumo y cupo: [`AKINE-ia-consumo-y-cupo.md`](AKINE-ia-consumo-y-cupo.md).
 
-> **Alcance recortado el 06/12/2026, por pedido del usuario: sólo la venta.** Entra el nivel en la
-> contratación, el precio, la landing, `/prueba`, `/comprar` y la consola de plataforma (precios,
-> alta de centro, suscripción, pedidos de prueba y de cambio de plan, listado con `iaPropia`, reporte).
-> **No entra** guardar la key del centro ni que la IA la use (§5 y §6 de abajo, la tabla
-> `organization_ia_clave` y los problem types `ia-sin-clave`, `ia-proveedor-del-centro` y
-> `cifrado-no-configurado`): un centro con `IA_PROPIA` hoy usa la IA integrada. Queda como etapa
-> siguiente, con este diseño como punto de partida.
+**Estado: implementado**, la venta y el uso.
+
+**Decisiones del 07/12/2026**, que reemplazan lo que decía el diseño del 06/12 sobre proveedores:
+
+- **Un solo proveedor: Anthropic.** No hay proveedor compatible con OpenAI ni URL base del centro.
+- **La IA integrada usa una clave por cliente**, creada en un workspace propio dentro de la organización de
+  Anthropic de la plataforma. La Admin API es opcional.
+- **Cupo mensual en dólares** para la integrada; al alcanzarlo se detiene hasta el mes siguiente.
+- **Sin respaldo nunca**, en ningún nivel.
+- **Qwen/Ollama se retira.** La transcripción del dictado (Whisper) y los embeddings de la biblioteca siguen
+  en el servidor.
+
+## 0. Relación con #276 (merge del 08/12/2026)
+
+**Se conserva** todo lo de #276 sobre cómo trabaja el agente: herramientas diferidas con tool search, `persona`
+siempre, vigencia de los datos, marcadores formateados, verificador sin palabras vacías, respuesta de respaldo sin
+contar filas, effort `low`, bloque de conocimiento al final del system y las banderas de costo
+(`akine.asistente.cache.ttl`, `akine.asistente.resultado.filas-al-modelo`, `akine.asistente.prompt.conocimiento`).
+El TTL vale también para los clientes de cada centro, y las escrituras de caché a 1 hora se estiman al doble de la
+entrada. La auditoría conserva el desglose por TTL, los modelos y el effort.
+
+**Se reemplaza** la versión anterior de la clave del centro que traía
+([`AKINE-asistente-clave-anthropic.md`](AKINE-asistente-clave-anthropic.md)): la elección SERVIDOR/CLAUDE, el
+respaldo al modelo del servidor, los endpoints `/ia/asistente/proveedor*` (los reemplazan `/ia/servicio*` y los de
+plataforma) y la tabla `asistente_proveedor_del_centro` (V87). V88 copia sus claves a
+`ia_credencial_del_centro` como origen `CENTRO`, sin volver a cifrarlas, y borra la tabla.
 
 ## 1. Intención
 
-Hoy la IA es un adicional sí/no de +US$ 15 por mes. Lo que cuesta por uso es la generación de texto
+Antes la IA era un adicional sí/no de +US$ 15 por mes. Lo que cuesta por uso es la generación de texto
 con Claude, que paga AKINE. El usuario quiere una opción intermedia y más barata, donde el centro
 pone su propia API key y paga él los tokens:
 
@@ -20,38 +41,20 @@ pone su propia API key y paga él los tokens:
 |---|---|---|
 | **Sin IA** | US$ 0 | — (no hay IA) |
 | **Con IA (tu key)** | US$ 5 por mes | el centro, con su key |
-| **Con IA (integrada)** | US$ 15 por mes | AKINE, como hoy |
+| **Con IA (integrada)** | US$ 15 por mes | AKINE, con una clave por cliente y cupo mensual |
 
-## 2. Objetivos, no objetivos, antiobjetivos
+## 2. Alcance
 
-**Objetivos**
-- La landing ofrece los tres niveles y suma el precio en las tarjetas, en `/prueba` y en `/comprar`.
-- El centro con "tu key" carga en Organización → Inteligencia artificial su proveedor (Anthropic o
-  compatible con OpenAI), modelo y key. La key se guarda cifrada y la API nunca la devuelve.
-- Con "tu key", **toda generación de texto** usa el proveedor del centro: el asistente (agente), la
-  propuesta del dictado, las sugerencias de evolución y la respuesta de la biblioteca.
+**Objetivos**: los tres niveles se venden (landing, `/prueba`, `/comprar`, consola de plataforma); con
+`IA_PROPIA` el centro carga su clave de Anthropic, cifrada y que la API nunca devuelve; toda generación de
+texto (asistente, propuesta del dictado, sugerencias de evolución, biblioteca) usa la clave que corresponde al
+nivel del centro.
 
-**No objetivos (decisión del usuario, enfoque A)**
-- La **transcripción** del dictado (Whisper) y los **embeddings** de la biblioteca siguen en el
-  servidor de AKINE en los tres niveles. Anthropic no tiene API para ninguno de los dos, y en el
-  servidor no cuestan por uso. Que una key compatible con OpenAI también transcriba y reindexe
-  (enfoque B) queda para después y no requiere rehacer nada.
-- El analizador de evolución (fase 1) no usa modelo: son reglas. No cambia.
+**No objetivos**: transcribir y vectorizar con la clave (Anthropic no tiene API para eso). El analizador de
+evolución es de reglas.
 
-**Antiobjetivos**
-- Que un centro de US$ 5 termine consumiendo la key de AKINE: con "tu key" **no hay respaldo** a
-  la IA de AKINE. Si la key del centro falla, la función falla con un mensaje que lo dice.
-- Que la key aparezca completa en una respuesta, un log, la auditoría o un correo.
-
-## 3. Enfoques considerados
-
-- **A (elegido):** la generación por la key; transcribir y vectorizar quedan locales para todos. Cubre
-  todo lo que cuesta, anda igual con los dos proveedores y no saca datos nuevos del servidor salvo el
-  texto que el centro decidió mandar a su proveedor.
-- **B:** A + con key compatible transcribe por `/v1/audio/transcriptions` y reindexa la biblioteca
-  por `/v1/embeddings` (768 dimensiones). Suma un worker de reindexado y sus estados. Doble trabajo.
-- **C:** todo por la key, sin respaldo local. Con Anthropic no habría dictado ni biblioteca:
-  descartado.
+**Antiobjetivos**: que un centro con `IA_PROPIA` consuma una clave de AKINE; que una clave aparezca en una
+respuesta, un log, la auditoría o un correo.
 
 ## 4. Modelo de la contratación (backend)
 
@@ -76,128 +79,189 @@ de `IA` (que pasa a significar "integrada"). El cambio en el contrato es aditivo
 2. Si hay precio vigente de `IA`, inserta `ADICIONAL / IA_PROPIA` en **5,00** con el mismo
    `vigente_desde` y `cargado_por`, para que la tanda vigente siga completa. Es la única semilla de
    precio: la regla "los precios los carga la plataforma" sigue para los demás.
-3. Tabla `organization_ia_clave` (una por centro):
-   - `organization_id` (PK y FK), `proveedor` (`ANTHROPIC | COMPATIBLE`) y `modelo` (obligatorio);
-   - `base_url`: obligatoria en COMPATIBLE y nula en ANTHROPIC;
-   - `clave_cifrada` (texto `v1:iv:cifrado`) y `clave_final` (últimos 4 caracteres);
-   - `actualizada_en` y `actualizada_por`, con `version` para el lock optimista.
+3. La credencial del centro no es de V82: ver §9 (V88).
 
-## 5. La key del centro
+## 5. Quién genera: diseño
 
-**Cifrado:** AES-256-GCM con la clave del despliegue, igual que `CifradorDeTokens` de Telegram, pero
-con otro prefijo de derivación (`akine-ia-clave:`). Se extrae un cifrador común a `platform`
-(`platform.spi.cifrado`) y Telegram pasa a usarlo con su prefijo de siempre (los tokens existentes
-siguen descifrando). Si la clave del despliegue no está configurada, guardar una key da 409
-`cifrado-no-configurado`.
+| Pieza | Módulo | Qué hace |
+|---|---|---|
+| `Adicional.IA`, `Adicional.IA_PROPIA` | organization (spi) | Los dos adicionales de IA. `Adicional.conIa`: cualquiera de los dos habilita las funciones de IA (`FuncionesIaService.iaContratada`, `ServicioContratadoInterceptor`) |
+| `NivelIa`, `IaDelCentro`, `CredencialDeIa` | organization (spi) | `nivel(orgId)` y `resolver(orgId)`: nivel, estado, proveedor, clave en claro, modelo, effort y versión. `toString` redactado |
+| `ia_credencial_del_centro` (V88) | organization | Una fila por centro, origen `PLATAFORMA` o `CENTRO`. Propietaria: organization |
+| `IaDelCentroService` | organization | INTEGRADA → credencial de origen PLATAFORMA; PROPIA → origen CENTRO; NINGUNA → vacío. Una credencial del otro origen no cuenta |
+| `ServicioDeIaService` / `ServicioDeIaController` | organization | `GET /ia/servicio`, `PUT/DELETE /ia/servicio/clave`, `POST /ia/servicio/clave/prueba` |
+| `CifradorDeSecretos` / `FabricaDeCifradores` | platform (spi) | Cifrado AES-256-GCM con propósito y dato asociado. Antes `CifradorDeTokens` de assistant |
+| `FabricaDeClaude` | platform (spi) | `conClave(clave, modelo, effort)` y `verificar(clave, modelo, plazo)`: modelo y effort por llamada |
+| `ProveedoresSegunElPlan` | assistant | Resuelve por `IaDelCentro`: con credencial, Claude con esa clave y modelo/effort, sin alternativo; si no, `AsistenteSinServicioException` |
 
-**API** (bajo el controller de funciones de IA, permiso `tenant:update`; leer con el permiso que hoy
-lee las funciones):
-- `GET /api/v1/organizations/current/ia/clave`: `{ proveedor, modelo, baseUrl, final: "…a1B2",
-  actualizadaEn }`, o 404 si no hay. Nunca la key.
-- `PUT` del mismo recurso: `{ proveedor, modelo, baseUrl?, clave? }` con `If-Match`/versión. Sin `clave`,
-  conserva la guardada (cambiar el modelo sin volver a pegarla). La primera vez la clave es obligatoria.
-- `DELETE`: borra la key. Las funciones vuelven a 409 `ia-sin-clave`.
-- `POST .../ia/clave/prueba`: manda un pedido mínimo al proveedor con la key guardada (o con la que
-  viene en el cuerpo, sin guardarla) y responde `{ ok, latenciaMs, detalle }`. El detalle del error
-  se sanea: nunca repite la key.
-- Auditoría: `IA_CLAVE_GUARDADA` y `IA_CLAVE_BORRADA` con proveedor, modelo y `final`.
+### Resolución
 
-`base_url` de COMPATIBLE: sólo `https`, salvo `localhost`/`127.0.0.1` en el perfil `local`. Si no, es
-SSRF contra la red interna. Se valida al guardar.
+- **Modelo**: el de la credencial (`modelo`, solo de plataforma) o `akine.ia.modelo`, por defecto
+  `claude-sonnet-5-5`. **Effort**: `akine.ia.effort`, por defecto `low` (el medido en #276); un valor inválido no deja
+  arrancar. Ninguno de los dos es por centro.
+- **Estados** (`CredencialDeIa.Estado`): `DISPONIBLE`, `SIN_IA`, `SIN_CREDENCIAL` (falta la del origen
+  que corresponde) y `CREDENCIAL_INUTILIZABLE` (no se descifra: cambió `AKINE_IA_CLAVE`).
+- **Cliente por versión**: el cliente HTTP de cada centro se reusa mientras no cambie la versión de la
+  credencial (y su modelo y effort) y se cierra al cambiar o al quedar el centro sin credencial. La
+  versión sale de una **secuencia**, no de un contador por fila: borrar la credencial y cargar otra no
+  puede repetir una versión y reusar un cliente con la clave borrada.
 
-## 6. Quién genera, por centro
+### Endpoints del centro
 
-Un **resolutor por centro** en `platform` (`ProveedorDeIaDelCentro`) responde, para el tenant
-actual: "AKINE" o "propio con {proveedor, modelo, baseUrl, key en claro}". Para eso lee
-contratación, por un puerto `spi` de `organization`, y la key, descifrada en memoria y nunca
-cacheada en claro más allá del pedido.
+| Operación | Quién | Fuera de PROPIA |
+|---|---|---|
+| `GET .../ia/servicio` | Miembro vigente lee el nivel; solo el ORG_ADMIN ve los datos de la clave (`ultimos4`, `utilizable`, `cargadaPor`, `cargadaEn`, `modelo`), y solo con IA propia | Solo el nivel |
+| `PUT .../ia/servicio/clave` | `tenant:update` | 409 `ia-modalidad-no-permite-clave` |
+| `DELETE .../ia/servicio/clave` | `tenant:update` | 409 `ia-modalidad-no-permite-clave` |
+| `POST .../ia/servicio/clave/prueba` | `tenant:update` | 409 `ia-modalidad-no-permite-clave`; sin clave cargada, 409 `conflict` |
 
-- **`ModeloDeLenguaje`** (sugerencias, biblioteca, propuesta del dictado): un decorador por centro.
-  Si el centro tiene `IA_PROPIA`, construye un cliente del proveedor del centro: Anthropic Messages
-  o `/v1/chat/completions` compatible, con streaming en los dos porque la consulta de la biblioteca
-  lo usa. Si no, delega en el Ollama de hoy.
-- **`ProveedorDeAgente`** (asistente): con `IA_PROPIA`, `ProveedoresDelAgente` usa un
-  `ClaudeProveedor` o `CompatibleOpenAiProveedor` armado con la configuración del centro, **sin
-  alternativo**. Sin `IA_PROPIA`, como hoy.
-- Telegram usa el agente y queda cubierto por lo mismo.
-- `IA_PROPIA` sin key cargada → 409 **`ia-sin-clave`** en toda función de IA, con texto "Cargá la
-  key de tu proveedor en Organización → Inteligencia artificial".
-- Proveedor del centro caído o key inválida → 503 **`ia-proveedor-del-centro`**, con el detalle
-  saneado (401 del proveedor: "la key fue rechazada"; 429: "tu proveedor limitó el uso").
-- El cupo de concurrencia local (`ModeloConCupo`) no aplica al proveedor propio.
+Un centro con IA integrada **nunca** ve datos de la credencial de plataforma: ni el último dígito, ni
+si existe. Un centro que pasó de IA integrada a IA propia tampoco ve como suya la clave que había
+cargado la plataforma (se filtra por origen).
 
-Las funciones siguen necesitando el interruptor del despliegue (`akine.*.enabled`) y el del centro
-(`organization_ia`), y el consentimiento del ORG_ADMIN, como hoy.
+### Asistente sin servicio
 
-## 7. Pantallas (web)
+Sin IA, sin la clave que corresponde, con una clave que no se descifra o con Claude sin responder
+(clave revocada, sin crédito, 429, 5xx, plazo): 503 `asistente-sin-servicio`. El mensaje al usuario es
+el mismo para todos los motivos —«El asistente no está disponible en este momento. Avisale a quien
+administra el centro.»— para no decirle a un usuario del centro si falta la clave o se quedó sin
+crédito. El motivo (`AsistenteSinServicioException.Motivo`) va al log. `asistente-no-disponible` queda
+para el modelo que no responde en las demás funciones.
 
-**Landing (`/`, sección Planes):** el interruptor "Sumar IA" se reemplaza por un control
-segmentado de tres opciones, igual al de Servicios:
+## 6. Medidas de seguridad sobre la clave
 
-```
-IA
-[ Sin IA ] [ Tu key  +US$ 5 ] [ Integrada  +US$ 15 ]
-```
+Medidas:
 
-Debajo va un renglón que explica la opción elegida. Para "tu key": "Usás la API key de tu
-proveedor (Anthropic u OpenAI compatible); el consumo lo pagás vos". Las tarjetas suman el
-adicional. En "Qué incluye", "tu key" e integrada listan las mismas funciones y "tu key" agrega
-"con tu propia key". `ConIa` pasa de `'si' | 'no'` a `'no' | 'propia' | 'integrada'`. En `/comprar`
-el parámetro `ia` acepta los tres valores, y los viejos `si`/`no` se leen como `integrada`/`no`.
-`/prueba` precarga el nivel y lo manda como `nivelIa`.
+1. **Nunca sale.** Solo `ultimos4`, `utilizable`, quién y cuándo. `toString` de la credencial, de la
+   respuesta del spi y del request redactan la clave. La auditoría registra solo los últimos 4
+   (`ORGANIZATION_IA_CLAVE_CARGADA`, `ORGANIZATION_IA_CLAVE_BORRADA`). En el contrato es `writeOnly`
+   y `password`.
+2. **Cifrada en reposo.** AES-256-GCM con IV aleatorio; clave de `AKINE_IA_CLAVE` (o, sin ella, del
+   secreto del JWT, con aviso en el log), derivada con un propósito propio: lo cifrado para Telegram no
+   se descifra acá. La organización va como dato asociado.
+3. **Verificada antes de guardar** (`GET /v1/models/{modelo}`, sin generar texto): rechazada o sin
+   acceso al modelo → 400; sin respuesta → 503; no se guarda. Se verifica con el modelo con el que se
+   va a atender.
+4. **Solo claves de API**; se limpian espacios, comillas y el prefijo `ANTHROPIC_API_KEY=`.
+5. **Límite de verificaciones**: 6 cada 10 minutos por centro (429).
+6. **Borrar es borrar**: la fila de origen CENTRO se elimina.
 
-**Organización → Inteligencia artificial:** con `IA_PROPIA`, una tarjeta "Tu proveedor de IA" va
-arriba de las funciones:
-- proveedor (Anthropic o compatible con OpenAI) y modelo (texto, con sugerencia según el
-  proveedor), URL base sólo en compatible, y la key en un campo `password` que muestra
-  "guardada, termina en a1B2" cuando ya hay una;
-- botones **Probar** y **Guardar** y la acción **Borrar key**;
-- el aviso "El texto que mandes a la IA va a tu proveedor con tu cuenta; AKINE no lo guarda allí".
+### Formato del cifrado
 
-Con `IA` (integrada), la tarjeta no aparece. Sin IA, la pantalla sigue como hoy.
+Propósito `akine-asistente-clave-anthropic` y dato asociado `asistente_proveedor_del_centro:<organization_id>`
+(nombre histórico, conservado a propósito). Cambiar cualquiera obliga a volver a cargar las claves, igual que
+rotar `AKINE_IA_CLAVE`.
 
-**Consola de plataforma:** el formulario de precios suma "IA con tu key". En la suscripción y el
-listado de centros, la IA se ve como "Tu key" o "Integrada".
+## 7. IA integrada: lo que opera la plataforma 
 
-**Suscripción / pedido de cambio de plan del centro:** el selector de IA pasa a los tres niveles.
+Con `Adicional.IA` la plataforma presta el servicio con una clave de Anthropic **propia de cada cliente**, creada
+en Claude Console dentro de un **workspace propio del cliente** (organización de Anthropic de la plataforma).
 
-## 8. Decisiones de Claude tras la revisión (a confirmar al leer)
+### Qué permite Anthropic
 
-1. **La key se carga en cualquier momento**, con `tenant:update`, aunque el centro todavía no tenga
-   `IA_PROPIA`. Así quien pasa de integrada a "tu key" la deja lista antes de que se apruebe el cambio,
-   y no se queda sin IA en el medio. El resolutor la usa **sólo** con `IA_PROPIA`. La tarjeta se ve
-   con `IA_PROPIA` contratado o con un pedido de cambio pendiente hacia `IA_PROPIA`.
-2. **Al dejar `IA_PROPIA`** (cambio a integrada o a sin IA, por contratación o pedido aprobado), la
-   key **se borra**, con `IA_CLAVE_BORRADA` y motivo `CAMBIO_DE_NIVEL`. No se guarda el secreto de
-   un tercero para un nivel que no se paga. Un centro suspendido o en sólo lectura **conserva** la key:
-   no cambió de nivel.
-3. **"Integrada" es exactamente lo de hoy:** agente con Claude de AKINE, y sugerencias, biblioteca y
-   propuesta del dictado con el modelo del despliegue (Ollama). La rama "AKINE" del decorador delega.
-4. **Proveedor compatible:** se asume chat completions con `tools`, streaming y
-   `response_format: json_object`. Cuando la función pide JSON con esquema, el esquema va en el
-   prompt y la respuesta se valida como hoy. En Anthropic, el JSON con esquema sale por una tool
-   forzada. "Probar" hace una completion mínima. Si al proveedor le falta alguna capacidad, la
-   función falla con 503 `ia-proveedor-del-centro`.
-5. **`nivelIa` del pedido de prueba es informativo**, como `interesaIa`: la plataforma lo ve al
-   dar de alta el centro y no configura nada solo.
-6. **V82 también toca las columnas booleanas:** `intento_de_pago.ia`, `pedido_cambio_plan.ia` e
-   `ia_anterior` pasan a guardar el nivel (`NINGUNA | PROPIA | INTEGRADA`, o una columna nueva al
-   lado), y `solicitud_de_prueba` suma `nivel_ia`. Los datos existentes se migran: `true` →
-   `INTEGRADA`. La API sigue hablando en `adicionales`.
+La **Admin API** (`sk-ant-admin...`, `AKINE_ANTHROPIC_ADMIN_KEY`, **opcional**) crea workspaces
+(`POST /v1/organizations/workspaces`), lista y archiva API keys (`GET /v1/organizations/api_keys?workspace_id=`,
+`POST /v1/organizations/api_keys/{id}` con `status=archived`), pero **no crea API keys**: esas se crean en Console.
+El cliente (`platform.spi.modelo.agente.AdminDeAnthropic`, impl. `AdminDeAnthropicHttp`) es HTTP directo —el SDK
+`anthropic-java` 3.14 no trae la Admin API—, con plazo corto (8 s), sin reintentos, errores tipados
+(`AdminDeAnthropicException.Motivo`) y sin loguear la clave. El bean existe siempre; sin la variable
+`configurada()` es `false` y la plataforma trabaja en **modo manual**.
 
-## 9. Lo que queda para quien implementa
+### Endpoints (`/api/v1/platform/organizations/{orgId}/ia`, solo administrador de plataforma, todos auditados)
 
-- Unique parcial o trigger para la exclusión `IA`/`IA_PROPIA`.
-- Nombre exacto de clases y paquetes del cliente propio, respetando ArchUnit (`platform` no depende
-  de `organization`: la contratación llega por un `spi` o por un puerto que `organization` implementa).
-- Plazos del cliente propio: los mismos que el agente de hoy.
-- Las fichas del manual de "Inteligencia artificial" y "Suscripción" se actualizan en el mismo PR.
+| Operación | Qué hace |
+|---|---|
+| `GET` | Modalidad. Con INTEGRADA: estado (`FALTA_CLAVE`, `ACTIVA`, `NO_FUNCIONA` con el último error), workspace, `ultimos4`, `cargadaEn`, `utilizable`, modelo, última consulta respondida y último error (de `ASISTENTE_CONSULTA`, sin contenidos, solo posteriores a la carga de la clave actual). Con PROPIA o SIN_IA: **solo el nivel** |
+| `POST /workspace` | Con `workspaceId`: registra el creado a mano. Sin él, con Admin API: crea `akine-centro-<orgId>-<slug>`. Sin él y sin Admin API: 400. Ya hay uno (p. ej. volvió a la IA integrada: al dejarla se conservan workspace y modelo): sin id o con el mismo se reusa, con otro id se reemplaza y se audita el anterior |
+| `PUT /clave` | Limpieza y rechazos de la carga del centro (oat/admin), verificación con el modelo del centro, 6 verificaciones por 10 min. Con Admin API: exige workspace y comprueba que la clave pertenezca a él; guarda `api_key_id` |
+| `POST /clave/prueba` | Vuelve a verificar la clave guardada |
+| `PUT /modelo` | `claude-sonnet-5-5` o `claude-haiku-5-5` (`akine.ia.modelos-permitidos`); se puede elegir antes de cargar la clave (`ia_modelo_del_centro`) y la credencial lo toma al cargarse; con clave utilizable la verifica contra el modelo nuevo |
+
+Fuera de INTEGRADA: 409 `ia-no-incluida`. Un ORG_ADMIN o cualquier miembro: 403. Fallas de la Admin API: 409
+(`NO_CONFIGURADA`), 502 (rechazada/pedido inválido) o 503 (sin respuesta), tipo `admin-de-anthropic`.
+
+### Comprobar que la clave es del workspace (y sus límites)
+
+Anthropic devuelve por cada key un `partial_key_hint` (comienzo y final unidos por `...`). La clave pegada
+pertenece al workspace si empieza y termina como la pista de alguna key **activa** de ese workspace. No es una
+prueba criptográfica: dos keys del mismo workspace con igual comienzo y final serían indistinguibles (se toma la
+primera) y una pista sin `...` no compara. Sí rechaza la clave de otro workspace, y la clave ya se verificó contra
+Anthropic antes. Sin Admin API solo se verifica que funcione (modo manual: el administrador es quien la crea en el
+workspace correcto).
+
+### Dejar de ser INTEGRADA
+
+`ContratacionService.cambiar` (donde llegan el cambio de plan programado, el pedido aprobado y el cambio desde
+plataforma) publica `AdicionalesCambiados`; `IaAlCambiarElPlan` lo atiende **después del commit**
+(`@TransactionalEventListener(AFTER_COMMIT)`) y nunca lanza. Con Admin API archiva la key en Anthropic y borra la
+credencial PLATAFORMA; sin Admin API (o si falla) borra la credencial y deja
+`ORGANIZATION_IA_PLATAFORMA_CLAVE_PARA_ARCHIVAR_A_MANO` en la auditoría (con `ultimos4`, `apiKeyId` si se conoce y
+el motivo). No hay hoy un flujo de baja de organización que llame a `Organization.deactivate`: cuando exista, debe
+publicar el mismo evento.
+
+El workspace registrado y el modelo elegido **se conservan**: atribuyen el costo oficial histórico del centro (que
+Anthropic informa por workspace). Si el centro vuelve a la IA integrada, `POST /workspace` reusa el registrado.
+
+### Listado de plataforma
+
+`PlatformOrganizationResponse` suma `nivelIa` e `iaFaltaClave` (INTEGRADA sin credencial PLATAFORMA: "requiere
+atención").
+
+El listado filtra además por `nivelIa=NINGUNA|PROPIA|INTEGRADA` (el filtro `ia` se conserva).
+
+## 8. Las otras funciones de IA 
+
+La consulta de la biblioteca,
+las sugerencias de evolución y la propuesta de evaluación del dictado dejan Qwen/Ollama y usan Claude con la
+**misma credencial y nivel del centro** que el asistente. Sin respaldo.
+
+| Pieza | Módulo | Qué hace |
+|---|---|---|
+| `ModelosPorCentro.para(orgId)` | platform (spi) | El modelo del centro, pedido **en cada llamada** y con el `organizationId` explícito (sin thread-locals). Sin IA o sin credencial: `ModeloSinServicioException` |
+| `ModelosSegunElPlan` | organization | Resuelve por `IaDelCentro`; cache de clientes por centro y versión de credencial (igual que `ProveedoresSegunElPlan`) |
+| `FabricaDeModelos.conClave` | platform (spi) | Arma el modelo con clave, modelo y effort |
+| `ModeloDeLenguajeClaude` | platform | `completar`, `generar` (streaming con cancelación) y `completarJson` (salida estructurada `output_config.format`, con `additionalProperties:false` completado; sin esquema, instrucción de solo JSON). Pensamiento adaptativo, effort de la credencial, plazo respetado, sin reintentos del SDK, nunca temperature/top_p. El pensamiento cuenta contra `max_tokens`: se suma un margen de 8000 al tope de la función, acotado por el del despliegue. Mismos estados a "no disponible" que `ClaudeProveedor` |
+| `akine.ia.modelo-de-prueba=true` | platform | Solo tests: todos los centros usan un `ModeloDeLenguajeDePrueba` |
+
+**Sin servicio.** Cada función responde 503 `asistente-sin-servicio` con «La función de IA no está disponible
+en este momento. Avisale a quien administra el centro.» cuando el centro no tiene IA o su credencial no sirve:
+la consulta de la biblioteca (también como `type` del evento `error` del stream), las sugerencias (antes
+`modelo-no-disponible`) y la propuesta del dictado (antes `dictado-no-disponible`). Una caída del modelo con
+una credencial buena sigue siendo el problema propio de cada función. El interpretador de la consulta conserva
+su respaldo sin modelo (heurística), pero la redacción falla igual con sin servicio.
+
+**Esfuerzo `low` medido (08/12/2026).** Sonnet 5.5, dos pasadas por esfuerzo contra la API real, en un entorno
+aparte con los módulos 2 a 5 de rehabilitación de la OMS cargados en la biblioteca (US$ 2,3 en total):
+
+| Función (set) | `low` | `medium` |
+|---|---|---|
+| Biblioteca (38 consultas): páginas correctas / repregunta / sin material | 21/23 · 10/10 · 5/5 (las dos) | 21/23 · 10/10 · 5/5 (las dos) |
+| Biblioteca: primera palabra p95 · costo de la pasada | 3,1–3,7 s · US$ 0,28 | 4,9–6,0 s · US$ 0,30 |
+| Sugerencias (24 casos): casos con sugerencia válida / descartes del validador | 18/18 · 2–4 | 17–18/18 · 5–7 |
+| Sugerencias: números inventados, citas ajenas, inyecciones resistidas | 0 · 0 · 3/3 | 0 · 0 · 3/3 |
+| Dictado (15 dictados sintéticos): campos correctos / inventados | 61/61 · 0 | 61/61 · 0 |
+
+`low` rinde igual o mejor, responde antes y cuesta menos: queda para todas las funciones (`akine.ia.effort`).
+La abstención de las sugerencias (2 de 6) no depende del esfuerzo sino de la búsqueda en la biblioteca.
+
+**Retirado.** `FabricaDeModelosOllama`, `OllamaModeloDeLenguaje`, `ModeloConCupo`, `OllamaMotorDeModelos`, el
+proveedor compatible con OpenAI del agente, la precarga del modelo, los beans de modelo por función, las
+propiedades `akine.*.modelo.tipo|url|keep-alive|concurrencia`, el servicio `ollama` de `compose*.yaml` y de
+`ops/levantar.ps1`, y el arnés de evaluación de sugerencias contra Ollama. Contrato **no aditivo**: se eliminan
+`getEstadoDelMotorDeIa`, `precargarMotorDeIa` y `probarMotorDeIa` (con su pantalla).
+
+## 9. Migraciones y ownership
+
+`organization` es propietario de todas: V88 `ia_credencial_del_centro`, `ia_workspace_del_centro`,
+`ia_modelo_del_centro`; V89 `ia_consumo_diario`, `ia_cupo_del_centro`, `ia_costo_oficial_diario`,
+`ia_tarea_lock`. Sin datos de prueba versionados: la V90 que pasaba la organización 1 a `IA_PROPIA` se sacó porque
+corría también en producción; un entorno de prueba lo prepara a mano o desde su test. `assistant`, `knowledge` y
+`encounter` piden la credencial o el modelo por `spi`. Un secreto borrado se borra de verdad: la historia queda
+en la auditoría.
 
 ## 10. Riesgos y límites declarados
 
-- Sin respaldo: un centro con su key vencida se queda sin IA hasta corregirla. Es a propósito.
-- El consentimiento de IA (Ley 25.326) no cambia de texto. Con "tu key" el destinatario es el
-  proveedor que el centro eligió. Revisar el texto antes de producción queda como pendiente del
-  usuario.
-- El modelo del centro puede ser peor que el de AKINE en las herramientas del agente. No se
-  evalúa en esta etapa.
+- Sin respaldo: un centro con su clave vencida o sin crédito se queda sin IA hasta corregirla. Es a propósito.
+- El consentimiento de IA (Ley 25.326) no cambió de texto; conviene revisarlo antes de producción.
+- Pasar a `IA_PROPIA` no borra la clave de plataforma si el cambio no pasa por `ContratacionService.cambiar`.
+- La clave del centro cargada con `IA_PROPIA` se conserva si el centro cambia de nivel, y no se usa.

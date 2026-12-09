@@ -1,5 +1,7 @@
 package com.akine.assistant.application;
 
+import com.akine.platform.spi.modelo.FuncionDeIa;
+import com.akine.platform.spi.modelo.ObservadorDeConsumoDeIa;
 import com.akine.platform.spi.listado.TextoDeBusqueda;
 import com.akine.assistant.application.RespuestaDelAsistente.OpcionDePersona;
 import com.akine.assistant.application.RespuestaDelAsistente.Resultado;
@@ -134,6 +136,7 @@ public class AgenteDelAsistente {
 	private com.akine.platform.spi.identity.AccountIdentityDirectory identidades;
 	private com.akine.assistant.spi.NombresDePersonasDeOrganizacion nombresPersonas;
 	private com.akine.organization.spi.CuentasDeOrganizacionParaVerificacion cuentasOrganizacion;
+	private HuellasDePregunta huellas;
 	private final ProveedoresPorCentro proveedores;
 	private final CatalogoDeHerramientas catalogo;
 	private final AuditoriaDelAsistente auditoria;
@@ -157,7 +160,7 @@ public class AgenteDelAsistente {
 		this(ProveedoresPorCentro.fijos(proveedores), catalogo, auditoria, system, maxVueltas, plazoTotal, clock);
 	}
 
-	/** Con los proveedores que eligio cada centro (Claude con su clave, o el modelo del servidor). */
+	/** Con el proveedor de cada centro segun su plan. */
 	public AgenteDelAsistente(ProveedoresPorCentro proveedores, CatalogoDeHerramientas catalogo,
 			AuditoriaDelAsistente auditoria, String system, int maxVueltas, Duration plazoTotal, Clock clock) {
 		this.proveedores = Objects.requireNonNull(proveedores, "proveedores");
@@ -170,6 +173,13 @@ public class AgenteDelAsistente {
 		this.maxVueltas = maxVueltas;
 		this.plazoTotal = Objects.requireNonNull(plazoTotal, "plazoTotal");
 		this.clock = Objects.requireNonNull(clock, "clock");
+	}
+
+	private ObservadorDeConsumoDeIa consumoDeIa;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	void consumoDeIa(ObservadorDeConsumoDeIa observador) {
+		this.consumoDeIa = observador;
 	}
 
 	@org.springframework.beans.factory.annotation.Autowired
@@ -187,6 +197,11 @@ public class AgenteDelAsistente {
 			com.akine.organization.spi.CuentasDeOrganizacionParaVerificacion cuentas) {
 		this.nombresPersonas = personas;
 		this.cuentasOrganizacion = cuentas;
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void huellas(HuellasDePregunta contador) {
+		this.huellas = contador;
 	}
 
 	public RespuestaDelAsistente responder(ActorDelAsistente actor, ContextoDeConsulta ctx, String pregunta,
@@ -216,6 +231,7 @@ public class AgenteDelAsistente {
 			RespuestaDelAsistente respuesta = corrida.correr(
 					mensajesIniciales(actor, ctx, nombreSede, pregunta, historial, personaElegida));
 			corrida.auditar(respuesta.resultado().name(), null);
+			corrida.contarForma();
 			return respuesta;
 		}
 		catch (RuntimeException e) {
@@ -384,7 +400,9 @@ public class AgenteDelAsistente {
 		private long tokensCacheEscrita;
 		private long tokensCacheEscrita5m;
 		private long tokensCacheEscrita1h;
-		/** Mas de uno si la consulta paso al alternativo o el proveedor cayo a otro modelo. */
+		/** El ultimo que respondio: con el se estima el costo. */
+		private String modeloUsado;
+		/** Mas de uno si el proveedor cayo a otro modelo. */
 		private final Set<String> modelos = new LinkedHashSet<>();
 		private final Set<String> variantes = new LinkedHashSet<>();
 
@@ -1260,16 +1278,31 @@ public class AgenteDelAsistente {
 				tokensCacheEscrita += uso.cacheEscrita();
 				tokensCacheEscrita5m += uso.cacheEscrita5m();
 				tokensCacheEscrita1h += uso.cacheEscrita1h();
-				if (uso.modelo() != null && !uso.modelo().isBlank()) modelos.add(uso.modelo());
+				if (uso.modelo() != null && !uso.modelo().isBlank()) {
+					modeloUsado = uso.modelo();
+					modelos.add(uso.modelo());
+				}
 				if (uso.variante() != null) variantes.add(uso.variante());
+			}
+		}
+
+		/**
+		 * Telemetria de preguntas repetidas; no falla ni demora (ver {@link HuellasDePregunta}). El reenvio
+		 * despues de una aclaracion (trae la persona elegida) es la misma pregunta: no se cuenta de nuevo.
+		 */
+		void contarForma() {
+			if (huellas != null && personaElegida == null) {
+				huellas.contar(actor.organizationId(), actor.consultorioId(), pregunta,
+						historial != null && !historial.isEmpty(),
+						registradas.stream().map(LlamadaRegistrada::herramienta).toList());
 			}
 		}
 
 		/**
 		 * Sin la pregunta ni las entradas (pueden traer nombres): herramientas, resultado y consumo.
 		 *
-		 * <p>{@code vueltas} es la cantidad de llamadas al modelo que respondieron. Una vuelta puede costar dos
-		 * intentos cuando el principal cae y sigue el alternativo; el intento fallido no informa consumo.
+		 * <p>{@code vueltas} es la cantidad de llamadas al modelo que respondieron. El intento fallido no informa
+		 * consumo.
 		 */
 		void auditar(String resultado, String error) {
 			Map<String, String> detalles = new LinkedHashMap<>();
@@ -1293,6 +1326,11 @@ public class AgenteDelAsistente {
 				detalles.put("error", error);
 			}
 			auditoria.registrar(actor.organizationId(), actor.consultorioId(), actor.accountId(), detalles);
+			// Una consulta = un registro de consumo, tambien la que termino en error: los tokens ya se gastaron.
+			if (consumoDeIa != null && actor.organizationId() != null) {
+				consumoDeIa.registrar(actor.organizationId(), FuncionDeIa.ASISTENTE, modeloUsado, tokensEntrada, tokensSalida,
+						tokensCache, tokensCacheEscrita, tokensCacheEscrita1h);
+			}
 		}
 	}
 

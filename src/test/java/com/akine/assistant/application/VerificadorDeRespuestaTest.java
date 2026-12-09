@@ -389,9 +389,9 @@ class VerificadorDeRespuestaTest {
 		}
 		var sinTitulos = new VerificadorDeRespuesta(titulos);
 		var conTitulos = new VerificadorDeRespuesta();
-		for (var v : List.of(sinTitulos, conTitulos)) v.agregarNombres(List.of("Rosa Diaria"));
-		assertThat(sinTitulos.verificar("Podés verlo en Caja diaria.").categoria()).isEqualTo("nombre");
-		assertThat(conTitulos.verificar("Podés verlo en Caja diaria.").error()).isNull();
+		for (var v : List.of(sinTitulos, conTitulos)) v.agregarNombres(List.of("Rosa Espera"));
+		assertThat(sinTitulos.verificar("Podés verlo en Lista de espera.").categoria()).isEqualTo("nombre");
+		assertThat(conTitulos.verificar("Podés verlo en Lista de espera.").error()).isNull();
 	}
 
 	@Test

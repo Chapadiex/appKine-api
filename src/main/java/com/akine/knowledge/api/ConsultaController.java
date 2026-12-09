@@ -18,6 +18,8 @@ import com.akine.knowledge.domain.exception.ConsultaOcupadaException;
 import com.akine.platform.spi.modelo.EstadisticasDeGeneracion;
 import com.akine.platform.spi.modelo.ModeloDeLenguaje;
 import com.akine.platform.spi.modelo.ModeloNoDisponibleException;
+import com.akine.platform.spi.modelo.FuncionDeIa;
+import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.platform.spi.problem.ProblemType;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -33,8 +35,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -60,7 +60,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Consulta a la biblioteca con el modelo de lenguaje local (RF-M30-012), con la respuesta en
+ * Consulta a la biblioteca con el servicio de IA del plan del centro (RF-M30-012), con la respuesta en
  * streaming ({@code text/event-stream}).
  *
  * <p>Interruptores, tenant, permiso, cuerpo y lugar en la cola se resuelven en el hilo del pedido:
@@ -108,7 +108,7 @@ public class ConsultaController implements DisposableBean {
 
 	private final ConsultaService consultas;
 	private final ColaDeConsultas cola;
-	private final ObjectProvider<ModeloDeLenguaje> modelo;
+	private final ModelosPorCentro modelos;
 	private final KnowledgeApiActor apiActor;
 	private final Map<String, Counter> contadores;
 	private final Map<String, Timer> etapas;
@@ -123,12 +123,12 @@ public class ConsultaController implements DisposableBean {
 	public ConsultaController(
 			ConsultaService consultas,
 			ColaDeConsultas cola,
-			@Qualifier("modeloBiblioteca") ObjectProvider<ModeloDeLenguaje> modelo,
+			ModelosPorCentro modelos,
 			KnowledgeApiActor apiActor,
 			MeterRegistry metricas) {
 		this.consultas = consultas;
 		this.cola = cola;
-		this.modelo = modelo;
+		this.modelos = modelos;
 		this.apiActor = apiActor;
 		this.contadores = Map.of(
 				Resultado.CON_MATERIAL, contador(metricas, Resultado.CON_MATERIAL),
@@ -148,7 +148,7 @@ public class ConsultaController implements DisposableBean {
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
 	@Operation(operationId = "consultarBiblioteca", summary = "Preguntar a la biblioteca",
 			description = """
-					Responde la pregunta con un modelo de lenguaje local, usando solo los pasajes de la \
+					Responde la pregunta con el servicio de IA del plan del centro, usando solo los pasajes de la \
 					biblioteca de la organizacion. Requiere `biblioteca:consultar` y los interruptores \
 					`akine.biblioteca.enabled` y `akine.biblioteca.consulta.enabled`. Nada se guarda.
 
@@ -166,7 +166,8 @@ public class ConsultaController implements DisposableBean {
 					- `fin` (`ConsultaEventoFin`): la respuesta termino. Sin material, antes llega un \
 					unico `texto` con el aviso fijo y el modelo no se llama.
 					- `error` (`ConsultaEventoError`): el modelo fallo o se cumplieron los 90 s; el \
-					texto parcial queda. `type` es `asistente-no-disponible`.
+					texto parcial queda. `type` es `asistente-no-disponible`, `ia-cupo-agotado` si llego al cupo del mes, o `asistente-sin-servicio` si el \
+					centro no tiene IA contratada o su credencial no sirve.
 
 					Una consulta que nombra su propio tema es independiente: no hereda nada del \
 					historial ni de `librosPreferidos`. El historial solo completa una consulta sin tema \
@@ -305,9 +306,11 @@ public class ConsultaController implements DisposableBean {
 				if (plazo.isNegative() || plazo.isZero()) {
 					throw new AsistenteNoDisponibleException();
 				}
-				ModeloDeLenguaje llm = modelo.getIfAvailable();
-				if (llm == null) {
-					throw new AsistenteNoDisponibleException();
+				ModeloDeLenguaje llm;
+				try {
+					llm = modelos.para(orgId, FuncionDeIa.BIBLIOTECA);
+				} catch (ModeloNoDisponibleException e) {
+					throw new AsistenteNoDisponibleException(e);
 				}
 				enviar(emitter, EVENTO_ETAPA, new ConsultaEventoEtapa(ConsultaEventoEtapa.REDACTANDO));
 				EstadisticasDeGeneracion estadisticas;
@@ -340,7 +343,9 @@ public class ConsultaController implements DisposableBean {
 					// Solo la clase: el mensaje o la traza podrian llevar texto de la consulta.
 					log.warn("Consulta a la biblioteca fallida: {}", e.getClass().getName());
 				}
-				terminarConError(emitter);
+				terminarConError(emitter,
+						e instanceof AsistenteNoDisponibleException no && no.sinServicio() != null
+								? no.sinServicio() : ProblemType.ASISTENTE_NO_DISPONIBLE);
 			}
 		} finally {
 			if (latido != null) {
@@ -414,10 +419,9 @@ public class ConsultaController implements DisposableBean {
 		}
 	}
 
-	private static void terminarConError(SseEmitter emitter) {
+	private static void terminarConError(SseEmitter emitter, ProblemType tipo) {
 		try {
-			enviar(emitter, EVENTO_ERROR,
-					new ConsultaEventoError(ProblemType.ASISTENTE_NO_DISPONIBLE.uri().toString()));
+			enviar(emitter, EVENTO_ERROR, new ConsultaEventoError(tipo.uri().toString()));
 			emitter.complete();
 		} catch (ClienteDesconectado | IllegalStateException ignorada) {
 			// El cliente ya no esta: no hay a quien avisar.

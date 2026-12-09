@@ -7,5 +7,5 @@ import io.swagger.v3.oas.annotations.media.Schema;
 		+ "limite de 90 s) y el stream se cierra; el texto que ya llego queda")
 public record ConsultaEventoError(
 		@Schema(requiredMode = Schema.RequiredMode.REQUIRED, format = "uri",
-				description = "problemType, hoy siempre .../asistente-no-disponible") String type) {
+				description = "problemType: .../asistente-no-disponible, .../asistente-sin-servicio o .../ia-cupo-agotado") String type) {
 }

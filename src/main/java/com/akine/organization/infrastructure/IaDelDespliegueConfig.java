@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
  * sin importar esos modulos.
  */
 @Configuration
+@org.springframework.boot.context.properties.EnableConfigurationProperties(com.akine.organization.application.IaProperties.class)
 public class IaDelDespliegueConfig {
 
 	@Bean
