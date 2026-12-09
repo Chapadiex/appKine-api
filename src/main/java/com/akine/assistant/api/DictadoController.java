@@ -6,6 +6,7 @@ import com.akine.assistant.api.dto.ProponerFichaRequest;
 import com.akine.assistant.api.dto.ProponerEvaluacionRequest;
 import com.akine.assistant.api.dto.TranscripcionResponse;
 import com.akine.assistant.application.DictadoService;
+import com.akine.assistant.domain.ContextoDeDictado;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -74,10 +76,13 @@ public class DictadoController {
 	public TranscripcionResponse transcribirDictado(
 			@PathVariable long consultorioId,
 			@Parameter(description = "La grabacion, como la produjo el navegador")
-			@RequestPart("audio") MultipartFile audio) {
+			@RequestPart("audio") MultipartFile audio,
+			@Parameter(description = "Para que se dicta. `FICHA` le suma a Whisper el vocabulario de la ficha de "
+					+ "ingreso (condiciones, medicamentos, antecedentes); otro valor o ausente, el de siempre")
+			@RequestParam(name = "contexto", required = false) String contexto) {
 
 		return new TranscripcionResponse(dictado.transcribir(apiActor.current(), consultorioId, bytesDe(audio),
-				audio.getContentType()));
+				audio.getContentType(), ContextoDeDictado.deTexto(contexto)));
 	}
 
 	@PostMapping(path = "/evaluaciones", consumes = MediaType.APPLICATION_JSON_VALUE)

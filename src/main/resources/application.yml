@@ -337,6 +337,10 @@ akine:
       idioma: ${AKINE_DICTADO_IDIOMA:es}
       timeout-segundos: ${AKINE_DICTADO_TIMEOUT_SEGUNDOS:180}
       concurrencia: ${AKINE_DICTADO_CONCURRENCIA:2}
+      # vocabulario-ficha: lista de palabras que se le suman a Whisper al dictar la ficha de ingreso
+      # (contexto=FICHA). Sin definir, rige la lista por defecto de DictadoProperties (condiciones del catalogo,
+      # medicamentos y antecedentes). Con el vocabulario base tiene que entrar en ~224 tokens: si no entra, se
+      # recorta el base, nunca este.
 
   notification:
     email:

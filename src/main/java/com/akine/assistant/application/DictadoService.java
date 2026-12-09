@@ -1,5 +1,6 @@
 package com.akine.assistant.application;
 
+import com.akine.assistant.domain.ContextoDeDictado;
 import com.akine.assistant.domain.DictadoAjustes;
 import com.akine.assistant.domain.PermissionCodes;
 import com.akine.assistant.domain.exception.DictadoDeshabilitadoException;
@@ -69,6 +70,12 @@ public class DictadoService {
 	 * @throws com.akine.assistant.domain.exception.DictadoNoDisponibleException si Whisper no responde (503)
 	 */
 	public String transcribir(ActorDelAsistente actor, long consultorioId, byte[] audio, String tipoContenido) {
+		return transcribir(actor, consultorioId, audio, tipoContenido, ContextoDeDictado.GENERAL);
+	}
+
+	/** Igual, con el contexto del dictado: {@code FICHA} le da a Whisper el vocabulario de la ficha de ingreso. */
+	public String transcribir(ActorDelAsistente actor, long consultorioId, byte[] audio, String tipoContenido,
+			ContextoDeDictado contexto) {
 		autorizar(actor, consultorioId);
 		if (audio == null || audio.length == 0) {
 			throw new DictadoInvalidoException("No llego audio para transcribir.");
@@ -81,7 +88,7 @@ public class DictadoService {
 			throw new DictadoInvalidoException("El archivo no es una grabacion de audio.");
 		}
 		long inicio = System.nanoTime();
-		String texto = transcriptor.transcribir(audio, tipo, ajustes.plazo());
+		String texto = transcriptor.transcribir(audio, tipo, ajustes.plazo(), contexto);
 		log.info("Dictado transcripto: bytes={} ms={} vacio={}", audio.length,
 				(System.nanoTime() - inicio) / 1_000_000, texto.isEmpty());
 		return texto;

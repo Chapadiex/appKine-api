@@ -7411,6 +7411,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - description: "Para que se dicta. `FICHA` le suma a Whisper el vocabulario\
+          \ de la ficha de ingreso (condiciones, medicamentos, antecedentes); otro\
+          \ valor o ausente, el de siempre"
+        in: query
+        name: contexto
+        required: false
+        schema:
+          type: string
       requestBody:
         content:
           multipart/form-data:
