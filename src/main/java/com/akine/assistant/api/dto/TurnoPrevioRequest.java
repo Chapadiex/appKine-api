@@ -20,8 +20,8 @@ public record TurnoPrevioRequest(
 		@Size(max = 300, message = "La pregunta del historial admite hasta 300 caracteres") String pregunta,
 		@Schema(deprecated = true, description = "Deprecada desde el agente: se acepta y se ignora")
 		@Deprecated @Valid InterpretacionDto interpretacion,
-		@Schema(description = "El texto que respondio el servidor", maxLength = 2000)
-		@Size(max = 2000, message = "La respuesta del historial admite hasta 2000 caracteres") String respuesta,
+		@Schema(description = "El texto que respondio el servidor", maxLength = 2500)
+		@Size(max = 2500, message = "La respuesta del historial admite hasta 2500 caracteres") String respuesta,
 		@ArraySchema(maxItems = 10, arraySchema = @Schema(description = "Ids de las personas que nombro esa "
 				+ "respuesta; el servidor los valida contra el tenant"),
 				schema = @Schema(type = "integer", format = "int64", minimum = "1"))

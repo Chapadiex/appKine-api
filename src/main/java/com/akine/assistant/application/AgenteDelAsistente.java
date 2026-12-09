@@ -101,7 +101,7 @@ public class AgenteDelAsistente {
 	static final String PERSONA_ID = "persona_id";
 	static final int MAX_OPCIONES = 5;
 	static final int MAX_FILAS = 50;
-	static final int MAX_HISTORIAL = 3;
+	static final int MAX_HISTORIAL = 5;
 	static final String TOPE = "No llegué a terminar de buscar; esto es lo que encontré: ";
 	static final String TOPE_SIN_NADA = "todavía nada que pueda afirmar. Probá con una pregunta más acotada.";
 	static final String AVISO_TOPE = "La búsqueda se cortó antes de terminar: la respuesta puede estar incompleta.";
