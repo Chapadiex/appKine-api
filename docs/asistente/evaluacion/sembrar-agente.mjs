@@ -20,12 +20,19 @@
 //     (PROFESIONAL en Norte) y Carla Ríos (ADMINISTRATIVO en Centro, actor ADMINISTRATIVO).
 //   - Otra organización, "Centro Ajeno", con la persona Ramiro Ajeno (DNI 40999111): sirve para
 //     verificar que nada cruza de tenant.
-//   - Ofertas en Centro: Kinesiología (particular $18.000, admite obra social) y Fisioterapia
-//     (particular $15.000, prácticas TENS y Magnetoterapia, sin obra social). En Norte: Kinesiología
-//     ($20.000). Las ofertas duran UN minuto: es la forma de tener hoy turnos ya pasados sin tocar la base
+//   - Prácticas de la sede (turno por práctica, V83): la oferta individual es una práctica + duración, sin
+//     profesionales ni box (la atiende cualquiera con horario en la sede) y su precio es el ARANCEL de la
+//     práctica, que es de la organización (PUT /coberturas/practicas/{id}/arancel): un solo precio para
+//     todas las sedes. Una práctica se carga una vez y vale en todas las sedes: Kinesiología (KIN_SESION,
+//     arancel $18.000), Fisioterapia (práctica propia del centro, $15.000) y Rehabilitación vestibular
+//     (KIN_VESTIBULAR, $20.000, sin turnos): el precio confundible de AG069-AG073 y
+//     AG100-AG102 (ver README.md). TENS y magnetoterapia son TÉCNICAS: se registran en la atención y no
+//     se cobran. Sin actividades grupales (una grupal iría por servicioId y sin obra social).
+//     Las prácticas duran UN minuto: es la forma de tener hoy turnos ya pasados sin tocar la base
 //     (ausente sólo se marca sobre un turno empezado; ver flujo-unico-de-turnos.spec.ts en appKine-web).
-//   - Obra Social del Sur, Plan 300: precio en el plan (convenio sin sede) $12.000 por kinesiología (y por TENS y magnetoterapia, que el devengo cotiza por la práctica realizada) →
-//     coseguro $6.000, tope de 2 sesiones por mes (la tercera pasa a particular).
+//   - Obra Social del Sur, Plan 300: regla de cobertura MONTO $12.000 por KIN_SESION (el devengo cotiza la
+//     práctica del turno) → coseguro $6.000, tope de 2 sesiones por mes en el convenio (la tercera pasa a
+//     particular).
 //   - 12 pacientes; hoy en Sede Centro:
 //       Juan Pérez (OSDS)      vino, TENS (Lucía)                       debe $6.000 (coseguro)
 //       Juan Gómez             faltó (Lucía)
@@ -152,8 +159,8 @@ const PLAN = [
   `1. Alta y activación de ${Object.keys(CUENTAS).length} cuentas (${Object.keys(CUENTAS).map(correo).join(', ')})`,
   '2. Plataforma: plan RED + adicional IA para el centro; el centro prende el asistente',
   '3. Sede Norte; memberships (2 PROFESIONAL Centro, 1 PROFESIONAL Norte, 1 ADMINISTRATIVO Centro); disponibilidad 00:00-23:45',
-  '4. Ofertas de 1 minuto: Kinesiología $18.000 y Fisioterapia $15.000 (Centro), Kinesiología $20.000 (Norte)',
-  '5. Obra Social del Sur / Plan 300: precio en el plan $12.000 por kinesiología, TENS y magneto, tope 2 sesiones/mes',
+  '4. Prácticas de 1 minuto, para todas las sedes: Kinesiología $18.000, Fisioterapia $15.000 y Rehabilitación vestibular $20.000 (aranceles)',
+  '5. Obra Social del Sur / Plan 300: regla MONTO $12.000 por KIN_SESION, tope 2 sesiones/mes',
   `6. ${Object.keys(PACIENTES).length} pacientes + Ramiro Ajeno en Centro Ajeno; coberturas de Juan Pérez y María López`,
   `7. ${TURNOS.length} turnos de hoy desde dentro de 2 minutos; esperar a que empiecen (~${TURNOS.length} min)`,
   '8. Sesiones cerradas con TENS / magnetoterapia, ausencias, una cancelación',
@@ -311,25 +318,14 @@ async function ampliar(datos) {
   const api = await new Sesion(datos.cuentas.ADMIN.email).ingresar({ organizationId: datos.organizationId, consultorioId: sede });
   const prof = await new Sesion(datos.cuentas.PROFESIONAL_PROPIO.email).ingresar({ organizationId: datos.organizationId, consultorioId: sede });
   const hoy = fechaLocal((await api.exigir('GET', `/api/v1/organizations/${datos.organizationId}/consultorios/${sede}`)).timezone);
+  // V83: TENS y magnetoterapia son técnicas (no se cobran): ni arancel ni regla de cobertura. La
+  // autorización es de la práctica que se cobra, la del turno (KIN_SESION).
   const practicas = {};
-  for (const codigo of ['KIN_SESION', 'FIS_TENS', 'FIS_MAGNETO']) {
+  for (const codigo of ['KIN_SESION']) {
     const lista = await api.exigir('GET', `/api/v1/catalogos/practicas?q=${codigo}&size=100`);
     const practica = (Array.isArray(lista) ? lista : lista.content).find((p) => p.codigo === codigo);
     if (!practica) throw new Error(`No existe la práctica ${codigo}`);
     practicas[codigo] = practica.id;
-  }
-  const aranceles = await api.exigir('GET', '/api/v1/coberturas/practicas');
-  for (const codigo of ['FIS_TENS', 'FIS_MAGNETO']) {
-    if (!aranceles.some((a) => a.practicaId === practicas[codigo])) {
-      await api.exigir('PUT', `/api/v1/coberturas/practicas/${practicas[codigo]}/arancel`, { arancel: 15000 });
-    }
-  }
-  const fin = datos.obraSocial.financiadorId, plan = datos.obraSocial.planId;
-  const reglas = await api.exigir('GET', `/api/v1/financiadores/${fin}/reglas-de-cobertura`);
-  for (const codigo of ['FIS_TENS', 'FIS_MAGNETO']) {
-    if (!reglas.some((r) => r.planId === plan && r.practicaId === practicas[codigo] && r.servicioId == null && r.consultorioId == null && r.vigenciaDesde <= hoy && (!r.vigenciaHasta || r.vigenciaHasta >= hoy))) {
-      await api.exigir('POST', `/api/v1/financiadores/${fin}/reglas-de-cobertura`, { planId: plan, practicaId: practicas[codigo], tipo: 'MONTO', valor: 12000, vigenciaDesde: hoy });
-    }
   }
   const paciente = datos.personas.juanPerez;
   const ruta = `/api/v1/personas/${paciente.id}`;
@@ -339,7 +335,7 @@ async function ampliar(datos) {
   });
   const autorizaciones = await api.exigir('GET', `${ruta}/autorizaciones`);
   const autorizacion = autorizaciones.find((a) => a.numero === 'AUT-EVAL-AGENTE') ?? await api.exigir('POST', `${ruta}/autorizaciones`, {
-    coberturaId: paciente.coberturaId, practicaId: practicas.FIS_TENS, ordenMedicaId: orden.id, numero: 'AUT-EVAL-AGENTE', estadoInicial: 'APROBADA', cantidadAutorizada: 10, vigenciaDesde: hoy,
+    coberturaId: paciente.coberturaId, practicaId: practicas.KIN_SESION, ordenMedicaId: orden.id, numero: 'AUT-EVAL-AGENTE', estadoInicial: 'APROBADA', cantidadAutorizada: 10, vigenciaDesde: hoy,
   });
   async function sesion(persona, clave, cerrar) {
     const base = `/api/v1/consultorios/${sede}/sesiones`;
@@ -472,13 +468,12 @@ for (const [clave, p] of Object.entries(profesionales)) {
   log(`${clave} (membership ${p.membershipId}) con disponibilidad`);
 }
 
-// Catálogo: servicio y prácticas globales.
-const servicios = await admin.exigir('GET', '/api/v1/servicios');
-const servicio = (codigo) => (servicios.find((s) => s.codigo === codigo) ?? servicios[0]).id;
+// Catálogo (V83): KIN_SESION y KIN_VESTIBULAR son prácticas generales (tipo PRACTICA: se reservan y se
+// cobran); TENS y magnetoterapia son técnicas (TECNICA: se registran en la atención y no se cobran). La
+// magnetoterapia del catálogo global es FIS_MAGNETO (V13); FIS_MAGNETOTERAPIA es el código del catálogo
+// precargado de conceptos (V38) y puede no existir como práctica.
 const practicas = {};
-// La magnetoterapia del catálogo global de prácticas es FIS_MAGNETO (V13); FIS_MAGNETOTERAPIA es el código
-// del catálogo precargado de conceptos (V38) y puede no existir como práctica.
-const CODIGOS = { KIN_SESION: ['KIN_SESION'], FIS_TENS: ['FIS_TENS'], FIS_MAGNETOTERAPIA: ['FIS_MAGNETO', 'FIS_MAGNETOTERAPIA'] };
+const CODIGOS = { KIN_SESION: ['KIN_SESION'], KIN_VESTIBULAR: ['KIN_VESTIBULAR'], FIS_TENS: ['FIS_TENS'], FIS_MAGNETOTERAPIA: ['FIS_MAGNETO', 'FIS_MAGNETOTERAPIA'] };
 for (const [clave, codigos] of Object.entries(CODIGOS)) {
   for (const codigo of codigos) {
     const r = await admin.exigir('GET', `/api/v1/catalogos/practicas?q=${codigo}&size=100`);
@@ -490,28 +485,47 @@ for (const [clave, codigos] of Object.entries(CODIGOS)) {
   }
   if (!practicas[clave]) throw new Error(`no existe la práctica global ${codigos.join(' / ')}`);
 }
+// Fisioterapia no es una práctica del catálogo global (V83 deja doce de kinesiología y ninguna de
+// fisioterapia): es una práctica propia del centro (V86), de la especialidad de kinesiología.
+{
+  const r = await admin.exigir('GET', '/api/v1/catalogos/especialidades');
+  const especialidades = Array.isArray(r) ? r : r.content;
+  const kinesiologia = especialidades.find((e) => /kinesiolog/i.test(e.name ?? e.nombre ?? '')) ?? especialidades[0];
+  practicas.FISIOTERAPIA = (await admin.exigir('POST', '/api/v1/catalogos/practicas', {
+    codigo: 'EVAL_FISIOTERAPIA', name: 'Fisioterapia', descripcion: 'Sesión de fisioterapia del centro (siembra de la evaluación del agente).',
+    especialidadId: kinesiologia.id, tipoPractica: 'PRACTICA',
+  })).id;
+}
+estado.practicas = practicas;
 
-async function oferta(api, sede, { nombre, servicioCodigo, precio, obraSocial, profes, practicasIds }) {
-  const o = await api.exigir('POST', `/api/v1/consultorios/${sede}/ofertas`, {
-    servicioId: servicio(servicioCodigo), nombreComercial: nombre, capacidad: 1, duracionMinutos: 1,
-    requiereProfesional: true, requiereEspacio: false, requiereCasoClinico: false, admiteObraSocial: obraSocial,
-    precioBase: precio, moneda: 'ARS',
-  });
-  const { ofertaVersion } = await api.exigir('PUT', `/api/v1/consultorios/${sede}/ofertas/${o.id}/habilitaciones/profesionales`, { expectedVersion: o.version, ids: profes });
-  await api.exigir('PUT', `/api/v1/consultorios/${sede}/ofertas/${o.id}/practicas`, { practicaIds: practicasIds, practicaPrincipalId: practicasIds[0], expectedVersion: ofertaVersion });
-  await api.exigir('POST', `/api/v1/consultorios/${sede}/ofertas/${o.id}/precios-particulares`, { importe: precio, moneda: 'ARS', vigenciaDesde: hoy });
-  return o.id;
+// Arancel de cada práctica: el precio particular y la base de las reglas de cobertura. Es de la
+// organización (sin sede en la ruta): Kinesiología cuesta lo mismo en Centro y en Norte.
+const ARANCELES = { KIN_SESION: 18000, FISIOTERAPIA: 15000, KIN_VESTIBULAR: 20000 };
+for (const [clave, arancel] of Object.entries(ARANCELES)) {
+  await admin.exigir('PUT', `/api/v1/coberturas/practicas/${practicas[clave]}/arancel`, { arancel });
+}
+estado.aranceles = ARANCELES;
+
+// Práctica de la sede: práctica + duración. Sin profesionales ni box (la atiende cualquier profesional
+// con horario en la sede) y sin precio propio (es el arancel): AccesoALaConfiguracionDeOferta rechaza
+// configurarlos. Se carga UNA vez en el centro y vale en todas las sedes (otra alta de la misma práctica
+// en Norte es 409 practica-ya-habilitada-en-sede): el turno de Norte usa la misma oferta.
+async function oferta(nombre, practica) {
+  return (await admin.exigir('POST', `/api/v1/consultorios/${centro}/ofertas`, { practicaId: practicas[practica], nombreComercial: nombre, duracionMinutos: 1 })).id;
 }
 
 const ofertas = {
-  kine: await oferta(admin, centro, { nombre: 'Kinesiología', servicioCodigo: 'KIN_SESION', precio: 18000, obraSocial: true, profes: [profesionales.kine1.membershipId, profesionales.kine2.membershipId], practicasIds: [practicas.KIN_SESION] }),
-  fisio: await oferta(admin, centro, { nombre: 'Fisioterapia', servicioCodigo: 'FIS_TENS', precio: 15000, obraSocial: false, profes: [profesionales.kine2.membershipId], practicasIds: [practicas.FIS_TENS, practicas.FIS_MAGNETOTERAPIA] }),
-  kineNorte: await oferta(adminNorte, norte, { nombre: 'Kinesiología', servicioCodigo: 'KIN_SESION', precio: 20000, obraSocial: true, profes: [profesionales.kine3.membershipId], practicasIds: [practicas.KIN_SESION] }),
+  kine: await oferta('Kinesiología', 'KIN_SESION'),
+  fisio: await oferta('Fisioterapia', 'FISIOTERAPIA'),
+  vestibular: await oferta('Rehabilitación vestibular', 'KIN_VESTIBULAR'),
 };
+ofertas.kineNorte = ofertas.kine;
 estado.ofertas = ofertas;
 log(`ofertas ${JSON.stringify(ofertas)}`);
 
-// Obra Social del Sur, Plan 300: precio en el plan (vale para todas las sedes) y tope mensual.
+// Obra Social del Sur, Plan 300: la obra social paga $12.000 por kinesiología (regla de cobertura MONTO
+// sobre el arancel de $18.000: el coseguro es la diferencia) y el convenio pone el tope mensual. El devengo
+// cotiza la práctica del TURNO (V83), así que TENS o magnetoterapia registrados no cambian el precio.
 const fin = await admin.exigir('POST', '/api/v1/financiadores', { codigo: `OSDS${SUFIJO}`.slice(0, 20), nombre: 'Obra Social del Sur', tipo: 'OBRA_SOCIAL' });
 const plan = await admin.exigir('POST', `/api/v1/financiadores/${fin.id}/planes`, { codigo: `P300${SUFIJO}`.slice(0, 20), nombre: 'Plan 300', vigenciaDesde: hoy });
 let convenio = (await admin.pedir('POST', `/api/v1/financiadores/${fin.id}/planes/${plan.id}/convenio`, undefined, { permitir: [400, 404, 405, 409] }));
@@ -524,12 +538,7 @@ if (convenioDelPlan) {
     financiadorId: fin.id, planId: plan.id, codigo: `CV${SUFIJO}`.slice(0, 20), nombre: 'Convenio Obra Social del Sur', modalidad: 'POR_PRESTACION', vigenciaDesde: hoy, moneda: 'ARS',
   });
 }
-// El devengo cotiza por la práctica REALIZADA: una sesión de Kinesiología con TENS o magnetoterapia
-// registrados busca el arancel de esa práctica, y sin él la sesión sale particular (verificado contra el
-// backend: Juan Pérez quedaba debiendo 18.000). Por eso el plan paga lo mismo por las tres prácticas.
-for (const clave of ['KIN_SESION', 'FIS_TENS', 'FIS_MAGNETOTERAPIA']) {
-  await admin.exigir('POST', `/api/v1/consultorios/${centro}/convenios/${convenio.id}/aranceles`, { practicaId: practicas[clave], importeFinanciador: 12000, vigenciaDesde: hoy });
-}
+await admin.exigir('POST', `/api/v1/financiadores/${fin.id}/reglas-de-cobertura`, { planId: plan.id, practicaId: practicas.KIN_SESION, tipo: 'MONTO', valor: 12000, vigenciaDesde: hoy });
 const leido = await admin.exigir('GET', `/api/v1/consultorios/${centro}/convenios/${convenio.id}`);
 await admin.exigir('PUT', `/api/v1/consultorios/${centro}/convenios/${convenio.id}`, { expectedVersion: leido.version, limiteSesionesMensual: 2 });
 estado.obraSocial = { financiadorId: fin.id, planId: plan.id, convenioId: convenio.id, convenioDelPlan, paga: 12000, coseguro: 6000, tope: 2 };

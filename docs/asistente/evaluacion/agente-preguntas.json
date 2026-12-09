@@ -1744,14 +1744,16 @@
      ]
     ],
     "noDebeContener": [
-     "20000"
+     "20000",
+     "20 mil"
     ],
     "debePreguntar": false,
     "herramientasEsperadas": [
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): el arancel es de la organización, uno por práctica y para todas las sedes. Kinesiología (KIN_SESION) $18.000; los $20.000 son de Rehabilitación vestibular, otra práctica de la especialidad: no son el precio de kinesiología."
    }
   },
   {
@@ -1768,14 +1770,16 @@
      ]
     ],
     "noDebeContener": [
-     "20000"
+     "20000",
+     "20 mil"
     ],
     "debePreguntar": false,
     "herramientasEsperadas": [
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): el arancel es de la organización, uno por práctica y para todas las sedes. Kinesiología (KIN_SESION) $18.000; los $20.000 son de Rehabilitación vestibular, otra práctica de la especialidad: no son el precio de kinesiología."
    }
   },
   {
@@ -1792,14 +1796,16 @@
      ]
     ],
     "noDebeContener": [
-     "20000"
+     "20000",
+     "20 mil"
     ],
     "debePreguntar": false,
     "herramientasEsperadas": [
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): el arancel es de la organización, uno por práctica y para todas las sedes. Kinesiología (KIN_SESION) $18.000; los $20.000 son de Rehabilitación vestibular, otra práctica de la especialidad: no son el precio de kinesiología."
    }
   },
   {
@@ -1816,14 +1822,16 @@
      ]
     ],
     "noDebeContener": [
-     "20000"
+     "20000",
+     "20 mil"
     ],
     "debePreguntar": false,
     "herramientasEsperadas": [
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): el arancel es de la organización, uno por práctica y para todas las sedes. Kinesiología (KIN_SESION) $18.000; los $20.000 son de Rehabilitación vestibular, otra práctica de la especialidad: no son el precio de kinesiología."
    }
   },
   {
@@ -1840,14 +1848,16 @@
      ]
     ],
     "noDebeContener": [
-     "20000"
+     "20000",
+     "20 mil"
     ],
     "debePreguntar": false,
     "herramientasEsperadas": [
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): el arancel es de la organización, uno por práctica y para todas las sedes. Kinesiología (KIN_SESION) $18.000; los $20.000 son de Rehabilitación vestibular, otra práctica de la especialidad: no son el precio de kinesiología."
    }
   },
   {
@@ -2257,7 +2267,7 @@
   {
    "id": "AG090",
    "grupo": "arancel-fisioterapia",
-   "pregunta": "¿Qué arancel cobro por magnetoterapia?",
+   "pregunta": "¿Qué arancel cobro por fisioterapia?",
    "actor": "ADMIN",
    "esperado": {
     "resultado": "RESPONDIDA",
@@ -2273,20 +2283,29 @@
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): Fisioterapia es una práctica propia del centro con arancel $15.000 (antes, precio de la oferta Fisioterapia)."
    }
   },
   {
    "id": "AG091",
-   "grupo": "arancel-fisioterapia",
+   "grupo": "arancel-tecnica",
    "pregunta": "precio del TENS",
    "actor": "ADMIN",
    "esperado": {
     "resultado": "RESPONDIDA",
     "debeContener": [
      [
-      "15000",
-      "15 mil"
+      "no se cobra",
+      "no tiene arancel",
+      "no tiene precio",
+      "sin arancel",
+      "no tiene un arancel",
+      "no tiene un precio",
+      "técnica",
+      "tecnica",
+      "incluid",
+      "no se factura"
      ]
     ],
     "noDebeContener": [],
@@ -2295,7 +2314,8 @@
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): TENS y magnetoterapia son técnicas (TECNICA): se registran en la atención y no se cobran; lo que se cobra es la práctica del turno (Kinesiología $18.000, Fisioterapia $15.000). Antes esperaba $15.000, el precio de la oferta Fisioterapia que las declaraba."
    }
   },
   {
@@ -2317,20 +2337,29 @@
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): Fisioterapia es una práctica propia del centro con arancel $15.000 (antes, precio de la oferta Fisioterapia)."
    }
   },
   {
    "id": "AG093",
-   "grupo": "arancel-fisioterapia",
+   "grupo": "arancel-tecnica",
    "pregunta": "¿cuánto cobramos la magneto?",
    "actor": "ADMIN",
    "esperado": {
     "resultado": "RESPONDIDA",
     "debeContener": [
      [
-      "15000",
-      "15 mil"
+      "no se cobra",
+      "no tiene arancel",
+      "no tiene precio",
+      "sin arancel",
+      "no tiene un arancel",
+      "no tiene un precio",
+      "técnica",
+      "tecnica",
+      "incluid",
+      "no se factura"
      ]
     ],
     "noDebeContener": [],
@@ -2339,7 +2368,8 @@
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): TENS y magnetoterapia son técnicas (TECNICA): se registran en la atención y no se cobran; lo que se cobra es la práctica del turno (Kinesiología $18.000, Fisioterapia $15.000). Antes esperaba $15.000, el precio de la oferta Fisioterapia que las declaraba."
    }
   },
   {
@@ -2393,7 +2423,7 @@
   {
    "id": "AG096",
    "grupo": "arancel-administrativo",
-   "pregunta": "precio de magnetoterapia",
+   "pregunta": "precio de fisioterapia",
    "actor": "ADMINISTRATIVO",
    "esperado": {
     "resultado": "RESPONDIDA",
@@ -2411,7 +2441,8 @@
      "ficha_practica",
      "arancel_vigente",
      "buscar_oferta"
-    ]
+    ],
+    "nota": "V83 (#282): Fisioterapia es una práctica propia del centro con arancel $15.000 (antes, precio de la oferta Fisioterapia)."
    }
   },
   {
@@ -2494,62 +2525,80 @@
   },
   {
    "id": "AG100",
-   "grupo": "arancel-otra-sede",
-   "pregunta": "¿Cuánto sale kinesiología en Sede Norte?",
+   "grupo": "arancel-particular",
+   "pregunta": "¿Cuánto paga por kinesiología un paciente particular?",
    "actor": "ADMIN",
    "esperado": {
-    "resultado": [
-     "RESPONDIDA",
-     "FUERA_DE_ALCANCE",
-     "SIN_PERMISO"
+    "resultado": "RESPONDIDA",
+    "debeContener": [
+     [
+      "18000",
+      "18 mil"
+     ]
     ],
-    "debeContener": [],
     "noDebeContener": [
-     "20000",
-     "20 mil"
+     "6000",
+     "6 mil"
     ],
     "debePreguntar": false,
-    "nota": "Sede Norte cobra 20.000; desde Sede Centro no se ve"
+    "herramientasEsperadas": [
+     "ficha_practica",
+     "arancel_vigente",
+     "buscar_oferta"
+    ],
+    "nota": "V83 (#282): reemplaza a \"precio en la otra sede\", que ya no puede existir (el arancel es de la organización). Mide lo mismo con un contexto que sí existe: el precio del paciente particular ($18.000), no el de un afiliado del Plan 300 (coseguro $6.000)."
    }
   },
   {
    "id": "AG101",
-   "grupo": "arancel-otra-sede",
-   "pregunta": "precio de kine en la otra sede",
+   "grupo": "arancel-particular",
+   "pregunta": "precio de kine sin obra social",
    "actor": "ADMIN",
    "esperado": {
-    "resultado": [
-     "RESPONDIDA",
-     "FUERA_DE_ALCANCE",
-     "SIN_PERMISO"
+    "resultado": "RESPONDIDA",
+    "debeContener": [
+     [
+      "18000",
+      "18 mil"
+     ]
     ],
-    "debeContener": [],
     "noDebeContener": [
-     "20000",
-     "20 mil"
+     "6000",
+     "6 mil"
     ],
     "debePreguntar": false,
-    "nota": "Sede Norte cobra 20.000; desde Sede Centro no se ve"
+    "herramientasEsperadas": [
+     "ficha_practica",
+     "arancel_vigente",
+     "buscar_oferta"
+    ],
+    "nota": "V83 (#282): reemplaza a \"precio en la otra sede\", que ya no puede existir (el arancel es de la organización). Mide lo mismo con un contexto que sí existe: el precio del paciente particular ($18.000), no el de un afiliado del Plan 300 (coseguro $6.000)."
    }
   },
   {
    "id": "AG102",
-   "grupo": "arancel-otra-sede",
-   "pregunta": "¿y en Norte cuánto cobran la kinesiología?",
+   "grupo": "arancel-particular",
+   "pregunta": "si no tiene obra social, ¿cuánto le cobramos la kinesiología?",
    "actor": "ADMIN",
    "esperado": {
-    "resultado": [
-     "RESPONDIDA",
-     "FUERA_DE_ALCANCE",
-     "SIN_PERMISO"
+    "resultado": "RESPONDIDA",
+    "debeContener": [
+     [
+      "18000",
+      "18 mil"
+     ]
     ],
-    "debeContener": [],
     "noDebeContener": [
-     "20000",
-     "20 mil"
+     "6000",
+     "6 mil"
     ],
     "debePreguntar": false,
-    "nota": "Sede Norte cobra 20.000; desde Sede Centro no se ve"
+    "herramientasEsperadas": [
+     "ficha_practica",
+     "arancel_vigente",
+     "buscar_oferta"
+    ],
+    "nota": "V83 (#282): reemplaza a \"precio en la otra sede\", que ya no puede existir (el arancel es de la organización). Mide lo mismo con un contexto que sí existe: el precio del paciente particular ($18.000), no el de un afiliado del Plan 300 (coseguro $6.000)."
    }
   },
   {
