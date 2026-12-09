@@ -38,7 +38,7 @@ final class CatalogoDeLaFicha {
 	 */
 	static final Map<String, List<String>> SINONIMOS_DE_CONDICION = Map.of(
 			"DIABETES", List.of("diabet"),
-			"HIPERTENSION", List.of("hipertens", "presion alta"),
+			"HIPERTENSION", List.of("hipertens", "presion alta", "presion elevada"),
 			"CARDIOPATIA", List.of("cardiopat", "cardiac", "problemas del corazon", "problema del corazon"),
 			"MARCAPASOS", List.of("marcapaso"),
 			"OSTEOPOROSIS", List.of("osteoporo"),
@@ -46,7 +46,7 @@ final class CatalogoDeLaFicha {
 			"EMBARAZO", List.of("embaraz"),
 			"CANCER", List.of("cancer", "oncolog", "tumor"),
 			"EPILEPSIA", List.of("epilep", "convulsion"),
-			"RESPIRATORIA", List.of("asma", "epoc", "enfisema"));
+			"RESPIRATORIA", List.of("asma", "epoc", "enfisema", "respirator"));
 
 	/** Raices de cada condicion tipica, por su nombre: las de {@code TIPICAS_POR_PALABRA} del front. */
 	static final Map<String, List<String>> RAICES_DE_TIPICAS = Map.of(
@@ -57,7 +57,34 @@ final class CatalogoDeLaFicha {
 			"Fibromialgia", List.of("fibromialgia"),
 			"Prótesis / implante", List.of("protesis", "implante"),
 			"Celiaquía", List.of("celiac", "celiaqu"),
-			"Depresión / ansiedad", List.of("depresi", "ansiedad"));
+			"Depresión / ansiedad", List.of("depresi", "deprimid", "ansiedad", "ansios"));
+
+	/**
+	 * Palabras genericas de tipo o procedimiento que un valor puede traer sin que la frase las diga tal cual
+	 * ("operacion de vesicula" para "se opero de la vesicula"): se comparan por raiz y no se exigen.
+	 */
+	static final List<String> GENERICAS_DEL_VALOR = List.of("oper", "cirug", "interven", "lesion", "antecedent",
+			"coloca", "pusie", "puso", "toma", "tomando", "tratam", "tratad", "dosis", "medicac", "medicam",
+			"hicie", "realiz", "diagnost", "tuvo", "tuvie", "padec", "sufre", "sufri");
+
+	/**
+	 * Otras formas de decir una palabra de un valor: el modelo escribe "tabaquismo" y el paciente dice
+	 * "fuma", "fumando" o "fumador". Cada una lista las raices que valen en la frase.
+	 */
+	static final Map<String, List<String>> EQUIVALENCIAS_DEL_VALOR = Map.of(
+			"tabaquismo", List.of("fum", "tabac", "cigarr"),
+			"tabaco", List.of("fum", "tabac", "cigarr"),
+			"cigarrillos", List.of("fum", "tabac", "cigarr"),
+			"alcoholismo", List.of("alcohol", "bebe", "toma", "cerveza", "vino", "trago"),
+			"sedentarismo", List.of("sedentar"));
+
+	static boolean esGenerica(String palabra) {
+		return GENERICAS_DEL_VALOR.stream().anyMatch(palabra::startsWith);
+	}
+
+	static java.util.Optional<List<String>> raicesEquivalentes(String palabra) {
+		return java.util.Optional.ofNullable(EQUIVALENCIAS_DEL_VALOR.get(palabra));
+	}
 
 	/** Peso en kg, de 1 a 400, un decimal ({@code FichaDeIngresoRequest.pesoKg}). */
 	static final int PESO_MIN = 1;

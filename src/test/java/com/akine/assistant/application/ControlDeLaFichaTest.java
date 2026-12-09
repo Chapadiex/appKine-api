@@ -486,9 +486,9 @@ class ControlDeLaFichaTest {
 	}
 
 	@Test
-	void todas_las_palabras_con_contenido_del_valor_tienen_que_estar_en_la_cita() {
-		// n-largo-02: "dos stents después de un infarto" con una cita que no dice el infarto.
-		List<ItemDeFicha> items = controlar("Le pusieron dos stents hace cuatro años, en 2022, después de un infarto.",
+	void todas_las_palabras_con_contenido_del_valor_tienen_que_estar_en_la_frase() {
+		// El infarto esta en otra frase: "dos stents despues de un infarto" agrega lo que esta frase no dice.
+		List<ItemDeFicha> items = controlar("Le pusieron dos stents hace cuatro años, en 2022. Tuvo un infarto.",
 				new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "dos stents después de un infarto", 2022, null,
 						"Le pusieron dos stents hace cuatro años, en 2022", MODELO));
 
@@ -504,10 +504,9 @@ class ControlDeLaFichaTest {
 	}
 
 	@Test
-	void un_valor_con_una_palabra_que_la_cita_no_dice_se_descarta_en_todos_los_campos_de_texto() {
-		// h1-002: "cirugía" no está en la cita.
-		assertThat(campos(controlar("Quirúrgicos, pero la mano derecha en el 20-25.",
-				antecedente("QUIRURGICO", "cirugía de mano derecha", "la mano derecha en el 20-25"))))
+	void un_valor_con_una_palabra_que_la_frase_no_dice_se_descarta_en_todos_los_campos_de_texto() {
+		assertThat(campos(controlar("Se operó de rodilla en 2019.",
+				antecedente("QUIRURGICO", "cirugía de hombro", "se operó de rodilla en 2019"))))
 				.noneMatch(c -> c.startsWith("ANTECEDENTE"));
 		assertThat(campos(controlar("Es jubilado.", item(OCUPACION, "jubilado de la fábrica", "es jubilado"))))
 				.noneMatch(c -> c.startsWith("OCUPACION"));
@@ -663,5 +662,152 @@ class ControlDeLaFichaTest {
 
 		assertThat(campos(items)).containsExactly("PESO:82:MODELO",
 				"OBSERVACION:Le duele la rodilla izquierda cuando camina:SIN_UBICAR");
+	}
+
+	// ------------------------------------------------------------------ S1c: dictados largos (corrida 2)
+
+	private static final String LARGO = "Se operó de cataratas en los dos ojos en 2021, de la vesícula en 1998 y tuvo dos "
+			+ "cesáreas, en 1976 y en 1980. Le pusieron dos stents hace cuatro años, en 2022, después de un infarto. "
+			+ "Fuma un paquete por día, más de treinta años fumando. Tiene la presión alta.";
+
+	@Test
+	void el_valor_se_busca_en_la_frase_de_la_cita_y_no_se_exigen_las_palabras_genericas() {
+		// n-largo-03: "operacion de vesicula" con la cita "de la vesicula en 1998".
+		List<ItemDeFicha> vesicula = controlar(LARGO,
+				new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "operación de vesícula", 1998, null, "de la vesícula en 1998", MODELO));
+		assertThat(vesicula.get(0).campo()).isEqualTo(ANTECEDENTE);
+		assertThat(vesicula.get(0).valor()).isEqualTo("operación de vesícula");
+		assertThat(vesicula.get(0).anio()).isEqualTo(1998);
+
+		// "cesarea" con la cita "en 1980", dentro de "tuvo dos cesareas, en 1976 y en 1980".
+		List<ItemDeFicha> cesarea = controlar(LARGO,
+				new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "cesárea", 1980, null, "en 1980", MODELO));
+		assertThat(cesarea.get(0).valor()).isEqualTo("cesárea");
+		assertThat(cesarea.get(0).anio()).isEqualTo(1980);
+
+		// n-largo-02: "dos stents" con la cita "Le pusieron dos stents hace cuatro años, en 2022".
+		List<ItemDeFicha> stents = controlar(LARGO, new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "dos stents", 2022, null,
+				"Le pusieron dos stents hace cuatro años, en 2022", MODELO));
+		assertThat(stents.get(0).valor()).isEqualTo("dos stents");
+		assertThat(stents.get(0).anio()).isEqualTo(2022);
+
+		// Con "despues de un infarto": la frase lo dice, se acepta.
+		List<ItemDeFicha> conInfarto = controlar(LARGO, new ItemDeFicha(ANTECEDENTE, "QUIRURGICO",
+				"dos stents después de un infarto", 2022, null, "Le pusieron dos stents hace cuatro años, en 2022", MODELO));
+		assertThat(conInfarto.get(0).valor()).isEqualTo("dos stents después de un infarto");
+	}
+
+	@Test
+	void sigue_rechazando_un_valor_con_una_palabra_con_contenido_que_la_frase_no_dice() {
+		assertThat(campos(controlar(LARGO, antecedente("QUIRURGICO", "cirugía de hombro", "de la vesícula en 1998"))))
+				.noneMatch(c -> c.startsWith("ANTECEDENTE"));
+		assertThat(campos(controlar("Se operó de la vesícula en 1998. Tuvo un infarto.",
+				antecedente("QUIRURGICO", "operación de vesícula y stents", "se operó de la vesícula en 1998"))))
+				.noneMatch(c -> c.startsWith("ANTECEDENTE"));
+	}
+
+	@Test
+	void las_dos_cesareas_de_anios_distintos_son_dos_items() {
+		List<ItemDeFicha> items = controlar(LARGO,
+				new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "cesárea", 1976, null, "dos cesáreas, en 1976", MODELO),
+				new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "cesárea", 1980, null, "en 1980", MODELO));
+
+		assertThat(items).filteredOn(i -> i.campo() == ANTECEDENTE).extracting(ItemDeFicha::anio).containsExactly(1976, 1980);
+	}
+
+	@Test
+	void el_anio_tiene_que_estar_en_la_cita_o_en_su_frase_y_no_en_otra() {
+		// En la frase pero no en la cita: se acepta.
+		ItemDeFicha enLaFrase = new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "cesárea", 1976, null, "dos cesáreas", MODELO);
+		assertThat(controlar(LARGO, enLaFrase).get(0).anio()).isEqualTo(1976);
+		// En otra frase: se quita.
+		ItemDeFicha enOtra = new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "cesárea", 2022, null, "dos cesáreas", MODELO);
+		assertThat(controlar(LARGO, enOtra).get(0).anio()).isNull();
+	}
+
+	@Test
+	void el_tabaquismo_se_acepta_con_fuma_fumando_fumador_y_anios_fumando() {
+		for (String cita : List.of("fuma", "más de treinta años fumando", "es fumador", "es fumadora", "fumando")) {
+			assertThat(campos(controlar(cita + ".", antecedente("HABITO", "tabaquismo", cita)))).as(cita)
+					.containsExactly("ANTECEDENTE:tabaquismo:MODELO");
+		}
+		assertThat(campos(controlar("Toma mate.", antecedente("HABITO", "tabaquismo", "toma mate"))))
+				.noneMatch(c -> c.startsWith("ANTECEDENTE"));
+		assertThat(campos(controlar("Más de treinta años fumando.", antecedente("HABITO", "fuma más de treinta años", "más de treinta años fumando"))))
+				.containsExactly("ANTECEDENTE:fuma más de treinta años:MODELO");
+	}
+
+	@Test
+	void cada_condicion_acepta_sus_formas_en_femenino_y_en_gerundio() {
+		java.util.Map<String, List<String>> formas = java.util.Map.ofEntries(
+				java.util.Map.entry("HIPERTENSION", List.of("tiene la presión alta", "es hipertensa", "es hipertenso", "con hipertensión")),
+				java.util.Map.entry("DIABETES", List.of("es diabética", "es diabético", "tiene diabetes")),
+				java.util.Map.entry("CARDIOPATIA", List.of("tiene una cardiopatía", "problemas del corazón", "tuvo un problema cardíaco")),
+				java.util.Map.entry("MARCAPASOS", List.of("tiene marcapasos", "usa un marcapasos")),
+				java.util.Map.entry("OSTEOPOROSIS", List.of("tiene osteoporosis", "es osteoporótica")),
+				java.util.Map.entry("ANTICOAGULADO", List.of("está anticoagulada", "está anticoagulado", "tomando anticoagulantes", "toma sintrom")),
+				java.util.Map.entry("EMBARAZO", List.of("está embarazada", "cursando un embarazo")),
+				java.util.Map.entry("CANCER", List.of("tuvo cáncer", "está en tratamiento oncológico", "le sacaron un tumor")),
+				java.util.Map.entry("EPILEPSIA", List.of("es epiléptica", "es epiléptico", "tiene epilepsia", "tuvo convulsiones")),
+				java.util.Map.entry("RESPIRATORIA", List.of("tiene asma", "es asmática", "tiene EPOC", "tiene enfisema", "problemas respiratorios")));
+		formas.forEach((codigo, citas) -> citas.forEach(cita -> assertThat(
+				campos(controlar(cita + ".", item(CONDICION, codigo, cita)))).as(codigo + " / " + cita)
+				.containsExactly("CONDICION:" + codigo + ":MODELO")));
+	}
+
+	@Test
+	void las_condiciones_tipicas_aceptan_sus_formas() {
+		java.util.Map<String, List<String>> formas = java.util.Map.of(
+				"Artrosis", List.of("tiene artrosis"), "Artritis", List.of("tiene artritis"),
+				"Hernia de disco", List.of("tiene una hernia de disco", "hernias"),
+				"Escoliosis", List.of("tiene escoliosis"), "Fibromialgia", List.of("tiene fibromialgia"),
+				"Prótesis / implante", List.of("le colocaron una prótesis", "tiene un implante"),
+				"Celiaquía", List.of("es celíaca", "tiene celiaquía"),
+				"Depresión / ansiedad", List.of("tuvo depresión", "está deprimida", "tiene ansiedad", "es muy ansiosa"));
+		formas.forEach((nombre, citas) -> citas.forEach(cita -> assertThat(
+				campos(controlar(cita + ".", item(CONDICION, nombre, cita)))).as(nombre + " / " + cita)
+				.containsExactly("CONDICION:" + nombre + ":MODELO")));
+	}
+
+	@Test
+	void un_tramo_con_un_anio_suelto_se_pega_al_tramo_previo_de_su_frase() {
+		// n-largo-02: "Le pusieron dos stents hace cuatro" y "en 2022" quedaban por separado.
+		String dictado = "Tiene diabetes desde hace ocho años. Le pusieron dos stents hace cuatro años, en 2022, después de un infarto.";
+
+		List<ItemDeFicha> items = controlar(dictado, item(CONDICION, "DIABETES", "Tiene diabetes desde hace ocho años"),
+				item(OBSERVACION, "después de un infarto", "después de un infarto"));
+
+		assertThat(campos(items)).containsExactly("CONDICION:DIABETES:MODELO",
+				"OBSERVACION:después de un infarto:MODELO",
+				"OBSERVACION:Le pusieron dos stents hace cuatro años, en 2022:SIN_UBICAR");
+	}
+
+	@Test
+	void los_fragmentos_de_puro_conector_no_son_una_observacion() {
+		String dictado = "Reconoce que subió doce kilos. Más o menos. O sea, bueno.";
+
+		List<ItemDeFicha> items = controlar(dictado, item(OBSERVACION, "subió doce kilos", "subió doce kilos"));
+
+		assertThat(campos(items)).containsExactly("OBSERVACION:subió doce kilos:MODELO");
+	}
+
+	@Test
+	void un_tramo_de_verbo_generico_suelto_no_es_una_observacion_pero_lo_que_tiene_contenido_si() {
+		// n-largo-03: "Le colocaron una" quedaba suelto antes de la cita de la protesis.
+		String dictado = "Le colocaron una prótesis total de cadera derecha en 2019 y le hicieron la rehabilitación en otro lugar, quedó muy conforme.";
+
+		List<ItemDeFicha> items = controlar(dictado,
+				item(CONDICION, "Prótesis / implante", "prótesis total de cadera derecha en 2019"));
+
+		assertThat(campos(items)).containsExactly("CONDICION:Prótesis / implante:MODELO",
+				"OBSERVACION:le hicieron la rehabilitación en otro lugar:SIN_UBICAR",
+				"OBSERVACION:quedó muy conforme:SIN_UBICAR");
+	}
+
+	@Test
+	void un_tramo_con_un_numero_sin_vecino_no_se_pierde() {
+		List<ItemDeFicha> items = controlar("Tiene diabetes. En 2022.", item(CONDICION, "DIABETES", "Tiene diabetes"));
+
+		assertThat(campos(items)).containsExactly("CONDICION:DIABETES:MODELO", "OBSERVACION:En 2022:SIN_UBICAR");
 	}
 }

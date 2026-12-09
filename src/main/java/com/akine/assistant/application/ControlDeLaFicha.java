@@ -1,5 +1,8 @@
 package com.akine.assistant.application;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Year;
@@ -82,6 +85,9 @@ final class ControlDeLaFicha {
 	/** Una palabra con contenido: no pesa una "y" o un "de" (ni para negar ni para pisar una cita). */
 	private static final int LARGO_DE_PALABRA_CON_CONTENIDO = 4;
 	private static final int RAIZ = 5;
+	private static final Logger log = LoggerFactory.getLogger(ControlDeLaFicha.class);
+	/** El fin de una frase: la coma no lo es ("dos cesareas, en 1976 y en 1980"). */
+	private static final Pattern FIN_DE_FRASE = Pattern.compile("[.;!?\\n]");
 
 	private ControlDeLaFicha() {
 	}
@@ -91,27 +97,30 @@ final class ControlDeLaFicha {
 	}
 
 	static PropuestaDeFicha controlar(String dictado, List<ItemDeFicha> propuestos, int anioActual) {
-		String dictadoNormal = TextoDeDictado.normalizar(dictado);
-		List<String> dictadoPalabras = TextoDeDictado.palabras(TextoDeDictado.unidades(dictado));
+		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(dictado);
+		List<String> dictadoPalabras = TextoDeDictado.palabras(unidades);
 		Set<String> cubiertas = new HashSet<>();
 		List<int[]> rangos = new ArrayList<>();
 		List<Aceptado> validos = new ArrayList<>();
 		Map<String, ItemDeFicha> negados = new LinkedHashMap<>();
 		for (ItemDeFicha propuesto : propuestos) {
-			Valido valido = validar(propuesto, dictadoNormal, anioActual);
+			List<String> citaPalabras = TextoDeDictado.palabras(TextoDeDictado.unidades(propuesto.cita()));
+			int[] rango = citaPalabras.isEmpty() ? null : rango(dictadoPalabras, citaPalabras);
+			Valido valido = validar(propuesto, rango == null ? null : fraseDe(dictado, unidades, rango), anioActual);
 			if (valido == null) {
 				continue;
 			}
 			cubiertas.addAll(ControlDelDictado.palabras(propuesto.cita()));
-			int[] rango = rango(dictadoPalabras, TextoDeDictado.palabras(TextoDeDictado.unidades(propuesto.cita())));
 			rangos.add(rango);
 			if (propuesto.campo() != CampoDeFicha.OBSERVACION && negado(valido.item())) {
+				anotar(propuesto, "negado: va a observaciones como NEGADO");
 				negados.putIfAbsent(TextoDeDictado.normalizar(propuesto.cita()),
 						ItemDeFicha.observacion(propuesto.cita().strip(), OrigenDeItemDeFicha.NEGADO));
 				continue;
 			}
 			ItemDeFicha item = valido.item();
 			if (valido.fueraDeCatalogo()) {
+				anotar(propuesto, "condicion fuera de la lista: pasa a OTRA_CONDICION");
 				item = new ItemDeFicha(CampoDeFicha.OTRA_CONDICION, null, propuesto.cita().strip(), null, null,
 						item.cita(), OrigenDeItemDeFicha.MODELO);
 			}
@@ -144,31 +153,73 @@ final class ControlDeLaFicha {
 	private record Valido(ItemDeFicha item, boolean fueraDeCatalogo) {
 	}
 
-	/** El item con su valor canonico, o {@code null} si la cita o el valor no salen del dictado. */
-	private static Valido validar(ItemDeFicha item, String dictadoNormal, int anioActual) {
-		String cita = TextoDeDictado.normalizar(item.cita());
-		if (cita.isEmpty() || !(" " + dictadoNormal + " ").contains(" " + cita + " ")) {
-			return null;
+	/** La frase (hasta el punto, el punto y coma o el salto de linea) donde esta una cita. */
+	private record Frase(String texto, List<String> palabras) {
+	}
+
+	private static Frase fraseDe(String dictado, List<TextoDeDictado.Unidad> unidades, int[] rango) {
+		int primera = rango[0];
+		int ultima = rango[1] - 1;
+		while (primera > 0 && !FIN_DE_FRASE.matcher(
+				dictado.substring(unidades.get(primera - 1).fin(), unidades.get(primera).inicio())).find()) {
+			primera--;
+		}
+		while (ultima + 1 < unidades.size() && !FIN_DE_FRASE.matcher(
+				dictado.substring(unidades.get(ultima).fin(), unidades.get(ultima + 1).inicio())).find()) {
+			ultima++;
+		}
+		return new Frase(dictado.substring(unidades.get(primera).inicio(), unidades.get(ultima).fin()),
+				TextoDeDictado.palabras(unidades.subList(primera, ultima + 1)));
+	}
+
+	/** Anota por que se descarta un item (solo en DEBUG) y devuelve {@code null}. */
+	private static Valido descartar(ItemDeFicha item, String motivo) {
+		if (log.isDebugEnabled()) {
+			log.debug("Item descartado: campo={} tipo={} motivo={} valor=\"{}\" cita=\"{}\"", item.campo(), item.tipo(),
+					motivo, item.valor(), item.cita());
+		}
+		return null;
+	}
+
+	private static void anotar(ItemDeFicha item, String motivo) {
+		descartar(item, motivo);
+	}
+
+	/**
+	 * El item con su valor canonico, o {@code null} si la cita o el valor no salen del dictado.
+	 *
+	 * @param frase la frase del dictado que contiene la cita, o {@code null} si la cita no esta en el dictado
+	 */
+	private static Valido validar(ItemDeFicha item, Frase frase, int anioActual) {
+		if (frase == null) {
+			return descartar(item, "la cita no esta en el dictado");
 		}
 		String valor = item.valor() == null ? "" : item.valor().strip();
 		if (valor.isEmpty()) {
-			return null;
+			return descartar(item, "valor vacio");
 		}
 		String citaPlana = item.cita();
 		switch (item.campo()) {
 			case PESO -> {
 				BigDecimal peso = decimal(valor, CatalogoDeLaFicha.PESO_MIN, CatalogoDeLaFicha.PESO_MAX);
-				return peso == null || !numerosDe(citaPlana).contains(numero(peso))
-						? null : solo(item, CampoDeFicha.PESO, numero(peso));
+				if (peso == null) {
+					return descartar(item, "peso fuera de rango o con mas de un decimal");
+				}
+				return numerosDe(citaPlana).contains(numero(peso))
+						? solo(item, CampoDeFicha.PESO, numero(peso)) : descartar(item, "la cita no dice ese peso");
 			}
 			case ALTURA -> {
 				BigDecimal altura = decimal(valor, CatalogoDeLaFicha.ALTURA_MIN, CatalogoDeLaFicha.ALTURA_MAX);
-				return altura == null || !alturasDe(citaPlana).stream().anyMatch(a -> a.compareTo(altura) == 0)
-						? null : solo(item, CampoDeFicha.ALTURA, numero(altura));
+				if (altura == null) {
+					return descartar(item, "altura fuera de rango o con mas de un decimal");
+				}
+				return alturasDe(citaPlana).stream().anyMatch(a -> a.compareTo(altura) == 0)
+						? solo(item, CampoDeFicha.ALTURA, numero(altura)) : descartar(item, "la cita no dice esa altura");
 			}
 			case ACTIVIDAD -> {
 				String nivel = TextoDeDictado.sinTildes(valor).toUpperCase(Locale.ROOT);
-				return CatalogoDeLaFicha.NIVELES.contains(nivel) ? solo(item, CampoDeFicha.ACTIVIDAD, nivel) : null;
+				return CatalogoDeLaFicha.NIVELES.contains(nivel) ? solo(item, CampoDeFicha.ACTIVIDAD, nivel)
+						: descartar(item, "nivel de actividad fuera del catalogo");
 			}
 			case CONDICION -> {
 				String condicion = condicionDelCatalogo(valor);
@@ -176,53 +227,73 @@ final class ControlDeLaFicha {
 					return new Valido(solo(item, CampoDeFicha.CONDICION, valor).item(), true);
 				}
 				// Un codigo de la lista solo vale si la cita nombra esa condicion ("infarto" no es cardiopatia).
-				return citaNombra(condicion, citaPlana) ? solo(item, CampoDeFicha.CONDICION, condicion) : null;
+				return citaNombra(condicion, citaPlana) ? solo(item, CampoDeFicha.CONDICION, condicion)
+						: descartar(item, "la cita no nombra la condicion " + condicion);
 			}
 			case DETALLE_ACTIVIDAD -> {
-				return valor.length() > CatalogoDeLaFicha.DETALLE_MAX || !valorSaleDeLaCita(valor, citaPlana)
-						? null : solo(item, CampoDeFicha.DETALLE_ACTIVIDAD, valor);
+				if (valor.length() > CatalogoDeLaFicha.DETALLE_MAX) {
+					return descartar(item, "detalle de mas de 120 caracteres");
+				}
+				return valorSaleDeLaFrase(valor, frase) ? solo(item, CampoDeFicha.DETALLE_ACTIVIDAD, valor)
+						: descartar(item, "palabras del valor que la frase no dice");
 			}
 			case ANTECEDENTE -> {
 				String tipo = TextoDeDictado.sinTildes(item.tipo() == null ? "" : item.tipo().strip())
 						.toUpperCase(Locale.ROOT);
-				if (!CatalogoDeLaFicha.TIPOS.contains(tipo) || !valorSaleDeLaCita(valor, citaPlana)) {
-					return null;
+				if (!CatalogoDeLaFicha.TIPOS.contains(tipo)) {
+					return descartar(item, "tipo de antecedente fuera del catalogo");
 				}
-				String zona = item.zona() != null && ControlDelDictado.estaDicho(item.zona(), citaPlana)
+				if (!valorSaleDeLaFrase(valor, frase)) {
+					return descartar(item, "palabras del valor que la frase no dice");
+				}
+				String zona = item.zona() != null && ControlDelDictado.estaDicho(item.zona(), frase.texto())
 						? item.zona().strip() : null;
+				if (item.zona() != null && zona == null) {
+					anotar(item, "zona que la frase no dice (se quita)");
+				}
 				Integer anio = item.anio() != null && item.anio() >= CatalogoDeLaFicha.ANIO_MIN
-						&& item.anio() <= anioActual && anioDicho(citaPlana, item.anio(), anioActual)
+						&& item.anio() <= anioActual && (anioDicho(citaPlana, item.anio(), anioActual)
+								|| anioDicho(frase.texto(), item.anio(), anioActual))
 						? item.anio() : null;
+				if (item.anio() != null && anio == null) {
+					anotar(item, "anio fuera de rango o que ni la cita ni su frase dicen (se quita)");
+				}
 				return new Valido(new ItemDeFicha(CampoDeFicha.ANTECEDENTE, tipo, valor, anio, zona, citaPlana.strip(),
 						OrigenDeItemDeFicha.MODELO), false);
 			}
 			case OCUPACION, OTRA_CONDICION, OBSERVACION -> {
-				return valorSaleDeLaCita(valor, citaPlana) ? solo(item, item.campo(), valor) : null;
+				return valorSaleDeLaFrase(valor, frase) ? solo(item, item.campo(), valor)
+						: descartar(item, "palabras del valor que la frase no dice");
 			}
 		}
 		return null;
 	}
 
 	/**
-	 * Si un texto sale de su cita: la mayoria de sus palabras con contenido ({@link ControlDelDictado#estaDicho})
-	 * y ademas <b>todas</b> ellas, por la raiz de cuatro letras para que "operacion" case con "opero". El
-	 * modelo suele agregar palabras de su cosecha ("despues de un infarto"): eso no es lo dicho.
+	 * Si un texto sale de su frase: <b>todas</b> sus palabras con contenido estan en la frase, por la raiz
+	 * de cuatro letras para que "cesarea" case con "cesareas". Las palabras genericas de tipo o procedimiento
+	 * ("operacion", "cirugia", "lesion", "toma", "dosis") no se exigen, y algunas tienen otra forma de decirse
+	 * ("tabaquismo" es "fumando"). El modelo suele agregar palabras de su cosecha ("despues de un infarto"):
+	 * eso no es lo dicho.
 	 */
-	static boolean valorSaleDeLaCita(String valor, String cita) {
-		if (!ControlDelDictado.estaDicho(valor, cita)) {
+	private static boolean valorSaleDeLaFrase(String valor, Frase frase) {
+		if (ControlDelDictado.esRelleno(valor)) {
 			return false;
 		}
-		List<String> delaCita = TextoDeDictado.palabras(TextoDeDictado.unidades(cita));
+		boolean exigio = false;
 		for (String palabra : TextoDeDictado.palabras(TextoDeDictado.unidades(valor))) {
-			if (!ControlDelDictado.esPalabraConContenido(palabra)) {
+			if (!ControlDelDictado.esPalabraConContenido(palabra) || CatalogoDeLaFicha.esGenerica(palabra)) {
 				continue;
 			}
-			String raiz = palabra.substring(0, Math.min(RAIZ_DE_VALOR, palabra.length()));
-			if (delaCita.stream().noneMatch(c -> c.startsWith(raiz))) {
+			exigio = true;
+			List<String> raices = CatalogoDeLaFicha.raicesEquivalentes(palabra)
+					.orElse(List.of(palabra.substring(0, Math.min(RAIZ_DE_VALOR, palabra.length()))));
+			if (frase.palabras().stream().noneMatch(c -> raices.stream().anyMatch(c::startsWith))) {
 				return false;
 			}
 		}
-		return true;
+		// Un valor solo de palabras genericas ("se opero") tiene que decirse como esta.
+		return exigio || ControlDelDictado.estaDicho(valor, frase.texto());
 	}
 
 	/** Si la cita contiene una raiz de las palabras con las que se nombra la condicion. */
@@ -396,7 +467,10 @@ final class ControlDeLaFicha {
 		Map<String, Aceptado> vistos = new LinkedHashMap<>();
 		for (Aceptado a : validos) {
 			ItemDeFicha i = a.item();
-			vistos.putIfAbsent(i.campo() + "|" + i.tipo() + "|" + TextoDeDictado.normalizar(i.valor()), a);
+			String clave = i.campo() + "|" + i.tipo() + "|" + TextoDeDictado.normalizar(i.valor()) + "|" + i.anio();
+			if (vistos.putIfAbsent(clave, a) != null) {
+				anotar(i, "duplicado de otro item del mismo dictado");
+			}
 		}
 		return new ArrayList<>(vistos.values());
 	}
@@ -410,7 +484,13 @@ final class ControlDeLaFicha {
 			}
 		}
 		return validos.stream()
-				.filter(a -> !DE_UN_SOLO_VALOR.contains(a.item().campo()) || ultimos.get(a.item().campo()) == a)
+				.filter(a -> {
+					boolean queda = !DE_UN_SOLO_VALOR.contains(a.item().campo()) || ultimos.get(a.item().campo()) == a;
+					if (!queda) {
+						anotar(a.item(), "corregido por un valor dicho despues en el mismo campo");
+					}
+					return queda;
+				})
 				.toList();
 	}
 
@@ -431,6 +511,7 @@ final class ControlDeLaFicha {
 				firmes.add(a);
 			}
 			else if (a.item().campo() != CampoDeFicha.OBSERVACION) {
+				anotar(a.item(), "comparte cita con un campo de mayor prioridad: va a observaciones");
 				sinUbicar.add(ItemDeFicha.observacion(a.item().cita(), OrigenDeItemDeFicha.SIN_UBICAR));
 			}
 		}
@@ -450,13 +531,13 @@ final class ControlDeLaFicha {
 				.anyMatch(p -> p.length() >= LARGO_DE_PALABRA_CON_CONTENIDO || p.chars().allMatch(Character::isDigit));
 	}
 
-	/** {@code [inicio, fin)} de la cita en las palabras del dictado; la primera vez que aparece. */
+	/** {@code [inicio, fin)} de la cita en las palabras del dictado, la primera vez que aparece; {@code null} si no esta. */
 	private static int[] rango(List<String> dictado, List<String> cita) {
 		for (int i = 0; i + cita.size() <= dictado.size(); i++) {
 			if (dictado.subList(i, i + cita.size()).equals(cita)) {
 				return new int[] {i, i + cita.size()};
 			}
 		}
-		return new int[] {0, 0};
+		return null;
 	}
 }

@@ -150,6 +150,11 @@ final class ControlDelDictado {
 		return palabras(dictado).stream().anyMatch(palabras::contains);
 	}
 
+	/** Si el modelo puso un relleno ("NO_APLICA", "ninguno") donde no tenia nada que poner. */
+	static boolean esRelleno(String valor) {
+		return valor == null || RELLENOS.contains(valor.strip().toLowerCase(Locale.ROOT));
+	}
+
 	/** Si una palabra ya normalizada dice algo por si sola: cuatro letras o mas y que no sea de relleno. */
 	static boolean esPalabraConContenido(String palabra) {
 		return palabra.length() >= 4 && !VACIAS.contains(palabra);
