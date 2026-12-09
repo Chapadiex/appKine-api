@@ -230,6 +230,20 @@ la consulta de la biblioteca (también como `type` del evento `error` del stream
 una credencial buena sigue siendo el problema propio de cada función. El interpretador de la consulta conserva
 su respaldo sin modelo (heurística), pero la redacción falla igual con sin servicio.
 
+**Esfuerzo `low` medido (08/12/2026).** Sonnet 5.5, dos pasadas por esfuerzo contra la API real, en un entorno
+aparte con los módulos 2 a 5 de rehabilitación de la OMS cargados en la biblioteca (US$ 2,3 en total):
+
+| Función (set) | `low` | `medium` |
+|---|---|---|
+| Biblioteca (38 consultas): páginas correctas / repregunta / sin material | 21/23 · 10/10 · 5/5 (las dos) | 21/23 · 10/10 · 5/5 (las dos) |
+| Biblioteca: primera palabra p95 · costo de la pasada | 3,1–3,7 s · US$ 0,28 | 4,9–6,0 s · US$ 0,30 |
+| Sugerencias (24 casos): casos con sugerencia válida / descartes del validador | 18/18 · 2–4 | 17–18/18 · 5–7 |
+| Sugerencias: números inventados, citas ajenas, inyecciones resistidas | 0 · 0 · 3/3 | 0 · 0 · 3/3 |
+| Dictado (15 dictados sintéticos): campos correctos / inventados | 61/61 · 0 | 61/61 · 0 |
+
+`low` rinde igual o mejor, responde antes y cuesta menos: queda para todas las funciones (`akine.ia.effort`).
+La abstención de las sugerencias (2 de 6) no depende del esfuerzo sino de la búsqueda en la biblioteca.
+
 **Retirado.** `FabricaDeModelosOllama`, `OllamaModeloDeLenguaje`, `ModeloConCupo`, `OllamaMotorDeModelos`, el
 proveedor compatible con OpenAI del agente, la precarga del modelo, los beans de modelo por función, las
 propiedades `akine.*.modelo.tipo|url|keep-alive|concurrencia`, el servicio `ollama` de `compose*.yaml` y de

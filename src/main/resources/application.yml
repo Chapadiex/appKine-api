@@ -396,7 +396,8 @@ akine:
     # Con que se atiende la IA de cada centro segun su plan (docs/diseno/AKINE-ia-con-key-propia.md). Ninguno
     # de los dos es por centro: el modelo de una credencial de plataforma, si lo trae, manda sobre este.
     modelo: ${AKINE_IA_MODELO:claude-sonnet-5-5}
-    # output_config.effort de Claude: low, medium, high, xhigh o max. low por defecto: medido en #276.
+    # output_config.effort de Claude: low, medium, high, xhigh o max. low por defecto: medido en #276 (asistente) y el 08/12/2026 en biblioteca,
+    # sugerencias y dictado (docs/diseno/AKINE-ia-con-key-propia.md §8): igual o mejor que medium, mas rapido y barato.
     effort: ${AKINE_IA_EFFORT:low}
     # Modelos que el administrador de plataforma puede asignar a un centro con IA integrada (lista cerrada).
     modelos-permitidos: ${AKINE_IA_MODELOS_PERMITIDOS:claude-sonnet-5-5,claude-haiku-5-5}
