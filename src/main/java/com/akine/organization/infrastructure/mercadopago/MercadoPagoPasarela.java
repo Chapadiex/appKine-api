@@ -55,12 +55,20 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 
 	private final RestClient restClient;
 	private final MercadoPagoProperties properties;
+	private final com.akine.platform.spi.tenant.EnlacesPublicos enlacesPublicos;
 
 	/**
 	 * @param builder con el {@code requestFactory} (y sus timeouts) ya puesto por quien lo cablea,
 	 *                igual que {@code NominatimGeocodificador}
 	 */
 	public MercadoPagoPasarela(RestClient.Builder builder, MercadoPagoProperties properties) {
+		this(builder, properties, null);
+	}
+
+	/** @param enlacesPublicos lleva la vuelta al subdominio del centro; {@code null} = siempre la raiz */
+	public MercadoPagoPasarela(RestClient.Builder builder, MercadoPagoProperties properties,
+			com.akine.platform.spi.tenant.EnlacesPublicos enlacesPublicos) {
+		this.enlacesPublicos = enlacesPublicos;
 		this.properties = properties;
 		this.restClient = builder
 				.baseUrl(properties.baseUrl())
@@ -72,7 +80,7 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 	@Override
 	public PreferenciaCreada crearPreferencia(SolicitudDePreferencia solicitud) {
 		String retorno = urlPublica(solicitud.rutaDeRetorno() != null
-				? solicitud.rutaDeRetorno() : RUTA_DE_RETORNO + solicitud.referencia());
+				? solicitud.rutaDeRetorno() : RUTA_DE_RETORNO + solicitud.referencia(), solicitud.organizationId());
 		Map<String, Object> item = new LinkedHashMap<>();
 		item.put("title", solicitud.titulo());
 		item.put("quantity", 1);
@@ -127,7 +135,7 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 		cuerpo.put("reason", solicitud.titulo());
 		cuerpo.put("external_reference", solicitud.referencia().toString());
 		cuerpo.put("payer_email", solicitud.emailPagador());
-		cuerpo.put("back_url", urlPublica(RUTA_DE_RETORNO_DEBITO + solicitud.referencia()));
+		cuerpo.put("back_url", urlPublica(RUTA_DE_RETORNO_DEBITO + solicitud.referencia(), solicitud.organizationId()));
 		cuerpo.put("status", "pending");
 		cuerpo.put("auto_recurring", recurrencia);
 
@@ -246,6 +254,13 @@ public final class MercadoPagoPasarela implements PasarelaDePago {
 	@Override
 	public String urlPublica(String ruta) {
 		return properties.publicWebUrl() + ruta;
+	}
+
+	@Override
+	public String urlPublica(String ruta, Long organizationId) {
+		String base = enlacesPublicos == null ? properties.publicWebUrl()
+				: enlacesPublicos.base(properties.publicWebUrl(), organizationId);
+		return base + ruta;
 	}
 
 	@Override

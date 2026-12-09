@@ -305,9 +305,14 @@ public class AccountRegistrationController {
 							mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<AcceptedResponse> resendActivation(
-			@Valid @RequestBody ResendActivationRequest request) {
+			@Valid @RequestBody ResendActivationRequest request, jakarta.servlet.http.HttpServletRequest http) {
 
-		activationService.reenviarActivacion(request.email());
+		com.akine.platform.spi.tenant.HostDelPedido host = com.akine.platform.spi.tenant.HostDelPedidoHttp.de(http);
+		if (host.esTenant()) {
+			activationService.reenviarActivacion(request.email(), host.organizationId());
+		} else {
+			activationService.reenviarActivacion(request.email());
+		}
 		return ResponseEntity.accepted().body(AcceptedResponse.de(ACUSE_ACTIVACION));
 	}
 }

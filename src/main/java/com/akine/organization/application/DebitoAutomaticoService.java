@@ -154,7 +154,8 @@ public class DebitoAutomaticoService {
 		SuscripcionCreada creada;
 		try {
 			creada = pasarela.crearSuscripcion(new SolicitudDeSuscripcion(debito.getReferencia(),
-					"AKINE — " + nuevo.planNombre() + " — mensual", debito.getMontoArs(), email, nuevo.inicio()));
+					"AKINE — " + nuevo.planNombre() + " — mensual", debito.getMontoArs(), email, nuevo.inicio(),
+					debito.getOrganizationId()));
 		} catch (RuntimeException falla) {
 			log.warn("No se pudo crear la suscripcion de Mercado Pago: debito={} motivo={}", debito.getReferencia(),
 					falla.getMessage());

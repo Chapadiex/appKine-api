@@ -143,7 +143,7 @@ class OnboardingServiceTest {
 		given(tokenGenerator.nuevoToken()).willReturn(TOKEN_PLANO);
 		given(tokenRepository.save(any()))
 				.willReturn(token(TipoTokenVerificacion.ACTIVACION, TOKEN_PLANO));
-		given(linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, TOKEN_PLANO))
+		given(linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, TOKEN_PLANO, ORG_ID))
 				.willReturn(ENLACE);
 
 		ResultadoRegistro resultado = service().registrar(comando());

@@ -93,6 +93,15 @@ public class PasswordResetService {
 	 */
 	@Transactional
 	public void solicitar(String email) {
+		solicitar(email, null);
+	}
+
+	/**
+	 * @param organizacionDelHost el centro de cuyo subdominio se pidio (09/12/2026): el enlace vuelve
+	 *                            ahi. {@code null} = la raiz
+	 */
+	@Transactional
+	public void solicitar(String email, Long organizacionDelHost) {
 		Optional<Cuenta> encontrada = buscar(email);
 		if (encontrada.isEmpty()) {
 			log.info("Reset solicitado para un email sin cuenta: no se emite nada");
@@ -127,7 +136,7 @@ public class PasswordResetService {
 				NotificationOutboxPort.TipoNotificacion.RESET_PASSWORD,
 				cuenta.getEmail(),
 				datos,
-				linkBuilder.enlaceDe(TipoTokenVerificacion.RESET, tokenPlano),
+				linkBuilder.enlaceDe(TipoTokenVerificacion.RESET, tokenPlano, organizacionDelHost),
 				"reset:" + token.getId()));
 
 		IdentityAuditEvents.registrar(auditTrail, IdentityAuditEvents.RESET_SOLICITADO,

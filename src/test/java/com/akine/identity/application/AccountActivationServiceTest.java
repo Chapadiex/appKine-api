@@ -260,7 +260,7 @@ class AccountActivationServiceTest {
 		given(tokenGenerator.nuevoToken()).willReturn("token-nuevo");
 		given(tokenRepository.save(any())).willAnswer(invocation ->
 				conId(invocation.getArgument(0), 501L));
-		given(linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, "token-nuevo"))
+		given(linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, "token-nuevo", (Long) null))
 				.willReturn("https://app.test/activar?token=token-nuevo");
 
 		service().reenviarActivacion(EMAIL);

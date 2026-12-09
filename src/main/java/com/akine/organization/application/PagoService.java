@@ -401,7 +401,8 @@ public class PagoService {
 		int meses = intento.getMeses();
 		SolicitudDePreferencia solicitud = new SolicitudDePreferencia(intento.getReferencia(),
 				"AKINE — " + nuevo.planNombre() + " — " + meses + (meses == 1 ? " mes" : " meses"),
-				intento.getTotal(), intento.getMoneda(), intento.getExpiraEn(), emailDe(actorAccountId));
+				intento.getTotal(), intento.getMoneda(), intento.getExpiraEn(), emailDe(actorAccountId), null,
+				intento.getOrganizationId());
 		PreferenciaCreada preferencia;
 		try {
 			preferencia = pasarela.crearPreferencia(solicitud);

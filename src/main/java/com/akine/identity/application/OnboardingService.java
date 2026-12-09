@@ -374,7 +374,7 @@ public class OnboardingService {
 				NotificationOutboxPort.TipoNotificacion.ACTIVACION_CUENTA,
 				cuenta.getEmail(),
 				datos,
-				linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, tokenPlano),
+				linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, tokenPlano, organizationId),
 				"activacion:" + token.getId()));
 	}
 

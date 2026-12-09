@@ -95,9 +95,15 @@ public class PasswordResetController {
 							mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<AcceptedResponse> request(
-			@Valid @RequestBody PasswordResetRequest request) {
+			@Valid @RequestBody PasswordResetRequest request, jakarta.servlet.http.HttpServletRequest http) {
 
-		passwordResetService.solicitar(request.email());
+		com.akine.platform.spi.tenant.HostDelPedido host = com.akine.platform.spi.tenant.HostDelPedidoHttp.de(http);
+		// El enlace vuelve al subdominio desde donde se pidio (09/12/2026); en la raiz, a la raiz.
+		if (host.esTenant()) {
+			passwordResetService.solicitar(request.email(), host.organizationId());
+		} else {
+			passwordResetService.solicitar(request.email());
+		}
 		return ResponseEntity.accepted().body(AcceptedResponse.de(ACUSE));
 	}
 

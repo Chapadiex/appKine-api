@@ -27,13 +27,27 @@ import java.nio.charset.StandardCharsets;
 public class FrontendVerificationLinkBuilder implements VerificationLinkBuilder {
 
 	private final IdentityProperties.Links links;
+	private final com.akine.platform.spi.tenant.EnlacesPublicos enlacesPublicos;
 
 	public FrontendVerificationLinkBuilder(IdentityProperties properties) {
+		this(properties, null);
+	}
+
+	/** @param enlacesPublicos pone el subdominio del centro; {@code null} = siempre la base configurada */
+	@org.springframework.beans.factory.annotation.Autowired
+	public FrontendVerificationLinkBuilder(IdentityProperties properties,
+			com.akine.platform.spi.tenant.EnlacesPublicos enlacesPublicos) {
 		this.links = properties.getLinks();
+		this.enlacesPublicos = enlacesPublicos;
 	}
 
 	@Override
 	public String enlaceDe(TipoTokenVerificacion tipo, String tokenPlano) {
+		return enlaceDe(tipo, tokenPlano, null);
+	}
+
+	@Override
+	public String enlaceDe(TipoTokenVerificacion tipo, String tokenPlano, Long organizationId) {
 		if (tipo == null) {
 			throw new IllegalArgumentException("El tipo de token es obligatorio para armar el enlace");
 		}
@@ -41,7 +55,8 @@ public class FrontendVerificationLinkBuilder implements VerificationLinkBuilder 
 			throw new IllegalArgumentException("No se puede armar un enlace sin token");
 		}
 
-		String base = sinBarraFinal(links.getBaseUrl());
+		String base = sinBarraFinal(enlacesPublicos == null
+				? links.getBaseUrl() : enlacesPublicos.base(links.getBaseUrl(), organizationId));
 		String ruta = conBarraInicial(rutaDe(tipo));
 		String token = URLEncoder.encode(tokenPlano, StandardCharsets.UTF_8);
 
