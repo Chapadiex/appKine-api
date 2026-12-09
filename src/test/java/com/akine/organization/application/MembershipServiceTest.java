@@ -744,13 +744,13 @@ class MembershipServiceTest {
 		@DisplayName("G-5: un permiso otorgable no se le otorga a un rol cuya celda de la matriz es 'No'")
 		void una_celda_no_es_400_y_no_escribe() {
 			// hc:write es otorgable al CONSULTORIO_ADMIN, pero la matriz §2 le dice "No" al
-			// ORG_ADMIN en Editar HC, y la §3 traduce "No" a "no otorgable por membership".
-			objetivo(deOtraCuenta(RoleCode.ORG_ADMIN));
+			// ADMINISTRATIVO en Editar HC, y la §3 traduce "No" a "no otorgable por membership".
+			objetivo(deOtraCuenta(RoleCode.ADMINISTRATIVO));
 
 			assertThatThrownBy(() -> service.assignGrant(actor, ORG_ID, MEMBERSHIP_ID,
 					"hc:write", "motivo", null))
 					.isInstanceOfSatisfying(PermisoNoOtorgableAlRolException.class, e -> {
-						assertThat(e.getRoleCode()).isEqualTo("ORG_ADMIN");
+						assertThat(e.getRoleCode()).isEqualTo("ADMINISTRATIVO");
 						assertThat(e.getPermissionCode()).isEqualTo("hc:write");
 					});
 			verify(grantRepository, never()).saveAndFlush(any());

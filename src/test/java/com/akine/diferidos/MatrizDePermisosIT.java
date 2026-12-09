@@ -102,7 +102,7 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 		matriz.add(lectura("personas: padron", "/api/v1/personas", 200, OA, CA, ADM, PROF));
 		matriz.add(lectura("personas: ficha", "/api/v1/personas/" + persona, 200, OA, CA, ADM, PROF));
 
-		// Ver Historia Clinica: solo PROFESIONAL por base. ORG_ADMIN "No por defecto",
+		// Ver Historia Clinica: PROFESIONAL y, desde el 08/12/2026, ORG_ADMIN por base;
 		// CONSULTORIO_ADMIN "Segun rol clinico" (grant), ADMINISTRATIVO "Limitado" (cerrado).
 		matriz.add(clinica("clinica: historia",
 				"/api/v1/historias-clinicas/por-persona/" + persona));
@@ -115,9 +115,9 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 				"/api/v1/historias-clinicas/por-persona/" + persona + "/datos-administrativos",
 				200, OA, CA, ADM, PROF));
 
-		// Registrar Sesion: solo PROFESIONAL. La sesion no existe: quien tiene el permiso pasa
+		// Registrar Sesion: PROFESIONAL y ORG_ADMIN (08/12/2026). La sesion no existe: quien tiene el permiso pasa
 		// y recibe el 404 del dato; quien no, el 403 antes de mirarlo.
-		matriz.add(lectura("sesiones: una sesion", c + "/sesiones/" + INEXISTENTE, 404, PROF));
+		matriz.add(lectura("sesiones: una sesion", c + "/sesiones/" + INEXISTENTE, 404, PROF, OA));
 
 		// Registrar Cobro: ORG_ADMIN, CONSULTORIO_ADMIN y ADMINISTRATIVO.
 		matriz.add(lectura("cobros: deuda de la persona",
@@ -196,7 +196,7 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 		List<Escritura> matriz = List.of(
 				// U-25: sesion:amend, con el reparto de Registrar Sesion: solo PROFESIONAL.
 				new Escritura("enmendar", "POST", c + "/sesiones/" + INEXISTENTE + "/enmiendas",
-						"{\"motivo\":\"motivo\",\"version\":0}", 404, List.of(PROF)),
+						"{\"motivo\":\"motivo\",\"version\":0}", 404, List.of(PROF, OA)),
 				// U-24: sesion:reassign, solo CONSULTORIO_ADMIN.
 				new Escritura("reemplazar profesional", "PUT",
 						c + "/sesiones/" + INEXISTENTE + "/profesional",
@@ -204,7 +204,7 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 				// U-24: atender sin turno es sesion:register.
 				new Escritura("atender sin turno", "POST", c + "/sesiones",
 						"{\"personaId\":" + persona + ",\"ofertaId\":" + INEXISTENTE
-								+ ",\"motivo\":\"motivo\"}", 404, List.of(PROF)),
+								+ ",\"motivo\":\"motivo\"}", 404, List.of(PROF, OA)),
 				// U-25: la politica la administra quien administra la organizacion.
 				new Escritura("politica de enmienda", "GET", "/api/v1/politica-de-enmienda", null,
 						200, List.of(OA)));
@@ -292,7 +292,8 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 		SoftAssertions celdas = new SoftAssertions();
 		for (Map.Entry<String, String> rol : tokens.entrySet()) {
 			Respuesta respuesta = conJustificacion("POST", ruta, rol.getValue(), cuerpo);
-			if (PROF.equals(rol.getKey())) {
+			// 08/12/2026: el ORG_ADMIN tiene hc:write por base, igual que el profesional.
+			if (PROF.equals(rol.getKey()) || OA.equals(rol.getKey())) {
 				// Tiene hc:write y pasa la autorizacion; la oferta inexistente lo frena despues.
 				celdas.assertThat(respuesta.status())
 						.as("[PROFESIONAL] pasa la autorizacion: %s", respuesta.body())
@@ -462,9 +463,8 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 		String token = tokens.get(OA);
 
 		SoftAssertions celdas = new SoftAssertions();
-		// "Editar Historia Clinica": ORG_ADMIN "No", ADMINISTRATIVO "No", PACIENTE "No".
-		rechazado(celdas, post(o + memberships.get(OA) + "/grants", token, grant("hc:write")),
-				OA, "hc:write");
+		// "Editar Historia Clinica": ADMINISTRATIVO "No", PACIENTE "No" (el ORG_ADMIN lo tiene por
+		// base desde el 08/12/2026).
 		rechazado(celdas, post(o + memberships.get(ADM) + "/grants", token, grant("hc:write")),
 				ADM, "hc:write");
 		rechazado(celdas, post(o + memberships.get(PAC) + "/grants", token, grant("hc:write")),
@@ -637,7 +637,7 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 	}
 
 	private static Celda clinica(String familia, String ruta) {
-		return new Celda(familia, ruta, 200, List.of(PROF), true);
+		return new Celda(familia, ruta, 200, List.of(PROF, OA), true);
 	}
 
 	private static String grant(String codigo) {

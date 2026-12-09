@@ -189,7 +189,8 @@ paciente y tenga un caso activo.
   **Coberturas → Aranceles y coseguro**; pedíselo a quien administra las coberturas.
 - **Busco una técnica en el tratamiento aplicado y no está**: si el centro la usa y no figura,
   se da de alta como técnica propia en el catálogo clínico, pestaña **Técnicas**.
-- **No puedo escribir en esta atención**: es de otro profesional; sólo quien la atiende puede
-  escribir en ella.
+- **No puedo escribir en esta atención**: es de otro profesional; sólo quien la atiende y el
+  administrador del centro pueden escribir en ella. Si la carga el administrador, la atención
+  sigue a nombre del profesional del turno.
 - **No deja cerrar con el paciente presente**: las **Notas** están vacías. Escribí qué se hizo en
   la sesión: es lo que queda como nota de cierre.

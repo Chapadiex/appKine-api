@@ -119,7 +119,6 @@ class RolePermissionsTest {
 			// PLATFORM_ADMIN.
 			"ORG_ADMIN,          TENANT_MANAGE",
 			// M31 fase 2: sugerir es de quien atiende, no de quien administra.
-			"ORG_ADMIN,          EVOLUCION_SUGERIR",
 			"CONSULTORIO_ADMIN,  EVOLUCION_SUGERIR",
 			"ADMINISTRATIVO,     EVOLUCION_SUGERIR",
 			// "No por defecto (grant)": no es base para nadie. Ponerlo aca con algun alcance
@@ -144,7 +143,6 @@ class RolePermissionsTest {
 			"ADMINISTRATIVO,     CONSULTORIO_MANAGE",
 			"ADMINISTRATIVO,     HC_READ",
 			"ADMINISTRATIVO,     HC_WRITE",
-			"ORG_ADMIN,          HC_READ",
 			"CONSULTORIO_ADMIN,  HC_READ",
 			// La secretaria no cambia el horario habitual ni autoriza sobreturnos por base: grant.
 			"ADMINISTRATIVO,     AGENDA_HORARIO",
@@ -191,7 +189,8 @@ class RolePermissionsTest {
 				.contains(PermissionScope.CONSULTORIO);
 
 		for (RoleCode rol : RoleCode.values()) {
-			if (rol == RoleCode.PROFESIONAL) {
+			// El ORG_ADMIN carga atenciones a nombre del profesional (08/12/2026).
+			if (rol == RoleCode.PROFESIONAL || rol == RoleCode.ORG_ADMIN) {
 				continue;
 			}
 			assertThat(RolePermissions.baseScope(rol, PermissionCode.SESION_REGISTER))
@@ -443,16 +442,17 @@ class RolePermissionsTest {
 	@ParameterizedTest(name = "{1} a {0}: otorgable = {2}")
 	@DisplayName("G-5: una celda 'No' de la matriz no es otorgable por grant, aunque el codigo lo sea")
 	@CsvSource({
-			// Ver HC: ORG_ADMIN "No por defecto", CONSULTORIO_ADMIN "Segun rol clinico".
+			// Ver y editar HC: el ORG_ADMIN los tiene por base desde el 08/12/2026, y un permiso de base
+			// con grant previsto sigue siendo otorgable. CONSULTORIO_ADMIN "Segun rol clinico".
 			"ORG_ADMIN,         HC_READ,                true",
 			"CONSULTORIO_ADMIN, HC_READ,                true",
 			// ADMINISTRATIVO "Limitado" = solo metadatos; PACIENTE "Propia autorizada" = OWN.
 			"ADMINISTRATIVO,    HC_READ,                false",
 			"PACIENTE,          HC_READ,                false",
-			// Editar HC: solo CONSULTORIO_ADMIN "No por defecto"; ORG_ADMIN, ADMINISTRATIVO y
+			// Editar HC: CONSULTORIO_ADMIN "No por defecto"; ADMINISTRATIVO y
 			// PACIENTE son "No".
 			"CONSULTORIO_ADMIN, HC_WRITE,               true",
-			"ORG_ADMIN,         HC_WRITE,               false",
+			"ORG_ADMIN,         HC_WRITE,               true",
 			"ADMINISTRATIVO,    HC_WRITE,               false",
 			"PACIENTE,          HC_WRITE,               false",
 			// Gestionar paciente: PROFESIONAL "Segun permiso"; PACIENTE "Propio" (OWN).
@@ -567,8 +567,8 @@ class RolePermissionsTest {
 		}
 		assertThat(RolePermissions.baseOf(RoleCode.ORG_ADMIN))
 				.containsEntry(PermissionCode.HC_DECLARAR, PermissionScope.ORGANIZACION)
-				.doesNotContainKey(PermissionCode.HC_READ)
-				.doesNotContainKey(PermissionCode.HC_WRITE);
+				.containsEntry(PermissionCode.HC_READ, PermissionScope.ORGANIZACION)
+				.containsEntry(PermissionCode.HC_WRITE, PermissionScope.ORGANIZACION);
 		assertThat(RolePermissions.baseOf(RoleCode.ADMINISTRATIVO)).doesNotContainKey(PermissionCode.HC_READ);
 		assertThat(RolePermissions.otorgableComoGrant(RoleCode.PACIENTE, PermissionCode.HC_DECLARAR)).isFalse();
 	}

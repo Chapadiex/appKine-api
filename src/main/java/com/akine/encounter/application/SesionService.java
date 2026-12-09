@@ -615,7 +615,8 @@ public class SesionService {
 				.orElseThrow(() -> new SesionNotAccessibleException(sesionId));
 
 		// Propiedad, no permiso: ver la cabecera de la clase.
-		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId));
+		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId),
+				AutoriaDeLaAtencion.esAdministrador(memberships, organizationId, actor.accountId()));
 
 		exigirVersion(sesion, expectedVersion);
 		ContenidoJson.exigirValido(contenido);
@@ -648,7 +649,8 @@ public class SesionService {
 				.filter(Sesion::estaViva)
 				.orElseThrow(() -> new SesionNotAccessibleException(sesionId));
 
-		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId));
+		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId),
+				AutoriaDeLaAtencion.esAdministrador(memberships, organizationId, actor.accountId()));
 		exigirVersion(sesion, expectedVersion);
 
 		sesion.evaluar(evaluacion, Instant.now());
@@ -755,7 +757,8 @@ public class SesionService {
 				.filter(Sesion::estaViva)
 				.orElseThrow(() -> new SesionNotAccessibleException(sesionId));
 
-		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId));
+		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId),
+				AutoriaDeLaAtencion.esAdministrador(memberships, organizationId, actor.accountId()));
 
 		// PASO 1. Antes de tocar el numerador. Ver la cabecera.
 		if (sesion.estaCerrada()) {
@@ -972,7 +975,8 @@ public class SesionService {
 		// Propiedad, no permiso: escribir en la atencion ajena es 409 y no 403, y enmendar es
 		// escribir. El reemplazo autorizado de DP-43 es solo de atenciones ABIERTAS: una cerrada la
 		// enmienda quien la presto.
-		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId));
+		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId),
+				AutoriaDeLaAtencion.esAdministrador(memberships, organizationId, actor.accountId()));
 
 		exigirVersion(sesion, expectedVersion);
 
@@ -1119,7 +1123,8 @@ public class SesionService {
 				.filter(Sesion::estaViva)
 				.orElseThrow(() -> new SesionNotAccessibleException(sesionId));
 
-		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId));
+		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId),
+				AutoriaDeLaAtencion.esAdministrador(memberships, organizationId, actor.accountId()));
 		exigirVersion(sesion, expectedVersion);
 
 		Long anterior = sesion.getCasoId();
@@ -1493,6 +1498,10 @@ public class SesionService {
 			return propio;
 		}
 		if (turno.profesionalMembershipId() != propio) {
+			// El administrador la inicia a nombre del profesional del turno (08/12/2026).
+			if (AutoriaDeLaAtencion.esAdministrador(memberships, organizationId, actor.accountId())) {
+				return turno.profesionalMembershipId();
+			}
 			throw new TurnoNoAtendibleException(turno.id(),
 					"lo atiende otro profesional");
 		}

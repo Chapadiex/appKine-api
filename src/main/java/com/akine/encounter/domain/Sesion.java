@@ -444,7 +444,15 @@ public class Sesion {
 	 * ser el mismo contra el dueño nuevo.
 	 */
 	public void exigirPropiedadDe(long membershipId) {
-		if (!profesionalMembershipId.equals(membershipId)) {
+		exigirPropiedadDe(membershipId, false);
+	}
+
+	/**
+	 * Igual que {@link #exigirPropiedadDe(long)}, salvo para el administrador de la organizacion,
+	 * que carga la atencion a nombre del profesional sin volverse su dueño (08/12/2026).
+	 */
+	public void exigirPropiedadDe(long membershipId, boolean administrador) {
+		if (!administrador && !profesionalMembershipId.equals(membershipId)) {
 			throw new SesionAjenaException(id, profesionalMembershipId);
 		}
 	}
