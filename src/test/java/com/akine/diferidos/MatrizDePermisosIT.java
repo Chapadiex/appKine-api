@@ -102,7 +102,7 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 		matriz.add(lectura("personas: padron", "/api/v1/personas", 200, OA, CA, ADM, PROF));
 		matriz.add(lectura("personas: ficha", "/api/v1/personas/" + persona, 200, OA, CA, ADM, PROF));
 
-		// Ver Historia Clinica: solo PROFESIONAL por base. ORG_ADMIN "No por defecto",
+		// Ver Historia Clinica: PROFESIONAL y, desde el 08/12/2026, ORG_ADMIN por base;
 		// CONSULTORIO_ADMIN "Segun rol clinico" (grant), ADMINISTRATIVO "Limitado" (cerrado).
 		matriz.add(clinica("clinica: historia",
 				"/api/v1/historias-clinicas/por-persona/" + persona));
@@ -115,9 +115,9 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 				"/api/v1/historias-clinicas/por-persona/" + persona + "/datos-administrativos",
 				200, OA, CA, ADM, PROF));
 
-		// Registrar Sesion: solo PROFESIONAL. La sesion no existe: quien tiene el permiso pasa
+		// Registrar Sesion: PROFESIONAL y ORG_ADMIN (08/12/2026). La sesion no existe: quien tiene el permiso pasa
 		// y recibe el 404 del dato; quien no, el 403 antes de mirarlo.
-		matriz.add(lectura("sesiones: una sesion", c + "/sesiones/" + INEXISTENTE, 404, PROF));
+		matriz.add(lectura("sesiones: una sesion", c + "/sesiones/" + INEXISTENTE, 404, PROF, OA));
 
 		// Registrar Cobro: ORG_ADMIN, CONSULTORIO_ADMIN y ADMINISTRATIVO.
 		matriz.add(lectura("cobros: deuda de la persona",
@@ -637,7 +637,7 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 	}
 
 	private static Celda clinica(String familia, String ruta) {
-		return new Celda(familia, ruta, 200, List.of(PROF), true);
+		return new Celda(familia, ruta, 200, List.of(PROF, OA), true);
 	}
 
 	private static String grant(String codigo) {

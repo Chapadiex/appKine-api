@@ -263,7 +263,9 @@ class PermisosEsquemaIT extends BaseEscenarioDiferido {
 						// consultorio:manage (docs/diseno/AKINE-agenda-roles.md).
 						"agenda:horario", "agenda:excepciones",
 						// DP-47: declarar datos del paciente en la HC sin leerla.
-						"hc:declarar");
+						"hc:declarar",
+						// 08/12/2026: el administrador tiene todos los permisos, tambien los clinicos.
+						"hc:read", "hc:write", "sesion:register", "sesion:amend", "evolucion:sugerir");
 	}
 
 	@Test
