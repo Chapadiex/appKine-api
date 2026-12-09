@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.232.0
+  version: 0.233.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -40603,7 +40603,7 @@ components:
         historial:
           type: array
           description: "Turnos previos, del mas viejo al mas nuevo; el servidor usa\
-            \ los ultimos tres"
+            \ los ultimos cinco"
           items:
             $ref: "#/components/schemas/TurnoPrevioRequest"
           maxItems: 10
@@ -60122,7 +60122,7 @@ components:
         respuesta:
           type: string
           description: El texto que respondio el servidor
-          maxLength: 2000
+          maxLength: 2500
           minLength: 0
       required:
       - pregunta

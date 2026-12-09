@@ -22,7 +22,7 @@ public record ConsultaAsistenteRequest(
 		@Size(max = 600, message = "La pregunta admite hasta 600 caracteres") String pregunta,
 		@ArraySchema(maxItems = 10, schema = @Schema(implementation = TurnoPrevioRequest.class),
 				arraySchema = @Schema(description = "Turnos previos, del mas viejo al mas nuevo; el servidor usa "
-						+ "los ultimos tres"))
+						+ "los ultimos cinco"))
 		@Size(max = 10, message = "El historial admite hasta 10 preguntas anteriores")
 		List<@NotNull(message = "El historial no admite elementos vacios") @Valid TurnoPrevioRequest> historial,
 		@Schema(description = "La persona elegida entre las opciones de una aclaracion. Se reenvia la misma "

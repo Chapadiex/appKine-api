@@ -207,6 +207,20 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void al_modelo_le_llegan_solo_las_ultimas_cinco_preguntas_del_historial() {
+		List<TurnoPrevio> historial = new ArrayList<>();
+		for (int i = 1; i <= 7; i++) {
+			historial.add(new TurnoPrevio("pregunta " + i, "respuesta " + i, List.of()));
+		}
+
+		List<String> textos = agente(new ModeloGrabado()).mensajesIniciales(ACTOR, CTX, null, "pregunta 8", historial, null)
+				.stream().map(m -> ((com.akine.platform.spi.modelo.agente.MensajeDelAgente.DelUsuario) m).texto()).toList();
+
+		assertThat(textos.stream().filter(t -> t.startsWith("pregunta ")).toList())
+				.containsExactly("pregunta 3", "pregunta 4", "pregunta 5", "pregunta 6", "pregunta 7", "pregunta 8");
+	}
+
+	@Test
 	void la_misma_pregunta_puede_tener_la_misma_respuesta() {
 		String anterior = "Hoy no encontré turnos en la agenda de la sede para esa persona.";
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"), final_(anterior));
