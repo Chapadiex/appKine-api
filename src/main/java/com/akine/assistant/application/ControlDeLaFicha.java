@@ -1,0 +1,384 @@
+package com.akine.assistant.application;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Year;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Contrasta lo que propuso el modelo con lo que se dicto, sin usar el modelo (plan de dictado de la
+ * ficha, seccion 2). Cada item trae la {@code cita} del dictado de donde sale, y lo que no pasa el
+ * control se descarta sin error: el dictado no se pierde porque lo que ninguna cita cubre vuelve como
+ * observacion {@link OrigenDeItemDeFicha#SIN_UBICAR}.
+ *
+ * <p>Las reglas, en orden:
+ * <ol>
+ * <li><b>Cita textual</b>: la cita, normalizada ({@link TextoDeDictado#normalizar}), esta contenida en el
+ * dictado normalizado. Si no, se descarta.</li>
+ * <li><b>Valor dentro de la cita</b>: el texto sale de la cita ({@link ControlDelDictado#estaDicho}); el
+ * peso y la altura son un numero que la cita dice (la altura tambien en metros, "1,84" es 184 cm). Un
+ * anio o una zona que la cita no dice se quitan, y el item queda sin ellos.</li>
+ * <li><b>Rangos y catalogos</b>: los de la API ({@link CatalogoDeLaFicha}). Una condicion con un codigo
+ * que no esta en la lista pasa a {@code OTRA_CONDICION} con el texto de la cita.</li>
+ * <li><b>Negacion</b>: un negador antes del valor y en la misma frase de la cita ("no es sedentario",
+ * "sin alergias conocidas") manda el item a observaciones como {@code NEGADO}. "No, el peso son 82" se
+ * carga: la coma corta la frase.</li>
+ * <li><b>Duplicados</b>: misma descripcion normalizada en el mismo campo y tipo, uno. En los campos de
+ * un solo valor (peso, altura, actividad...) queda el ultimo dicho: una correccion.</li>
+ * <li><b>Una cita, un dato</b>: dos items de campos distintos que se solapan en el dictado, queda el de
+ * mayor prioridad; el otro va a observaciones como {@code SIN_UBICAR} para no perder lo que decia. La
+ * actividad y su detalle pueden compartir cita.</li>
+ * <li><b>Cobertura</b>: las frases cuyas palabras ninguna cita cubrio.</li>
+ * </ol>
+ *
+ * <p>Una frase de mas en observaciones se borra con una tecla; un dato clinico perdido o inventado, no.
+ */
+final class ControlDeLaFicha {
+
+	static final Set<String> NEGADORES = Set.of("no", "niega", "sin", "nunca", "nada", "ningun", "ninguna");
+
+	/** De mayor a menor prioridad cuando dos campos comparten una cita. */
+	private static final List<CampoDeFicha> PRIORIDAD = List.of(CampoDeFicha.PESO, CampoDeFicha.ALTURA,
+			CampoDeFicha.ACTIVIDAD, CampoDeFicha.DETALLE_ACTIVIDAD, CampoDeFicha.OCUPACION,
+			CampoDeFicha.ANTECEDENTE, CampoDeFicha.CONDICION, CampoDeFicha.OTRA_CONDICION,
+			CampoDeFicha.OBSERVACION);
+
+	/** Campos con un solo valor en la ficha: si se dictan dos, el ultimo es la correccion. */
+	private static final Set<CampoDeFicha> DE_UN_SOLO_VALOR = EnumSet.of(CampoDeFicha.OCUPACION,
+			CampoDeFicha.PESO, CampoDeFicha.ALTURA, CampoDeFicha.ACTIVIDAD, CampoDeFicha.DETALLE_ACTIVIDAD);
+
+	/** "Nada de actividad" es el sedentarismo dicho con un negador: no lo niega. */
+	private static final Pattern SEDENTARISMO_DICHO = Pattern.compile(
+			"\\bnada de (?:actividad|deporte)\\b|\\bno (?:hace|practica) (?:ningun |ninguna )?(?:actividad|deporte)\\b");
+	private static final Pattern CORTE_DE_FRASE = Pattern.compile("[.,;:!?¿¡()]+");
+	private static final Pattern NO_ALFANUMERICO_NI_CORTE = Pattern.compile("[^a-z0-9|]+");
+	private static final Pattern NUMERO = Pattern.compile("(\\d+)(?:[.,](\\d+))?");
+	private static final Pattern NUMERO_CON_UNIDAD = Pattern.compile(
+			"(\\d{1,3})(?:[.,](\\d{1,2}))?\\s*(?:kg|kgs|kilos?|kilogramos?|cm|centimetros?)?");
+	private static final Pattern ALTURA = Pattern.compile(
+			"(\\d{1,3})(?:[.,](\\d{1,2}))?(?:\\s*(?:m\\b|metros?)?\\s*(?:con\\s*)?(\\d{1,2})\\b)?");
+	private static final Pattern UN_METRO = Pattern.compile(
+			"(?<!\\p{L})(?:un|uno)(?=(?:\\s+metros?)?\\s+(?:con\\s+)?\\d)", Pattern.UNICODE_CASE);
+	/** Una palabra con contenido: no pesa una "y" o un "de" (ni para negar ni para pisar una cita). */
+	private static final int LARGO_DE_PALABRA_CON_CONTENIDO = 4;
+	private static final int RAIZ = 5;
+
+	private ControlDeLaFicha() {
+	}
+
+	static PropuestaDeFicha controlar(String dictado, List<ItemDeFicha> propuestos) {
+		return controlar(dictado, propuestos, Year.now().getValue());
+	}
+
+	static PropuestaDeFicha controlar(String dictado, List<ItemDeFicha> propuestos, int anioActual) {
+		String dictadoNormal = TextoDeDictado.normalizar(dictado);
+		List<String> dictadoPalabras = TextoDeDictado.palabras(dictadoNormal);
+		Set<String> cubiertas = new HashSet<>();
+		List<Aceptado> validos = new ArrayList<>();
+		Map<String, ItemDeFicha> negados = new LinkedHashMap<>();
+		for (ItemDeFicha propuesto : propuestos) {
+			Valido valido = validar(propuesto, dictadoNormal, anioActual);
+			if (valido == null) {
+				continue;
+			}
+			cubiertas.addAll(ControlDelDictado.palabras(propuesto.cita()));
+			if (propuesto.campo() != CampoDeFicha.OBSERVACION && negado(valido.item())) {
+				negados.putIfAbsent(TextoDeDictado.normalizar(propuesto.cita()),
+						ItemDeFicha.observacion(propuesto.cita().strip(), OrigenDeItemDeFicha.NEGADO));
+				continue;
+			}
+			ItemDeFicha item = valido.item();
+			if (valido.fueraDeCatalogo()) {
+				item = new ItemDeFicha(CampoDeFicha.OTRA_CONDICION, null, propuesto.cita().strip(), null, null,
+						item.cita(), OrigenDeItemDeFicha.MODELO);
+			}
+			int[] rango = rango(dictadoPalabras, TextoDeDictado.palabras(TextoDeDictado.normalizar(item.cita())));
+			validos.add(new Aceptado(item, validos.size(), rango[0], rango[1]));
+		}
+
+		List<Aceptado> sinRepetir = ultimoDeCadaCampo(sinDuplicados(validos));
+		List<ItemDeFicha> sinUbicar = new ArrayList<>();
+		List<Aceptado> firmes = unaCitaUnDato(sinRepetir, dictadoPalabras, sinUbicar);
+
+		List<ItemDeFicha> items = new ArrayList<>();
+		firmes.stream().sorted(Comparator.comparingInt(Aceptado::orden)).forEach(a -> items.add(a.item()));
+		items.addAll(negados.values());
+		Set<String> yaDichas = new LinkedHashSet<>();
+		for (ItemDeFicha perdido : sinUbicar) {
+			if (yaDichas.add(TextoDeDictado.normalizar(perdido.valor()))) {
+				items.add(perdido);
+			}
+		}
+		for (String frase : ControlDelDictado.sinUbicar(dictado, cubiertas)) {
+			if (yaDichas.add(TextoDeDictado.normalizar(frase))) {
+				items.add(ItemDeFicha.observacion(frase, OrigenDeItemDeFicha.SIN_UBICAR));
+			}
+		}
+		return new PropuestaDeFicha(items);
+	}
+
+	// ------------------------------------------------------------------ cita y valor
+
+	private record Valido(ItemDeFicha item, boolean fueraDeCatalogo) {
+	}
+
+	/** El item con su valor canonico, o {@code null} si la cita o el valor no salen del dictado. */
+	private static Valido validar(ItemDeFicha item, String dictadoNormal, int anioActual) {
+		String cita = TextoDeDictado.normalizar(item.cita());
+		if (cita.isEmpty() || !(" " + dictadoNormal + " ").contains(" " + cita + " ")) {
+			return null;
+		}
+		String valor = item.valor() == null ? "" : item.valor().strip();
+		if (valor.isEmpty()) {
+			return null;
+		}
+		String citaPlana = item.cita();
+		switch (item.campo()) {
+			case PESO -> {
+				BigDecimal peso = decimal(valor, CatalogoDeLaFicha.PESO_MIN, CatalogoDeLaFicha.PESO_MAX);
+				return peso == null || !numerosDe(citaPlana).contains(numero(peso))
+						? null : solo(item, CampoDeFicha.PESO, numero(peso));
+			}
+			case ALTURA -> {
+				BigDecimal altura = decimal(valor, CatalogoDeLaFicha.ALTURA_MIN, CatalogoDeLaFicha.ALTURA_MAX);
+				return altura == null || !alturasDe(citaPlana).stream().anyMatch(a -> a.compareTo(altura) == 0)
+						? null : solo(item, CampoDeFicha.ALTURA, numero(altura));
+			}
+			case ACTIVIDAD -> {
+				String nivel = TextoDeDictado.sinTildes(valor).toUpperCase(Locale.ROOT);
+				return CatalogoDeLaFicha.NIVELES.contains(nivel) ? solo(item, CampoDeFicha.ACTIVIDAD, nivel) : null;
+			}
+			case CONDICION -> {
+				String condicion = condicionDelCatalogo(valor);
+				return condicion == null
+						? new Valido(solo(item, CampoDeFicha.CONDICION, valor).item(), true)
+						: solo(item, CampoDeFicha.CONDICION, condicion);
+			}
+			case DETALLE_ACTIVIDAD -> {
+				return valor.length() > CatalogoDeLaFicha.DETALLE_MAX || !ControlDelDictado.estaDicho(valor, citaPlana)
+						? null : solo(item, CampoDeFicha.DETALLE_ACTIVIDAD, valor);
+			}
+			case ANTECEDENTE -> {
+				String tipo = TextoDeDictado.sinTildes(item.tipo() == null ? "" : item.tipo().strip())
+						.toUpperCase(Locale.ROOT);
+				if (!CatalogoDeLaFicha.TIPOS.contains(tipo) || !ControlDelDictado.estaDicho(valor, citaPlana)) {
+					return null;
+				}
+				String zona = item.zona() != null && ControlDelDictado.estaDicho(item.zona(), citaPlana)
+						? item.zona().strip() : null;
+				Integer anio = item.anio() != null && item.anio() >= CatalogoDeLaFicha.ANIO_MIN
+						&& item.anio() <= anioActual && numerosDe(citaPlana).contains(String.valueOf(item.anio()))
+						? item.anio() : null;
+				return new Valido(new ItemDeFicha(CampoDeFicha.ANTECEDENTE, tipo, valor, anio, zona, citaPlana.strip(),
+						OrigenDeItemDeFicha.MODELO), false);
+			}
+			case OCUPACION, OTRA_CONDICION, OBSERVACION -> {
+				return ControlDelDictado.estaDicho(valor, citaPlana) ? solo(item, item.campo(), valor) : null;
+			}
+		}
+		return null;
+	}
+
+	/** Un item sin tipo, anio ni zona, que solo el antecedente usa. */
+	private static Valido solo(ItemDeFicha item, CampoDeFicha campo, String valor) {
+		return new Valido(new ItemDeFicha(campo, null, valor, null, null, item.cita().strip(),
+				OrigenDeItemDeFicha.MODELO), false);
+	}
+
+	/** El codigo de la lista o el nombre de la condicion tipica, o {@code null} si no esta. */
+	private static String condicionDelCatalogo(String valor) {
+		String buscado = TextoDeDictado.sinTildes(valor).strip();
+		for (String codigo : CatalogoDeLaFicha.CONDICIONES_CON_CODIGO) {
+			if (codigo.toLowerCase(Locale.ROOT).equals(buscado)) {
+				return codigo;
+			}
+		}
+		for (String tipica : CatalogoDeLaFicha.CONDICIONES_TIPICAS) {
+			if (TextoDeDictado.sinTildes(tipica).equals(buscado)) {
+				return tipica;
+			}
+		}
+		return null;
+	}
+
+	/** Un numero de a lo sumo un decimal dentro de {@code [minimo, maximo]}, o {@code null}. */
+	private static BigDecimal decimal(String valor, int minimo, int maximo) {
+		Matcher m = NUMERO_CON_UNIDAD.matcher(valor.strip().toLowerCase(Locale.ROOT));
+		if (!m.matches()) {
+			return null;
+		}
+		BigDecimal numero = new BigDecimal(m.group(1) + (m.group(2) == null ? "" : "." + m.group(2)));
+		if (numero.stripTrailingZeros().scale() > CatalogoDeLaFicha.DECIMALES_MAX
+				|| numero.compareTo(BigDecimal.valueOf(minimo)) < 0 || numero.compareTo(BigDecimal.valueOf(maximo)) > 0) {
+			return null;
+		}
+		return numero;
+	}
+
+	private static String numero(BigDecimal valor) {
+		return valor.stripTrailingZeros().toPlainString();
+	}
+
+	/** Los numeros que dice un texto, con "setenta y dos" como 72 y "82,5" como 82.5. */
+	private static Set<String> numerosDe(String texto) {
+		Set<String> numeros = new HashSet<>();
+		Matcher m = NUMERO.matcher(TextoDeDictado.conNumerosEnCifras(texto));
+		while (m.find()) {
+			numeros.add(numero(new BigDecimal(m.group(1) + (m.group(2) == null ? "" : "." + m.group(2)))));
+		}
+		return numeros;
+	}
+
+	/**
+	 * Las alturas, en cm, que dice un texto: "184", "1,84", "1 metro 84" y "uno ochenta y cuatro" son 184;
+	 * es la misma cuenta que {@code alturaDe} del front.
+	 */
+	private static List<BigDecimal> alturasDe(String texto) {
+		String t = UN_METRO.matcher(TextoDeDictado.conNumerosEnCifras(texto).toLowerCase(Locale.ROOT)).replaceAll("1");
+		List<BigDecimal> alturas = new ArrayList<>();
+		Matcher m = ALTURA.matcher(t);
+		while (m.find()) {
+			BigDecimal valor = new BigDecimal(m.group(1) + (m.group(2) == null ? "" : "." + m.group(2)));
+			if (valor.compareTo(BigDecimal.valueOf(3)) < 0) {
+				valor = m.group(3) != null && m.group(2) == null
+						? valor.multiply(BigDecimal.valueOf(100)).add(new BigDecimal(m.group(3)))
+						: valor.multiply(BigDecimal.valueOf(100)).setScale(0, RoundingMode.HALF_UP);
+			}
+			alturas.add(valor);
+		}
+		return alturas;
+	}
+
+	// ------------------------------------------------------------------ negacion
+
+	/**
+	 * Si un negador aparece antes del valor, en la misma frase de la cita. La coma, el punto y demas
+	 * cortan la frase: en "no, el peso son 82" el "no" contesta a lo anterior y no niega el peso.
+	 */
+	static boolean negado(ItemDeFicha item) {
+		String t = TextoDeDictado.sinTildes(TextoDeDictado.conNumerosEnCifras(item.cita()));
+		if (item.campo() == CampoDeFicha.ACTIVIDAD && "SEDENTARIO".equals(item.valor())) {
+			t = SEDENTARISMO_DICHO.matcher(t).replaceAll("sedentario");
+		}
+		t = CORTE_DE_FRASE.matcher(t).replaceAll(" | ");
+		List<String> palabras = Arrays.asList(NO_ALFANUMERICO_NI_CORTE.matcher(t).replaceAll(" ").strip().split("\\s+"));
+		int posicion = posicionDelValor(item, palabras);
+		for (int i = posicion - 1; i >= 0 && !palabras.get(i).equals("|"); i--) {
+			if (NEGADORES.contains(palabras.get(i))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Donde empieza el valor en la cita; si no se lo encuentra, al final: cualquier negador de la frase vale. */
+	private static int posicionDelValor(ItemDeFicha item, List<String> palabras) {
+		int primera = palabras.size();
+		if (item.campo() == CampoDeFicha.PESO || item.campo() == CampoDeFicha.ALTURA) {
+			for (int i = 0; i < palabras.size(); i++) {
+				if (palabras.get(i).chars().allMatch(Character::isDigit)) {
+					return i;
+				}
+			}
+			return primera;
+		}
+		for (String del : TextoDeDictado.sinTildes(item.valor()).split("[^a-z0-9]+")) {
+			if (del.length() < LARGO_DE_PALABRA_CON_CONTENIDO) {
+				continue;
+			}
+			String raiz = del.substring(0, Math.min(RAIZ, del.length()));
+			for (int i = 0; i < palabras.size() && i < primera; i++) {
+				if (palabras.get(i).startsWith(raiz)) {
+					primera = i;
+				}
+			}
+		}
+		return primera;
+	}
+
+	// ------------------------------------------------------------------ duplicados y citas compartidas
+
+	private record Aceptado(ItemDeFicha item, int orden, int inicio, int fin) {
+	}
+
+	/** Misma descripcion normalizada en el mismo campo y tipo: se queda el primero. */
+	private static List<Aceptado> sinDuplicados(List<Aceptado> validos) {
+		Map<String, Aceptado> vistos = new LinkedHashMap<>();
+		for (Aceptado a : validos) {
+			ItemDeFicha i = a.item();
+			vistos.putIfAbsent(i.campo() + "|" + i.tipo() + "|" + TextoDeDictado.normalizar(i.valor()), a);
+		}
+		return new ArrayList<>(vistos.values());
+	}
+
+	/** En un campo de un solo valor queda el ultimo dicho: "peso 80, no, son 82" carga 82. */
+	private static List<Aceptado> ultimoDeCadaCampo(List<Aceptado> validos) {
+		Map<CampoDeFicha, Aceptado> ultimos = new LinkedHashMap<>();
+		for (Aceptado a : validos) {
+			if (DE_UN_SOLO_VALOR.contains(a.item().campo())) {
+				ultimos.merge(a.item().campo(), a, (viejo, nuevo) -> nuevo.inicio() >= viejo.inicio() ? nuevo : viejo);
+			}
+		}
+		return validos.stream()
+				.filter(a -> !DE_UN_SOLO_VALOR.contains(a.item().campo()) || ultimos.get(a.item().campo()) == a)
+				.toList();
+	}
+
+	/**
+	 * Recorre de mayor a menor prioridad y se queda con cada item que no pisa la cita de uno ya
+	 * elegido. Lo que pierde (salvo una observacion, que ya esta dicha en el ganador) se suma a
+	 * {@code sinUbicar} con su cita, para que no se pierda.
+	 */
+	private static List<Aceptado> unaCitaUnDato(List<Aceptado> candidatos, List<String> dictado,
+			List<ItemDeFicha> sinUbicar) {
+		List<Aceptado> ordenados = candidatos.stream()
+				.sorted(Comparator.comparingInt((Aceptado a) -> PRIORIDAD.indexOf(a.item().campo()))
+						.thenComparingInt(Aceptado::orden))
+				.toList();
+		List<Aceptado> firmes = new ArrayList<>();
+		for (Aceptado a : ordenados) {
+			if (firmes.stream().noneMatch(f -> comparten(a, f, dictado))) {
+				firmes.add(a);
+			}
+			else if (a.item().campo() != CampoDeFicha.OBSERVACION) {
+				sinUbicar.add(ItemDeFicha.observacion(a.item().cita(), OrigenDeItemDeFicha.SIN_UBICAR));
+			}
+		}
+		return firmes;
+	}
+
+	/** Si dos items de campos distintos usan un mismo pedazo del dictado; la actividad y su detalle, no. */
+	private static boolean comparten(Aceptado a, Aceptado b, List<String> dictado) {
+		CampoDeFicha ca = a.item().campo();
+		CampoDeFicha cb = b.item().campo();
+		if (ca == cb || (EnumSet.of(CampoDeFicha.ACTIVIDAD, CampoDeFicha.DETALLE_ACTIVIDAD).containsAll(List.of(ca, cb)))) {
+			return false;
+		}
+		int desde = Math.max(a.inicio(), b.inicio());
+		int hasta = Math.min(a.fin(), b.fin());
+		return dictado.subList(Math.min(desde, hasta), hasta).stream()
+				.anyMatch(p -> p.length() >= LARGO_DE_PALABRA_CON_CONTENIDO || p.chars().allMatch(Character::isDigit));
+	}
+
+	/** {@code [inicio, fin)} de la cita en las palabras del dictado; la primera vez que aparece. */
+	private static int[] rango(List<String> dictado, List<String> cita) {
+		for (int i = 0; i + cita.size() <= dictado.size(); i++) {
+			if (dictado.subList(i, i + cita.size()).equals(cita)) {
+				return new int[] {i, i + cita.size()};
+			}
+		}
+		return new int[] {0, 0};
+	}
+}

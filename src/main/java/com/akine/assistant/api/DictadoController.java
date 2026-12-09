@@ -1,6 +1,8 @@
 package com.akine.assistant.api;
 
 import com.akine.assistant.api.dto.PropuestaDeEvaluacionResponse;
+import com.akine.assistant.api.dto.PropuestaDeFichaResponse;
+import com.akine.assistant.api.dto.ProponerFichaRequest;
 import com.akine.assistant.api.dto.ProponerEvaluacionRequest;
 import com.akine.assistant.api.dto.TranscripcionResponse;
 import com.akine.assistant.application.DictadoService;
@@ -109,6 +111,43 @@ public class DictadoController {
 
 		return PropuestaDeEvaluacionResponse.de(
 				dictado.proponerEvaluacion(apiActor.current(), consultorioId, request.texto()));
+	}
+
+	@PostMapping(path = "/fichas", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@Operation(operationId = "proponerFichaDictada",
+			summary = "Repartir un texto dictado entre los campos de la ficha de ingreso",
+			description = """
+					Propone ocupacion, peso, altura, actividad, condiciones, antecedentes y observaciones \
+					a partir de un texto dictado. Cada dato vuelve con la `cita` del dictado de donde \
+					sale. Lo decide el servicio de IA del plan del centro (Claude con su credencial; sin \
+					IA o sin credencial, 503 `asistente-sin-servicio`), y el servidor descarta lo que la \
+					cita no respalda: una cita que no esta en el dictado, un valor que la cita no dice, un \
+					numero fuera de rango. Lo negado (\"sin alergias conocidas\") vuelve como observacion \
+					con `origen = NEGADO`, y lo dicho que ningun dato cubre, como observacion con \
+					`origen = SIN_UBICAR`: nada se pierde. **No escribe en la ficha**: la pantalla muestra \
+					la propuesta y aplica lo que corresponde.
+
+					""" + ERRORES_COMUNES)
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "La propuesta"),
+			@ApiResponse(responseCode = "400", description = "`validation-error`: texto vacio o de mas de 4000 "
+					+ "caracteres", content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "403", description = "Sin `dictado:use` o sin contexto de trabajo activo",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "404", description = "`not-found`: la sede no existe o es de otro tenant",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "409", description = "`dictado-deshabilitado`: el interruptor esta apagado "
+					+ "o el centro no dio el consentimiento de IA",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "503", description = "`dictado-no-disponible`: el modelo no responde o "
+					+ "vencio el plazo; `asistente-sin-servicio`: el centro no tiene IA o su credencial no sirve",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
+	public PropuestaDeFichaResponse proponerFichaDictada(
+			@PathVariable long consultorioId,
+			@RequestBody @Valid ProponerFichaRequest request) {
+
+		return PropuestaDeFichaResponse.de(
+				dictado.proponerFicha(apiActor.current(), consultorioId, request.texto()));
 	}
 
 	/** Leer la parte es trabajo de {@code api}: ArchUnit no deja que {@code application} importe web. */

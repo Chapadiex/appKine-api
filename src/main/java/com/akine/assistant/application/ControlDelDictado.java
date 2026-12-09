@@ -122,6 +122,16 @@ final class ControlDelDictado {
 		if (propuesta.evolucion() != null) {
 			cubiertas.addAll(DE_EVOLUCION);
 		}
+		return sinUbicar(dictado, cubiertas);
+	}
+
+	/**
+	 * Las frases del dictado, tal como se dijeron, cuyas palabras con contenido no estan (la mitad o
+	 * mas) en {@code cubiertas}. Lo comparten la evaluacion y la ficha.
+	 *
+	 * @param cubiertas palabras normalizadas ({@link #palabras}) que algun campo o cita ya cubrio
+	 */
+	static List<String> sinUbicar(String dictado, Set<String> cubiertas) {
 		List<String> perdidas = new ArrayList<>();
 		for (String frase : SEPARADOR.split(dictado)) {
 			List<String> conContenido = conContenido(frase);

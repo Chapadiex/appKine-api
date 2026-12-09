@@ -46,16 +46,19 @@ public class DictadoService {
 	private final Transcriptor transcriptor;
 	private final RepartidorDeEvaluacion repartidor;
 	private final FuncionesIaDelCentro funcionesIa;
+	private final RepartidorDeFicha repartidorDeFicha;
 	private final Clock clock = Clock.systemUTC();
 
 	public DictadoService(DictadoAjustes ajustes, PermissionGuard permissionGuard, ConsultorioDirectory sedes,
-			Transcriptor transcriptor, RepartidorDeEvaluacion repartidor, FuncionesIaDelCentro funcionesIa) {
+			Transcriptor transcriptor, RepartidorDeEvaluacion repartidor, FuncionesIaDelCentro funcionesIa,
+			RepartidorDeFicha repartidorDeFicha) {
 		this.ajustes = ajustes;
 		this.permissionGuard = permissionGuard;
 		this.sedes = sedes;
 		this.transcriptor = transcriptor;
 		this.repartidor = repartidor;
 		this.funcionesIa = funcionesIa;
+		this.repartidorDeFicha = repartidorDeFicha;
 	}
 
 	/**
@@ -98,6 +101,22 @@ public class DictadoService {
 					+ RepartidorDeEvaluacion.MAX_LARGO_TEXTO + " caracteres.");
 		}
 		return repartidor.repartir(actor.organizationId(), texto.strip());
+	}
+
+	/**
+	 * Propone como repartir un texto dictado entre los campos de la ficha de ingreso, cada dato con su
+	 * cita del dictado. Mismas excepciones que {@link #proponerEvaluacion}.
+	 */
+	public PropuestaDeFicha proponerFicha(ActorDelAsistente actor, long consultorioId, String texto) {
+		autorizar(actor, consultorioId);
+		if (texto == null || texto.isBlank()) {
+			throw new DictadoInvalidoException("No hay texto dictado para repartir.");
+		}
+		if (texto.length() > RepartidorDeEvaluacion.MAX_LARGO_TEXTO) {
+			throw new DictadoInvalidoException("El texto dictado supera los "
+					+ RepartidorDeEvaluacion.MAX_LARGO_TEXTO + " caracteres.");
+		}
+		return repartidorDeFicha.repartir(actor.organizationId(), texto.strip());
 	}
 
 	private void autorizar(ActorDelAsistente actor, long consultorioId) {
