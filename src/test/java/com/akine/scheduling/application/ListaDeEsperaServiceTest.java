@@ -259,6 +259,48 @@ class ListaDeEsperaServiceTest {
 	}
 
 	// =================================================================================
+	// Huecos liberados
+	// =================================================================================
+
+	@Test
+	@DisplayName("huecos: el horario cancelado que sigue libre y le sirve a alguien; ocupado, repetido o propio no")
+	void huecos_liberados() {
+		given(entradas.findActivasDeLaSede(ORG_ID, SEDE_ID))
+				.willReturn(List.of(entrada(1L, PrioridadListaDeEspera.NORMAL, Instant.now())));
+		Turno libre = cancelado(300L, 129L, LUNES_09);
+		Turno mismoHorario = cancelado(301L, 130L, LUNES_09);
+		Instant lunes11 = LUNES.atTime(11, 0).atZone(ZONA).toInstant();
+		Turno yaRetomado = cancelado(302L, 129L, lunes11);
+		Turno delQueEspera = cancelado(303L, PERSONA, LUNES.atTime(14, 0).atZone(ZONA).toInstant());
+		given(turnos.findCanceladosDeLaSedeEnVentana(eq(ORG_ID), eq(SEDE_ID), any(), any()))
+				.willReturn(List.of(libre, mismoHorario, yaRetomado, delQueEspera));
+		Turno vivo = new Turno(ORG_ID, SEDE_ID, OFERTA, 131L, 31L, null, lunes11.plusSeconds(900),
+				lunes11.plusSeconds(3600), 99L, Instant.now(), null, null);
+		given(turnos.findVivosDeProfesionalesQueCruzan(eq(ORG_ID), eq(Set.of(31L)), any(), any()))
+				.willReturn(List.of(vivo));
+
+		List<HuecoLiberadoView> huecos = service.huecosLiberados(actor, SEDE_ID);
+
+		verify(soporte).exigir(actor, PermissionCodes.TURNO_READ, ORG_ID, SEDE_ID);
+		assertThat(huecos).singleElement().satisfies(hueco -> {
+			assertThat(hueco.turnoId()).isEqualTo(300L);
+			assertThat(hueco.enEspera()).isEqualTo(1);
+			assertThat(hueco.origenCancelacion()).isEqualTo("PACIENTE");
+			assertThat(hueco.ofertaNombre()).isEqualTo("Kinesiologia");
+			assertThat(hueco.profesionalNombre()).isEqualTo("Perez, Ana");
+		});
+	}
+
+	@Test
+	@DisplayName("huecos: sin nadie esperando no se buscan cancelaciones")
+	void huecos_sin_lista() {
+		given(entradas.findActivasDeLaSede(ORG_ID, SEDE_ID)).willReturn(List.of());
+
+		assertThat(service.huecosLiberados(actor, SEDE_ID)).isEmpty();
+		verifyNoInteractions(turnos);
+	}
+
+	// =================================================================================
 	// Asignar
 	// =================================================================================
 
@@ -473,6 +515,14 @@ class ListaDeEsperaServiceTest {
 		Turno turno = new Turno(ORG_ID, SEDE_ID, OFERTA, 129L, 31L, null, LUNES_09, LUNES_09.plusSeconds(2700),
 				99L, Instant.now(), null, null);
 		ReflectionTestUtils.setField(turno, "id", TURNO);
+		return turno;
+	}
+
+	private static Turno cancelado(long id, long personaId, Instant inicio) {
+		Turno turno = new Turno(ORG_ID, SEDE_ID, OFERTA, personaId, 31L, null, inicio, inicio.plusSeconds(2700),
+				99L, Instant.now(), null, null);
+		ReflectionTestUtils.setField(turno, "id", id);
+		turno.cancelar("No puede venir", OrigenDeCancelacion.PACIENTE, 99L, Instant.now());
 		return turno;
 	}
 

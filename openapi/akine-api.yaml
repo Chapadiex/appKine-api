@@ -9282,6 +9282,55 @@ paths:
       summary: Quienes esperan un lugar como ese
       tags:
       - Lista de espera
+  /api/v1/consultorios/{consultorioId}/lista-de-espera/huecos-liberados:
+    get:
+      description: "Los turnos cancelados de los proximos 30 dias cuyo horario sigue\
+        \ libre y que al menos una entrada activa acepta, del mas cercano al mas lejano.\
+        \ Cuenta toda cancelacion: desde el panel, el portal del paciente, una serie\
+        \ o un lote. Se calcula al leer. Exige `turno:read`."
+      operationId: huecosLiberadosDeListaDeEspera
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HuecoLiberado"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HuecoLiberado"
+          description: Horarios liberados
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `turno:read` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+      summary: Horarios que libero una cancelacion y le sirven a alguien que espera
+      tags:
+      - Lista de espera
   /api/v1/consultorios/{consultorioId}/lista-de-espera/{entradaId}/asignacion:
     post:
       description: "Crea un turno comun con todas sus validaciones: estar en la lista\
@@ -47529,6 +47578,51 @@ components:
           description: "Hora local de cierre, EXCLUSIVA. La medianoche viaja como\
             \ 24:00"
           example: 13:00
+    HuecoLiberado:
+      type: object
+      description: "Un horario que libero una cancelacion, sigue libre y le sirve\
+        \ a alguien de la lista de espera."
+      properties:
+        canceladoEn:
+          type: string
+          format: date-time
+        enEspera:
+          type: integer
+          format: int32
+          description: Cuantas entradas activas de la lista aceptan este horario
+          example: 2
+        fin:
+          type: string
+          format: date-time
+        inicio:
+          type: string
+          format: date-time
+        ofertaId:
+          type: integer
+          format: int64
+          example: 42
+        ofertaNombre:
+          type: string
+          example: Kinesiologia
+        origenCancelacion:
+          type: string
+          description: Quien cancelo; nulo si no se declaro
+          enum:
+          - PACIENTE
+          - PROFESIONAL
+          - INSTITUCION
+        profesionalId:
+          type: integer
+          format: int64
+          example: 31
+        profesionalNombre:
+          type: string
+          example: "Gomez, Laura"
+        turnoId:
+          type: integer
+          format: int64
+          description: El turno cancelado; con el se piden las coincidencias
+          example: 77
     IaDePlataforma:
       type: object
       properties:

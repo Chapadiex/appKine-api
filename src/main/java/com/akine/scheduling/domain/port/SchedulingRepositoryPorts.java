@@ -114,6 +114,14 @@ public final class SchedulingRepositoryPorts {
 				Instant desde, Instant hasta);
 
 		/**
+		 * Los turnos CANCELADOS de una sede que empiezan en {@code [desde, hasta)}, del mas temprano al mas
+		 * tarde: los horarios que se liberaron, venga de donde venga la cancelacion (panel, portal del
+		 * paciente, serie o lote). Si el lugar sigue libre lo decide quien llama.
+		 */
+		List<Turno> findCanceladosDeLaSedeEnVentana(
+				long organizationId, long consultorioId, Instant desde, Instant hasta);
+
+		/**
 		 * El turno creado con esa clave de idempotencia, si existe.
 		 *
 		 * <p>El alcance es la ORGANIZACION y no la sede, igual que el unique de V30: una clave
@@ -307,6 +315,9 @@ public final class SchedulingRepositoryPorts {
 
 		List<EntradaDeListaDeEspera> findActivasDeLaOferta(
 				long organizationId, long consultorioId, long ofertaId);
+
+		/** Todas las entradas activas de la sede, para cruzarlas con los horarios que se liberaron. */
+		List<EntradaDeListaDeEspera> findActivasDeLaSede(long organizationId, long consultorioId);
 	}
 
 	public interface TurnoEventoRepositoryPort {
