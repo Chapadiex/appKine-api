@@ -104,6 +104,12 @@ public class ReporteConIa {
 	/** "del 2025", "año 2025", "en 2025": un año entero. */
 	private static final Pattern ANIO = Pattern.compile("\\b(?:ano|del|en) (20\\d{2})\\b(?![-/])");
 	private static final Pattern ULTIMOS = Pattern.compile("\\bultim[oa]s (\\d{1,3}) (dias|semanas|meses)\\b");
+	private static final String MESES = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre";
+	/** "del 1 al 15 de noviembre", "desde el 3 de octubre hasta el 2 de noviembre de 2026". */
+	private static final Pattern RANGO = Pattern.compile("\\b(?:del|desde el|desde|entre el|entre) (\\d{1,2})(?: de ("
+			+ MESES + "))? (?:al|hasta el|hasta|y el) (\\d{1,2}) de (" + MESES + ")(?: de (20\\d{2}))?\\b");
+	/** Un rango que las reglas no saben leer: el periodo lo decide el modelo, no un dia suelto. */
+	private static final Pattern RANGO_SIN_LEER = Pattern.compile("\\b(?:del|desde|entre)\\b.*\\d.*\\b(?:al|hasta|y)\\b.*\\d");
 
 	private final AsistenteAjustes ajustes;
 	private final PermissionGuard permissionGuard;
@@ -261,6 +267,20 @@ public class ReporteConIa {
 	static LocalDate[] periodoPorReglas(String texto, LocalDate hoy) {
 		String p = Normalizer.normalize(texto, Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
 				.toLowerCase(Locale.ROOT);
+		Matcher rango = RANGO.matcher(p);
+		if (rango.find()) {
+			int anioDelRango = rango.group(5) == null ? hoy.getYear() : Integer.parseInt(rango.group(5));
+			int mesFin = mes(rango.group(4));
+			int mesInicio = rango.group(2) == null ? mesFin : mes(rango.group(2));
+			try {
+				LocalDate inicio = LocalDate.of(anioDelRango, mesInicio, Integer.parseInt(rango.group(1)));
+				LocalDate fin = LocalDate.of(anioDelRango, mesFin, Integer.parseInt(rango.group(3)));
+				return new LocalDate[] {inicio, fin};
+			}
+			catch (java.time.DateTimeException e) {
+				return null;
+			}
+		}
 		Matcher anio = ANIO.matcher(p);
 		if (anio.find()) {
 			LocalDate inicio = LocalDate.of(Integer.parseInt(anio.group(1)), 1, 1);
@@ -287,8 +307,15 @@ public class ReporteConIa {
 			};
 			return new LocalDate[] {desde, hoy};
 		}
+		if (RANGO_SIN_LEER.matcher(p).find()) {
+			return null;
+		}
 		PeriodoDeLaPregunta periodo = PeriodoDeLaPregunta.extraer(texto, hoy);
 		return periodo == null ? null : new LocalDate[] {periodo.desde(), periodo.hasta()};
+	}
+
+	private static int mes(String nombre) {
+		return List.of(MESES.split("\\|")).indexOf(nombre) + 1;
 	}
 
 	/** Auditoria sin el texto (puede traer nombres) y el consumo del centro, tambien si fallo. */

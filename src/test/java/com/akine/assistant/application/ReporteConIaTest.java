@@ -99,6 +99,29 @@ class ReporteConIaTest {
 	}
 
 	@Test
+	void del_1_al_15_de_noviembre_es_el_rango_y_no_el_dia_15() {
+		assertThat(ReporteConIa.periodoPorReglas("turnos del 1 al 15 de noviembre", HOY))
+				.containsExactly(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 15));
+	}
+
+	@Test
+	void desde_un_mes_hasta_otro_con_anio() {
+		assertThat(ReporteConIa.periodoPorReglas("cobros desde el 3 de octubre hasta el 2 de noviembre de 2025", HOY))
+				.containsExactly(LocalDate.of(2025, 10, 3), LocalDate.of(2025, 11, 2));
+	}
+
+	@Test
+	void un_rango_que_las_reglas_no_leen_lo_decide_el_modelo() {
+		assertThat(ReporteConIa.periodoPorReglas("turnos del 1/11 al 15/11", HOY)).isNull();
+	}
+
+	@Test
+	void un_dia_suelto_sigue_saliendo_de_PeriodoDeLaPregunta() {
+		assertThat(ReporteConIa.periodoPorReglas("operativo del 15 de noviembre", HOY))
+				.containsExactly(LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 15));
+	}
+
+	@Test
 	void sin_periodo_devuelve_null() {
 		assertThat(ReporteConIa.periodoPorReglas("el reporte de turnos", HOY)).isNull();
 	}
