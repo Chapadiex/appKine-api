@@ -16,6 +16,7 @@ import com.akine.billing.domain.port.PresentacionAjusteRepositoryPort;
 import com.akine.billing.domain.port.PresentacionItemRepositoryPort;
 import com.akine.billing.domain.port.PresentacionRepositoryPort;
 import com.akine.billing.domain.port.TotalesDeCuentaCorriente;
+import com.akine.billing.domain.port.TotalesPorFinanciador;
 import com.akine.platform.spi.audit.AuditEntry;
 import com.akine.platform.spi.audit.AuditTrail;
 import org.slf4j.Logger;
@@ -144,6 +145,13 @@ public class LiquidacionService {
 			BigDecimal totalRetenido, BigDecimal totalCobrado, BigDecimal saldo, BigDecimal sinPresentar,
 			int prestacionesSinPresentar, List<TramoDeAntiguedad> antiguedad,
 			List<LiquidacionConSaldo> liquidaciones, List<FinanciadorPagoView> pagos) {
+	}
+
+	/** Una fila del resumen de todas las obras sociales: el estado de cuenta sin el detalle. */
+	public record ResumenDeFinanciador(
+			long financiadorId, String financiadorNombre, BigDecimal totalPresentado, BigDecimal totalDebitado,
+			BigDecimal totalRetenido, BigDecimal totalCobrado, BigDecimal saldo, BigDecimal sinPresentar,
+			int prestacionesSinPresentar) {
 	}
 
 	// =================================================================================
@@ -372,6 +380,49 @@ public class LiquidacionService {
 				pagos.findUltimosDelFinanciador(organizationId, financiadorId, ULTIMOS_PAGOS).stream()
 						.map(pago -> FinanciadorPagoView.de(pago, null))
 						.toList());
+	}
+
+	/**
+	 * Quien esta al dia y quien debe: una fila por obra social con liquidaciones vivas o con
+	 * prestaciones sin presentar, las que deben primero y de mayor a menor saldo. Las mismas cuentas
+	 * que {@link #estadoDeCuenta}, en dos consultas agrupadas y no una por financiador. De toda la
+	 * organizacion; la sede de la ruta solo decide el acceso.
+	 */
+	@Transactional(readOnly = true)
+	public List<ResumenDeFinanciador> resumenDeFinanciadores(OperatingActor actor, long consultorioId) {
+		long organizationId = PresentacionAcceso.exigirContexto(actor);
+		acceso.exigirSedeDelTenant(organizationId, consultorioId);
+		acceso.exigirOperar(actor, organizationId, consultorioId);
+
+		Map<Long, TotalesPorFinanciador> totales = new LinkedHashMap<>();
+		for (TotalesPorFinanciador fila : presentaciones.sumarCuentasPorFinanciador(organizationId)) {
+			totales.put(fila.financiadorId(), fila);
+		}
+		Map<Long, Object[]> sinPresentar = new LinkedHashMap<>();
+		for (Object[] fila : obligaciones.resumirSinPresentarPorFinanciador(organizationId)) {
+			sinPresentar.put(((Number) fila[0]).longValue(), fila);
+		}
+		Set<Long> ids = new java.util.LinkedHashSet<>(totales.keySet());
+		ids.addAll(sinPresentar.keySet());
+
+		BigDecimal cero = BigDecimal.ZERO.setScale(2);
+		List<ResumenDeFinanciador> resumen = new ArrayList<>();
+		for (Long id : ids) {
+			TotalesPorFinanciador t = totales.getOrDefault(id,
+					new TotalesPorFinanciador(id, null, null, null, null, null));
+			Object[] pendiente = sinPresentar.get(id);
+			BigDecimal importeSinPresentar = pendiente == null ? cero
+					: new BigDecimal(String.valueOf(pendiente[1])).setScale(2, java.math.RoundingMode.UNNECESSARY);
+			int cantidadSinPresentar = pendiente == null ? 0 : ((Number) pendiente[2]).intValue();
+			resumen.add(new ResumenDeFinanciador(
+					id, acceso.nombreDe(organizationId, id), t.presentado(), t.debitado(), t.retenido(),
+					t.cobrado(), t.saldo(), importeSinPresentar, cantidadSinPresentar));
+		}
+		resumen.sort(java.util.Comparator
+				.comparing(ResumenDeFinanciador::saldo, java.util.Comparator.reverseOrder())
+				.thenComparing(r -> r.financiadorNombre() == null ? "" : r.financiadorNombre(),
+						String.CASE_INSENSITIVE_ORDER));
+		return resumen;
 	}
 
 	private static LiquidacionConSaldo conAntiguedad(Presentacion liquidacion, Instant ahora) {

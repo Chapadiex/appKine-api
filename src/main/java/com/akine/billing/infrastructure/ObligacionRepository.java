@@ -452,4 +452,20 @@ public interface ObligacionRepository
 	List<Object[]> resumirSinPresentarDelFinanciador(
 			@Param("organizationId") long organizationId,
 			@Param("financiadorId") long financiadorId);
+
+	@Override
+	@Query(value = """
+			SELECT o.financiador_id, COALESCE(SUM(o.saldo), 0), COUNT(*) FROM obligacion o
+			 WHERE o.organization_id = :organizationId
+			   AND o.financiador_id IS NOT NULL
+			   AND o.responsable = 'FINANCIADOR'
+			   AND o.estado IN ('PENDIENTE', 'PARCIAL')
+			   AND o.saldo > 0
+			   AND o.deleted_at IS NULL
+			   AND NOT EXISTS (SELECT 1 FROM presentacion_item i
+			                    WHERE i.obligacion_id = o.id
+			                      AND i.estado IN ('INCLUIDO', 'ACEPTADO', 'DEBITADO_PARCIAL'))
+			 GROUP BY o.financiador_id
+			""", nativeQuery = true)
+	List<Object[]> resumirSinPresentarPorFinanciador(@Param("organizationId") long organizationId);
 }

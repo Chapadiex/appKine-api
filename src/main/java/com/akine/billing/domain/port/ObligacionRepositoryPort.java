@@ -115,4 +115,10 @@ public interface ObligacionRepositoryPort {
 	 * organizacion (V59): una fila con la suma de saldos y la cantidad de prestaciones.
 	 */
 	List<Object[]> resumirSinPresentarDelFinanciador(long organizationId, long financiadorId);
+
+	/**
+	 * Lo mismo que {@link #resumirSinPresentarDelFinanciador}, para todos los financiadores a la vez:
+	 * una fila por financiador con {@code [financiador_id, suma de saldos, cantidad]}.
+	 */
+	List<Object[]> resumirSinPresentarPorFinanciador(long organizationId);
 }
