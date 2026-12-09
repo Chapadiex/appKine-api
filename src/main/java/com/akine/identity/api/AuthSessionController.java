@@ -9,6 +9,8 @@ import com.akine.identity.domain.port.IdentityClock;
 import com.akine.platform.spi.security.AccessTokenClaims;
 import com.akine.platform.spi.security.AccessTokenVerifier;
 import com.akine.platform.spi.security.IpDeCliente;
+import com.akine.platform.spi.tenant.HostDelPedido;
+import com.akine.platform.spi.tenant.HostDelPedidoHttp;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -147,8 +149,13 @@ public class AuthSessionController {
 	public ResponseEntity<AccessTokenResponse> login(
 			@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
 
-		SessionService.SesionEmitida sesion = sessionService.abrirSesion(
-				request.email(), request.password(), request.quiereRecordarSesion(), datosDe(http));
+		// Con subdominios por centro, el login se acota al host (09/12/2026); sin ellos, como siempre.
+		HostDelPedido host = HostDelPedidoHttp.de(http);
+		SessionService.SesionEmitida sesion = host.subdominios()
+				? sessionService.abrirSesion(
+						request.email(), request.password(), request.quiereRecordarSesion(), datosDe(http), host)
+				: sessionService.abrirSesion(
+						request.email(), request.password(), request.quiereRecordarSesion(), datosDe(http));
 
 		return conCookieDeSesion(sesion);
 	}
@@ -212,8 +219,10 @@ public class AuthSessionController {
 							mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<AccessTokenResponse> refresh(HttpServletRequest http) {
-		SessionService.SesionEmitida sesion = sessionService.refrescar(
-				RefreshCookies.leer(http), datosDe(http));
+		HostDelPedido host = HostDelPedidoHttp.de(http);
+		SessionService.SesionEmitida sesion = host.subdominios()
+				? sessionService.refrescar(RefreshCookies.leer(http), datosDe(http), host)
+				: sessionService.refrescar(RefreshCookies.leer(http), datosDe(http));
 
 		return conCookieDeSesion(sesion);
 	}
@@ -272,11 +281,12 @@ public class AuthSessionController {
 
 		IdentityApiActor actor = IdentityApiActor.current(tenantContextHolder);
 
-		SessionService.AccesoEmitido acceso = sessionService.cambiarContexto(
-				actor.accountId(),
-				familiaDelRequest(http).orElse(null),
-				request.organizationId(),
-				request.consultorioId());
+		HostDelPedido host = HostDelPedidoHttp.de(http);
+		SessionService.AccesoEmitido acceso = host.subdominios()
+				? sessionService.cambiarContexto(actor.accountId(), familiaDelRequest(http).orElse(null),
+						request.organizationId(), request.consultorioId(), host)
+				: sessionService.cambiarContexto(actor.accountId(), familiaDelRequest(http).orElse(null),
+						request.organizationId(), request.consultorioId());
 
 		return ResponseEntity.ok(AccessTokenResponse.from(acceso));
 	}

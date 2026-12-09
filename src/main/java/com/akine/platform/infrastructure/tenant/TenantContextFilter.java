@@ -26,6 +26,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.akine.platform.spi.tenant.AuthenticatedPrincipal;
+import com.akine.platform.spi.tenant.HostDelPedido;
+import com.akine.platform.spi.tenant.HostDelPedidoHttp;
 import com.akine.platform.spi.tenant.MembershipDirectory;
 import com.akine.platform.spi.tenant.RequestTenantContext;
 import com.akine.platform.spi.tenant.TenantContextHolder;
@@ -129,7 +131,9 @@ public class TenantContextFilter extends OncePerRequestFilter {
 			// antes de elegir sede: la aceptacion es de la persona, no de un tenant.
 			"/api/v1/me/terminos",
 			// 27/11/2026: las notificaciones de Mercado Pago son publicas y no son de ningun tenant.
-			"/api/v1/public/mercadopago/notificaciones");
+			"/api/v1/public/mercadopago/notificaciones",
+			// 09/12/2026: donde esta parado el frontend. Publico, y lo consulta tambien con sesion.
+			"/api/v1/public/host-context");
 
 	/**
 	 * Prefijos exceptuados. Actuator y la documentacion del contrato son infraestructura, no
@@ -161,7 +165,9 @@ public class TenantContextFilter extends OncePerRequestFilter {
 			"/swagger-ui",
 			"/api/v1/auth",
 			// 28/11/2026, tramo B: la compra directa y su estado son publicos y no son de ningun tenant.
-			"/api/v1/public/compras");
+			"/api/v1/public/compras",
+			// 09/12/2026: disponibilidad de un slug para la landing. Publica y de ningun tenant.
+			"/api/v1/public/slugs");
 
 	/** Metodos sin efecto de escritura: siempre permitidos con la suscripcion suspendida. */
 	private static final List<String> METODOS_DE_LECTURA = List.of("GET", "HEAD", "OPTIONS", "TRACE");
@@ -204,7 +210,58 @@ public class TenantContextFilter extends OncePerRequestFilter {
 	 */
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return esRutaExceptuada(rutaDe(request));
+		// Con subdominios, las rutas exceptuadas de CONTEXTO no quedan exceptuadas del HOST: elegir
+		// contexto o listar contextos desde el subdominio de otro centro es justo lo que hay que cortar.
+		return esRutaExceptuada(rutaDe(request)) && !controlaHost(request);
+	}
+
+	/**
+	 * Si al request le aplica el control de host (09/12/2026, docs/diseno/multitenant-subdominios.md
+	 * §3.5): subdominios prendidos y cualquier ruta salvo {@code /actuator}, que es infraestructura y
+	 * entra por {@code localhost}.
+	 */
+	private boolean controlaHost(HttpServletRequest request) {
+		if (!HostDelPedidoHttp.de(request).subdominios()) {
+			return false;
+		}
+		String ruta = rutaDe(request);
+		return !(ruta.equals("/actuator") || ruta.startsWith("/actuator/"));
+	}
+
+	/**
+	 * La cuenta del token frente al host del request. Sin la base: el tenant del host ya lo resolvio
+	 * {@code HostDelPedidoFilter} y la organizacion del token es un claim.
+	 *
+	 * <ul>
+	 *   <li>Raiz: solo la plataforma. Cualquier otra cuenta, 403 {@code wrong-tenant-host}: su lugar
+	 *       es el subdominio de su centro.</li>
+	 *   <li>Subdominio del tenant X: un token de otra organizacion es 404, igual que todo cross-tenant.
+	 *       Un token {@code pre_context} pasa: tiene que poder elegir sede, y eso tambien lo acota el
+	 *       host (identity y {@code /me/contexts}).</li>
+	 * </ul>
+	 *
+	 * @return {@code true} si ya respondio y la cadena no sigue
+	 */
+	private boolean rechazadoPorHost(
+			HttpServletRequest request, HttpServletResponse response, AuthenticatedPrincipal principal)
+			throws IOException {
+		if (principal == null || !controlaHost(request)) {
+			return false;
+		}
+		HostDelPedido host = HostDelPedidoHttp.de(request);
+		if (host.esRaiz() && !principal.platformAdmin()) {
+			log.debug("Cuenta de centro en el dominio raiz: account={}", principal.accountId());
+			ProblemaEnFiltro.hostIncorrecto(request, response);
+			return true;
+		}
+		Long organizacion = principal.organizationId();
+		if (organizacion != null && !host.admiteOrganizacion(organizacion)) {
+			log.debug("Token de otra organizacion en el subdominio de {}: account={} org={}",
+					host.slug(), principal.accountId(), organizacion);
+			responderNoEncontrado(request, response);
+			return true;
+		}
+		return false;
 	}
 
 	@Override
@@ -213,6 +270,15 @@ public class TenantContextFilter extends OncePerRequestFilter {
 			throws ServletException, IOException {
 
 		AuthenticatedPrincipal principal = principalAutenticado();
+
+		if (rechazadoPorHost(request, response, principal)) {
+			return;
+		}
+		if (esRutaExceptuada(rutaDe(request))) {
+			// Llego hasta aca solo por el control de host; el contexto no se le exige.
+			filterChain.doFilter(request, response);
+			return;
+		}
 
 		// Sin principal no hay nada que resolver. Responder 401 aca seria usurpar el trabajo
 		// del punto de entrada de autenticacion, que llega en 01.02: hoy la cadena es

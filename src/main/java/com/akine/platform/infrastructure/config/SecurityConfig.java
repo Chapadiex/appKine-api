@@ -33,6 +33,8 @@ import com.akine.platform.infrastructure.security.ProblemAccessDeniedHandler;
 import com.akine.platform.infrastructure.security.ProblemAuthenticationEntryPoint;
 import com.akine.platform.infrastructure.security.RateLimitFilter;
 import com.akine.platform.infrastructure.security.RequestPaths;
+import com.akine.platform.infrastructure.tenant.HostDelPedidoFilter;
+import com.akine.platform.infrastructure.tenant.OrigenesDeTenant;
 import com.akine.platform.infrastructure.tenant.TenantContextFilter;
 import com.akine.platform.spi.config.PerfilesDeEjecucion;
 
@@ -170,7 +172,11 @@ public class SecurityConfig {
 			"/api/v1/public/precios",
 			// Estado de una compra directa (tramo B): lo consulta la pagina de resultado, sin sesion.
 			// Solo estado y correo enmascarado. Patron de ruta: es tambien la ruta del contrato.
-			"/api/v1/public/compras/{referencia}"
+			"/api/v1/public/compras/{referencia}",
+			// Subdominios por centro (09/12/2026): donde esta parado el frontend y si un slug esta
+			// libre para pedirlo en la landing. Los dos antes de tener sesion.
+			"/api/v1/public/host-context",
+			"/api/v1/public/slugs/{slug}/disponibilidad"
 	};
 
 	/**
@@ -194,6 +200,8 @@ public class SecurityConfig {
 	private final ObjectProvider<TenantContextFilter> tenantContextFilter;
 	private final ObjectProvider<JwtAuthenticationFilter> jwtAuthenticationFilter;
 	private final ObjectProvider<RateLimitFilter> rateLimitFilter;
+	private final ObjectProvider<HostDelPedidoFilter> hostDelPedidoFilter;
+	private final OrigenesDeTenant origenesDeTenant;
 	private final Environment environment;
 
 	/**
@@ -215,11 +223,16 @@ public class SecurityConfig {
 			ObjectProvider<TenantContextFilter> tenantContextFilter,
 			ObjectProvider<JwtAuthenticationFilter> jwtAuthenticationFilter,
 			ObjectProvider<RateLimitFilter> rateLimitFilter,
+			ObjectProvider<HostDelPedidoFilter> hostDelPedidoFilter,
+			ObjectProvider<OrigenesDeTenant> origenesDeTenant,
 			Environment environment) {
 		this.allowedOrigins = allowedOrigins;
 		this.tenantContextFilter = tenantContextFilter;
 		this.jwtAuthenticationFilter = jwtAuthenticationFilter;
 		this.rateLimitFilter = rateLimitFilter;
+		this.hostDelPedidoFilter = hostDelPedidoFilter;
+		// Sin la pieza (un slice de test) no hay origenes de subdominio: queda la lista exacta.
+		this.origenesDeTenant = origenesDeTenant.getIfAvailable(OrigenesDeTenant::ninguno);
 		this.environment = environment;
 	}
 
@@ -289,9 +302,23 @@ public class SecurityConfig {
 					auth.anyRequest().authenticated();
 				});
 
+		// Primero de todo, el host (09/12/2026, docs/diseno/multitenant-subdominios.md §3.4): de que
+		// tenant es el subdominio. Un subdominio que no es de nadie responde 404 sin gastar el cupo
+		// del rate limit ni tocar nada mas. Con los subdominios prendidos es obligatorio: sin el, el
+		// host no restringiria nada y la sesion por subdominio seria una promesa vacia.
+		HostDelPedidoFilter host = hostDelPedidoFilter.getIfAvailable();
+		if (host == null) {
+			if (environment.getProperty("akine.tenancy.enabled", Boolean.class, false)) {
+				throw new IllegalStateException("akine.tenancy.enabled=true y la cadena de seguridad no tiene "
+						+ "el filtro de host: los subdominios quedarian sin aislamiento");
+			}
+		} else {
+			http.addFilterBefore(host, SecurityContextHolderFilter.class);
+		}
+
 		// Antes que todo lo demas: un request cross-site sobre el endpoint de refresh se corta
 		// sin tocar la base ni el contador del rate limit.
-		http.addFilterBefore(new OriginCsrfFilter(allowedOrigins), SecurityContextHolderFilter.class);
+		http.addFilterBefore(new OriginCsrfFilter(allowedOrigins, origenesDeTenant), SecurityContextHolderFilter.class);
 
 		RateLimitFilter limite = rateLimitFilter.getIfAvailable();
 		if (limite == null) {
@@ -383,7 +410,7 @@ public class SecurityConfig {
 	 */
 	@Bean
 	public CorsConfigurationSource corsConfigurationSource() {
-		CorsConfiguration configuration = new CorsConfiguration();
+		CorsConfiguration configuration = new CorsConfigurationConSubdominios(origenesDeTenant);
 		// La lista se canonicaliza antes de entregarsela a Spring: su comparacion tambien es
 		// textual, y es la que decide en ultima instancia. Sin esto, configurar
 		// "https://AKINE.APP" o "https://akine.app:443" —el mismo origen que el navegador
@@ -422,6 +449,33 @@ public class SecurityConfig {
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", configuration);
 		return source;
+	}
+
+	/**
+	 * La lista exacta de origenes y, ademas, los subdominios de tenant del dominio base
+	 * (09/12/2026, docs/diseno/multitenant-subdominios.md §3.6).
+	 *
+	 * <p>No se usa {@code allowedOriginPatterns("https://*.akine.app")}: aceptaria dos niveles de
+	 * subdominio y los reservados. Se valida con la misma regla que lee el {@code Host}. Con
+	 * credenciales, el origen aceptado se devuelve tal cual, nunca {@code *}.
+	 */
+	static final class CorsConfigurationConSubdominios extends CorsConfiguration {
+
+		private final transient OrigenesDeTenant origenesDeTenant;
+
+		CorsConfigurationConSubdominios(OrigenesDeTenant origenesDeTenant) {
+			this.origenesDeTenant = origenesDeTenant;
+		}
+
+		@Override
+		public String checkOrigin(String requestOrigin) {
+			String aceptado = super.checkOrigin(requestOrigin);
+			if (aceptado != null) {
+				return aceptado;
+			}
+			String canonico = formaCanonicaDeOrigen(requestOrigin);
+			return canonico != null && origenesDeTenant.permite(canonico) ? requestOrigin : null;
+		}
 	}
 
 	/**
@@ -466,9 +520,20 @@ public class SecurityConfig {
 				ProblemType.CSRF_REJECTED.uri();
 
 		private final List<String> origenesPermitidos;
+		private final OrigenesDeTenant origenesDeTenant;
 
 		OriginCsrfFilter(List<String> origenesPermitidos) {
+			this(origenesPermitidos, OrigenesDeTenant.ninguno());
+		}
+
+		/**
+		 * @param origenesDeTenant los subdominios de tenant que CORS tambien acepta: las dos
+		 *                         validaciones usan el mismo predicado, o un refresh que CORS deja
+		 *                         pasar lo cortaria este filtro (o al reves)
+		 */
+		OriginCsrfFilter(List<String> origenesPermitidos, OrigenesDeTenant origenesDeTenant) {
 			this.origenesPermitidos = List.copyOf(origenesPermitidos);
+			this.origenesDeTenant = origenesDeTenant;
 		}
 
 		/**
@@ -559,7 +624,7 @@ public class SecurityConfig {
 					return true;
 				}
 			}
-			return false;
+			return origenesDeTenant.permite(canonico);
 		}
 
 		/** Origen del request: {@code Origin}, y {@code Referer} recortado como respaldo. */

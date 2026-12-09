@@ -72,6 +72,11 @@ services:
       AKINE_PUBLIC_BASE_URL: https://${AKINE_DOMINIO}
       AKINE_PUBLIC_WEB_URL: https://${AKINE_DOMINIO}
       AKINE_CORS_ORIGINS: https://${AKINE_DOMINIO}
+      # Subdominios por centro (docs/operaciones/subdominios-cloudflare.md). Apagado: un solo host.
+      # Prendido, AKINE_BASE_DOMAIN es el dominio raiz (normalmente el mismo AKINE_DOMINIO) y el
+      # Caddyfile/tunnel tienen que aceptar *.AKINE_DOMINIO.
+      AKINE_TENANCY_ENABLED: ${AKINE_TENANCY_ENABLED:-false}
+      AKINE_BASE_DOMAIN: ${AKINE_BASE_DOMAIN:-${AKINE_DOMINIO}}
       AKINE_EMAIL_MODE: smtp
       # Caddy y el nginx del frontend viven en esta subred: solo desde ahi se cree X-Forwarded-For.
       # Sin esto el rate limit de login es global para todo el sistema (AGENT.md, Imagen Docker).

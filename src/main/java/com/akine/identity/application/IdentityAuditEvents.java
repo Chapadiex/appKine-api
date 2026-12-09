@@ -109,6 +109,9 @@ final class IdentityAuditEvents {
 	 */
 	static final String CONTEXTO_RECHAZADO = "CONTEXTO_RECHAZADO";
 
+	/** Login correcto en un host desde el que la cuenta no puede trabajar (subdominios, 09/12/2026). */
+	static final String LOGIN_RECHAZADO_HOST = "LOGIN_RECHAZADO_HOST";
+
 	/** Se pidio un restablecimiento de contrasena. */
 	static final String RESET_SOLICITADO = "RESET_SOLICITADO";
 

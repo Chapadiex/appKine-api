@@ -125,6 +125,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
 	static final String RUTA_DE_COMPRAS = "/api/v1/public/compras";
 
 	/**
+	 * Disponibilidad de un slug (09/12/2026): publica y en vivo mientras se tipea. Cuenta por el
+	 * patron de la ruta, no por el slug, o cada slug probado abriria su propio cupo.
+	 */
+	static final String RUTA_DE_SLUGS = "/api/v1/public/slugs";
+
+	/**
 	 * Rutas limitadas con el cupo general.
 	 *
 	 * <p>Un endpoint publico de identidad que nace sin limite es un endpoint sin limite en
@@ -144,6 +150,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 			// pagina de resultado consulta cada 3 s durante 60 s (20 pedidos) y entra holgada en el
 			// cupo general de 30 por minuto. El POST tiene el cupo del registro (RUTA_DE_COMPRAS).
 			RUTA_DE_COMPRAS,
+			RUTA_DE_SLUGS,
 			// Invitacion a colaborar (M05). Las tres son publicas y las tres reciben un token:
 			// sin limite, probar tokens al azar contra `accept` es gratis. Que el espacio de
 			// busqueda sea enorme no reemplaza al limite —lo hace caro, no imposible— y ademas
@@ -281,6 +288,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
 	 * abriria su propio cupo.
 	 */
 	static String claveDeRuta(String ruta) {
+		if (ruta.startsWith(RUTA_DE_SLUGS + "/")) {
+			return RUTA_DE_SLUGS + "/{slug}";
+		}
 		return ruta.startsWith(RUTA_DE_COMPRAS + "/") ? RUTA_DE_COMPRAS + "/{referencia}" : ruta;
 	}
 

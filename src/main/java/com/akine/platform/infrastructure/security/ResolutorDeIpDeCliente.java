@@ -143,6 +143,16 @@ public final class ResolutorDeIpDeCliente implements IpDeCliente {
 		return actual;
 	}
 
+	/**
+	 * Si la conexion llega desde un proxy de confianza. Es la misma condicion con que se cree
+	 * {@code X-Forwarded-For}, y la que decide si se cree {@code X-Forwarded-Host} para resolver el
+	 * tenant del subdominio (docs/diseno/multitenant-subdominios.md §3.4): de cualquier otro peer esa
+	 * cabecera la escribe el cliente.
+	 */
+	public boolean esPeerConfiable(HttpServletRequest request) {
+		return !confiables.isEmpty() && esConfiable(RateLimitFilter.normalizarIp(request.getRemoteAddr()));
+	}
+
 	private boolean esConfiable(String ip) {
 		return esIpLiteral(ip) && confiables.stream().anyMatch(matcher -> coincide(matcher, ip));
 	}
