@@ -1,5 +1,8 @@
 # IA en tres niveles — plan de implementación
 
+> **Plan histórico.** El uso de la key se implementó con las decisiones del 07/12/2026 (un solo proveedor,
+> Anthropic; sin Qwen/Ollama): manda `AKINE-ia-con-key-propia.md`, no este plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox (`- [ ]`).
 
 **Goal:** IA en tres niveles (sin IA / tu key US$ 5 / integrada US$ 15), con la key del centro cifrada y usada por toda generación de texto.

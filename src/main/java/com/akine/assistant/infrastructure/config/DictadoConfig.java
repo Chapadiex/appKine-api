@@ -2,13 +2,11 @@ package com.akine.assistant.infrastructure.config;
 
 import com.akine.assistant.application.RepartidorDeEvaluacion;
 import com.akine.assistant.domain.DictadoAjustes;
-import com.akine.platform.spi.modelo.ModeloDeLenguaje;
+import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.assistant.domain.port.Transcriptor;
 import com.akine.assistant.infrastructure.TranscriptorConCupo;
 import com.akine.assistant.infrastructure.TranscriptorDePrueba;
 import com.akine.assistant.infrastructure.WhisperTranscriptor;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -50,12 +48,11 @@ public class DictadoConfig {
 				t.concurrencia());
 	}
 
-	/** Usa el modelo del asistente si esta prendido; si no, la propuesta responde 503. */
+	/** Reparte con el modelo del centro (su plan); sin IA o sin credencial, la propuesta responde 503. */
 	@Bean
-	public RepartidorDeEvaluacion repartidorDeEvaluacionDictada(
-			@Qualifier(AsistenteConfig.MODELO) ObjectProvider<ModeloDeLenguaje> modelo,
+	public RepartidorDeEvaluacion repartidorDeEvaluacionDictada(ModelosPorCentro modelos,
 			DictadoProperties properties) {
-		return new RepartidorDeEvaluacion(modelo::getIfAvailable, AsistenteConfig.leerPrompt(PROMPT_EVALUACION),
+		return new RepartidorDeEvaluacion(modelos, AsistenteConfig.leerPrompt(PROMPT_EVALUACION),
 				Duration.ofSeconds(properties.transcriptor().timeoutSegundos()));
 	}
 }

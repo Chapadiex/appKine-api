@@ -8,8 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Un pedido de sugerencias de evolucion a la vez por cuenta, en esta instancia (diseno fase 2, §8.1).
  *
  * <p>Sin tabla ni lock de base, como {@code ColaDeConsultas} de la biblioteca: lo que protege es el
- * modelo local de esta instancia, no un dato. Con varias instancias, una cuenta podria tener un pedido
- * en cada una; el cupo del modelo sigue acotando lo que llega a Ollama.
+ * gasto en el servicio de IA, no un dato. Con varias instancias, una cuenta podria tener un pedido
+ * en cada una.
  */
 @Component
 class CandadoPorCuenta {

@@ -6,8 +6,6 @@ import com.akine.organization.application.FuncionesIaView;
 import com.akine.organization.application.TextoDelConsentimientoIa;
 import com.akine.organization.domain.exception.OrganizationNotFoundException;
 import com.akine.organization.spi.FuncionIa;
-import com.akine.platform.spi.modelo.MotorDeModelos;
-import com.akine.platform.spi.modelo.agente.ConfiguracionDelAgente;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,8 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Capa HTTP de las funciones de IA del centro: leer alcanza con ser miembro, cambiar y tocar el
- * motor exige editor, y la URL interna de Ollama no sale.
+ * Capa HTTP de las funciones de IA del centro: leer alcanza con ser miembro y cambiar exige editor.
  */
 @WebMvcTest(FuncionesIaController.class)
 @Import(ApiSliceSecurityConfig.class)
@@ -52,12 +49,6 @@ class FuncionesIaControllerTest {
 
 	@MockitoBean
 	private FuncionesIaService funcionesIaService;
-
-	@MockitoBean
-	private MotorDeModelos motor;
-
-	@MockitoBean
-	private ConfiguracionDelAgente configuracionDelAgente;
 
 	@MockitoBean
 	private AuthorizationGuard authorizationGuard;
@@ -121,47 +112,6 @@ class FuncionesIaControllerTest {
 
 		verify(funcionesIaService, never())
 				.actualizar(anyLong(), anyBoolean(), anyBoolean(), anyBoolean(), anyBoolean(), anyLong(), any());
-	}
-
-	@Test
-	@DisplayName("Quien no edita la organizacion no toca el motor")
-	void motor_exige_editor() throws Exception {
-		willThrow(new AccessDeniedException("no"))
-				.given(authorizationGuard).requireOrgDataEditor(anyLong(), anyLong(), any(), anyBoolean());
-
-		mockMvc.perform(post(URL + "/motor/prueba").with(ApiActors.miembro(42L))).andExpect(status().isForbidden());
-		verify(motor, never()).probar(any());
-	}
-
-	@Test
-	@DisplayName("El estado del motor sale sin la URL interna, con GPU o CPU por modelo")
-	void estado_del_motor_sin_url() throws Exception {
-		given(motor.estado(any())).willReturn(new MotorDeModelos.EstadoDelMotor(true, "http://ollama:11434", null,
-				List.of(new MotorDeModelos.ModeloDelMotor("qwen3:4b-instruct", List.of("ASISTENTE"), true, true,
-						3600, 3600))));
-
-		mockMvc.perform(get(URL + "/motor").with(ApiActors.miembro(42L)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.alcanzable").value(true))
-				.andExpect(jsonPath("$.url").doesNotExist())
-				.andExpect(jsonPath("$.modelos[0].ejecucion").value("GPU"));
-	}
-
-	@Test
-	@DisplayName("Precargar y probar devuelven lo que dice el motor")
-	void precarga_y_prueba() throws Exception {
-		given(motor.precargar(any())).willReturn(new MotorDeModelos.EstadoDelMotor(false, null, "no responde",
-				List.of()));
-		given(motor.probar(any())).willReturn(new MotorDeModelos.PruebaDelMotor(true, "qwen3:4b-instruct", 850, null));
-
-		mockMvc.perform(post(URL + "/motor/precarga").with(ApiActors.miembro(42L)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.alcanzable").value(false))
-				.andExpect(jsonPath("$.error").value("no responde"));
-		mockMvc.perform(post(URL + "/motor/prueba").with(ApiActors.miembro(42L)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.ok").value(true))
-				.andExpect(jsonPath("$.milisegundos").value(850));
 	}
 
 	@Test

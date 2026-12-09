@@ -1,17 +1,21 @@
 ---
 id: caja-diaria
-titulo: Caja diaria
+titulo: Caja y movimientos
 grupo: Economía
 rutas: ["/caja"]
 permisos: [caja:operate]
-relacionadas: [movimientos]
+relacionadas: [movimientos, egresos]
 palabras: [abrir caja, cerrar caja, arqueo, arquear, efectivo, cajón, jornada, movimiento manual, diferencia de caja]
 ---
 
 ## Para qué sirve
 
 Es el cajón de efectivo de **la sede en la que estás**. Acá lo abrís al empezar el día, anotás lo
-que entra y sale a mano, y lo contás (arqueo) al cerrar.
+que entra y sale, y lo contás (arqueo) al cerrar.
+
+En la misma pantalla, abajo, hay dos pestañas: **Movimientos** (todo lo que entró y salió de la
+sede) y **Egresos por pagar** (lo que la sede le debe a otros). Un solo botón, **Registrar**, carga
+cualquier ingreso o egreso.
 
 > [!importante]
 > La caja **no es la deuda ni los cobros**. Un cobro en efectivo aparece acá como movimiento, pero
@@ -24,7 +28,7 @@ que entra y sale a mano, y lo contás (arqueo) al cerrar.
 
 ![La caja cerrada, con el saldo inicial y el botón Abrir la caja marcados](captura:caja-diaria/abrir-caja)
 
-1. Entrá a :icono[economia]: **Economía → Caja diaria**.
+1. Entrá a :icono[economia]: **Economía → Caja y movimientos**.
 2. En **Saldo inicial contado**, escribí cuánto efectivo hay en el cajón ahora. Cero también vale.
 3. Tocá **Abrir la caja**.
 
@@ -32,13 +36,13 @@ La fecha de la jornada la pone el sistema, con el horario de la sede.
 
 ### Registrar un ingreso o un gasto suelto
 
-1. Tocá **Registrar**. Te lleva a **Movimientos** y ahí tocá **Registrar** de nuevo.
-2. En **Movimientos**, elegí **Otro ingreso** o **Gasto pagado en el acto** y completá el
-   **Importe**, el **Medio** y el **Concepto** (por ejemplo, «cambio para el día» o «compra de
-   insumos»).
+1. Tocá **Registrar** y elegí **Ingreso** o **Egreso**.
+2. Elegí **Otro ingreso** o **Gasto pagado en el acto** y completá el **Importe**, el **Medio** y
+   el **Concepto** (por ejemplo, «cambio para el día» o «compra de insumos»).
 
 Necesita la caja abierta, sea cual sea el medio. Todo lo que entra y sale de la sede se ve junto en
-**Movimientos**.
+la pestaña **Movimientos**. Una factura que se paga después se carga con **Egreso → Factura o deuda
+a pagar** y queda en la pestaña **Egresos por pagar**.
 
 > [!consejo]
 > Los cobros a pacientes no se cargan acá: se registran desde Pagos y saldos y aparecen solos

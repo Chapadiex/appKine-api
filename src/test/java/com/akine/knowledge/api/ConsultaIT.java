@@ -9,7 +9,6 @@ import com.akine.knowledge.application.LibroService.DatosDeLibro;
 import com.akine.knowledge.application.OperatingActor;
 import com.akine.knowledge.application.ProcesamientoDeLibroService;
 import com.akine.knowledge.domain.BibliotecaAjustes;
-import com.akine.platform.spi.modelo.ModeloDeLenguaje;
 import com.akine.platform.infrastructure.modelo.ModeloDeLenguajeDePrueba;
 import com.akine.organization.application.MembershipService;
 import com.akine.organization.spi.DirectMembershipCommand;
@@ -73,7 +72,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 				"akine.biblioteca.modelo.tipo=prueba",
 				"akine.biblioteca.worker.enabled=false",
 				"akine.biblioteca.consulta.enabled=true",
-				"akine.biblioteca.consulta.tipo=prueba"})
+				"akine.ia.modelo-de-prueba=true"})
 @ActiveProfiles("local")
 @Import(TestcontainersConfiguration.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -92,21 +91,19 @@ class ConsultaIT {
 	@Autowired MembershipService membershipService;
 	@Autowired ColaDeConsultas cola;
 	@Autowired ConsultaService consultaService;
-	@Autowired ModeloDeLenguaje modeloDeLenguaje;
+	@Autowired ModeloDeLenguajeDePrueba modelo;
 
 	private final HttpClient http = HttpClient.newBuilder()
 			.version(HttpClient.Version.HTTP_1_1)
 			.connectTimeout(Duration.ofSeconds(10))
 			.build();
 
-	private ModeloDeLenguajeDePrueba modelo;
 	private Sesion tenant;
 	/** Texto de un pedazo del libro sembrado: preguntarlo da material seguro. */
 	private String preguntaDelTema;
 
 	@BeforeAll
 	void sembrar() throws Exception {
-		modelo = (ModeloDeLenguajeDePrueba) modeloDeLenguaje;
 		tenant = altaCompleta("consulta-it");
 		String palabra = palabra();
 		long libro = libros.subir(new OperatingActor(tenant.cuentaId(), false, tenant.organizationId()),
@@ -245,7 +242,7 @@ class ConsultaIT {
 	}
 
 	/**
-	 * El cliente se va mientras el modelo todavia no emitio nada (Ollama evaluando el prompt): sin
+	 * El cliente se va mientras el modelo todavia no emitio nada (el servidor evaluando el prompt): sin
 	 * fragmentos, solo el latido revela el corte, y el lugar se libera sin esperar al primer token.
 	 */
 	@Test

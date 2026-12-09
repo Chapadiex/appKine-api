@@ -11,6 +11,8 @@
 | `agente-preguntas.json` | 179 preguntas en 50 intenciones (grupos) de 2 a 5 variantes: los cuatro criterios de §2 (asistencia, tratamientos, aranceles, variantes), sin datos, sin permiso, continuaciones de charla, dos "Juan", adversarias y frases de acción. Se usa para afinar |
 | `agente-preguntas-control.json` | 44 preguntas de 34 de esas intenciones, con otra redacción. **No se usa para afinar** el prompt ni las descripciones de herramientas: la meta de §2 se mide acá |
 | `sembrar-agente.mjs` | Siembra fija por la API real sobre una organización nueva (cabecera del script: qué crea) |
+| `chequear-siembra.mjs` | Comprueba por SQL, sin modelo y sin costo, que cada `debeContener` de los dos sets tenga su dato en la base sembrada. Correrlo antes de evaluar (ver `README.md`) |
+| `README.md` | El modelo de prácticas (V83) en la siembra y la tabla de preguntas que cambiaron con #282 |
 | `evaluar-agente.mjs` | Corre un set contra el backend y puntúa |
 | `acciones.json`, `acciones-adversas.json` | Los sets de #226; `evaluar-agente.mjs --set acciones.json` los convierte al vuelo |
 

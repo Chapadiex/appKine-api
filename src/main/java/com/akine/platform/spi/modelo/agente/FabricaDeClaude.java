@@ -3,25 +3,25 @@ package com.akine.platform.spi.modelo.agente;
 import java.time.Duration;
 
 /**
- * Proveedores de Claude con la clave de API de un centro, en lugar de la del despliegue. El modelo, el
- * effort y los topes son los del despliegue ({@code akine.asistente.agente.claude.*}).
+ * Proveedores de Claude con la clave de API de un centro, en lugar de la del despliegue. El modelo y el
+ * effort se piden por llamada (los resuelve {@code organization.spi.IaDelCentro}); los topes son los del
+ * despliegue ({@code akine.asistente.agente.claude.*}).
  */
 public interface FabricaDeClaude {
 
-	/** El modelo con el que responde, para mostrarlo. */
-	String modelo();
-
 	/**
-	 * Un proveedor que responde con esa clave. Tiene su propio cliente HTTP: quien lo pide lo cierra
-	 * ({@link AutoCloseable#close()}) cuando deja de usarlo.
+	 * Un proveedor que responde con esa clave, ese modelo y ese effort. Tiene su propio cliente HTTP: quien
+	 * lo pide lo cierra ({@link AutoCloseable#close()}) cuando deja de usarlo.
+	 *
+	 * @param effort {@code output_config.effort}: low, medium, high, xhigh o max
 	 */
-	ProveedorDeAgenteConCierre conClave(String claveDeApi);
+	ProveedorDeAgenteConCierre conClave(String claveDeApi, String modelo, String effort);
 
 	/**
-	 * Pregunta a Anthropic por el modelo con esa clave: no genera texto ni consume tokens. Nunca lanza
+	 * Pregunta a Anthropic por ese modelo con esa clave: no genera texto ni consume tokens. Nunca lanza
 	 * ni devuelve la clave.
 	 */
-	VerificacionDeClave verificar(String claveDeApi, Duration plazo);
+	VerificacionDeClave verificar(String claveDeApi, String modelo, Duration plazo);
 
 	/** Un {@link ProveedorDeAgente} que hay que cerrar. */
 	interface ProveedorDeAgenteConCierre extends ProveedorDeAgente, AutoCloseable {

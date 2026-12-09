@@ -30,7 +30,7 @@ class FilasAlModeloTest {
 			"scheduling/infrastructure/EsperaYSeriesParaElAgente.java", List.of("dias_semana", "proximas_fechas", "dias"));
 
 	private AgenteDelAsistente agente() {
-		return new AgenteDelAsistente(new ProveedoresDelAgente(null, null), new CatalogoDeHerramientas(List.of()),
+		return new AgenteDelAsistente(new ProveedoresDelAgente(null), new CatalogoDeHerramientas(List.of()),
 				mock(AuditoriaDelAsistente.class), "s", 1, Duration.ofSeconds(1), Clock.systemUTC());
 	}
 

@@ -76,7 +76,9 @@ rápida** y **Evaluación completa** sólo cambian cuánto ves; pasar de una a o
 
 Aplicar sólo completa los campos: no guarda nada hasta que tocás **Guardar**. El micrófono aparece
 si tenés el permiso para dictar, elegiste la sede y tu navegador puede grabar audio. Si el dictado
-está apagado, deja de ofrecerse.
+está apagado, deja de ofrecerse. Para repartir lo dictado en los campos usa el servicio de
+inteligencia artificial del plan del centro: si no está disponible, avisá a quien administra el
+centro.
 
 ### Registrar mediciones y técnicas aplicadas
 

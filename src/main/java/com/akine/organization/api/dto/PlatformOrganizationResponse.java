@@ -70,7 +70,10 @@ public record PlatformOrganizationResponse(
 		@Schema(description = "El debito tiene un monto sin fijar hace mas de 24 h o una cancelacion trabada")
 		boolean debitoConProblema,
 		@Schema(description = "La IA del centro es con su propia key (IA_PROPIA, 06/12/2026); ia tambien es true", example = "false")
-		boolean iaPropia) {
+		boolean iaPropia,
+		@Schema(description = "Solo con IA integrada: todavia no tiene la clave de Anthropic de plataforma cargada, "
+				+ "asi que la IA del centro no responde. Para la lista de centros que requieren atencion")
+		boolean iaFaltaClave) {
 
 	public static PlatformOrganizationResponse from(OrganizationListing listing) {
 		return from(listing, Instant.now());
@@ -95,6 +98,7 @@ public record PlatformOrganizationResponse(
 				listing.mesesDelPeriodo(),
 				listing.debitoAutomatico(),
 				listing.debitoConProblema(),
-				listing.iaPropia());
+				listing.iaPropia(),
+				listing.iaFaltaClave());
 	}
 }

@@ -14,17 +14,18 @@ Muestra **todo lo que entró y salió** de la sede en un período: cobros a paci
 sociales, pagos de egresos, ingresos y gastos sueltos, y sus reversiones. Arriba están los totales
 de **Ingresos**, **Egresos** y **Neto** del período.
 
-Desde acá también se **registra** cualquier ingreso o egreso, con un solo botón.
+Es la pestaña **Movimientos** de **Caja y movimientos**, al lado de **Egresos por pagar**. Desde
+ahí se **registra** cualquier ingreso o egreso, con un solo botón.
 
 > [!importante]
 > La lista es la misma plata que ve la caja: cada fila es un movimiento real. Un egreso en borrador
-> o confirmado sin pagar no aparece hasta que se paga; esos están en **Egresos por pagar**.
+> o confirmado sin pagar no aparece hasta que se paga; esos están en la pestaña **Egresos por pagar**.
 
 ## Tareas
 
 ### Registrar un ingreso o un egreso
 
-1. Entrá a :icono[economia]: **Economía → Movimientos** y tocá :icono[agregar]: **Registrar**.
+1. Entrá a :icono[economia]: **Economía → Caja y movimientos** y tocá :icono[agregar]: **Registrar**.
 2. Elegí **Ingreso** o **Egreso**.
 3. Elegí de qué se trata. Los campos cambian según lo que elijas:
    - **Pago de una obra social**: elegí la obra social, el medio y la fecha, y repartí el importe
@@ -33,7 +34,7 @@ Desde acá también se **registra** cualquier ingreso o egreso, con un solo bot�
      cobro, con lo que debe a la vista.
    - **Otro ingreso**: importe, medio y concepto.
    - **Factura o deuda a pagar**: el egreso a un colaborador o proveedor, que se paga después.
-     Tocá **Cargar la factura**.
+     El formulario se abre en el mismo panel; tocá **Cargar el borrador**.
    - **Gasto pagado en el acto**: importe, medio y concepto.
 4. Tocá el botón de registrar del formulario.
 
@@ -49,8 +50,9 @@ registrar cobros.
 ## Problemas comunes
 
 - **«La caja está cerrada»** al cargar otro ingreso o un gasto suelto: con la caja cerrada no se
-  registra ninguno, sea cual sea el medio. Abrí la caja en **Caja diaria**.
+  registra ninguno, sea cual sea el medio. Abrí la caja arriba, en la misma pantalla.
 - **No puedo registrar el ingreso de la obra social**: mirá qué te pide el aviso. **«Marcá a qué
   liquidaciones corresponde el ingreso.»**, **«Falta el importe de la liquidación N.º…»**, **«A la
   liquidación N.º… no se le puede imputar más que su saldo.»** o **«Falta la fecha del pago.»**
-- **Un egreso no aparece en la lista**: todavía no tiene pagos. Buscalo en **Egresos por pagar**.
+- **Un egreso no aparece en la lista**: todavía no tiene pagos. Buscalo en la pestaña **Egresos por
+  pagar**.

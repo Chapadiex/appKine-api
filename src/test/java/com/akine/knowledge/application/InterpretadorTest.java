@@ -30,7 +30,7 @@ class InterpretadorTest {
 			sondeadas.add(consulta);
 			return sonda.mejorPuntaje(orgId, consulta);
 		};
-		return new Interpretador(() -> modelo, registrada, Interpretador.CORTE_VECTOR_POR_DEFECTO);
+		return new Interpretador(organizacion -> modelo, registrada, Interpretador.CORTE_VECTOR_POR_DEFECTO);
 	}
 
 	private Interpretador conEvidenciaEnTodo() {
@@ -44,6 +44,26 @@ class InterpretadorTest {
 	private static String json(String tema, boolean temaNuevo, String intencion, String completa) {
 		return "{\"tema\":\"" + tema + "\",\"tema_nuevo\":" + temaNuevo + ",\"intencion\":\"" + intencion
 				+ "\",\"pregunta_completa\":\"" + completa + "\"}";
+	}
+
+	@Test
+	void pideElModeloDelCentroDeLaConsultaYSinServicioCaeEnElRespaldo() {
+		List<Long> pedidos = new ArrayList<>();
+		modelo.responderJson(json("manguito rotador", false, "QUE_ES", "¿Qué es el manguito rotador?"));
+		Interpretador porCentro = new Interpretador(organizacion -> {
+			pedidos.add(organizacion);
+			return modelo;
+		}, (orgId, consulta) -> 0.9, Interpretador.CORTE_VECTOR_POR_DEFECTO);
+
+		porCentro.interpretar(77L, "¿qué es el manguito rotador?", List.of(), limite());
+
+		assertThat(pedidos).containsExactly(77L);
+
+		Interpretador sinIa = new Interpretador(organizacion -> {
+			throw new com.akine.platform.spi.modelo.ModeloSinServicioException(
+					com.akine.platform.spi.modelo.ModeloSinServicioException.Motivo.SIN_IA);
+		}, (orgId, consulta) -> 0.9, Interpretador.CORTE_VECTOR_POR_DEFECTO);
+		assertThat(sinIa.interpretar(77L, "¿qué es el manguito rotador?", List.of(), limite())).isNotNull();
 	}
 
 	@Test

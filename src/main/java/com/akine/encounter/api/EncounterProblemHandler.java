@@ -36,6 +36,7 @@ import com.akine.encounter.domain.exception.ModeloDeEvolucionNoDisponibleExcepti
 import com.akine.encounter.domain.exception.ModeloDeEvolucionOcupadoException;
 import com.akine.encounter.domain.exception.SugerenciaNoAccesibleException;
 import com.akine.encounter.domain.exception.SugerenciaYaRespondidaException;
+import com.akine.platform.spi.modelo.ModeloSinServicioException;
 import com.akine.platform.spi.problem.ProblemType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -632,6 +633,14 @@ public class EncounterProblemHandler {
 	/** <b>503 {@code modelo-no-disponible}</b>: vencio el plazo o el modelo no responde. */
 	@ExceptionHandler(ModeloDeEvolucionNoDisponibleException.class)
 	public ProblemDetail handleModeloNoDisponible(ModeloDeEvolucionNoDisponibleException exception) {
+		if (exception.getCause() instanceof ModeloSinServicioException causa) {
+			// Sin IA, sin credencial o sin cupo: el mismo problema y mensaje que en las otras funciones de IA.
+			ProblemDetail sinServicio = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+					causa.getMessage());
+			sinServicio.setType(causa.tipo().uri());
+			sinServicio.setTitle("Servicio de IA no disponible");
+			return sinServicio;
+		}
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
 				"El modelo de sugerencias no respondio a tiempo.");
 		problem.setType(ProblemType.MODELO_NO_DISPONIBLE.uri());

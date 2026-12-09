@@ -83,8 +83,9 @@ public class DictadoController {
 			summary = "Repartir un texto dictado entre los campos de la evaluacion",
 			description = """
 					Propone dolor, zona, lateralidad, evolucion, objetivo, motivo y limitacion a partir \
-					de un texto dictado. Lo decide el modelo de lenguaje local del asistente (exige \
-					tambien `akine.asistente.enabled`), y el servidor descarta lo que no valida. **No \
+					de un texto dictado. Lo decide el servicio de IA del plan del centro (Claude con su \
+					credencial; sin IA o sin credencial, 503 `asistente-sin-servicio`), y el servidor \
+					descarta lo que no valida. **No \
 					escribe en la sesion**: la pantalla muestra la propuesta y aplica solo lo que el \
 					profesional confirma. Lo que no entro en ningun campo vuelve en `restante`.
 
@@ -99,8 +100,8 @@ public class DictadoController {
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(responseCode = "409", description = "`dictado-deshabilitado`: el interruptor esta apagado",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "503", description = "`dictado-no-disponible`: el modelo esta apagado, no "
-					+ "responde o vencio el plazo",
+			@ApiResponse(responseCode = "503", description = "`dictado-no-disponible`: el modelo no responde o "
+					+ "vencio el plazo; `asistente-sin-servicio`: el centro no tiene IA o su credencial no sirve",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
 	public PropuestaDeEvaluacionResponse proponerEvaluacionDictada(
 			@PathVariable long consultorioId,

@@ -212,7 +212,16 @@ public class SessionService {
 	@Transactional(noRollbackFor = InvalidRefreshTokenException.class)
 	public SesionEmitida refrescar(String refreshPlano, DatosDeCliente cliente) {
 		Instant ahora = clock.now();
-		RefreshToken presentado = exigirFila(refreshPlano);
+		if (refreshPlano == null || refreshPlano.isBlank()) {
+			// El navegador no mando la cookie. Es distinto de mandar una que no sirve: apunta al
+			// cliente (cookie borrada, no guardada o retenida por SameSite), no a la sesion.
+			log.info("Refresh rechazado: sin cookie. navegador={}", navegador(cliente));
+			throw new InvalidRefreshTokenException();
+		}
+		RefreshToken presentado = buscarFila(refreshPlano).orElseThrow(() -> {
+			log.info("Refresh rechazado: token desconocido. navegador={}", navegador(cliente));
+			return new InvalidRefreshTokenException();
+		});
 
 		if (presentado.getUsadoEn() != null || presentado.getRevocadoEn() != null) {
 			// Hay una copia de esta cadena dando vueltas. No se sabe cual de los dos
@@ -224,7 +233,8 @@ public class SessionService {
 		if (!presentado.esCanjeableEn(ahora)) {
 			// Solo queda el vencimiento. No es una senial de nada: la sesion duro lo que tenia
 			// que durar y no hay familia que revocar.
-			log.debug("Refresh vencido: familiaId={}", presentado.getFamiliaId());
+			log.info("Refresh rechazado: vencido. cuentaId={} familiaId={} navegador={}",
+					presentado.getCuentaId(), presentado.getFamiliaId(), navegador(cliente));
 			throw new InvalidRefreshTokenException();
 		}
 
@@ -561,8 +571,18 @@ public class SessionService {
 				organizationId, consultorioId, roleCode);
 	}
 
-	private RefreshToken exigirFila(String refreshPlano) {
-		return buscarFila(refreshPlano).orElseThrow(InvalidRefreshTokenException::new);
+	/**
+	 * Navegador del request, recortado, para los logs de rechazo del refresh.
+	 *
+	 * <p>Sirve para separar los rechazos por navegador (Safari, Chrome, Opera...) sin guardar
+	 * nada mas del cliente. Nunca incluye el token.
+	 */
+	private static String navegador(DatosDeCliente cliente) {
+		String ua = cliente == null ? null : cliente.userAgent();
+		if (ua == null || ua.isBlank()) {
+			return "-";
+		}
+		return ua.length() > 120 ? ua.substring(0, 120) : ua;
 	}
 
 	/**

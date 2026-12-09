@@ -58,6 +58,7 @@ public class OrganizationService {
 	private final AuditTrail auditTrail;
 	private final ContratacionService contratacionService;
 	private final com.akine.organization.domain.port.SubscriptionCobroRepositoryPort cobroRepository;
+	private final com.akine.organization.domain.port.IaCredencialRepositoryPort iaCredenciales;
 
 	public OrganizationService(
 			OrganizationRepositoryPort organizationRepository,
@@ -67,7 +68,9 @@ public class OrganizationService {
 			PlanCatalogService planCatalogService,
 			AuditTrail auditTrail,
 			ContratacionService contratacionService,
-			com.akine.organization.domain.port.SubscriptionCobroRepositoryPort cobroRepository) {
+			com.akine.organization.domain.port.SubscriptionCobroRepositoryPort cobroRepository,
+			com.akine.organization.domain.port.IaCredencialRepositoryPort iaCredenciales) {
+		this.iaCredenciales = iaCredenciales;
 		this.contratacionService = contratacionService;
 		this.cobroRepository = cobroRepository;
 		this.organizationRepository = organizationRepository;
@@ -321,7 +324,7 @@ public class OrganizationService {
 	public Page<OrganizationListing> listForPlatform(
 			String q, SubscriptionStatus status, FiltroDeCentros filtro, Pageable pageable) {
 		java.util.Collection<Long> recorte = filtro.porContratacion()
-				? contratacionService.centrosCon(filtro.servicio(), filtro.ia())
+				? contratacionService.centrosCon(filtro.servicio(), filtro.ia(), filtro.nivelIa())
 				: null;
 		Page<OrganizationListing> pagina = organizationRepository.listForPlatform(
 				patronDeBusqueda(q), status, filtro.plan(), recorte, pageable);
@@ -341,6 +344,8 @@ public class OrganizationService {
 							id -> new java.util.ArrayList<>()).add(cobro));
 		}
 		var debitos = contratacionService.debitosDe(ids);
+		// Con IA integrada, si falta la clave de plataforma ("requieren atencion").
+		java.util.Set<Long> conClave = iaCredenciales.conCredencialDePlataforma(ids);
 		return pagina.map(centro -> {
 			Tramo tramo = tramoVigente(porCentro.getOrDefault(centro.id(), java.util.List.of()));
 			OrganizationListing conPeriodo = centro.conContratacion(conIa.contains(centro.id()),
@@ -348,7 +353,9 @@ public class OrganizationService {
 					.conPeriodo(tramo == null ? null : tramo.desde(), tramo == null ? null : tramo.meses())
 					.conIaPropia(conIaPropia.contains(centro.id()));
 			var debito = debitos.get(centro.id());
-			return debito == null ? conPeriodo : conPeriodo.conDebito(debito.estado(), debito.conProblema());
+			var conIaDelPlan = conPeriodo.conIaFaltaClave(conIa.contains(centro.id())
+					&& !conIaPropia.contains(centro.id()) && !conClave.contains(centro.id()));
+			return debito == null ? conIaDelPlan : conIaDelPlan.conDebito(debito.estado(), debito.conProblema());
 		});
 	}
 

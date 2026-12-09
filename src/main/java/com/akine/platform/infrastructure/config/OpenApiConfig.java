@@ -331,7 +331,7 @@ public class OpenApiConfig {
 							.in(SecurityScheme.In.COOKIE)
 							.name(NOMBRE_DE_LA_COOKIE_DE_REFRESH)
 							.description("""
-									Refresh token en cookie httpOnly, Secure y SameSite=Strict. \
+									Refresh token en cookie httpOnly, Secure y SameSite=Lax. \
 									El cliente no puede leerla ni escribirla: la emite el \
 									servidor y la manda el navegador. Un cliente generado tiene \
 									que hacer estas dos llamadas con las credenciales incluidas \

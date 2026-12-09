@@ -44,13 +44,13 @@ import com.akine.platform.spi.audit.AuditTrail;
 import com.akine.platform.spi.modelo.ModeloDeLenguaje;
 import com.akine.platform.spi.modelo.ModeloNoDisponibleException;
 import com.akine.platform.spi.modelo.ModeloOcupadoException;
+import com.akine.platform.spi.modelo.FuncionDeIa;
+import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.platform.spi.modelo.OpcionesGeneracion;
 import com.akine.platform.spi.texto.DetectorDeInstrucciones;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -100,13 +100,10 @@ public class SugerenciasDeEvolucionService {
 
 	private static final Logger log = LoggerFactory.getLogger(SugerenciasDeEvolucionService.class);
 
-	/** Nombre del bean del modelo ({@code SugerenciasDeEvolucionConfig.MODELO}). */
-	static final String MODELO = "modeloEvolucion";
 	static final String TEXTO_OMITIDO = "TEXTO_OMITIDO";
 	static final int TEXTOS_DE_SESIONES = 3;
 	/** Publica para el arnes de evaluacion, que llama al modelo igual que el servicio. */
-	public static final OpcionesGeneracion OPCIONES = new OpcionesGeneracion(new BigDecimal("0.2"), 1500, true,
-			8192);
+	public static final OpcionesGeneracion OPCIONES = new OpcionesGeneracion(new BigDecimal("0.2"), 1500, true);
 	static final String ERROR = "ERROR";
 	private static final String OPERACION = "Sugerencias de evolucion del caso";
 
@@ -120,7 +117,7 @@ public class SugerenciasDeEvolucionService {
 	private final SesionRepositoryPort sesiones;
 	private final SugerenciaEvolucionRepositoryPort sugerencias;
 	private final BibliotecaDirectory biblioteca;
-	private final ObjectProvider<ModeloDeLenguaje> modelo;
+	private final ModelosPorCentro modelos;
 	private final CandadoPorCuenta candado;
 	private final AuditTrail auditTrail;
 	private final TransactionTemplate transaccion;
@@ -142,7 +139,7 @@ public class SugerenciasDeEvolucionService {
 			SesionRepositoryPort sesiones,
 			SugerenciaEvolucionRepositoryPort sugerencias,
 			BibliotecaDirectory biblioteca,
-			@Qualifier(MODELO) ObjectProvider<ModeloDeLenguaje> modelo,
+			ModelosPorCentro modelos,
 			CandadoPorCuenta candado,
 			AuditTrail auditTrail,
 			PlatformTransactionManager transactionManager,
@@ -158,7 +155,7 @@ public class SugerenciasDeEvolucionService {
 		this.sesiones = sesiones;
 		this.sugerencias = sugerencias;
 		this.biblioteca = biblioteca;
-		this.modelo = modelo;
+		this.modelos = modelos;
 		this.candado = candado;
 		this.auditTrail = auditTrail;
 		this.transaccion = new TransactionTemplate(transactionManager);
@@ -238,9 +235,11 @@ public class SugerenciasDeEvolucionService {
 				detector);
 		List<CodigoDeHallazgo> enviados = prompt.enviados().stream().map(e -> e.hallazgo().codigo()).toList();
 		String salida;
+		String nombreDelModelo;
 		try {
-			salida = modelo.getObject().completarJson(prompt.mensajes(), prompt.esquemaJson(), OPCIONES,
-					ajustes.plazo());
+			ModeloDeLenguaje delCentro = modelos.para(organizationId, FuncionDeIa.SUGERENCIAS);
+			nombreDelModelo = delCentro.nombre();
+			salida = delCentro.completarJson(prompt.mensajes(), prompt.esquemaJson(), OPCIONES, ajustes.plazo());
 		}
 		catch (ModeloOcupadoException e) {
 			auditarError(actor, organizationId, consultorioId, casoId, lectura.acceso(), enviados);
@@ -260,7 +259,7 @@ public class SugerenciasDeEvolucionService {
 				.collect(Collectors.toMap(Hallazgo::codigo, Hallazgo::sesiones, (a, b) -> a));
 		Instant ahora = Instant.now(clock);
 		List<SugerenciaEvolucion> nuevas = validacion.aceptadas().stream()
-				.map(s -> nueva(organizationId, calculo, generacionId, actor.accountId(), ahora, s,
+				.map(s -> nueva(organizationId, calculo, generacionId, actor.accountId(), ahora, nombreDelModelo, s,
 						sesionesPorHallazgo.getOrDefault(s.hallazgo(), List.of())))
 				.toList();
 
@@ -299,14 +298,14 @@ public class SugerenciasDeEvolucionService {
 	}
 
 	private SugerenciaEvolucion nueva(long organizationId, CasoAnalizado calculo, UUID generacionId, long cuentaId,
-			Instant ahora, SugerenciaPropuesta propuesta, List<Long> sesionesDelHallazgo) {
+			Instant ahora, String nombreDelModelo, SugerenciaPropuesta propuesta, List<Long> sesionesDelHallazgo) {
 		List<CitaGuardada> citas = propuesta.citas().stream()
 				.map(c -> new CitaGuardada(c.pasaje().libroId(), c.pasaje().titulo(), c.pasaje().paginaDesde(),
 						c.pasaje().paginaHasta(), c.pasaje().puntaje(), sha256(c.pasaje().texto())))
 				.toList();
 		return new SugerenciaEvolucion(organizationId, calculo.caso().id(), calculo.caso().historiaClinicaId(),
 				generacionId, cuentaId, ahora, propuesta.hallazgo().name(), propuesta.texto(), propuesta.fundamento(),
-				citas, sesionesDelHallazgo, ajustes.modelo());
+				citas, sesionesDelHallazgo, nombreDelModelo);
 	}
 
 	static String sha256(String texto) {

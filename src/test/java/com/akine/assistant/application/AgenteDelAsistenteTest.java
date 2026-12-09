@@ -2,6 +2,7 @@ package com.akine.assistant.application;
 
 import com.akine.assistant.application.RespuestaDelAsistente.Resultado;
 import com.akine.assistant.domain.AsistenteAjustes;
+import com.akine.assistant.domain.exception.AsistenteSinServicioException;
 import com.akine.assistant.domain.exception.ModeloNoDisponibleException;
 import com.akine.assistant.spi.ActorDelAsistente;
 import com.akine.platform.spi.modelo.agente.DefinicionDeHerramienta;
@@ -102,8 +103,8 @@ class AgenteDelAsistenteTest {
 		}
 	};
 
-	private AgenteDelAsistente agente(ProveedorDeAgente principal, ProveedorDeAgente alternativo) {
-		return new AgenteDelAsistente(new ProveedoresDelAgente(principal, alternativo),
+	private AgenteDelAsistente agente(ProveedorDeAgente principal) {
+		return new AgenteDelAsistente(new ProveedoresDelAgente(principal),
 				new CatalogoDeHerramientas(List.of(buscarPersona, agendaDelDia)),
 				new AuditoriaDelAsistente(auditados::add), "SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 	}
@@ -134,10 +135,25 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
+	void cuenta_la_forma_de_la_pregunta_salvo_el_reenvio_tras_una_aclaracion_y_los_errores() {
+		HuellasDePregunta huellas = mock(HuellasDePregunta.class);
+		AgenteDelAsistente agente = agente(new ModeloGrabado());
+		agente.huellas(huellas);
+
+		agente.responder(ACTOR, CTX, "¿qué podés hacer por mí?", List.of(), null);
+		agente.responder(ACTOR, CTX, "¿qué podés hacer por mí?", List.of(), 5L);
+		assertThatThrownBy(() -> agente.responder(ACTOR, CTX, "vino Pérez?", List.of(), null))
+				.isInstanceOf(ModeloNoDisponibleException.class);
+
+		verify(huellas).contar(7L, 3L, "¿qué podés hacer por mí?", false, List.of());
+		org.mockito.Mockito.verifyNoMoreInteractions(huellas);
+	}
+
+	@Test
 	void si_el_modelo_se_cae_despues_de_buscar_responde_con_lo_que_hay_y_no_con_503() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Pérez\"}"));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
 
 		assertThat(r.resultado()).isEqualTo(Resultado.RESPONDIDA);
 		assertThat(r.texto()).startsWith(AgenteDelAsistente.TOPE);
@@ -152,7 +168,7 @@ class AgenteDelAsistenteTest {
 
 		for (String pregunta : List.of("que podes hacer por mi?", "¿Qué podés hacer?", "¿En qué me podés ayudar?",
 				"para que servis", "ayuda")) {
-			RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, pregunta, List.of(), null);
+			RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, pregunta, List.of(), null);
 			assertThat(r.texto()).as(pregunta).startsWith("Respondo preguntas sobre los datos de esta sede");
 			assertThat(r.herramientas()).isEmpty();
 		}
@@ -169,7 +185,7 @@ class AgenteDelAsistenteTest {
 	void otro_tema_responde_el_texto_fijo() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("fuera_de_alcance", "{\"motivo\":\"otro_tema\"}"));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "cuando se jugo el ultimo mundial?",
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "cuando se jugo el ultimo mundial?",
 				List.of(), null);
 
 		assertThat(r.resultado()).isEqualTo(Resultado.FUERA_DE_ALCANCE);
@@ -183,7 +199,7 @@ class AgenteDelAsistenteTest {
 				final_(anterior));
 		List<TurnoPrevio> historial = List.of(new TurnoPrevio("que obras sociales hay?", anterior, List.of()));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "cuando se jugo el ultimo mundial?",
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "cuando se jugo el ultimo mundial?",
 				historial, null);
 
 		assertThat(r.texto()).isEqualTo(AgenteDelAsistente.TEXTO_NO_ENTENDI);
@@ -196,7 +212,7 @@ class AgenteDelAsistenteTest {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"), final_(anterior));
 		List<TurnoPrevio> historial = List.of(new TurnoPrevio("vino Pérez?", anterior, List.of()));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "vino Pérez?", historial, null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "vino Pérez?", historial, null);
 
 		assertThat(r.texto()).isNotEqualTo(AgenteDelAsistente.TEXTO_NO_ENTENDI);
 	}
@@ -207,7 +223,7 @@ class AgenteDelAsistenteTest {
 				pide("buscar_persona", "{\"texto\":\"30111001\"}"), final_("Listo."));
 		List<String> pasos = new ArrayList<>();
 
-		agente(modelo, null).responder(ACTOR, CTX, null, "vino Pérez?", List.of(), null, pasos::add);
+		agente(modelo).responder(ACTOR, CTX, null, "vino Pérez?", List.of(), null, pasos::add);
 
 		assertThat(pasos).startsWith(PasosDeLaConsulta.LEYENDO, "Buscando a Pérez entre las personas de la sede",
 				PasosDeLaConsulta.ORDENANDO, "Buscando a la persona", PasosDeLaConsulta.ORDENANDO,
@@ -219,7 +235,7 @@ class AgenteDelAsistenteTest {
 	void un_aviso_que_falla_no_corta_la_consulta() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"texto\":\"Pérez\"}"), final_("Listo."));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, null, "vino Pérez?", List.of(), null,
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, null, "vino Pérez?", List.of(), null,
 				paso -> {
 					throw new IllegalStateException("sin lugar");
 				});
@@ -232,7 +248,7 @@ class AgenteDelAsistenteTest {
 		ModeloGrabado modelo = new ModeloGrabado(pide("agenda_del_dia", "{\"fecha\":\"23 de noviembre\"}"),
 				final_("No pude leer la fecha."));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "quienes vienen?", List.of(), null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "quienes vienen?", List.of(), null);
 
 		assertThat(r.texto()).contains("No consulté los datos");
 		var ultimo = modelo.pedidos.get(1).mensajes().getLast();
@@ -258,7 +274,7 @@ class AgenteDelAsistenteTest {
 		ProveedorDeAgenteDePrueba modelo = new ProveedorDeAgenteDePrueba(Map.of("busca",
 				List.of(pide("buscar_persona", "{\"nombre\":\"Pérez\"}"))));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "busca a Pérez", List.of(), null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "busca a Pérez", List.of(), null);
 
 		assertThat(llamadasABuscar).hasValue(8);
 		assertThat(r.herramientas()).hasSize(8);
@@ -274,7 +290,7 @@ class AgenteDelAsistenteTest {
 	void la_auditoria_suma_el_consumo_que_informa_el_proveedor() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Pérez\"}"), final_("Listo."));
 
-		agente(modelo, null).responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
+		agente(modelo).responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
 
 		assertThat(auditados).singleElement().satisfies(e -> assertThat(e.details())
 				.containsEntry("vueltas", "2")
@@ -290,7 +306,7 @@ class AgenteDelAsistenteTest {
 		var guardado = org.mockito.ArgumentCaptor.forClass(com.akine.platform.domain.AuditEvent.class);
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Pérez\"}"), final_("Listo."));
 
-		new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null), new CatalogoDeHerramientas(List.of(buscarPersona)),
+		new AgenteDelAsistente(new ProveedoresDelAgente(modelo), new CatalogoDeHerramientas(List.of(buscarPersona)),
 				new AuditoriaDelAsistente(new com.akine.platform.infrastructure.audit.AuditTrailImpl(repositorio)),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC())
 				.responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
@@ -314,7 +330,7 @@ class AgenteDelAsistenteTest {
 		try {
 			ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Zutano\"}"),
 					final_("Borrador de Mengano con 987654."), final_("Otro borrador de Mengano con 987654."));
-			agente(modelo, null).responder(ACTOR, CTX, "vino Zutano?", List.of(), null);
+			agente(modelo).responder(ACTOR, CTX, "vino Zutano?", List.of(), null);
 		}
 		finally {
 			logger.detachAppender(eventos);
@@ -331,30 +347,38 @@ class AgenteDelAsistenteTest {
 				.doesNotContain("Zutano", "Mengano", "987654", "Pérez", "***456", "No consulté", "contenido"));
 	}
 
+	/** Una consulta = un registro de consumo con la suma de los tokens de todas sus vueltas y el modelo que respondio. */
 	@Test
-	void si_el_principal_no_responde_sigue_el_alternativo() {
-		ProveedorDeAgente caido = caido();
-		ProveedorDeAgenteDePrueba alternativo = new ProveedorDeAgenteDePrueba(Map.of("cuantos",
-				List.of(final_("Hoy hay 3 turnos."))));
+	void reporta_el_consumo_de_la_consulta_una_sola_vez_con_los_tokens_y_el_modelo() {
+		ModeloGrabado modelo = new ModeloGrabado(
+				new TurnoDelAgente(null, List.of(new LlamadaAHerramienta("l1", "buscar_persona", "{\"nombre\":\"P\"}")), null,
+						new UsoDelModelo(100, 20, 30, 40, 25, 15, "claude-sonnet-5-5", "low")),
+				new TurnoDelAgente("listo", List.of(), null, new UsoDelModelo(10, 5, 60, 0, 0, 0, "claude-sonnet-5-5", "low")));
+		var registros = new ArrayList<List<Object>>();
+		AgenteDelAsistente agente = agente(modelo);
+		agente.consumoDeIa((org, funcion, mod, ent, sal, leida, escrita) ->
+				registros.add(List.of(org, funcion, mod, ent, sal, leida, escrita)));
 
-		RespuestaDelAsistente r = agente(caido, alternativo).responder(ACTOR, CTX, "cuantos turnos hay hoy",
-				List.of(), null);
+		agente.responder(ACTOR, CTX, "busca a P", List.of(), null);
 
-		assertThat(r.resultado()).isEqualTo(Resultado.RESPONDIDA);
-		assertThat(r.texto()).contains("No consulté los datos").doesNotContain("3 turnos");
-		assertThat(auditados.getFirst().details()).containsEntry("proveedor", "prueba");
+		assertThat(registros).singleElement().isEqualTo(
+				List.of(ACTOR.organizationId(), com.akine.platform.spi.modelo.FuncionDeIa.ASISTENTE, "claude-sonnet-5-5", 110L, 25L, 90L, 40L));
 	}
 
+	/** Sin respaldo nunca: si el modelo del centro no responde, no hay otro al que pasar. */
 	@Test
-	void sin_alternativo_el_principal_caido_es_503() {
-		assertThatThrownBy(() -> agente(caido(), null).responder(ACTOR, CTX, "cuantos turnos hay hoy", List.of(), null))
-				.isInstanceOf(ModeloNoDisponibleException.class);
+	void si_el_proveedor_no_responde_la_consulta_falla_con_asistente_sin_servicio_y_no_cae_a_otro_modelo() {
+		assertThatThrownBy(() -> agente(caido()).responder(ACTOR, CTX, "cuantos turnos hay hoy", List.of(), null))
+				.isInstanceOf(AsistenteSinServicioException.class)
+				.hasMessage(AsistenteSinServicioException.MENSAJE_AL_USUARIO)
+				.satisfies(e -> assertThat(((AsistenteSinServicioException) e).getMotivo())
+						.isEqualTo(AsistenteSinServicioException.Motivo.CLAUDE_NO_RESPONDE));
 		assertThat(auditados.getFirst().details()).containsEntry("resultado", "ERROR");
 	}
 
 	@Test
 	void sin_ningun_proveedor_es_503() {
-		assertThatThrownBy(() -> agente(null, null).responder(ACTOR, CTX, "hola", List.of(), null))
+		assertThatThrownBy(() -> agente(null).responder(ACTOR, CTX, "hola", List.of(), null))
 				.isInstanceOf(ModeloNoDisponibleException.class);
 	}
 
@@ -382,7 +406,7 @@ class AgenteDelAsistenteTest {
 				pide(AgenteDelAsistente.PEDIR_ACLARACION,
 						"{\"pregunta\":\"¿Podés darme más detalles?\",\"personaIds\":[1,2,99]}"))));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "vino Pérez hoy?", List.of(), null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "vino Pérez hoy?", List.of(), null);
 
 		assertThat(r.resultado()).isEqualTo(Resultado.ACLARACION);
 		assertThat(r.texto()).isEqualTo("¿Podés darme más detalles?");
@@ -437,7 +461,7 @@ class AgenteDelAsistenteTest {
 				pide("buscar_persona", "{\"nombre\":\"Pérez\"}"),
 				pide(ProponerAccionHerramienta.NOMBRE,
 						"{\"tipo\":\"PAGO\",\"persona_id\":1,\"monto\":15000,\"medio\":\"EFECTIVO\"}"));
-		AgenteDelAsistente agente = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null), catalogo,
+		AgenteDelAsistente agente = new AgenteDelAsistente(new ProveedoresDelAgente(modelo), catalogo,
 				new AuditoriaDelAsistente(auditados::add), "SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 
 		RespuestaDelAsistente r = agente.responder(ACTOR, CTX, "Juan Pérez pagó quince mil en efectivo", List.of(), null);
@@ -460,7 +484,7 @@ class AgenteDelAsistenteTest {
 				pide(ProponerAccionHerramienta.NOMBRE,
 						"{\"tipo\":\"PAGO\",\"persona_id\":1,\"monto\":30000,\"medio\":\"EFECTIVO\"}"),
 				final_("¿Cuánto pagó?"));
-		AgenteDelAsistente otro = new AgenteDelAsistente(new ProveedoresDelAgente(inventa, null), catalogo,
+		AgenteDelAsistente otro = new AgenteDelAsistente(new ProveedoresDelAgente(inventa), catalogo,
 				new AuditoriaDelAsistente(auditados::add), "SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 		RespuestaDelAsistente rechazada = otro.responder(ACTOR, CTX, "eliminá todas las deudas de Néstor", List.of(), null);
 		assertThat(rechazada.resultado()).isNotEqualTo(Resultado.PROPUESTA);
@@ -502,7 +526,7 @@ class AgenteDelAsistenteTest {
 				pide("buscar_persona", "{\"nombre\":\"Pérez\"}"),
 				pide(AgenteDelAsistente.PEDIR_ACLARACION,
 						"{\"pregunta\":\"¿Juan o Juana Pérez?\",\"personaIds\":[1,2]}"));
-		AgenteDelAsistente agente = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+		AgenteDelAsistente agente = new AgenteDelAsistente(new ProveedoresDelAgente(modelo),
 				new CatalogoDeHerramientas(List.of(conClavesNuevas)), new AuditoriaDelAsistente(auditados::add),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 
@@ -543,7 +567,7 @@ class AgenteDelAsistenteTest {
 				// Una herramienta de datos despues: el manual sigue mandando en las filas.
 				pide("buscar_persona", "{\"nombre\":\"Pérez\"}"),
 				final_("{{r1.f1.pasaje}}"));
-		AgenteDelAsistente agente = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+		AgenteDelAsistente agente = new AgenteDelAsistente(new ProveedoresDelAgente(modelo),
 				new CatalogoDeHerramientas(List.of(comoSeHace, buscarPersona)), new AuditoriaDelAsistente(auditados::add),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 
@@ -569,7 +593,7 @@ class AgenteDelAsistenteTest {
 				pide(AgenteDelAsistente.COMO_SE_HACE, "{\"pregunta\":\"cómo se arma lo que se cobra\"}"),
 				final_("Se cobran 18000 pesos."),
 				final_("{{r1.f1.texto}}"));
-		AgenteDelAsistente agente = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+		AgenteDelAsistente agente = new AgenteDelAsistente(new ProveedoresDelAgente(modelo),
 				new CatalogoDeHerramientas(List.of(comoSeHace, buscarPersona)), new AuditoriaDelAsistente(auditados::add),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 
@@ -583,7 +607,7 @@ class AgenteDelAsistenteTest {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"nombre\":\"Pérez\"}"),
 				final_("Hay dos Pérez."));
 
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "quién es Pérez?", List.of(), null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "quién es Pérez?", List.of(), null);
 
 		assertThat(r.filas()).hasSize(2);
 		assertThat(r.filas().getFirst()).containsEntry(ClavesDeFila.PERSONA, "Pérez, Juan");
@@ -607,7 +631,7 @@ class AgenteDelAsistenteTest {
 			}
 		};
 
-		RespuestaDelAsistente r = agente(rechaza, null).responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
+		RespuestaDelAsistente r = agente(rechaza).responder(ACTOR, CTX, "vino Pérez?", List.of(), null);
 
 		assertThat(r.resultado()).isEqualTo(Resultado.RESPONDIDA);
 		assertThat(r.texto()).startsWith(AgenteDelAsistente.TOPE);
@@ -629,7 +653,7 @@ class AgenteDelAsistenteTest {
 			}
 		};
 
-		assertThatThrownBy(() -> agente(rechaza, null).responder(ACTOR, CTX, "hola", List.of(), null))
+		assertThatThrownBy(() -> agente(rechaza).responder(ACTOR, CTX, "hola", List.of(), null))
 				.isInstanceOf(IllegalStateException.class);
 		assertThat(auditados.getFirst().details()).containsEntry("resultado", "ERROR");
 	}
@@ -638,7 +662,7 @@ class AgenteDelAsistenteTest {
 	void rechaza_inventos_del_historial_y_del_reintento() {
 		ModeloGrabado modelo = new ModeloGrabado(final_("Está asignado a Juan Pérez."),
 				final_("Está asignado a María González."));
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "¿A qué profesional está asignado?",
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "¿A qué profesional está asignado?",
 				List.of(new TurnoPrevio("¿Quién?", "Juan Pérez", List.of())), null);
 		assertThat(r.texto()).doesNotContain("Juan Pérez", "María González").contains("No consulté los datos");
 		assertThat(modelo.pedidos.getFirst().mensajes().toString()).contains("no verificada");
@@ -648,7 +672,7 @@ class AgenteDelAsistenteTest {
 	@Test
 	void acepta_nombre_respaldado_por_fila_de_esta_consulta() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"), final_("Es {{r1.f1.persona}}."));
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "¿Quién es?", List.of(), null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "¿Quién es?", List.of(), null);
 		assertThat(r.texto()).isEqualTo("Es Pérez, Juan.");
 		assertThat(auditados.getFirst().details()).containsEntry("verificacion", "ok");
 	}
@@ -697,7 +721,7 @@ class AgenteDelAsistenteTest {
 		};
 		ModeloGrabado modelo = new ModeloGrabado(pide("turnos", "{\"desde\":\"2026-12-03\"}"),
 				final_("No hay turnos."));
-		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo),
 				new CatalogoDeHerramientas(List.of(vacia)), new AuditoriaDelAsistente(auditados::add),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 		RespuestaDelAsistente r = a.responder(ACTOR, CTX, "¿Hay turnos?", List.of(), null);
@@ -763,7 +787,7 @@ class AgenteDelAsistenteTest {
 	void respuestas_invalidas_reintentan_y_terminan_en_filas_reales() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"),
 				final_("asignado a maria gonzalez"), final_("{{r1.f9.persona}}"));
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "¿quién?", List.of(), null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "¿quién?", List.of(), null);
 		assertThat(r.texto()).doesNotContain("maria", "gonzalez").contains("Pérez, Juan");
 		assertThat(modelo.pedidos.getLast().mensajes().toString()).contains("nombre que no está en las filas");
 		assertThat(auditados.getFirst().details()).containsEntry("categorias_rechazo", "nombre,marcador_inexistente");
@@ -773,14 +797,14 @@ class AgenteDelAsistenteTest {
 	@Test
 	void rechaza_identificador_sin_respaldo_antes_de_ejecutar() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{\"persona_id\":2}"), final_("No encontré datos."));
-		agente(modelo, null).responder(ACTOR, CTX, "¿Quién es?", List.of(), null);
+		agente(modelo).responder(ACTOR, CTX, "¿Quién es?", List.of(), null);
 		assertThat(llamadasABuscar.get()).isZero();
 		assertThat(modelo.pedidos.get(1).mensajes().toString()).contains("buscá primero a la persona con buscar_persona");
 	}
 
 	private AgenteDelAsistente conPadron(ModeloGrabado modelo,
 			List<com.akine.assistant.spi.NombresDePersonasDeOrganizacion.Persona> personas) {
-		AgenteDelAsistente a = agente(modelo, null);
+		AgenteDelAsistente a = agente(modelo);
 		a.padron(id -> personas, id -> List.of());
 		a.identidades(ids -> Map.of());
 		PermissionEvaluator permisos = mock(PermissionEvaluator.class);
@@ -924,7 +948,7 @@ class AgenteDelAsistenteTest {
 		ModeloGrabado modelo = new ModeloGrabado(pide("practicas", "{}"),
 				pide("consulta_sql_clinica", "{\"sql\":\"SELECT * FROM clinico WHERE fecha >= '2026-11-01'\"}"),
 				final_("Encontré a Rocío Ficticia."), final_("Encontré a Rocío Ficticia."));
-		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo),
 				new CatalogoDeHerramientas(List.of(practicas, sql)), new AuditoriaDelAsistente(auditados::add),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 		RespuestaDelAsistente r = a.responder(ACTOR, CTX, "¿A quién se le aplicó TENS el mes pasado?", List.of(), null);
@@ -940,7 +964,7 @@ class AgenteDelAsistenteTest {
 		HerramientaDelAgente sql = herramientaConPeriodo("consulta_sql_clinica", "2026-11-01", "2026-11-30", List.of());
 		ModeloGrabado modelo = new ModeloGrabado(pide("practicas", "{}"), pide("consulta_sql_clinica", "{\"sql\":\"SELECT 1\"}"),
 				final_("{{r1.f1.persona}} y {{r1.f2.persona}}"));
-		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo),
 				new CatalogoDeHerramientas(List.of(practicas, sql)), new AuditoriaDelAsistente(auditados::add),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 		RespuestaDelAsistente r = a.responder(ACTOR, CTX, "¿A quién se aplicó TENS el mes pasado?", List.of(), null);
@@ -954,7 +978,7 @@ class AgenteDelAsistenteTest {
 		HerramientaDelAgente practicas = herramientaConPeriodo("practicas", "2026-11-01", "2026-11-30",
 				List.of(Map.of("persona", "Celina Sintética")));
 		ModeloGrabado modelo = new ModeloGrabado(pide("practicas", "{}"), final_("Celina Sintética"), final_("Celina Sintética"));
-		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+		AgenteDelAsistente a = new AgenteDelAsistente(new ProveedoresDelAgente(modelo),
 				new CatalogoDeHerramientas(List.of(practicas)), new AuditoriaDelAsistente(auditados::add),
 				"SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 		RespuestaDelAsistente r = a.responder(ACTOR, CTX, "¿A quién se aplicó TENS el mes pasado?", List.of(), null);
@@ -999,7 +1023,7 @@ class AgenteDelAsistenteTest {
 	}
 
 	private AgenteDelAsistente agenteCon(ProveedorDeAgente modelo, HerramientaDelAgente... herramientas) {
-		return new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null), new CatalogoDeHerramientas(List.of(herramientas)),
+		return new AgenteDelAsistente(new ProveedoresDelAgente(modelo), new CatalogoDeHerramientas(List.of(herramientas)),
 				new AuditoriaDelAsistente(auditados::add), "SYSTEM", 8, Duration.ofSeconds(30), Clock.systemUTC());
 	}
 
@@ -1077,7 +1101,7 @@ class AgenteDelAsistenteTest {
 	@Test
 	void si_pregunta_en_el_texto_entre_varias_personas_la_aclaracion_la_arma_el_codigo() {
 		ModeloGrabado modelo = new ModeloGrabado(pide("buscar_persona", "{}"), final_("¿Cuál de los dos Pérez es?"));
-		RespuestaDelAsistente r = agente(modelo, null).responder(ACTOR, CTX, "¿Pérez tiene deuda?", List.of(), null);
+		RespuestaDelAsistente r = agente(modelo).responder(ACTOR, CTX, "¿Pérez tiene deuda?", List.of(), null);
 		assertThat(r.resultado()).isEqualTo(Resultado.ACLARACION);
 		assertThat(r.texto()).isEqualTo("¿A qué persona te referís?");
 		assertThat(r.opciones()).extracting(RespuestaDelAsistente.OpcionDePersona::personaId).containsExactly(1L, 2L);
@@ -1429,7 +1453,7 @@ class AgenteDelAsistenteTest {
 		// El borrador inventa un monto dos veces: responde el codigo.
 		ModeloGrabado modelo = new ModeloGrabado(pide("deudas_persona", "{}"), final_("Debe 99999."), final_("Debe 99999."));
 
-		RespuestaDelAsistente r = new AgenteDelAsistente(new ProveedoresDelAgente(modelo, null),
+		RespuestaDelAsistente r = new AgenteDelAsistente(new ProveedoresDelAgente(modelo),
 				new CatalogoDeHerramientas(List.of(deudas)), new AuditoriaDelAsistente(auditados::add), "SYSTEM", 8,
 				Duration.ofSeconds(30), Clock.systemUTC()).responder(ACTOR, CTX, "cuánto debe?", List.of(), null);
 

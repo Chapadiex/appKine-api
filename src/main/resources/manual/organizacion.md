@@ -5,7 +5,7 @@ grupo: Configuración
 rutas: ["/organizacion", "/organizacion/suscripcion", "/organizacion/marca", "/organizacion/inteligencia-artificial", "/organizacion/recepcion", "/organizacion/auditoria", "/atencion/politica-de-enmienda"]
 permisos: []
 relacionadas: [sedes, colaboradores, permisos-por-rol, biblioteca, primeros-pasos, portal-del-paciente]
-palabras: [centro, claude, anthropic, clave de api, modelo del asistente, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, pago automático, débito automático, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
+palabras: [centro, cupo de ia, consumo de ia, cupo mensual, ia integrada, ia con tu key, cuenta de anthropic, claude, anthropic, clave de api, modelo del asistente, datos fiscales, cuit, razón social, marca, logo, colores, inteligencia artificial, consentimiento, suscripción, pago automático, débito automático, plan, cambio de plan, subir de plan, auditoría, enmienda, cobrar antes de atender, cobro previo, cobro obligatorio]
 ---
 
 ## Para qué sirve
@@ -82,37 +82,58 @@ que volver a aceptarlo.
 ![La pestaña Inteligencia artificial, con el interruptor del Asistente de datos y su estado marcados](captura:organizacion/inteligencia-artificial)
 
 1. Entrá a :icono[configuracion]: **Configuración → Inteligencia artificial**. La pantalla tiene
-   cuatro pestañas: **Funciones**, **Modelo del asistente**, **Motor de modelos** y **Telegram**.
+   tres pestañas: **Funciones**, **Modelo del asistente** y **Telegram**.
 2. En la pestaña **Funciones**, tocá el interruptor de la función: **Asistente de datos**,
    **Evolución del caso**, **Sugerencias de evolución** o **Biblioteca del centro**.
 3. Mirá el estado a la derecha: **Activa** o **Apagada para el centro**.
 
 Al apagar una función, su pantalla desaparece del menú para todo el centro.
 
-### Elegir con qué modelo responde el asistente
+### Ver cómo tiene IA el centro y cargar su clave de Anthropic
 
 1. En **Configuración → Inteligencia artificial**, tocá la pestaña **Modelo del asistente**.
-2. Para usar Claude, primero cargá la clave de API de Anthropic del centro: creala en
+2. Mirá **Cómo tiene IA el centro**. Lo define el plan que contrataron, no se elige acá:
+   - **IA integrada** (incluida en tu plan): la plataforma presta el servicio con su propia clave de Anthropic. No hay nada
+     que cargar ni que pagar aparte a Anthropic.
+   - **IA con tu key**: el centro usa su propia clave de Anthropic y lo que use el asistente
+     se cobra en la cuenta de Anthropic del centro. Seguí con los pasos de abajo.
+   - **Sin IA**: el plan no incluye inteligencia artificial. Para sumarla, pedí el cambio de plan.
+3. Solo con **IA con tu key**: creá una clave de API en
    [Claude Console](https://platform.claude.com) (**Settings → API keys**), pegala en **Clave de
    API de Anthropic** y tocá **Verificar y guardar**. AKINE la verifica con Anthropic antes de
    guardarla.
-3. En **Con qué modelo responde**, elegí **Claude** o **Modelo del servidor**. Se guarda al tocarlo.
 
 La clave se guarda cifrada y no se vuelve a mostrar: después solo se ven sus últimos cuatro
-caracteres, quién la cargó y cuándo. **Probar** la vuelve a verificar y **Borrar la clave** vuelve
-al modelo del servidor. Con Claude no hay respaldo: si Claude no responde (clave revocada o sin
-crédito), el asistente no está disponible hasta resolverlo.
+caracteres, quién la cargó y cuándo. **Probar** la vuelve a verificar y **Borrar la clave** la quita:
+sin clave el asistente no responde hasta que cargues otra. Con IA integrada o sin IA no se puede cargar
+ni borrar una clave, y el centro no ve nada de la clave de la plataforma.
+
+### Ver cuánto usó la IA este mes y qué pasa al llegar al cupo
+
+1. En **Configuración → Inteligencia artificial**, tocá la pestaña **Modelo del asistente**.
+2. Mirá **Consumo del mes**.
+   - Con **IA integrada**: el consumo estimado en dólares, qué porcentaje es del **cupo mensual**, las
+     consultas hechas, cuántas quedan al costo promedio del mes y la fecha en que el cupo se termina
+     si se sigue al ritmo actual.
+   - Con **IA con tu key**: solo lo ve quien administra el centro, y es una estimación de lo que
+     se cobra en la cuenta de Anthropic del centro. No hay cupo.
+
+El cupo es la plata que AKINE pone cada mes para la IA del centro. Lo fija la plataforma y el centro no
+lo pide ni lo cambia. Al llegar al **80 %** del cupo aparece un aviso. Al llegar al **100 %** la IA del
+centro se detiene hasta el mes siguiente y el asistente responde «El asistente llegó al cupo de este mes
+y no puede responder. Avisale a quien administra el centro.». Si el centro necesita más IA, tiene que
+hablar con AKINE: el cupo lo cambia la plataforma.
+
+> [!importante]
+> Los montos son una **estimación** con los precios de cada modelo, no lo que factura Anthropic. El mes
+> se cuenta en horario UTC: el cupo vuelve a cero a las 21:00 de Argentina del último día del mes.
+
+No hay otro modelo de respaldo: si la clave que corresponde falla (revocada o sin crédito), el
+asistente muestra «El asistente no está disponible en este momento. Avisale a quien administra el
+centro.» hasta resolverlo.
 
 > [!consejo]
-> Poné un tope de gasto mensual en Claude Console (**Settings → Limits**). Lo que use el asistente
-> se cobra en la cuenta de Anthropic del centro.
-
-### Revisar el motor de modelos
-
-1. En **Configuración → Inteligencia artificial**, tocá la pestaña **Motor de modelos**.
-2. Mirá si el motor responde y qué modelos tiene. **Actualizar** vuelve a leer el estado.
-3. Tocá **Cargar en memoria** para que la primera pregunta no espere, o **Probar** para ver cuánto
-   tarda en responder.
+> Con tu key, poné un tope de gasto mensual en Claude Console (**Settings → Limits**).
 
 ### Conectar un bot de Telegram
 
@@ -126,7 +147,8 @@ Con el bot conectado, cada profesional vincula su Telegram desde el **Asistente 
 
 1. Entrá a :icono[configuracion]: **Configuración → Suscripción**. Se abre la pestaña **Plan**.
 2. Mirá **Tu plan** (estado y fechas), **Uso del plan** (cuánto usás de cada tope, como sedes,
-   profesionales y pacientes activos) y **Qué incluye**.
+   profesionales y pacientes activos) y **Qué incluye**, que dice si tenés **IA integrada**,
+   **IA con tu cuenta de Anthropic** o ninguna.
 3. En **Términos y condiciones** ves la versión vigente y cuándo se aceptó.
 
 Los pagos que ya hiciste están en la pestaña **Pagos**, en **Pagos anteriores**.
@@ -137,7 +159,7 @@ Los pagos que ya hiciste están en la pestaña **Pagos**, en **Pagos anteriores*
 2. En la tarjeta **Pagar por adelantado**, tocá uno de los botones de meses, o escribí **Otra
    cantidad (1 a 12)**.
 3. Mirá el desglose: el precio mensual en dólares (US$) de tu plan con sus servicios y de la
-   inteligencia artificial si la tenés, el descuento por cantidad de meses y el total en dólares,
+   inteligencia artificial si la tenés (integrada o con tu key, cada una con su precio), el descuento por cantidad de meses y el total en dólares,
    con el IVA incluido.
 4. Mirá el **Total a pagar**, en pesos: es el total en dólares al tipo de cambio del día, que figura
    debajo con su fecha.
@@ -202,7 +224,9 @@ Mercado Pago deja de cobrar. Lo ya pagado se mantiene hasta su fecha.
 1. Entrá a :icono[configuracion]: **Configuración → Suscripción** y tocá la pestaña **Cambio de plan**.
 2. En la tarjeta **Cambio de plan**, tocá **Pedir un cambio de plan**.
 3. Elegí el **Plan**, marcá los servicios que querés tener (**Kinesiología y rehabilitación**,
-   **Actividades y clases**) y si sumás la **Inteligencia artificial**.
+   **Actividades y clases**) y qué **Inteligencia artificial** querés: **IA integrada** (incluida en tu plan: AKINE pone el
+   servicio, con un cupo mensual de consumo), **IA con tu key** (cargás tu propia clave de Anthropic
+   y pagás tu consumo a Anthropic) o **Sin IA**. Cada nivel tiene su precio y elegís uno solo.
 4. Revisá **Lo que pedís**. Si querés, dejá un **Comentario**.
 5. Tocá **Enviar el pedido**.
 
@@ -306,7 +330,12 @@ atención queda como se registró.
 - **«No se pudo verificar la clave»**: AKINE no pudo hablar con Anthropic. No se guardó nada:
   volvé a intentar en un momento.
 - **La clave dice «Hay que volver a cargarla»**: cambió la clave de cifrado de la instalación y la
-  guardada ya no se puede leer. Mientras tanto responde el modelo del servidor.
+  guardada ya no se puede leer. Mientras tanto el asistente no responde: cargala de nuevo.
+- **«El asistente no está disponible en este momento»**: el centro no tiene IA, falta la clave que le
+  corresponde o la clave falló (revocada o sin crédito). Con tu key, revisá la clave en
+  **Modelo del asistente** y probala; con IA integrada, avisale a quien administra la plataforma.
+- **«El nivel de IA del centro no permite cargar una clave»**: el plan es de IA integrada o sin IA.
+  Solo el plan de IA con tu key lleva clave del centro.
 - **«El motor no responde»**: el programa que corre los modelos no está levantado. Las funciones
   prendidas van a dar error hasta que vuelva. Avisale a quien administra la instalación.
 - **Cambié los colores y nadie más los ve**: todavía no guardaste. Mientras no toques **Guardar los

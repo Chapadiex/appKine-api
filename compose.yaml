@@ -98,19 +98,6 @@ services:
       retries: 10
       start_period: 10s
 
-  # Modelo de lenguaje local de la consulta a la biblioteca (qwen3:4b-instruct). Opcional: sin el, solo
-  # la consulta responde 503. Bajar el modelo: docker compose exec ollama ollama pull qwen3:4b-instruct
-  ollama:
-    # Fijada por digest (Ollama 0.40.16), no por tag.
-    image: ollama/ollama@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
-    container_name: akine-ollama
-    restart: unless-stopped
-    ports:
-      # Solo en la maquina local: Ollama no tiene autenticacion.
-      - "127.0.0.1:11434:11434"
-    volumes:
-      - akine-ollama-data:/root/.ollama
-
   # Transcripcion del dictado por voz (docs/diseno/AKINE-dictado-por-voz.md): speaches, servidor
   # faster-whisper con la API de OpenAI. Opcional: sin el, solo el dictado responde 503. Bajar el
   # modelo una vez: curl -X POST http://localhost:8000/v1/models/deepdml/faster-whisper-large-v3-turbo-ct2
@@ -135,7 +122,5 @@ services:
 volumes:
   akine-postgres-data:
     name: akine-postgres-data
-  akine-ollama-data:
-    name: akine-ollama-data
   akine-whisper-data:
     name: akine-whisper-data

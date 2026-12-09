@@ -4,11 +4,9 @@ import com.akine.assistant.domain.exception.AccionInvalidaException;
 import com.akine.assistant.domain.exception.AccionNoEncontradaException;
 import com.akine.assistant.domain.exception.AccionNoVigenteException;
 import com.akine.assistant.domain.exception.AccionesDeshabilitadasException;
+import com.akine.assistant.domain.exception.AsistenteCupoAgotadoException;
 import com.akine.assistant.domain.exception.AsistenteDeshabilitadoException;
-import com.akine.assistant.domain.exception.AsistenteSinClaveException;
-import com.akine.assistant.domain.exception.ClaveDeAnthropicInvalidaException;
-import com.akine.assistant.domain.exception.ClaveNoVerificadaException;
-import com.akine.assistant.domain.exception.DemasiadasVerificacionesException;
+import com.akine.assistant.domain.exception.AsistenteSinServicioException;
 import com.akine.assistant.domain.exception.DictadoDeshabilitadoException;
 import com.akine.assistant.domain.exception.DictadoInvalidoException;
 import com.akine.assistant.domain.exception.DictadoNoDisponibleException;
@@ -42,6 +40,23 @@ public class AsistenteProblemHandler {
 				"Asistente no disponible", exception.getMessage());
 	}
 
+	/**
+	 * Sin IA, sin la clave que corresponde o con la clave fallando: el mensaje es el mismo para todos los
+	 * motivos. El motivo ya quedo en el log.
+	 */
+	@ExceptionHandler(AsistenteSinServicioException.class)
+	public ProblemDetail handleSinServicio(AsistenteSinServicioException exception) {
+		return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.ASISTENTE_SIN_SERVICIO,
+				"Asistente sin servicio", exception.getMessage());
+	}
+
+	/** La IA integrada del centro llego al cupo del mes: la consulta no se hizo. */
+	@ExceptionHandler(AsistenteCupoAgotadoException.class)
+	public ProblemDetail handleCupoAgotado(AsistenteCupoAgotadoException exception) {
+		return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.IA_CUPO_AGOTADO,
+				"La IA del centro llegó al cupo del mes", exception.getMessage());
+	}
+
 	@ExceptionHandler(DictadoDeshabilitadoException.class)
 	public ProblemDetail handleDictadoDeshabilitado(DictadoDeshabilitadoException exception) {
 		return problema(HttpStatus.CONFLICT, ProblemType.DICTADO_DESHABILITADO,
@@ -50,6 +65,10 @@ public class AsistenteProblemHandler {
 
 	@ExceptionHandler(DictadoNoDisponibleException.class)
 	public ProblemDetail handleDictadoNoDisponible(DictadoNoDisponibleException exception) {
+		if (exception.sinServicio() != null) {
+			return problema(HttpStatus.SERVICE_UNAVAILABLE, exception.sinServicio(),
+					"Servicio de IA sin servicio", exception.getMessage());
+		}
 		return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.DICTADO_NO_DISPONIBLE,
 				"Dictado no disponible", exception.getMessage());
 	}
@@ -99,31 +118,6 @@ public class AsistenteProblemHandler {
 	@ExceptionHandler(TokenDeTelegramInvalidoException.class)
 	public ProblemDetail handleTokenDeTelegramInvalido(TokenDeTelegramInvalidoException exception) {
 		return problema(HttpStatus.BAD_REQUEST, ProblemType.VALIDATION_ERROR, "Token de Telegram invalido",
-				exception.getMessage());
-	}
-
-	/** Inexistente o de otra organizacion: 404, nunca 403. */
-	@ExceptionHandler(ClaveDeAnthropicInvalidaException.class)
-	public ProblemDetail handleClaveDeAnthropicInvalida(ClaveDeAnthropicInvalidaException exception) {
-		return problema(HttpStatus.BAD_REQUEST, ProblemType.VALIDATION_ERROR, "Clave de Anthropic invalida",
-				exception.getMessage());
-	}
-
-	@ExceptionHandler(AsistenteSinClaveException.class)
-	public ProblemDetail handleAsistenteSinClave(AsistenteSinClaveException exception) {
-		return problema(HttpStatus.CONFLICT, ProblemType.ASISTENTE_SIN_CLAVE, "El centro no cargo su clave",
-				exception.getMessage());
-	}
-
-	@ExceptionHandler(ClaveNoVerificadaException.class)
-	public ProblemDetail handleClaveNoVerificada(ClaveNoVerificadaException exception) {
-		return problema(HttpStatus.SERVICE_UNAVAILABLE, ProblemType.CLAVE_NO_VERIFICADA,
-				"No se pudo verificar la clave", exception.getMessage());
-	}
-
-	@ExceptionHandler(DemasiadasVerificacionesException.class)
-	public ProblemDetail handleDemasiadasVerificaciones(DemasiadasVerificacionesException exception) {
-		return problema(HttpStatus.TOO_MANY_REQUESTS, ProblemType.RATE_LIMITED, "Demasiados intentos",
 				exception.getMessage());
 	}
 

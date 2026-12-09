@@ -1,29 +1,24 @@
 package com.akine.platform.spi.modelo;
 
-import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
-
 /**
- * Arma el modelo de lenguaje de cada consumidor desde su propia configuracion. Existe porque los
- * modulos solo alcanzan a {@code platform} por su {@code spi}: no pueden crear el adaptador.
+ * Arma el modelo de lenguaje de un centro con su credencial de Anthropic. Existe porque los modulos solo
+ * alcanzan a {@code platform} por su {@code spi}: no pueden crear el adaptador. Quien lo usa pide el modelo
+ * por centro con {@link ModelosPorCentro}.
  */
 public interface FabricaDeModelos {
 
 	/**
-	 * Un modelo nuevo segun {@link ConfiguracionDeModelo#tipo()}, envuelto en un cupo si
-	 * {@link ConfiguracionDeModelo#concurrencia()} es mayor que cero.
+	 * Un modelo que responde con esa clave, ese modelo y ese effort. Tiene su propio cliente HTTP: quien lo
+	 * pide lo cierra ({@link ModeloDeLenguajeConCierre#close()}) cuando deja de usarlo.
 	 *
-	 * @throws IllegalArgumentException si el tipo no es {@code ollama} ni {@code prueba}
+	 * @param effort {@code output_config.effort}: low, medium, high, xhigh o max
 	 */
-	ModeloDeLenguaje crear(ConfiguracionDeModelo configuracion);
+	ModeloDeLenguajeConCierre conClave(String claveDeApi, String modelo, String effort);
 
-	default ModeloDeLenguaje crear(ConfiguracionDeModelo configuracion, String funcion) {
-		return crear(configuracion);
+	/** Un {@link ModeloDeLenguaje} que hay que cerrar. */
+	interface ModeloDeLenguajeConCierre extends ModeloDeLenguaje, AutoCloseable {
+
+		@Override
+		void close();
 	}
-
-	/**
-	 * Pide a Ollama cargar el modelo de esa configuracion, en segundo plano. El futuro termina con el
-	 * status HTTP, o con la excepcion si no responde. Para el tipo {@code prueba} termina con 200.
-	 */
-	CompletableFuture<Integer> precargar(ConfiguracionDeModelo configuracion, Duration plazo);
 }

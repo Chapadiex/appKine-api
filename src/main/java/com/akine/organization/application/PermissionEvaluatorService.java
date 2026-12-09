@@ -301,6 +301,9 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 
 		Optional<Membership> gobernante =
 				elegirGobernante(memberships, query.consultorioId(), at);
+		if (gobernante.isEmpty() && query.consultorioId() == null) {
+			gobernante = sedeConPermisoDeTodoElCentro(memberships, permiso, at);
+		}
 		if (gobernante.isEmpty()) {
 			// Es miembro de la organizacion pero ninguna de sus memberships gobierna este
 			// alcance —por ejemplo, un CONSULTORIO_ADMIN decidiendo sobre el tenant entero—.
@@ -418,6 +421,35 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 			return MembershipSelection.applicableAt(memberships, consultorioId, at);
 		}
 		return MembershipSelection.organizationScoped(memberships).filter(m -> m.isValidAt(at));
+	}
+
+	/**
+	 * La membership de sede que puede decidir sobre el centro entero, solo para este permiso: la de
+	 * un rol cuya plantilla del centro le concede un permiso "de todo el centro" (08/12/2026).
+	 *
+	 * <p><b>Por que no rompe la regla de "lo organizacional para lo organizacional".</b> Esa regla
+	 * evita que una membership de sede escale al centro <i>en silencio</i>. Aca no hay nada
+	 * silencioso: quien administra el centro marco el permiso en Permisos por rol, y la pantalla
+	 * dice que lo marcado vale para todas las personas con ese rol, en todas las sedes. Sin esto,
+	 * esos permisos se guardaban y no regian nunca (un profesional con "Ver los datos y la
+	 * suscripcion del centro" seguia recibiendo 403 en la suscripcion).
+	 *
+	 * <p>Queda acotado a tres condiciones: rol con plantilla configurable, permiso de la lista
+	 * {@link PlantillaDePermisos#esDeTodoElCentro} y concedido con alcance de organizacion por la
+	 * plantilla vigente. Los grants de una membership de sede siguen sin pasar de su sede, y los
+	 * roles sin plantilla (CONSULTORIO_ADMIN) siguen sin decidir sobre el centro.
+	 */
+	private Optional<Membership> sedeConPermisoDeTodoElCentro(
+			List<Membership> memberships, PermissionCode permiso, Instant at) {
+
+		if (!PlantillaDePermisos.esDeTodoElCentro(permiso)) {
+			return Optional.empty();
+		}
+		return memberships.stream()
+				.filter(m -> m.isValidAt(at))
+				.filter(m -> PlantillaDePermisos.configurable(m.getRoleCode()))
+				.filter(m -> baseDe(m).get(permiso) == PermissionScope.ORGANIZACION)
+				.findFirst();
 	}
 
 	private Optional<Membership> membershipGobernante(

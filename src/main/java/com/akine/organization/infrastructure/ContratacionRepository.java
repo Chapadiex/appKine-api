@@ -3,6 +3,7 @@ package com.akine.organization.infrastructure;
 import com.akine.organization.domain.SituacionDeCobro;
 import com.akine.organization.domain.port.ContratacionRepositoryPort;
 import com.akine.organization.spi.Adicional;
+import com.akine.organization.spi.NivelIa;
 import com.akine.organization.spi.Servicio;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -179,7 +180,7 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 	}
 
 	@Override
-	public Set<Long> centrosCon(Servicio servicio, Adicional adicional, Boolean conAdicional) {
+	public Set<Long> centrosCon(Servicio servicio, Adicional adicional, Boolean conAdicional, NivelIa nivelIa) {
 		StringBuilder sql = new StringBuilder(
 				"SELECT s.organization_id FROM subscription s WHERE s.deleted_at IS NULL");
 		List<Object> parametros = new java.util.ArrayList<>();
@@ -195,6 +196,21 @@ class ContratacionRepository implements ContratacionRepositoryPort {
 					? " AND (s.contratacion_definida = false OR " + existe + ")"
 					: " AND s.contratacion_definida = true AND NOT " + existe);
 			parametros.add(niveles(adicional));
+		}
+		if (nivelIa != null) {
+			// Sin contratacion definida, el centro tiene la IA integrada.
+			String tiene = "EXISTS (SELECT 1 FROM subscription_adicional m"
+					+ " WHERE m.organization_id = s.organization_id AND m.adicional = ANY (?))";
+			sql.append(switch (nivelIa) {
+				case INTEGRADA -> " AND (s.contratacion_definida = false OR " + tiene + ")";
+				case PROPIA -> " AND s.contratacion_definida = true AND " + tiene;
+				case NINGUNA -> " AND s.contratacion_definida = true AND NOT " + tiene;
+			});
+			parametros.add(switch (nivelIa) {
+				case INTEGRADA -> new String[] {Adicional.IA.name()};
+				case PROPIA -> new String[] {Adicional.IA_PROPIA.name()};
+				case NINGUNA -> niveles(Adicional.IA);
+			});
 		}
 		return new HashSet<>(jdbc.queryForList(sql.toString(), Long.class, parametros.toArray()));
 	}

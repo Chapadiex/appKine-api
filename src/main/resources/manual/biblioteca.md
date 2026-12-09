@@ -13,7 +13,7 @@ palabras: [biblioteca, libros, pdf, subir libro, material, bibliografía, indexa
 
 Acá cargás los **libros en PDF** del centro. El sistema los lee, los divide en pedazos y los usa
 para responder en **Consultar bibliografía** y en las sugerencias de evolución, siempre citando de
-dónde sacó cada respuesta.
+dónde sacó cada respuesta, con el servicio de inteligencia artificial del plan del centro.
 
 > [!consejo]
 > Si la bibliografía no aparece en el menú, puede estar apagada. Se prende en **Configuración →

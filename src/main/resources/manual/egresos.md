@@ -27,9 +27,9 @@ pagar** y **En borrador**.
 
 ![El panel Cargar un egreso, con el beneficiario, la categoría, el importe, el comprobante y el botón marcados](captura:egresos/cargar-egreso)
 
-1. Entrá a :icono[economia]: **Economía → Egresos por pagar** y tocá :icono[agregar]:
-   **Registrar egreso**. También podés cargarlo desde **Movimientos**, con **Egreso → Factura o
-   deuda a pagar**.
+1. Entrá a :icono[economia]: **Economía → Caja y movimientos**, abrí la pestaña **Egresos por
+   pagar** y tocá :icono[agregar]: **Registrar egreso**. Es lo mismo que **Registrar → Egreso →
+   Factura o deuda a pagar**.
 2. En **Beneficiario**, elegí **Un colaborador del centro** o **Alguien externo (proveedor,
    locador)** y completá quién es.
 3. En **Gasto**, elegí la **Categoría**, poné el **Importe total** y escribí el **Concepto**.
@@ -95,7 +95,7 @@ Cada pago aparece como **Vigente** o **Anulado**.
 - **No se activa Confirmar el egreso**: falta el tipo o el número de comprobante. Cargalo en el
   borrador y guardá los cambios.
 - **«La caja de esta sede no esta abierta»**: el pago en efectivo necesita la caja abierta. Abrila
-  en **Caja diaria** o elegí otro medio.
+  en **Caja y movimientos** o elegí otro medio.
 - **«No hay tanto efectivo en el cajon»**: el cajón no puede quedar en negativo.
 - **«Ese comprobante de ese beneficiario ya esta cargado en otro egreso»**: revisá el número.
 - **No puedo corregir el importe**: el egreso nació de una liquidación de honorarios. Anulalo —eso

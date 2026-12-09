@@ -83,8 +83,9 @@ public class AsistenteController {
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(responseCode = "409", description = "`asistente-deshabilitado`: el interruptor esta apagado",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
-			@ApiResponse(responseCode = "503", description = "`asistente-no-disponible`: no responde ni el "
-					+ "proveedor principal ni el alternativo",
+			@ApiResponse(responseCode = "503", description = "`asistente-no-disponible`: el modelo no responde; "
+					+ "`asistente-sin-servicio`: el centro no tiene IA o su credencial no sirve; `ia-cupo-agotado`: "
+					+ "llego al cupo del mes",
 					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
 	public RespuestaAsistenteResponse consultarAsistente(
 			@PathVariable long consultorioId,

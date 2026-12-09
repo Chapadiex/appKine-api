@@ -2,6 +2,7 @@ package com.akine.assistant.infrastructure.telegram;
 
 import com.akine.assistant.domain.BotDeTelegram;
 import com.akine.assistant.domain.port.BotsDeTelegram;
+import com.akine.platform.spi.cifrado.CifradorDeSecretos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,9 +23,9 @@ class JdbcBotsDeTelegram implements BotsDeTelegram {
 	private static final Logger log = LoggerFactory.getLogger(JdbcBotsDeTelegram.class);
 
 	private final JdbcTemplate jdbc;
-	private final CifradorDeTokens cifrador;
+	private final CifradorDeSecretos cifrador;
 
-	JdbcBotsDeTelegram(JdbcTemplate jdbc, CifradorDeTokens cifrador) {
+	JdbcBotsDeTelegram(JdbcTemplate jdbc, CifradorDeSecretos cifrador) {
 		this.jdbc = jdbc;
 		this.cifrador = cifrador;
 	}

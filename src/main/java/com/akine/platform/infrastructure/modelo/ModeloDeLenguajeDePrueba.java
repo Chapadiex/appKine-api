@@ -64,6 +64,11 @@ public class ModeloDeLenguajeDePrueba implements ModeloDeLenguaje {
 	}
 
 	/** Las proximas llamadas a {@code completarJson} devuelven lo que arme esta funcion. */
+	@Override
+	public String nombre() {
+		return "prueba";
+	}
+
 	public void responderCon(Function<List<MensajeChat>, String> respuesta) {
 		this.respuestaDeCompletarJson = Objects.requireNonNull(respuesta);
 	}
@@ -89,7 +94,7 @@ public class ModeloDeLenguajeDePrueba implements ModeloDeLenguaje {
 		if (fallarEnGenerar) {
 			throw new ModeloNoDisponibleException();
 		}
-		// Como Ollama evaluando el prompt: nada se emite hasta que pase la demora o se cancele.
+		// Como un servidor evaluando el prompt: nada se emite hasta que pase la demora o se cancele.
 		long finDemora = System.nanoTime() + demoraAntesDelPrimero.toNanos();
 		while (System.nanoTime() - finDemora < 0) {
 			if (cancelado.getAsBoolean()) {
@@ -127,7 +132,7 @@ public class ModeloDeLenguajeDePrueba implements ModeloDeLenguaje {
 	}
 
 	/**
-	 * Espera antes del primer fragmento, como Ollama evaluando el prompt; corta antes si se cancela.
+	 * Espera antes del primer fragmento, como un servidor evaluando el prompt; corta antes si se cancela.
 	 * No cuenta contra el plazo.
 	 */
 	public void demorarAntesDelPrimero(Duration demora) {

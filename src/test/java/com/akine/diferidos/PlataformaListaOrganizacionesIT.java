@@ -44,7 +44,7 @@ class PlataformaListaOrganizacionesIT extends BaseEscenarioDiferido {
 				.contains("id", "name", "slug", "status", "planCode", "planName", "createdAt", "ia")
 				.isSubsetOf("id", "name", "slug", "status", "planCode", "planName", "createdAt",
 						"ia", "pruebaHasta", "servicios", "pagadoHasta", "situacionDeCobro", "cierreEl",
-						"debitoAutomatico", "debitoConProblema", "iaPropia");
+						"debitoAutomatico", "debitoConProblema", "iaPropia", "iaFaltaClave");
 		assertThat(fila.get("servicios").toString()).as("el alta self-service contrata los dos servicios")
 				.isEqualTo("[\"KINESIOLOGIA\",\"ACTIVIDADES\"]");
 		assertThat(fila.get("status").asString()).isEqualTo("ACTIVA");
@@ -71,6 +71,38 @@ class PlataformaListaOrganizacionesIT extends BaseEscenarioDiferido {
 				.as("la ruta de plataforma no es del ORG_ADMIN: %s", orgAdmin.body())
 				.isEqualTo(403);
 		assertProblemaLimpio(orgAdmin);
+	}
+
+	@Test
+	@DisplayName("El filtro nivelIa recorta en la consulta y pagina sobre el recorte")
+	void filtra_por_nivel_de_ia() {
+		String etiqueta = "platia" + UUID.randomUUID().toString().substring(0, 8);
+		Sesion integrada = altaCompleta(etiqueta + "-a");
+		Sesion propia = altaCompleta(etiqueta + "-b");
+		Sesion sinIa = altaCompleta(etiqueta + "-c");
+		Sesion plataforma = altaCompleta(etiqueta + "-d");
+		sembrarRolDePlataforma(plataforma.cuentaId());
+		contratarIa(integrada.organizationId(), "IA");
+		contratarIa(propia.organizationId(), "IA_PROPIA");
+		contratarIa(sinIa.organizationId(), null);
+		contratarIa(plataforma.organizationId(), null);
+
+		String base = RUTA + "?q=" + etiqueta + "&nivelIa=";
+		assertThat(ids(get(base + "INTEGRADA", plataforma.token()))).containsExactly(integrada.organizationId());
+		assertThat(ids(get(base + "PROPIA", plataforma.token()))).containsExactly(propia.organizationId());
+		Respuesta sin = get(base + "NINGUNA&size=1", plataforma.token());
+		assertThat(sin.json().get("totalElements").asLong()).isEqualTo(2);
+		assertThat(ids(sin)).hasSize(1);
+		assertThat(get(base + "OTRA", plataforma.token()).status()).isEqualTo(400);
+	}
+
+	private void contratarIa(long organizationId, String adicional) {
+		jdbc.update("UPDATE subscription SET contratacion_definida = true WHERE organization_id = ?", organizationId);
+		jdbc.update("DELETE FROM subscription_adicional WHERE organization_id = ?", organizationId);
+		if (adicional != null) {
+			jdbc.update("INSERT INTO subscription_adicional (organization_id, adicional, created_at) VALUES (?, ?, now())",
+					organizationId, adicional);
+		}
 	}
 
 	private static List<Long> ids(Respuesta respuesta) {

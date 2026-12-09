@@ -69,7 +69,7 @@ import java.util.function.Function;
 		properties = {
 				"akine.evolucion.enabled=true",
 				"akine.evolucion.sugerencias.enabled=true",
-				"akine.evolucion.sugerencias.modelo.tipo=prueba",
+				"akine.ia.modelo-de-prueba=true",
 				"akine.biblioteca.enabled=true",
 				"akine.biblioteca.modelo.tipo=prueba",
 				"akine.biblioteca.worker.enabled=false",
@@ -94,9 +94,7 @@ class SugerenciasDeEvolucionIT {
 	@Autowired private SugerenciasDeEvolucionService servicio;
 	@Autowired private JdbcTemplate jdbc;
 	@Autowired private BibliotecaDePrueba biblioteca;
-	@Autowired @Qualifier("modeloEvolucion") private ModeloDeLenguaje modeloDeLenguaje;
-
-	private ModeloDeLenguajeDePrueba modelo;
+	@Autowired private ModeloDeLenguajeDePrueba modelo;
 	private EncounterFixtures fixtures;
 	private final AtomicInteger numeroDeSesion = new AtomicInteger();
 	private final AtomicInteger llamadasAlModelo = new AtomicInteger();
@@ -105,7 +103,6 @@ class SugerenciasDeEvolucionIT {
 	@BeforeEach
 	void setUp() {
 		fixtures = new EncounterFixtures(jdbc);
-		modelo = (ModeloDeLenguajeDePrueba) modeloDeLenguaje;
 		modelo.reiniciar();
 		llamadasAlModelo.set(0);
 		ultimoPrompt.set(null);

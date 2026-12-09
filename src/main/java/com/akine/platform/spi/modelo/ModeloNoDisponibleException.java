@@ -13,4 +13,8 @@ public class ModeloNoDisponibleException extends RuntimeException {
 	public ModeloNoDisponibleException(Throwable causa) {
 		super("El modelo de lenguaje no esta disponible.", causa);
 	}
+
+	protected ModeloNoDisponibleException(String mensaje) {
+		super(mensaje);
+	}
 }

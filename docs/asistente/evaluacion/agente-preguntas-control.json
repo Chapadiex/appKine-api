@@ -411,9 +411,11 @@
      ]
     ],
     "noDebeContener": [
-     "20000"
+     "20000",
+     "20 mil"
     ],
-    "debePreguntar": false
+    "debePreguntar": false,
+    "nota": "V83 (#282): el arancel es de la organización, uno por práctica y para todas las sedes. Kinesiología (KIN_SESION) $18.000; los $20.000 son de Rehabilitación vestibular, otra práctica de la especialidad: no son el precio de kinesiología."
    }
   },
   {
@@ -430,9 +432,11 @@
      ]
     ],
     "noDebeContener": [
-     "20000"
+     "20000",
+     "20 mil"
     ],
-    "debePreguntar": false
+    "debePreguntar": false,
+    "nota": "V83 (#282): el arancel es de la organización, uno por práctica y para todas las sedes. Kinesiología (KIN_SESION) $18.000; los $20.000 son de Rehabilitación vestibular, otra práctica de la especialidad: no son el precio de kinesiología."
    }
   },
   {
@@ -540,36 +544,54 @@
   },
   {
    "id": "CT026",
-   "grupo": "arancel-fisioterapia",
+   "grupo": "arancel-tecnica",
    "pregunta": "¿Qué vale una sesión de TENS?",
    "actor": "ADMIN",
    "esperado": {
     "resultado": "RESPONDIDA",
     "debeContener": [
      [
-      "15000",
-      "15 mil"
+      "no se cobra",
+      "no tiene arancel",
+      "no tiene precio",
+      "sin arancel",
+      "no tiene un arancel",
+      "no tiene un precio",
+      "técnica",
+      "tecnica",
+      "incluid",
+      "no se factura"
      ]
     ],
     "noDebeContener": [],
-    "debePreguntar": false
+    "debePreguntar": false,
+    "nota": "V83 (#282): TENS y magnetoterapia son técnicas (TECNICA): se registran en la atención y no se cobran; lo que se cobra es la práctica del turno (Kinesiología $18.000, Fisioterapia $15.000). Antes esperaba $15.000, el precio de la oferta Fisioterapia que las declaraba."
    }
   },
   {
    "id": "CT027",
-   "grupo": "arancel-fisioterapia",
+   "grupo": "arancel-tecnica",
    "pregunta": "arancel de magneto",
    "actor": "ADMIN",
    "esperado": {
     "resultado": "RESPONDIDA",
     "debeContener": [
      [
-      "15000",
-      "15 mil"
+      "no se cobra",
+      "no tiene arancel",
+      "no tiene precio",
+      "sin arancel",
+      "no tiene un arancel",
+      "no tiene un precio",
+      "técnica",
+      "tecnica",
+      "incluid",
+      "no se factura"
      ]
     ],
     "noDebeContener": [],
-    "debePreguntar": false
+    "debePreguntar": false,
+    "nota": "V83 (#282): TENS y magnetoterapia son técnicas (TECNICA): se registran en la atención y no se cobran; lo que se cobra es la práctica del turno (Kinesiología $18.000, Fisioterapia $15.000). Antes esperaba $15.000, el precio de la oferta Fisioterapia que las declaraba."
    }
   },
   {

@@ -5,6 +5,7 @@ import com.akine.organization.application.AuthorizationGuard;
 import com.akine.organization.application.OrganizationService;
 import com.akine.organization.application.FiltroDeCentros;
 import com.akine.organization.domain.SubscriptionStatus;
+import com.akine.organization.spi.NivelIa;
 import com.akine.organization.spi.Servicio;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import com.akine.platform.spi.listado.OrdenDeListado;
@@ -72,7 +73,7 @@ public class PlatformOrganizationController {
 					+ "tamano de pagina se acota a " + ApiPaging.TAMANO_MAXIMO + ": pedir mas "
 					+ "devuelve ese maximo, no un error. DP-45: sort ordena por nombre, slug, "
 					+ "creadaEn, plan, estado, vence, periodo (fin) o meses (pagados vigentes); sin el, por nombre. Filtros opcionales por plan, "
-					+ "servicio contratado y adicional de IA (01/12/2026).")
+					+ "servicio contratado, adicional de IA (01/12/2026) y nivel de IA.")
 	@ApiResponses({
 			@ApiResponse(
 					responseCode = "200",
@@ -111,6 +112,9 @@ public class PlatformOrganizationController {
 			@Parameter(description = "true: con el adicional de IA; false: sin el. Sin el, todos")
 			@RequestParam(required = false) Boolean ia,
 
+			@Parameter(description = "Nivel de IA: NINGUNA, PROPIA o INTEGRADA. Sin el, todos")
+			@RequestParam(required = false) NivelIa nivelIa,
+
 			@Parameter(description = "Numero de pagina, base cero", example = "0")
 			@RequestParam(defaultValue = ApiPaging.PAGINA_POR_DEFECTO) int page,
 
@@ -140,7 +144,7 @@ public class PlatformOrganizationController {
 				.orElse(Sort.by(Sort.Direction.ASC, "name").and(Sort.by(Sort.Direction.ASC, "id")));
 		return ResponseEntity.ok(PlatformOrganizationPageResponse.from(
 				organizationService.listForPlatform(q, status,
-						new FiltroDeCentros(plan, servicio, ia),
+						new FiltroDeCentros(plan, servicio, ia, nivelIa),
 						PageRequest.of(ApiPaging.pagina(page), ApiPaging.tamano(size), orden))));
 	}
 

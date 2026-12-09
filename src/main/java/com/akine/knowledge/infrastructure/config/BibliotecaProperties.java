@@ -55,17 +55,13 @@ public record BibliotecaProperties(
 	}
 
 	/**
-	 * Consulta a la biblioteca con un modelo de lenguaje local ({@code akine.biblioteca.consulta.*}).
-	 * Apagada por defecto; ademas exige {@code akine.biblioteca.enabled}. {@code tipo}:
-	 * {@code ollama} o {@code prueba}.
+	 * Consulta a la biblioteca con el servicio de IA del plan del centro
+	 * ({@code akine.biblioteca.consulta.*}). Apagada por defecto; ademas exige
+	 * {@code akine.biblioteca.enabled}.
 	 */
 	public record Consulta(
 			@DefaultValue("false") boolean enabled,
-			@DefaultValue("ollama") String tipo,
-			@DefaultValue("http://localhost:11434") String url,
-			@DefaultValue("qwen3:4b-instruct") String modelo,
 			@DefaultValue("90") int timeoutSegundos,
-			@DefaultValue("2h") String keepAlive,
 			@DefaultValue("3") int maxEnEspera,
 			@DefaultValue Busqueda busqueda) {
 
