@@ -34,14 +34,19 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -59,6 +64,9 @@ import java.util.stream.Collectors;
 public class ListaDeEsperaService {
 
 	private static final String ENTIDAD = "ListaDeEspera";
+
+	/** Hasta cuantos dias adelante se buscan horarios liberados. */
+	static final int DIAS_DE_HUECOS = 30;
 
 	private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ListaDeEsperaService.class);
 
@@ -200,6 +208,94 @@ public class ListaDeEsperaService {
 						.thenComparing(EntradaDeListaDeEspera::getCreadaEn))
 				.toList();
 		return componer(organizationId, consultorioId, compatibles);
+	}
+
+	/**
+	 * Los horarios que liberaron las cancelaciones de los proximos {@value #DIAS_DE_HUECOS} dias y le
+	 * sirven a alguien de la lista, del mas cercano al mas lejano. Se calcula al leer, como la
+	 * disponibilidad: no importa por donde se cancelo (panel, portal del paciente, serie o lote).
+	 *
+	 * <p>Un horario deja de ser hueco en cuanto el profesional vuelve a tener un turno vivo que lo cruza:
+	 * se lo dieron a otro, sea desde la lista o por una reserva comun. Varios cancelados en el mismo
+	 * horario cuentan como uno. La entrada de quien cancelo no cuenta para su propio horario.
+	 */
+	@Transactional(readOnly = true)
+	public List<HuecoLiberadoView> huecosLiberados(OperatingActor actor, long consultorioId) {
+		long organizationId = exigirContexto(actor);
+		ConsultorioSnapshot sede = exigirSede(organizationId, consultorioId);
+		soporte.exigir(actor, PermissionCodes.TURNO_READ, organizationId, consultorioId);
+
+		List<EntradaDeListaDeEspera> activas = entradas.findActivasDeLaSede(organizationId, consultorioId);
+		if (activas.isEmpty()) {
+			return List.of();
+		}
+		Instant ahora = Instant.now();
+		List<Turno> cancelados = turnos.findCanceladosDeLaSedeEnVentana(
+				organizationId, consultorioId, ahora, ahora.plus(Duration.ofDays(DIAS_DE_HUECOS)));
+		if (cancelados.isEmpty()) {
+			return List.of();
+		}
+
+		Set<Long> profesionales = cancelados.stream().map(Turno::getProfesionalMembershipId)
+				.filter(Objects::nonNull).collect(Collectors.toSet());
+		Instant ultimoFin = cancelados.stream().map(Turno::getFin).max(Comparator.naturalOrder()).orElseThrow();
+		List<Turno> vivos = profesionales.isEmpty() ? List.of()
+				: turnos.findVivosDeProfesionalesQueCruzan(organizationId, profesionales, ahora, ultimoFin);
+
+		ZoneId zona = ZoneId.of(sede.timezone());
+		Map<String, Turno> porHorario = new LinkedHashMap<>();
+		Map<Long, Integer> enEsperaDe = new HashMap<>();
+		for (Turno cancelado : cancelados) {
+			String horario = cancelado.getOfertaId() + "|" + cancelado.getProfesionalMembershipId() + "|" + cancelado.getInicio();
+			if (porHorario.containsKey(horario) || ocupado(cancelado, vivos)) {
+				continue;
+			}
+			LocalDate fecha = cancelado.getInicio().atZone(zona).toLocalDate();
+			LocalTime desde = cancelado.getInicio().atZone(zona).toLocalTime();
+			LocalTime hasta = cancelado.getFin().atZone(zona).toLocalTime();
+			int enEspera = (int) activas.stream()
+					.filter(entrada -> !Objects.equals(entrada.getPersonaId(), cancelado.getPersonaId()))
+					.filter(entrada -> entrada.admite(
+							cancelado.getOfertaId(), cancelado.getProfesionalMembershipId(), fecha, desde, hasta))
+					.count();
+			if (enEspera > 0) {
+				porHorario.put(horario, cancelado);
+				enEsperaDe.put(cancelado.getId(), enEspera);
+			}
+		}
+		if (porHorario.isEmpty()) {
+			return List.of();
+		}
+
+		Collection<Turno> huecos = porHorario.values();
+		Map<Long, OfertaSnapshot> ofertaDe = ofertas.findTodas(organizationId, consultorioId,
+				huecos.stream().map(Turno::getOfertaId).distinct().toList());
+		Map<Long, String> profesionalDe = nombres.profesionales(organizationId,
+				huecos.stream().map(Turno::getProfesionalMembershipId).filter(Objects::nonNull)
+						.collect(Collectors.toSet()));
+		return huecos.stream().map(turno -> {
+			OfertaSnapshot oferta = ofertaDe.get(turno.getOfertaId());
+			return new HuecoLiberadoView(
+					turno.getId(),
+					turno.getOfertaId(),
+					oferta == null ? "(oferta no disponible)" : oferta.nombreComercial(),
+					turno.getProfesionalMembershipId(),
+					turno.getProfesionalMembershipId() == null ? null : profesionalDe.get(turno.getProfesionalMembershipId()),
+					turno.getInicio(),
+					turno.getFin(),
+					turno.getOrigenCancelacion() == null ? null : turno.getOrigenCancelacion().name(),
+					turno.getCanceladoEn(),
+					enEsperaDe.get(turno.getId()));
+		}).toList();
+	}
+
+	/** Si el profesional del turno cancelado ya tiene otro turno vivo que cruza ese horario. */
+	private static boolean ocupado(Turno cancelado, List<Turno> vivos) {
+		Long profesional = cancelado.getProfesionalMembershipId();
+		return profesional != null && vivos.stream().anyMatch(vivo ->
+				profesional.equals(vivo.getProfesionalMembershipId())
+						&& vivo.getInicio().isBefore(cancelado.getFin())
+						&& cancelado.getInicio().isBefore(vivo.getFin()));
 	}
 
 	/**

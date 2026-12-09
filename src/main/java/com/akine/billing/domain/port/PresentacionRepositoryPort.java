@@ -67,6 +67,12 @@ public interface PresentacionRepositoryPort {
 	 */
 	TotalesDeCuentaCorriente sumarCuentaCorriente(long organizationId, long financiadorId);
 
+	/**
+	 * La cuenta corriente de cada financiador con alguna liquidacion viva, en toda la organizacion:
+	 * una fila por obra social, sumada en la base. El resumen de "quien debe" de Presentaciones.
+	 */
+	List<TotalesPorFinanciador> sumarCuentasPorFinanciador(long organizationId);
+
 	/** Lo retenido o descontado por ese financiador en toda la organizacion (V59). Nunca {@code null}. */
 	BigDecimal sumarRetenido(long organizationId, long financiadorId);
 

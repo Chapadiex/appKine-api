@@ -2,11 +2,11 @@
 id: presentaciones
 titulo: Presentaciones a financiadores
 grupo: Economía
-rutas: ["/presentaciones", "/presentaciones/:presentacionId", "/presentaciones/obras-sociales/:financiadorId"]
+rutas: ["/presentaciones", "/presentaciones/:presentacionId", "/presentaciones/obras-sociales", "/presentaciones/obras-sociales/:financiadorId"]
 permisos: [cobro:register]
 servicio: KINESIOLOGIA
 relacionadas: [financiadores, coberturas, cuenta-corriente, caja-diaria, reportes]
-palabras: [ingreso de la obra social, retención, descuento, estado de cuenta, cuánto me debe, antigüedad, dar de baja saldo, lote, presentar a la obra social, facturar prepaga, débito, rechazo, liquidación del financiador, conciliar, pagada, pendientes de presentar, reparo, observación, obra social]
+palabras: [quién debe, obras sociales al día, deuda de las obras sociales, ingreso de la obra social, retención, descuento, estado de cuenta, cuánto me debe, antigüedad, dar de baja saldo, lote, presentar a la obra social, facturar prepaga, débito, rechazo, liquidación del financiador, conciliar, pagada, pendientes de presentar, reparo, observación, obra social]
 ---
 
 ## Para qué sirve
@@ -132,6 +132,16 @@ descontó gastos.
 
 Baja el saldo del lote y esa plata no vuelve a presentarse. Si el financiador no reconoce una
 prestación, eso es un **débito** y se carga en su renglón.
+
+### Ver qué obras sociales están al día y cuáles deben
+
+1. En **Presentaciones**, tocá la pestaña **Obras sociales**.
+2. Cada fila es una obra social con lo **Presentado**, lo **Cobrado**, lo **Debitado o retenido**
+   y el **Saldo**. El **Estado** dice **Debe** o **Al día**. Las que deben van primero.
+3. Arriba está cuánto **Te deben** entre todas y cuántas deben.
+4. Tocá el nombre de una obra social para abrir su estado de cuenta y registrar el pago.
+
+**Sin presentar** es lo atendido que todavía no está en ningún lote: no cuenta en el saldo.
 
 ### Ver cuánto debe un financiador y desde cuándo
 

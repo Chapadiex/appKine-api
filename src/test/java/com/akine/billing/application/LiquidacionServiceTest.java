@@ -20,6 +20,7 @@ import com.akine.billing.domain.port.ObligacionRepositoryPort;
 import com.akine.billing.domain.port.PresentacionAjusteRepositoryPort;
 import com.akine.billing.domain.port.PresentacionItemRepositoryPort;
 import com.akine.billing.domain.port.PresentacionRepositoryPort;
+import com.akine.billing.domain.port.TotalesPorFinanciador;
 import com.akine.platform.spi.audit.AuditTrail;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,33 @@ class LiquidacionServiceTest {
 	private final LiquidacionService service = new LiquidacionService(
 			presentaciones, items, ajustes, pagos, obligaciones, pagosDeFinanciador, acceso, auditTrail);
 	private final OperatingActor actor = new OperatingActor(40L, false, ORG_ID, SEDE_ID);
+
+	@Test
+	@DisplayName("el resumen junta liquidaciones y prestaciones sin presentar, y pone primero a las que deben")
+	void resumen_de_financiadores() {
+		given(presentaciones.sumarCuentasPorFinanciador(ORG_ID)).willReturn(List.of(
+				new TotalesPorFinanciador(1L, new BigDecimal("100.00"), BigDecimal.ZERO.setScale(2),
+						BigDecimal.ZERO.setScale(2), new BigDecimal("100.00"), BigDecimal.ZERO.setScale(2)),
+				new TotalesPorFinanciador(2L, new BigDecimal("500.00"), new BigDecimal("20.00"),
+						new BigDecimal("10.00"), new BigDecimal("300.00"), new BigDecimal("170.00"))));
+		given(obligaciones.resumirSinPresentarPorFinanciador(ORG_ID)).willReturn(List.of(
+				new Object[] {2L, new BigDecimal("40.00"), 3L},
+				new Object[] {3L, new BigDecimal("60.00"), 1L}));
+		given(acceso.nombreDe(ORG_ID, 1L)).willReturn("PAMI");
+		given(acceso.nombreDe(ORG_ID, 2L)).willReturn("OSDE");
+		given(acceso.nombreDe(ORG_ID, 3L)).willReturn("APROSS");
+
+		List<LiquidacionService.ResumenDeFinanciador> resumen = service.resumenDeFinanciadores(actor, SEDE_ID);
+
+		assertThat(resumen).extracting(LiquidacionService.ResumenDeFinanciador::financiadorNombre)
+				.containsExactly("OSDE", "APROSS", "PAMI");
+		assertThat(resumen.get(0).saldo()).isEqualByComparingTo("170.00");
+		assertThat(resumen.get(0).prestacionesSinPresentar()).isEqualTo(3);
+		// Sin liquidaciones: todo en cero, pero aparece por lo que falta presentar.
+		assertThat(resumen.get(1).totalPresentado()).isEqualByComparingTo("0");
+		assertThat(resumen.get(1).sinPresentar()).isEqualByComparingTo("60.00");
+		assertThat(resumen.get(2).saldo()).isEqualByComparingTo("0");
+	}
 
 	@Test
 	@DisplayName("un ingreso sin imputaciones, con importe invalido, repetido o que no suma no registra nada")

@@ -131,6 +131,23 @@ class LiquidacionControllerTest {
 	}
 
 	@Test
+	@DisplayName("el resumen de obras sociales publica una fila por financiador con su saldo")
+	void resumen_de_financiadores_por_el_json() throws Exception {
+		given(liquidaciones.resumenDeFinanciadores(any(), eq(7L))).willReturn(List.of(
+				new LiquidacionService.ResumenDeFinanciador(31L, "OSDE", new BigDecimal("10000.00"),
+						new BigDecimal("1000.00"), new BigDecimal("300.00"), new BigDecimal("5700.00"),
+						new BigDecimal("3000.00"), new BigDecimal("4200.00"), 3)));
+
+		mockMvc.perform(get(SEDE + "/financiadores/estados-de-cuenta").with(miembro()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].financiadorId").value(31))
+				.andExpect(jsonPath("$[0].financiadorNombre").value("OSDE"))
+				.andExpect(jsonPath("$[0].saldo").value(3000.00))
+				.andExpect(jsonPath("$[0].prestacionesSinPresentar").value(3));
+	}
+
+	@Test
 	@DisplayName("la retencion responde 201; sin tipo o sin motivo es 400; el listado las devuelve")
 	void ajustes_por_el_json() throws Exception {
 		AjusteView retencion = new AjusteView(12L, 88L, "RETENCION", new BigDecimal("300.00"),
