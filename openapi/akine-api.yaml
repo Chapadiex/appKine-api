@@ -7316,6 +7316,87 @@ paths:
       summary: Repartir un texto dictado entre los campos de la evaluacion
       tags:
       - Dictado
+  /api/v1/consultorios/{consultorioId}/dictado/fichas:
+    post:
+      description: |-
+        Propone ocupacion, peso, altura, actividad, condiciones, antecedentes y observaciones a partir de un texto dictado. Cada dato vuelve con la `cita` del dictado de donde sale. Lo decide el servicio de IA del plan del centro (Claude con su credencial; sin IA o sin credencial, 503 `asistente-sin-servicio`), y el servidor descarta lo que la cita no respalda: una cita que no esta en el dictado, un valor que la cita no dice, un numero fuera de rango. Lo negado ("sin alergias conocidas") vuelve como observacion con `origen = NEGADO`, y lo dicho que ningun dato cubre, como observacion con `origen = SIN_UBICAR`: nada se pierde. **No escribe en la ficha**: la pantalla muestra la propuesta y aplica lo que corresponde.
+
+        Requiere `dictado:use` y el interruptor `akine.dictado.enabled`. No guarda nada: el texto se guarda cuando el profesional guarda la pantalla.
+      operationId: proponerFichaDictada
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProponerFichaDictada"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropuestaDeFichaDictada"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PropuestaDeFichaDictada"
+          description: La propuesta
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`validation-error`: texto vacio o de mas de 4000 caracteres"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `dictado:use` o sin contexto de trabajo activo
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`not-found`: la sede no existe o es de otro tenant"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`dictado-deshabilitado`: el interruptor esta apagado o el\
+            \ centro no dio el consentimiento de IA"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`dictado-no-disponible`: el modelo no responde o vencio el\
+            \ plazo; `asistente-sin-servicio`: el centro no tiene IA o su credencial\
+            \ no sirve"
+      summary: Repartir un texto dictado entre los campos de la ficha de ingreso
+      tags:
+      - Dictado
   /api/v1/consultorios/{consultorioId}/dictado/transcripciones:
     post:
       description: |-
@@ -48456,6 +48537,67 @@ components:
           type: string
           description: "URI del tipo de problema, la misma del Problem Detail individual"
           example: https://akine.app/problems/participacion-sin-derivacion
+    ItemDeFichaDictada:
+      type: object
+      properties:
+        anio:
+          type: integer
+          format: int32
+          description: "Anio del antecedente, entre 1900 y el actual"
+          example: 2019
+        campo:
+          type: string
+          description: Campo de la ficha al que va el dato
+          enum:
+          - OCUPACION
+          - PESO
+          - ALTURA
+          - ACTIVIDAD
+          - DETALLE_ACTIVIDAD
+          - CONDICION
+          - OTRA_CONDICION
+          - ANTECEDENTE
+          - OBSERVACION
+        cita:
+          type: string
+          description: Las palabras del dictado de donde sale el dato
+          example: alérgico a la penicilina
+        origen:
+          type: string
+          description: "`MODELO`: lo propuso el modelo y paso el control. `SIN_UBICAR`:\
+            \ frase dictada que ninguna cita cubrio, va a observaciones. `NEGADO`:\
+            \ dato que el paciente nego (\"sin alergias conocidas\"), va a observaciones\
+            \ y no se carga como dato"
+          enum:
+          - MODELO
+          - SIN_UBICAR
+          - NEGADO
+        tipo:
+          type: string
+          description: Clase de antecedente; solo con `campo = ANTECEDENTE`
+          enum:
+          - MEDICO
+          - QUIRURGICO
+          - ALERGIA
+          - MEDICACION
+          - FAMILIAR
+          - HABITO
+          - OTRO
+        valor:
+          type: string
+          description: "El dato: descripcion o texto; peso en kg o altura en cm como\
+            \ numero; codigo de la condicion (`DIABETES`, `Artrosis`...); o nivel\
+            \ de actividad (`SEDENTARIO`, `OCASIONAL`, `REGULAR`, `DEPORTISTA`)"
+          example: penicilina
+        zona:
+          type: string
+          description: Zona del cuerpo del antecedente
+          example: rodilla
+          maxLength: 120
+      required:
+      - campo
+      - origen
+      - valor
     ItemDeLoteDeAsistencia:
       type: object
       description: "Resultado individual. Un fallo aca no revierte los items anteriores:\
@@ -54439,6 +54581,18 @@ components:
           minLength: 0
       required:
       - texto
+    ProponerFichaDictada:
+      type: object
+      properties:
+        texto:
+          type: string
+          description: "El texto dictado, normalmente el que devolvio la transcripcion"
+          example: "Pesa setenta y dos kilos, es docente. Tiene diabetes, sedentario.\
+            \ Alérgico a la penicilina."
+          maxLength: 4000
+          minLength: 0
+      required:
+      - texto
     PropuestaDeEvaluacionDictada:
       type: object
       properties:
@@ -54484,6 +54638,17 @@ components:
           type: string
           description: Lo dicho que no entro en ningun campo; la pantalla ofrece llevarlo
             a las notas
+    PropuestaDeFichaDictada:
+      type: object
+      properties:
+        items:
+          type: array
+          description: "Los datos que el dictado cargaria. Primero los del modelo,\
+            \ despues lo negado y al final lo que ninguna cita cubrio"
+          items:
+            $ref: "#/components/schemas/ItemDeFichaDictada"
+      required:
+      - items
     PruebaArca:
       type: object
       description: "Resultado de probar la conexion con ARCA. Una falla viaja aca,\
