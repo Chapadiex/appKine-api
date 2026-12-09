@@ -98,9 +98,9 @@ class SesionesEnElReporteTest {
 
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
-		assertThat(aporte.columnas()).containsExactly("Caso", "Sesiones cerradas");
+		assertThat(aporte.columnas()).containsExactly("Código del caso", "Sesiones cerradas");
 		assertThat(aporte.filas()).extracting(fila -> fila.celdas())
-				.containsExactly(List.of("sin caso", "5"), List.of("17", "3"));
+				.containsExactly(List.of("Sin caso", "5"), List.of("N.º 17", "3"));
 	}
 
 	private static ConsultaDeReporte consulta() {

@@ -143,7 +143,7 @@ class EconomiaEnElReporteTest {
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
 		assertThat(valorDe(aporte, "deuda-vigente")).isEqualByComparingTo(new BigDecimal("33000.00"));
-		assertThat(criterioDe(aporte, "deuda-vigente")).contains("NO reconstruido");
+		assertThat(criterioDe(aporte, "deuda-vigente")).contains("no a la fecha de cierre");
 	}
 
 	@Test
@@ -153,8 +153,8 @@ class EconomiaEnElReporteTest {
 		// nadie puede saber por que lo cobrado de un dia no coincide con lo que entro al cajon.
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
-		assertThat(criterioDe(aporte, "caja-ingresos-efectivo")).contains("fecha_negocio");
-		assertThat(criterioDe(aporte, "cobrado")).contains("zona de la sede");
+		assertThat(criterioDe(aporte, "caja-ingresos-efectivo")).contains("jornada de caja");
+		assertThat(criterioDe(aporte, "cobrado")).contains("horario de la sede");
 	}
 
 	@Test

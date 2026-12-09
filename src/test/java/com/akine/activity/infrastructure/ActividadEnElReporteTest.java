@@ -128,7 +128,7 @@ class ActividadEnElReporteTest {
 		verify(consultas).vencidosPorTipo(ORG, SEDE, LocalDate.of(2026, 10, 1),
 				LocalDate.of(2026, 10, 31), LocalDate.of(2026, 10, 16));
 		assertThat(indicador(aporte, "pases-creditos-disponibles").criterioDeFecha())
-				.contains("foto al 2026-10-16");
+				.contains("hoy (2026-10-16)");
 	}
 
 	@Test

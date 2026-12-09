@@ -23,7 +23,7 @@ import java.math.BigDecimal;
  * @param etiqueta        como se lee en pantalla
  * @param valor           el numero. Nunca {@code null}: un indicador sin dato es cero explicito
  * @param moneda          ISO-4217 para {@link Tipo#DINERO}, {@code null} en los demas
- * @param fuente          de que tabla y modulo sale: {@code "M18 obligacion"}
+ * @param fuente          de donde sale, en palabras del usuario: {@code "Cobros registrados"}
  * @param criterioDeFecha con que columna se recorto el periodo, y si es instante o fecha local
  */
 public record IndicadorDeReporte(

@@ -31,7 +31,7 @@ public record IndicadorResponse(
 		@Schema(description = "ISO-4217 cuando el tipo es DINERO", example = "ARS")
 		String moneda,
 
-		@Schema(description = "De que modulo y tabla sale", example = "M19 cobro")
+		@Schema(description = "De donde sale el numero, en palabras del usuario", example = "Cobros registrados")
 		String fuente,
 
 		@Schema(description = "Con que columna se recorto el periodo",

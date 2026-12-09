@@ -73,11 +73,10 @@ public class ContinuidadEnElReporte implements ReporteContributor {
 	static final String PERMISO_HC_READ = "hc:read";
 
 	private static final String CRITERIO_ALTA =
-			"cerrada_en de la sesion con proxima conducta ALTA, instante proyectado a la zona de la sede";
-	private static final String CRITERIO_DESTINO = "personas con alta en el periodo que, despues de "
-			+ "su primera alta del periodo y hasta el momento de la consulta, cerraron una sesion o "
-			+ "asistieron a una clase de un servicio de esta naturaleza en la sede; una persona "
-			+ "cuenta una vez por naturaleza y las naturalezas no se suman";
+			"Por el día en que se cerró la sesión que dio el alta, en el horario de la sede.";
+	private static final String CRITERIO_DESTINO = "Personas con alta en el período que después, y "
+			+ "hasta hoy, tuvieron una sesión o fueron a una clase de un servicio de este tipo en "
+			+ "la sede. Cada persona cuenta una vez por tipo, y los tipos no se suman.";
 
 	private final CierresClinicosDirectory cierres;
 	private final HistoriaClinicaDirectory historias;
@@ -171,24 +170,24 @@ public class ContinuidadEnElReporte implements ReporteContributor {
 
 		long conAlta = primeraAlta.size();
 		List<IndicadorDeReporte> indicadores = new ArrayList<>();
-		indicadores.add(IndicadorDeReporte.contando("continuidad-altas", "Altas clinicas",
-				altas.size(), "M14 sesion", CRITERIO_ALTA + "; una por sesion"));
+		indicadores.add(IndicadorDeReporte.contando("continuidad-altas", "Altas clínicas",
+				altas.size(), "Sesiones de atención", CRITERIO_ALTA + " Una por sesión."));
 		indicadores.add(IndicadorDeReporte.contando("continuidad-personas-con-alta",
-				"Personas con alta", conAlta, "M14 sesion + M09 historia_clinica",
-				CRITERIO_ALTA + "; personas distintas"));
+				"Personas con alta", conAlta, "Sesiones de atención e historias clínicas",
+				CRITERIO_ALTA + " Personas distintas."));
 		for (String naturaleza : ClasificacionDeOferta.NATURALEZAS) {
 			indicadores.add(IndicadorDeReporte.contando(
 					"continuidad-a-" + naturaleza.toLowerCase(),
-					"Pasan a un servicio " + naturaleza,
+					"Pasan a un servicio " + enPalabras(naturaleza),
 					cuantas(porNaturaleza, naturaleza),
-					"M14 sesion + M28 inscripcion_clase + M27 servicio.naturaleza",
+					"Sesiones, inscripciones a clases y servicios",
 					CRITERIO_DESTINO));
 		}
 		indicadores.add(IndicadorDeReporte.porcentaje("continuidad-tasa-preventivo",
 				"Continuidad a un servicio preventivo",
 				Porcentajes.de(cuantas(porNaturaleza, "PREVENTIVO"), conAlta),
-				"M14 sesion + M28 inscripcion_clase + M27 servicio.naturaleza",
-				"personas que pasan a PREVENTIVO sobre personas con alta (CA-M23-008-06)"));
+				"Sesiones, inscripciones a clases y servicios",
+				"Personas que pasan a un servicio preventivo sobre las personas con alta."));
 
 		List<FilaDeReporte> filas = new ArrayList<>();
 		for (String naturaleza : ClasificacionDeOferta.NATURALEZAS) {
@@ -216,5 +215,15 @@ public class ContinuidadEnElReporte implements ReporteContributor {
 
 	private static long cuantas(Map<String, Set<Long>> porNaturaleza, String naturaleza) {
 		return porNaturaleza.getOrDefault(naturaleza, Set.of()).size();
+	}
+
+	/** El tipo de servicio como se lee en pantalla: {@code CLINICO} es "clínico". */
+	private static String enPalabras(String naturaleza) {
+		return switch (naturaleza) {
+			case "CLINICO" -> "clínico";
+			case "TERAPEUTICO" -> "terapéutico";
+			case "PREVENTIVO" -> "preventivo";
+			default -> naturaleza.toLowerCase(java.util.Locale.ROOT);
+		};
 	}
 }

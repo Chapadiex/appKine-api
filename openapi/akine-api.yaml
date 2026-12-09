@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.233.0
+  version: 0.234.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -3239,6 +3239,87 @@ paths:
                 $ref: "#/components/schemas/ProgresoDeConsultaResponse"
           description: Los pasos hasta ahora
       summary: Ver qué está haciendo el asistente
+      tags:
+      - Asistente
+  /api/v1/consultorios/{consultorioId}/asistente/reportes/interpretar:
+    post:
+      description: |-
+        Convierte un pedido escrito ("turnos de los últimos 5 días", "lo cobrado este año") en el reporte y el período de la pantalla de Reportes. **No genera el reporte**: el cliente lo pide después con `generarReporte`, que aplica los permisos de siempre. El modelo de lenguaje solo elige filtros; nunca ve ni calcula un número.
+
+        Requiere `asistente:use`, el interruptor `akine.asistente.enabled` y la IA del centro. El texto viaja al proveedor del modelo; la auditoría no lo guarda. Si el pedido no corresponde a ningún reporte, responde 200 sin `reporte` y `entendido` dice por qué.
+      operationId: interpretarPedidoDeReporte
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PedidoDeReporteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PedidoDeReporteInterpretadoResponse"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PedidoDeReporteInterpretadoResponse"
+          description: "Los filtros, o por qué no se entendió"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`validation-error`: pedido vacío o de más de 300 caracteres"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `asistente:use` o sin contexto de trabajo activo
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`not-found`: la sede no existe o es de otro tenant"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`asistente-deshabilitado`: el interruptor o la IA del centro\
+            \ están apagados"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`asistente-no-disponible`: el modelo no responde; `asistente-sin-servicio`:\
+            \ el centro no tiene IA o su credencial no sirve; `ia-cupo-agotado`: llegó\
+            \ al cupo del mes"
+      summary: Elegir un reporte con palabras
       tags:
       - Asistente
   /api/v1/consultorios/{consultorioId}/caja/jornadas:
@@ -47679,8 +47760,8 @@ components:
           example: Cobrado
         fuente:
           type: string
-          description: De que modulo y tabla sale
-          example: M19 cobro
+          description: "De donde sale el numero, en palabras del usuario"
+          example: Cobros registrados
         moneda:
           type: string
           description: ISO-4217 cuando el tipo es DINERO
@@ -51781,6 +51862,49 @@ components:
         version:
           type: integer
           format: int64
+    PedidoDeReporteInterpretadoResponse:
+      type: object
+      description: "Los filtros de la pantalla de Reportes que salen del pedido. Sin\
+        \ `reporte`, el pedido no se entendio y `entendido` dice por que"
+      properties:
+        desde:
+          type:
+          - string
+          - "null"
+          format: date
+          description: Primer dia del periodo
+          example: 2026-12-05
+        entendido:
+          type: string
+          description: "Lo que se va a mostrar, o por que no se pudo, para el usuario"
+          example: Turnos de la sede del 5 al 9 de diciembre.
+        hasta:
+          type:
+          - string
+          - "null"
+          format: date
+          description: "Ultimo dia del periodo, inclusive"
+          example: 2026-12-09
+        reporte:
+          type:
+          - string
+          - "null"
+          description: "Codigo del reporte, el mismo de `generarReporte`. Vacio si\
+            \ no se entendio"
+          example: TURNOS
+      required:
+      - entendido
+    PedidoDeReporteRequest:
+      type: object
+      description: "El pedido de un reporte, escrito con palabras"
+      properties:
+        texto:
+          type: string
+          example: Turnos de los últimos 5 días
+          maxLength: 300
+          minLength: 0
+      required:
+      - texto
     PedidoRecienteResponse:
       type: object
       description: Un pedido de prueba recibido hace poco
@@ -57546,7 +57670,7 @@ components:
           example: Cobrado
         fuente:
           type: string
-          example: M19 cobro
+          example: Cobros registrados
         moneda:
           type: string
           description: ISO-4217 cuando el tipo es DINERO
