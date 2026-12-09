@@ -145,7 +145,7 @@ moneda. No mueve la caja.
 - **No veo la lista de cargos**: la persona todavía no tiene ninguno. Los cargos se generan al
   cerrar una atención o al vender un pase; no se cargan a mano.
 - **«La caja de esta sede no esta abierta»**: el efectivo necesita la caja abierta. Abrila en
-  **Caja diaria** o elegí otro medio.
+  **Caja y movimientos** o elegí otro medio.
 - **«El servidor sumo los importes y no dan el total declarado»**: lo imputado y lo recibido no
   coinciden. Revisá los importes.
 - **La deuda ya no tiene el saldo que figuraba**: alguien cobró antes. Tocá **Recargar los saldos
