@@ -106,6 +106,23 @@ class PortalDelPacienteIT {
 	}
 
 	@Test
+	@DisplayName("una practica que no esta en la lista guardada del portal (creada despues de guardar) se ofrece y se reserva")
+	void practica_creada_despues_de_guardar() {
+		// La configuracion guardada antes de dar de alta la practica: la lista queda vacia.
+		s.prenderPortal(admin, 3);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM portal_oferta WHERE organization_id = ?",
+				Long.class, admin.organizationId())).isZero();
+		Usuario ana = s.pacienteConAcceso(admin, "ana", "30111226");
+
+		Respuesta listado = s.get("/api/v1/portal/ofertas", ana.token());
+		assertThat(listado.status()).as(listado.body()).isEqualTo(200);
+		assertThat(listado.body()).contains("\"ofertaId\":" + ofertaId);
+
+		Respuesta reserva = reservar(ana, proximoLunes);
+		assertThat(reserva.status()).as(reserva.body()).isEqualTo(201);
+	}
+
+	@Test
 	@DisplayName("reserva: fuera de ventana es 409; la buena queda con origen PORTAL y otro paciente no la cancela")
 	void reservar_y_cancelar() {
 		Usuario ana = s.pacienteConAcceso(admin, "ana", "30111223");

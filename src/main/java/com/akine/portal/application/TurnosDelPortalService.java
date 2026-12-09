@@ -13,7 +13,6 @@ import com.akine.portal.application.TitularDelPortal.Titular;
 import com.akine.portal.domain.PortalPolitica;
 import com.akine.portal.domain.exception.PortalNoEncontradoException;
 import com.akine.portal.domain.exception.ReglaDelPortalException;
-import com.akine.portal.domain.port.PortalRepositoryPorts;
 import com.akine.scheduling.spi.AutogestionDeTurnos;
 import com.akine.scheduling.spi.HorarioLibre;
 import com.akine.scheduling.spi.ReservaDelPaciente;
@@ -29,7 +28,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /** Los turnos del paciente desde el portal (diseno §5.5 y §5.6). */
 @Service
@@ -37,19 +35,17 @@ public class TurnosDelPortalService {
 
 	private final TitularDelPortal titular;
 	private final AutogestionDeTurnos autogestion;
-	private final PortalRepositoryPorts.PoliticaPort politicas;
 	private final OfertaDirectory ofertas;
 	private final ConsultorioDirectory consultorios;
 	private final ContextoClinicoDeAgenda contextoClinico;
 	private final CoberturasAplicablesDirectory coberturas;
 
 	public TurnosDelPortalService(TitularDelPortal titular, AutogestionDeTurnos autogestion,
-			PortalRepositoryPorts.PoliticaPort politicas, OfertaDirectory ofertas,
+			OfertaDirectory ofertas,
 			ConsultorioDirectory consultorios, ContextoClinicoDeAgenda contextoClinico,
 			CoberturasAplicablesDirectory coberturas) {
 		this.titular = titular;
 		this.autogestion = autogestion;
-		this.politicas = politicas;
 		this.ofertas = ofertas;
 		this.consultorios = consultorios;
 		this.contextoClinico = contextoClinico;
@@ -92,13 +88,13 @@ public class TurnosDelPortalService {
 
 	public List<OfertaDelPortal> ofertas(OperatingActor actor) {
 		Titular t = titular.exigir(actor);
-		Set<Long> reservables = politicas.ofertasReservables(t.organizationId());
 		List<ContextoClinicoDeAgenda.CasoAgendable> casos =
 				contextoClinico.casosActivosDe(t.organizationId(), t.personaId());
 		List<ConsultorioSnapshot> activas = consultorios.activas(t.organizationId());
 		List<OfertaDelPortal> resultado = new ArrayList<>();
 		for (OfertaSnapshot o : ofertas.activasDeLaOrganizacion(t.organizationId())) {
-			if (!reservables.contains(o.id()) || o.grupal()) {
+			// Se ofrecen todas las practicas activas e individuales del centro; portal_oferta no filtra.
+			if (o.grupal()) {
 				continue;
 			}
 			if (o.requiereCasoClinico() && ReglasDelPortal.casoCompatible(casos, o.id()).isEmpty()) {
@@ -204,9 +200,6 @@ public class TurnosDelPortalService {
 	// =================================================================================
 
 	private OfertaSnapshot reservable(Titular t, long ofertaId) {
-		if (!politicas.ofertasReservables(t.organizationId()).contains(ofertaId)) {
-			throw noReservable();
-		}
 		return ofertas.activasDeLaOrganizacion(t.organizationId()).stream()
 				.filter(o -> o.id() == ofertaId && !o.grupal())
 				.findFirst()
