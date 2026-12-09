@@ -805,12 +805,41 @@ class ControlDeLaFichaTest {
 	}
 
 	@Test
-	void los_fragmentos_de_puro_conector_no_son_una_observacion() {
-		String dictado = "Reconoce que subió doce kilos. Más o menos. O sea, bueno.";
+	void las_etiquetas_y_las_muletillas_puras_no_son_una_observacion() {
+		String dictado = "Antecedentes: tiene diabetes. El paciente es jubilado. Eh, bueno.";
 
-		List<ItemDeFicha> items = controlar(dictado, item(OBSERVACION, "subió doce kilos", "subió doce kilos"));
+		List<ItemDeFicha> items = controlar(dictado, item(CONDICION, "DIABETES", "tiene diabetes"),
+				item(OCUPACION, "jubilado", "jubilado"));
 
-		assertThat(campos(items)).containsExactly("OBSERVACION:subió doce kilos:MODELO");
+		assertThat(campos(items)).containsExactly("CONDICION:DIABETES:MODELO", "OCUPACION:jubilado:MODELO");
+	}
+
+	@Test
+	void el_verbo_generico_o_conector_pegado_a_una_cita_de_su_frase_se_descarta() {
+		// n-largo-02: "reconoce que" antes de la cita.
+		List<ItemDeFicha> items = controlar("Reconoce que subió doce kilos en los últimos dos años.",
+				item(OBSERVACION, "subió doce kilos en los últimos dos años", "subió doce kilos en los últimos dos años"));
+
+		assertThat(campos(items)).containsExactly("OBSERVACION:subió doce kilos en los últimos dos años:MODELO");
+	}
+
+	@Test
+	void los_modificadores_que_cambian_el_sentido_nunca_se_descartan() {
+		// n-largo-01/02/03: "mas o menos" tras "come y duerme como siempre".
+		List<ItemDeFicha> items = controlar("Dice que come y duerme como siempre, más o menos.",
+				item(OBSERVACION, "come y duerme", "come y duerme"));
+
+		assertThat(campos(items)).anySatisfy(c -> assertThat(c).startsWith("OBSERVACION:").endsWith(":SIN_UBICAR")
+				.contains("más o menos"));
+	}
+
+	@Test
+	void que_viene_se_pega_a_su_frase_y_no_se_pierde() {
+		// n-largo-01: "la autorizacion la trae la semana que viene".
+		List<ItemDeFicha> items = controlar("Tiene obra social, la autorización la trae la semana que viene.",
+				item(OBSERVACION, "Tiene obra social", "Tiene obra social"));
+
+		assertThat(campos(items)).anySatisfy(c -> assertThat(c).contains("semana que viene"));
 	}
 
 	@Test

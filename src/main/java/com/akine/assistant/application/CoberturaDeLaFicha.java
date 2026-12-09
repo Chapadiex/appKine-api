@@ -35,6 +35,16 @@ final class CoberturaDeLaFicha {
 	static final Set<String> CONECTORES = Set.of("y", "e", "o", "u", "ni", "pero", "eh", "ehh", "em", "mm",
 			"mmm", "este", "bueno", "sea", "entonces", "tambien", "ademas");
 
+	/** Etiquetas de seccion y muletillas puras: no llevan informacion, un tramo hecho solo de ellas se descarta. */
+	private static final Set<String> ETIQUETAS = Set.of("antecedentes", "antecedente", "datos", "dato", "ocupacion",
+			"paciente", "pacientes", "la", "el", "es", "senor", "senora", "senorita", "un", "una", "uno", "1", "se", "llama",
+			"nombre", "edad", "motivo", "consulta", "de", "del", "que", "a", "ver", "digamos", "mira", "vea", "claro", "no", "si");
+
+	/** Palabras que cambian el sentido: un tramo con alguna nunca se descarta por ser "generico". */
+	private static final Set<String> MODIFICADORES = Set.of("mas", "menos", "poco", "poca", "mucho", "mucha", "nada",
+			"no", "nunca", "sin", "casi", "muy", "tampoco", "siempre", "aproximadamente", "tal", "vez", "quizas",
+			"capaz", "viene", "pasada", "pasado", "proxima", "proximo");
+
 	private CoberturaDeLaFicha() {
 	}
 
@@ -70,7 +80,7 @@ final class CoberturaDeLaFicha {
 			i = fin + 1;
 		}
 		tramos.sort(java.util.Comparator.comparingInt(Tramo::inicio));
-		return juntarLosDeUnaFrase(dictado, unidades, cubierta, pegarLosDebiles(dictado, unidades, tramos))
+		return juntarLosDeUnaFrase(dictado, unidades, cubierta, pegarLosDebiles(dictado, unidades, cubierta, tramos))
 				.stream().map(Tramo::texto).toList();
 	}
 
@@ -87,25 +97,28 @@ final class CoberturaDeLaFicha {
 	 * se conserva si trae un numero: lo que tiene contenido nunca se pierde.
 	 */
 	private static List<Tramo> pegarLosDebiles(String dictado, List<TextoDeDictado.Unidad> unidades,
-			List<Tramo> tramos) {
+			BitSet cubierta, List<Tramo> tramos) {
 		List<Tramo> resultado = new ArrayList<>();
 		for (int i = 0; i < tramos.size(); i++) {
 			Tramo t = tramos.get(i);
 			if (esDebil(t)) {
+				// Etiqueta de seccion, muletilla o verbo generico pegado a una cita: no tiene informacion.
+				if (esEtiqueta(t) || esVerboGenericoDeUnaCita(dictado, unidades, cubierta, t)) {
+					continue;
+				}
 				Tramo anterior = resultado.isEmpty() ? null : resultado.get(resultado.size() - 1);
 				Tramo siguiente = i + 1 < tramos.size() ? tramos.get(i + 1) : null;
-				if (anterior != null && vecinos(dictado, unidades, anterior, t)) {
+				if (anterior != null && vecinos(dictado, unidades, cubierta, anterior, t)) {
 					resultado.set(resultado.size() - 1,
 							new Tramo(anterior.inicio(), t.fin(), dictado.substring(anterior.inicio(), t.fin())));
 					continue;
 				}
-				if (siguiente != null && vecinos(dictado, unidades, t, siguiente)) {
+				if (siguiente != null && vecinos(dictado, unidades, cubierta, t, siguiente)) {
 					tramos.set(i + 1, new Tramo(t.inicio(), siguiente.fin(), dictado.substring(t.inicio(), siguiente.fin())));
 					continue;
 				}
-				if (t.texto().chars().noneMatch(Character::isDigit)) {
-					continue;
-				}
+				// Sin vecino: sale como observacion propia, con la palabra con contenido anterior que la ancle.
+				t = conAnclaje(dictado, unidades, cubierta, t);
 			}
 			resultado.add(t);
 		}
@@ -144,13 +157,64 @@ final class CoberturaDeLaFicha {
 		return true;
 	}
 
+	private static List<String> palabrasDe(Tramo t) {
+		return TextoDeDictado.palabras(TextoDeDictado.unidades(t.texto()));
+	}
+
+	/** Si el tramo es solo una etiqueta de seccion o una muletilla ("Antecedentes", "el paciente es"). */
+	private static boolean esEtiqueta(Tramo t) {
+		return palabrasDe(t).stream().allMatch(p -> ETIQUETAS.contains(p) || CONECTORES.contains(p) || RELLENO.contains(p));
+	}
+
+	/**
+	 * Si es un verbo generico o un conector pegado a una cita aceptada de su misma frase ("Le colocaron una",
+	 * "reconoce que" antes de la cita): lo dice la cita, no se pierde nada.
+	 */
+	private static boolean esVerboGenericoDeUnaCita(String dictado, List<TextoDeDictado.Unidad> unidades,
+			BitSet cubierta, Tramo t) {
+		if (t.texto().chars().anyMatch(Character::isDigit)
+				|| palabrasDe(t).stream().anyMatch(MODIFICADORES::contains)) {
+			return false;
+		}
+		for (int i = 0; i < unidades.size(); i++) {
+			TextoDeDictado.Unidad u = unidades.get(i);
+			if (u.inicio() >= t.fin()) {
+				return cubierta.get(i) && dictado.substring(t.fin(), u.inicio()).isBlank();
+			}
+		}
+		return false;
+	}
+
+	/** Suma al comienzo del tramo, si hace falta, hasta la palabra con contenido anterior de su misma frase. */
+	private static Tramo conAnclaje(String dictado, List<TextoDeDictado.Unidad> unidades, BitSet cubierta,
+			Tramo t) {
+		int inicio = t.inicio();
+		for (int i = unidades.size() - 1, pasos = 0; i >= 0 && pasos < 6; i--) {
+			TextoDeDictado.Unidad u = unidades.get(i);
+			if (u.fin() > t.inicio()) {
+				continue;
+			}
+			pasos++;
+			if (cubierta.get(i) || FIN_DE_FRASE.matcher(dictado.substring(u.fin(), inicio)).find()) {
+				break;
+			}
+			inicio = u.inicio();
+			if (contenidoReal(u.palabra())) {
+				return new Tramo(inicio, t.fin(), dictado.substring(inicio, t.fin()));
+			}
+		}
+		return t;
+	}
+
 	private static boolean esDebil(Tramo t) {
 		return TextoDeDictado.unidades(t.texto()).stream().noneMatch(u -> contenidoReal(u.palabra()));
 	}
 
 	/** Si dos tramos estan en la misma frase y a lo sumo {@value #HUECO_MAXIMO} palabras uno del otro. */
-	private static boolean vecinos(String dictado, List<TextoDeDictado.Unidad> unidades, Tramo a, Tramo b) {
-		if (FIN_DE_FRASE.matcher(dictado.substring(a.fin(), b.inicio())).find()) {
+	private static boolean vecinos(String dictado, List<TextoDeDictado.Unidad> unidades, BitSet cubierta, Tramo a,
+			Tramo b) {
+		if (FIN_DE_FRASE.matcher(dictado.substring(a.fin(), b.inicio())).find()
+				|| !sinCitaEntre(unidades, cubierta, a.fin(), b.inicio())) {
 			return false;
 		}
 		return unidades.stream().filter(u -> u.inicio() >= a.fin() && u.fin() <= b.inicio()).count() <= HUECO_MAXIMO;
@@ -174,8 +238,7 @@ final class CoberturaDeLaFicha {
 		while (ultima >= primera && CONECTORES.contains(corrida.get(ultima).palabra())) {
 			ultima--;
 		}
-		if (primera > ultima || corrida.subList(primera, ultima + 1).stream()
-				.noneMatch(u -> conContenido(u.palabra()))) {
+		if (primera > ultima) {
 			return;
 		}
 		int inicio = corrida.get(primera).inicio();
