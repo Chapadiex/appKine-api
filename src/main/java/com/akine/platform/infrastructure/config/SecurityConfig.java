@@ -84,7 +84,7 @@ import com.akine.platform.spi.config.PerfilesDeEjecucion;
  * —{@code /auth/refresh} y {@code /auth/logout}, que reciben {@code akine_rt}— y el navegador
  * manda las cookies solo, sin que la pagina intervenga. Para esos dos corre
  * {@link OriginCsrfFilter}, que valida {@code Origin} contra los origenes permitidos por
- * configuracion, tal como exige ADR-0017. Es la defensa que se suma al {@code SameSite=Strict}
+ * configuracion, tal como exige ADR-0017. Es la defensa que se suma al {@code SameSite=Lax}
  * de la cookie: {@code SameSite} depende del navegador, la validacion de {@code Origin} no.
  */
 @Configuration
@@ -438,7 +438,7 @@ public class SecurityConfig {
 	 * {@code Authorization: Bearer}, un header que un sitio ajeno no puede hacer que el
 	 * navegador envie.
 	 *
-	 * <h2>Por que hace falta si la cookie ya es SameSite=Strict</h2>
+	 * <h2>Por que hace falta si la cookie ya es SameSite=Lax</h2>
 	 *
 	 * <p>Porque {@code SameSite} lo aplica el navegador y no todos lo aplican igual: hay
 	 * clientes viejos que lo ignoran, y hay navegadores que relajan la regla en navegaciones de

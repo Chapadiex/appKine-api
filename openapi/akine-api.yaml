@@ -660,7 +660,7 @@ paths:
       description: |-
         Verifica las credenciales y emite el par de tokens de una sesion nueva.
 
-        El access token sale en el cuerpo y dura una hora. El refresh token NO sale en el cuerpo: viaja en la cookie akine_rt, que es httpOnly, Secure, SameSite=Strict y esta acotada a Path=/api/v1/auth. El cliente no puede leerla ni necesita hacerlo; para renovar solo llama a POST /auth/refresh con credentials incluidas.
+        El access token sale en el cuerpo y dura una hora. El refresh token NO sale en el cuerpo: viaja en la cookie akine_rt, que es httpOnly, Secure, SameSite=Lax y esta acotada a Path=/api/v1/auth. El cliente no puede leerla ni necesita hacerlo; para renovar solo llama a POST /auth/refresh con credentials incluidas.
 
         El token sale con alcance pre_context: autentica la identidad y no habilita ninguna operacion de negocio. El paso siguiente es GET /api/v1/me/contexts y despues POST /api/v1/auth/context.
 
@@ -61503,7 +61503,7 @@ components:
       type: http
     refreshCookie:
       description: |-
-        Refresh token en cookie httpOnly, Secure y SameSite=Strict. El cliente no puede leerla ni escribirla: la emite el servidor y la manda el navegador. Un cliente generado tiene que hacer estas dos llamadas con las credenciales incluidas (withCredentials / credentials: 'include').
+        Refresh token en cookie httpOnly, Secure y SameSite=Lax. El cliente no puede leerla ni escribirla: la emite el servidor y la manda el navegador. Un cliente generado tiene que hacer estas dos llamadas con las credenciales incluidas (withCredentials / credentials: 'include').
 
         Cada canje la rota: el valor presentado queda invalidado aunque el canje falle.
       in: cookie
