@@ -1,5 +1,6 @@
 package com.akine.assistant.infrastructure;
 
+import com.akine.assistant.domain.ContextoDeDictado;
 import com.akine.assistant.domain.exception.DictadoNoDisponibleException;
 import com.akine.assistant.domain.port.Transcriptor;
 
@@ -27,7 +28,7 @@ public class TranscriptorConCupo implements Transcriptor {
 	}
 
 	@Override
-	public String transcribir(byte[] audio, String tipoContenido, Duration plazo) {
+	public String transcribir(byte[] audio, String tipoContenido, Duration plazo, ContextoDeDictado contexto) {
 		long inicio = System.nanoTime();
 		boolean conCupo;
 		try {
@@ -45,7 +46,7 @@ public class TranscriptorConCupo implements Transcriptor {
 			if (restante.isNegative() || restante.isZero()) {
 				throw new DictadoNoDisponibleException();
 			}
-			return transcriptor.transcribir(audio, tipoContenido, restante);
+			return transcriptor.transcribir(audio, tipoContenido, restante, contexto);
 		}
 		finally {
 			cupos.release();

@@ -44,7 +44,7 @@ public class DictadoConfig {
 		if ("prueba".equals(t.tipo())) {
 			return new TranscriptorDePrueba();
 		}
-		return new TranscriptorConCupo(new WhisperTranscriptor(t.url(), t.modelo(), t.idioma(), t.vocabulario()),
+		return new TranscriptorConCupo(new WhisperTranscriptor(t.url(), t.modelo(), t.idioma(), t.vocabulario(), t.vocabularioFicha()),
 				t.concurrencia());
 	}
 

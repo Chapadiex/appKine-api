@@ -1,5 +1,6 @@
 package com.akine.assistant.infrastructure;
 
+import com.akine.assistant.domain.ContextoDeDictado;
 import com.akine.assistant.domain.exception.DictadoInvalidoException;
 import com.akine.assistant.domain.exception.DictadoNoDisponibleException;
 import com.akine.assistant.domain.port.Transcriptor;
@@ -17,6 +18,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -38,26 +40,40 @@ public class WhisperTranscriptor implements Transcriptor {
 	private static final java.util.regex.Pattern TIPO_MIME =
 			java.util.regex.Pattern.compile("[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*");
 
+	/**
+	 * Whisper atiende como mucho 224 tokens de prompt y, si se pasa, descarta el principio. No hay tokenizador
+	 * en el servidor: se aproxima con 3 caracteres por token, que es conservador para castellano
+	 * (suele andar en 3 a 4), y el tope queda en 672 caracteres.
+	 */
+	static final int TOPE_DE_CARACTERES_DEL_PROMPT = 224 * 3;
+
 	private final HttpClient http;
 	private final ObjectMapper json = JsonMapper.builder().build();
 	private final URI endpoint;
 	private final String modelo;
 	private final String idioma;
 	private final String vocabulario;
+	private final String vocabularioFicha;
 
 	public WhisperTranscriptor(String url, String modelo, String idioma, String vocabulario) {
+		this(url, modelo, idioma, vocabulario, List.of());
+	}
+
+	public WhisperTranscriptor(String url, String modelo, String idioma, String vocabulario,
+			List<String> vocabularioFicha) {
 		this.endpoint = URI.create(url.replaceAll("/+$", "") + "/v1/audio/transcriptions");
 		this.modelo = modelo;
 		this.idioma = idioma;
 		this.vocabulario = vocabulario;
+		this.vocabularioFicha = vocabularioFicha == null ? "" : String.join(", ", vocabularioFicha) + ".";
 		this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 	}
 
 	@Override
-	public String transcribir(byte[] audio, String tipoContenido, Duration plazo) {
+	public String transcribir(byte[] audio, String tipoContenido, Duration plazo, ContextoDeDictado contexto) {
 		HttpResponse<String> respuesta;
 		try {
-			respuesta = http.send(armar(audio, tipoContenido, plazo), HttpResponse.BodyHandlers.ofString());
+			respuesta = http.send(armar(audio, tipoContenido, plazo, contexto), HttpResponse.BodyHandlers.ofString());
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
@@ -85,7 +101,49 @@ public class WhisperTranscriptor implements Transcriptor {
 		}
 	}
 
-	HttpRequest armar(byte[] audio, String tipoContenido, Duration plazo) {
+	/**
+	 * El prompt de la llamada: el vocabulario base y, con {@code FICHA}, el de la ficha a continuacion.
+	 * Si no entran en el tope, se recorta primero el base (por el principio, sin cortar palabras); el de la
+	 * ficha solo se toca si por si solo se pasa, y ahi se corta el final.
+	 */
+	String promptPara(ContextoDeDictado contexto) {
+		String base = vocabulario == null ? "" : vocabulario.strip();
+		if (contexto != ContextoDeDictado.FICHA || vocabularioFicha.length() <= 1) {
+			return base;
+		}
+		if (vocabularioFicha.length() >= TOPE_DE_CARACTERES_DEL_PROMPT) {
+			return cortarElFinal(vocabularioFicha, TOPE_DE_CARACTERES_DEL_PROMPT);
+		}
+		int lugarParaElBase = TOPE_DE_CARACTERES_DEL_PROMPT - vocabularioFicha.length() - 1;
+		if (base.length() > lugarParaElBase) {
+			base = cortarElPrincipio(base, lugarParaElBase);
+		}
+		return base.isEmpty() ? vocabularioFicha : base + " " + vocabularioFicha;
+	}
+
+	private static String cortarElPrincipio(String texto, int maximo) {
+		if (maximo <= 0) {
+			return "";
+		}
+		String resto = texto.substring(texto.length() - maximo);
+		// Si el corte cayo en medio de una palabra, se descarta esa palabra a medias.
+		if (!Character.isWhitespace(texto.charAt(texto.length() - maximo - 1))) {
+			int espacio = resto.indexOf(' ');
+			resto = espacio < 0 ? "" : resto.substring(espacio + 1);
+		}
+		return resto.strip();
+	}
+
+	private static String cortarElFinal(String texto, int maximo) {
+		String corte = texto.substring(0, maximo);
+		if (!Character.isWhitespace(texto.charAt(maximo))) {
+			int espacio = corte.lastIndexOf(' ');
+			corte = espacio < 0 ? corte : corte.substring(0, espacio);
+		}
+		return corte.strip();
+	}
+
+	HttpRequest armar(byte[] audio, String tipoContenido, Duration plazo, ContextoDeDictado contexto) {
 		String limite = "akine-" + UUID.randomUUID();
 		// Sin capacidad inicial calculada del audio: el tope lo pone el servicio (akine.dictado.max-bytes).
 		ByteArrayOutputStream cuerpo = new ByteArrayOutputStream();
@@ -95,8 +153,9 @@ public class WhisperTranscriptor implements Transcriptor {
 		campo(cuerpo, limite, "language", idioma);
 		campo(cuerpo, limite, "response_format", "json");
 		campo(cuerpo, limite, "temperature", "0");
-		if (vocabulario != null && !vocabulario.isBlank()) {
-			campo(cuerpo, limite, "prompt", vocabulario);
+		String prompt = promptPara(contexto);
+		if (!prompt.isBlank()) {
+			campo(cuerpo, limite, "prompt", prompt);
 		}
 		escribir(cuerpo, "--" + limite + "\r\n"
 				+ "Content-Disposition: form-data; name=\"file\"; filename=\"dictado." + extension(tipo)
