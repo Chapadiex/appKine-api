@@ -642,7 +642,8 @@ public class TratamientoService {
 				.orElseThrow(() -> new SesionNotAccessibleException(sesionId));
 
 		// Propiedad, no permiso: escribir en la atencion ajena es 409, no 403.
-		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId));
+		sesion.exigirPropiedadDe(membershipDe(actor, organizationId, consultorioId),
+				AutoriaDeLaAtencion.esAdministrador(memberships, organizationId, actor.accountId()));
 
 		// Una sesion cerrada no se edita: se enmienda, y eso es 06.06.
 		if (sesion.estaCerrada()) {

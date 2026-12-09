@@ -19,6 +19,7 @@ import com.akine.scheduling.domain.exception.TurnoNotAccessibleException;
 import com.akine.scheduling.domain.port.SchedulingRepositoryPorts.TurnoEventoRepositoryPort;
 import com.akine.scheduling.domain.port.SchedulingRepositoryPorts.TurnoRepositoryPort;
 import com.akine.scheduling.spi.AtencionProbe;
+import com.akine.scheduling.spi.PrepagoDeTurnoProbe;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -44,6 +45,9 @@ import java.util.Map;
  * cambiarla dejaria dos versiones de lo que se cobro: 409 {@code turno-con-atencion-cerrada}. Con la
  * atencion abierta el cambio entra, y el cierre cobra la practica nueva.
  *
+ * <p>Tampoco vale con el turno ya cobrado (prepago vigente, 08/12/2026): el cobro se calculo con la
+ * practica del turno. Mismo 409, con su propio mensaje.
+ *
  * <p>El horario no cambia: el paciente ya esta en el centro, y la duracion de la practica nueva no le
  * mueve el turno. <b>Sin lock de sede</b>, igual que las observaciones: no ocupa ni libera lugar.
  */
@@ -58,6 +62,7 @@ public class CambioDePracticaDelTurnoService {
 	private final ConsultorioDirectory consultorios;
 	private final PermissionGuard permissionGuard;
 	private final AtencionProbe atenciones;
+	private final PrepagoDeTurnoProbe prepagos;
 	private final AgendaDelProfesional agendaDelProfesional;
 	private final AuditTrail auditTrail;
 
@@ -68,6 +73,7 @@ public class CambioDePracticaDelTurnoService {
 			ConsultorioDirectory consultorios,
 			PermissionGuard permissionGuard,
 			AtencionProbe atenciones,
+			PrepagoDeTurnoProbe prepagos,
 			AgendaDelProfesional agendaDelProfesional,
 			AuditTrail auditTrail) {
 
@@ -77,6 +83,7 @@ public class CambioDePracticaDelTurnoService {
 		this.consultorios = consultorios;
 		this.permissionGuard = permissionGuard;
 		this.atenciones = atenciones;
+		this.prepagos = prepagos;
 		this.agendaDelProfesional = agendaDelProfesional;
 		this.auditTrail = auditTrail;
 	}
@@ -109,6 +116,9 @@ public class CambioDePracticaDelTurnoService {
 		AtencionProbe.AtencionDeTurno atencion = atenciones.atencionesDe(organizationId, List.of(turnoId)).get(turnoId);
 		if (atencion != null && atencion.cerrada()) {
 			throw new TurnoConAtencionCerradaException(turnoId);
+		}
+		if (prepagos.prepagosDe(organizationId, List.of(turnoId)).containsKey(turnoId)) {
+			throw TurnoConAtencionCerradaException.cobrado(turnoId);
 		}
 		if (turno.getOfertaId() == ofertaId) {
 			return TurnoView.de(turno);

@@ -17,9 +17,15 @@ import java.time.Instant;
  *   <li>{@code httpOnly} — el JavaScript de la pagina no puede leerla. Sin esto, un XSS se
  *       lleva una sesion de doce horas y la proteccion entera se cae.</li>
  *   <li>{@code Secure} — no viaja por HTTP plano. Sin esto, cualquier red hostil la lee.</li>
- *   <li>{@code SameSite=Strict} — el navegador no la manda en requests originados por otro
- *       sitio. Es la mitad del CSRF de este endpoint; la otra mitad es la validacion de
- *       {@code Origin} en la cadena de filtros.</li>
+ *   <li>{@code SameSite=Lax} — el navegador no la manda en un POST originado por otro sitio,
+ *       que es lo unico que aceptan refresh y logout. Es la mitad del CSRF de este endpoint; la
+ *       otra mitad es la validacion de {@code Origin} en la cadena de filtros.
+ *       <p><b>Lax y no Strict, a proposito</b> (08/12/2026). Las dos solo difieren en las
+ *       navegaciones GET de primer nivel desde otro sitio, y con {@code Path=/api/v1/auth}
+ *       ninguna navegacion llega a esta cookie: Strict no agregaba proteccion. Si costaba
+ *       sesiones: hay navegadores (WebKit sobre todo) que retienen las cookies Strict en
+ *       requests propios de una pagina a la que se llego desde otro sitio o que se restauro, y
+ *       el refresh salia sin cookie y mandaba al usuario a "sesion expirada".</li>
  *   <li>{@code Path=/api/v1/auth} — <b>no</b> viaja a ningun endpoint de negocio. Reduce la
  *       superficie: una credencial de doce horas no tiene por que acompanar cada consulta de
  *       turnos.</li>
@@ -100,7 +106,7 @@ final class RefreshCookies {
 		return ResponseCookie.from(NOMBRE, valor)
 				.httpOnly(true)
 				.secure(true)
-				.sameSite("Strict")
+				.sameSite("Lax")
 				.path(PATH);
 	}
 }

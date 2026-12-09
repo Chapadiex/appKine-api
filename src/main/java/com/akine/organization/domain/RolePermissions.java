@@ -142,7 +142,7 @@ public final class RolePermissions {
 			PermissionCode.AUDITORIA_READ_CLINICA,
 			Set.of(RoleCode.ORG_ADMIN, RoleCode.CONSULTORIO_ADMIN),
 			PermissionCode.PACIENTE_MANAGE, Set.of(RoleCode.PROFESIONAL),
-			PermissionCode.HC_READ, Set.of(RoleCode.ORG_ADMIN, RoleCode.CONSULTORIO_ADMIN),
+			PermissionCode.HC_READ, Set.of(RoleCode.CONSULTORIO_ADMIN),
 			PermissionCode.HC_WRITE, Set.of(RoleCode.CONSULTORIO_ADMIN),
 			PermissionCode.AGENDA_HORARIO, Set.of(RoleCode.ADMINISTRATIVO, RoleCode.PROFESIONAL),
 			PermissionCode.TURNO_SOBRETURNO, Set.of(RoleCode.ADMINISTRATIVO, RoleCode.PROFESIONAL),
@@ -267,8 +267,16 @@ public final class RolePermissions {
 				// autorizarse por pertenencia. Lo tiene todo el personal; PACIENTE no.
 				Map.entry(PermissionCode.PACIENTE_READ, PermissionScope.ORGANIZACION),
 				// DP-47 (decision del usuario del 15/11): el dueño del centro carga lo que declara el
-				// paciente, igual que el mostrador. Sigue sin hc:read ni hc:write: no lee la historia.
+				// paciente, igual que el mostrador.
 				Map.entry(PermissionCode.HC_DECLARAR, PermissionScope.ORGANIZACION),
+				// Decision del usuario del 08/12/2026: el administrador tiene todos los permisos, tambien
+				// los clinicos. Inicia y carga atenciones a nombre del profesional del turno
+				// (encounter.application.AutoriaDeLaAtencion); revierte el "No por defecto" de la matriz.
+				Map.entry(PermissionCode.HC_READ, PermissionScope.ORGANIZACION),
+				Map.entry(PermissionCode.HC_WRITE, PermissionScope.ORGANIZACION),
+				Map.entry(PermissionCode.SESION_REGISTER, PermissionScope.ORGANIZACION),
+				Map.entry(PermissionCode.SESION_AMEND, PermissionScope.ORGANIZACION),
+				Map.entry(PermissionCode.EVOLUCION_SUGERIR, PermissionScope.ORGANIZACION),
 				Map.entry(PermissionCode.TURNO_READ, PermissionScope.ORGANIZACION),
 				Map.entry(PermissionCode.TURNO_MANAGE, PermissionScope.ORGANIZACION),
 				Map.entry(PermissionCode.TURNO_SOBRETURNO, PermissionScope.ORGANIZACION),

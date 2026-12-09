@@ -250,6 +250,64 @@ class PermissionEvaluatorServiceTest {
 		}
 
 		@Test
+		@DisplayName("Plantilla del centro: un permiso de todo el centro marcado rige para el de sede")
+		void la_plantilla_concede_lo_de_todo_el_centro_a_la_sede() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipDeSede(CONSULTORIO_ID, RoleCode.PROFESIONAL));
+			given(grantRepository.findAllByMembershipIdAndActiveTrue(MEMBERSHIP_ID)).willReturn(List.of());
+			given(plantillaRepository.findByOrganizationIdAndRoleCode(ORG_ID, RoleCode.PROFESIONAL))
+					.willReturn(Optional.of(new RolPlantilla(ORG_ID, RoleCode.PROFESIONAL, Set.of(
+							PermissionCode.TURNO_READ, PermissionCode.TENANT_READ), ACCOUNT_ID)));
+
+			PermissionDecision decision = decidir(PermissionCode.TENANT_READ, null);
+
+			assertThat(decision.granted()).isTrue();
+			assertThat(decision.grantedByScope()).isEqualTo("ORGANIZACION");
+		}
+
+		@Test
+		@DisplayName("Plantilla del centro: sin marcar, el de sede sigue sin decidir sobre el centro")
+		void sin_marcar_lo_de_todo_el_centro_sigue_cerrado() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipDeSede(CONSULTORIO_ID, RoleCode.PROFESIONAL));
+			given(grantRepository.findAllByMembershipIdAndActiveTrue(MEMBERSHIP_ID)).willReturn(List.of());
+			given(plantillaRepository.findByOrganizationIdAndRoleCode(ORG_ID, RoleCode.PROFESIONAL))
+					.willReturn(Optional.of(new RolPlantilla(ORG_ID, RoleCode.PROFESIONAL, Set.of(
+							PermissionCode.TURNO_READ, PermissionCode.TENANT_READ), ACCOUNT_ID)));
+
+			// Marco tenant:read, no tenant:update: lo marcado no arrastra a lo demas.
+			PermissionDecision decision = decidir(PermissionCode.TENANT_UPDATE, null);
+			assertThat(decision.granted()).isFalse();
+			assertThat(decision.denial()).isEqualTo(DenialKind.NO_PERMISSION);
+		}
+
+		@Test
+		@DisplayName("Sin plantilla guardada, el de sede no decide sobre el centro")
+		void sin_plantilla_el_de_sede_no_decide_sobre_el_centro() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipDeSede(CONSULTORIO_ID, RoleCode.PROFESIONAL));
+			given(grantRepository.findAllByMembershipIdAndActiveTrue(MEMBERSHIP_ID)).willReturn(List.of());
+			given(plantillaRepository.findByOrganizationIdAndRoleCode(ORG_ID, RoleCode.PROFESIONAL))
+					.willReturn(Optional.empty());
+
+			assertThat(decidir(PermissionCode.TENANT_READ, null).granted()).isFalse();
+		}
+
+		@Test
+		@DisplayName("Un permiso de sede marcado no se vuelve de todo el centro")
+		void lo_de_sede_marcado_no_decide_sobre_el_centro() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipDeSede(CONSULTORIO_ID, RoleCode.ADMINISTRATIVO));
+			given(grantRepository.findAllByMembershipIdAndActiveTrue(MEMBERSHIP_ID)).willReturn(List.of());
+			given(plantillaRepository.findByOrganizationIdAndRoleCode(ORG_ID, RoleCode.ADMINISTRATIVO))
+					.willReturn(Optional.of(new RolPlantilla(ORG_ID, RoleCode.ADMINISTRATIVO, Set.of(
+							PermissionCode.TURNO_READ, PermissionCode.CAJA_OPERATE), ACCOUNT_ID)));
+
+			assertThat(decidir(PermissionCode.CAJA_OPERATE, CONSULTORIO_ID).granted()).isTrue();
+			assertThat(decidir(PermissionCode.CAJA_OPERATE, null).granted()).isFalse();
+		}
+
+		@Test
 		@DisplayName("Plantilla del centro: el profesional conserva su alcance angosto en la agenda")
 		void la_plantilla_conserva_el_alcance_de_la_base() {
 			sinRolDePlataforma();
@@ -633,6 +691,8 @@ class PermissionEvaluatorServiceTest {
 							"paciente:read",
 							// DP-47: carga lo que declara el paciente, sin leer la historia.
 							"hc:declarar",
+							// 08/12/2026: el administrador tiene también los permisos clínicos.
+							"hc:read", "hc:write", "sesion:register", "sesion:amend", "evolucion:sugerir",
 							// `convenio:manage` se sumo en AKINE-03.03, cuando nacio `contracting`,
 							// el modulo que lo evalua. La matriz §2 se lo da al ORG_ADMIN en la fila
 							// Administrar Convenios y la enmienda esta en la matriz §13.

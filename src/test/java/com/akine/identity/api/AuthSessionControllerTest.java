@@ -188,7 +188,7 @@ class AuthSessionControllerTest {
 		assertThat(cookie).startsWith("akine_rt=" + REFRESH_PLANO);
 		assertThat(cookie).contains("HttpOnly");
 		assertThat(cookie).contains("Secure");
-		assertThat(cookie).contains("SameSite=Strict");
+		assertThat(cookie).contains("SameSite=Lax");
 		assertThat(cookie).contains("Path=/api/v1/auth");
 		assertThat(cookie)
 				.as("12 h desde el reloj fijo, o sea el vencimiento absoluto y no un TTL suelto")
@@ -261,7 +261,7 @@ class AuthSessionControllerTest {
 		String cookie = resultado.getResponse().getHeader(HttpHeaders.SET_COOKIE);
 		assertThat(cookie).startsWith("akine_rt=refresh-sucesor");
 		assertThat(cookie).contains("HttpOnly").contains("Secure")
-				.contains("SameSite=Strict").contains("Path=/api/v1/auth");
+				.contains("SameSite=Lax").contains("Path=/api/v1/auth");
 		assertThat(resultado.getResponse().getContentAsString())
 				.doesNotContain("refresh-sucesor");
 	}
@@ -430,7 +430,7 @@ class AuthSessionControllerTest {
 		String cookie = resultado.getResponse().getHeader(HttpHeaders.SET_COOKIE);
 		assertThat(cookie).startsWith("akine_rt=;");
 		assertThat(cookie).contains("Max-Age=0").contains("HttpOnly").contains("Secure")
-				.contains("SameSite=Strict").contains("Path=/api/v1/auth");
+				.contains("SameSite=Lax").contains("Path=/api/v1/auth");
 		verify(sessionService).cerrarSesion(REFRESH_PLANO);
 	}
 

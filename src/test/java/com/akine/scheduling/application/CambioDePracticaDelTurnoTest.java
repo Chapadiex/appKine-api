@@ -14,6 +14,7 @@ import com.akine.scheduling.domain.exception.TurnoConAtencionCerradaException;
 import com.akine.scheduling.domain.port.SchedulingRepositoryPorts.TurnoEventoRepositoryPort;
 import com.akine.scheduling.domain.port.SchedulingRepositoryPorts.TurnoRepositoryPort;
 import com.akine.scheduling.spi.AtencionProbe;
+import com.akine.scheduling.spi.PrepagoDeTurnoProbe;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,6 +58,7 @@ class CambioDePracticaDelTurnoTest {
 	@Mock private ConsultorioDirectory consultorios;
 	@Mock private PermissionGuard permissionGuard;
 	@Mock private AtencionProbe atenciones;
+	@Mock private PrepagoDeTurnoProbe prepagos;
 
 	private final OperatingActor actor = new OperatingActor(9L, false, ORG, SEDE);
 	private CambioDePracticaDelTurnoService service;
@@ -65,7 +67,7 @@ class CambioDePracticaDelTurnoTest {
 	@BeforeEach
 	void preparar() {
 		service = new CambioDePracticaDelTurnoService(turnos, eventos, ofertas, consultorios, permissionGuard,
-				atenciones, mock(AgendaDelProfesional.class), mock(AuditTrail.class));
+				atenciones, prepagos, mock(AgendaDelProfesional.class), mock(AuditTrail.class));
 		Instant inicio = Instant.now().plus(Duration.ofDays(1));
 		turno = new Turno(ORG, SEDE, OFERTA_EVAL, 7L, 31L, null, inicio, inicio.plus(Duration.ofMinutes(45)),
 				9L, Instant.now(), null, null);
@@ -99,6 +101,18 @@ class CambioDePracticaDelTurnoTest {
 		ArgumentCaptor<TurnoEvento> evento = ArgumentCaptor.forClass(TurnoEvento.class);
 		verify(eventos).registrar(evento.capture());
 		assertThat(evento.getValue().getTipo()).isEqualTo(TipoEventoTurno.PRACTICA_CAMBIADA);
+	}
+
+	@Test
+	void cambiar_practica_de_un_turno_cobrado_es_409() {
+		given(prepagos.prepagosDe(anyLong(), any())).willReturn(Map.of(TURNO,
+				new PrepagoDeTurnoProbe.PrepagoDeTurno(TURNO, 9L, java.math.BigDecimal.TEN, java.math.BigDecimal.TEN, "ARS")));
+
+		assertThatThrownBy(() -> service.cambiar(actor, SEDE, TURNO, OFERTA_SESION, 0L))
+				.isInstanceOf(TurnoConAtencionCerradaException.class)
+				.hasMessageContaining("ya se cobro");
+		assertThat(turno.getPracticaId()).isEqualTo(PRACTICA_EVAL);
+		verify(turnos, never()).saveAndFlush(any());
 	}
 
 	@Test

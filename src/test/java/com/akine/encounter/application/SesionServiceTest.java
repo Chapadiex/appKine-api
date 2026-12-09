@@ -269,6 +269,33 @@ class SesionServiceTest {
 	}
 
 	@Test
+	@DisplayName("08/12/2026: el administrador inicia el turno de otro profesional a nombre de ese profesional")
+	void el_administrador_inicia_a_nombre_del_profesional() {
+		given(memberships.findByAccount(ORG_ID, CUENTA_PROPIA)).willReturn(List.of(
+				new ConsultorioMembershipSnapshot(MEMBERSHIP_PROPIA, CUENTA_PROPIA, ORG_ID,
+						null, "ORG_ADMIN", "ACTIVA", Instant.EPOCH, null, true, true)));
+		given(sesiones.findVivaPorTurno(ORG_ID, TURNO_ID)).willReturn(Optional.empty());
+		given(turnos.find(ORG_ID, CONSULTORIO_ID, TURNO_ID))
+				.willReturn(Optional.of(turno(MEMBERSHIP_AJENA, true)));
+
+		assertThat(service.iniciar(actor, CONSULTORIO_ID, TURNO_ID, null).profesionalId())
+				.isEqualTo(MEMBERSHIP_AJENA);
+	}
+
+	@Test
+	@DisplayName("08/12/2026: el administrador escribe en la atencion de otro profesional sin volverse su dueño")
+	void el_administrador_escribe_la_atencion_ajena() {
+		given(memberships.findByAccount(ORG_ID, CUENTA_PROPIA)).willReturn(List.of(
+				new ConsultorioMembershipSnapshot(MEMBERSHIP_PROPIA, CUENTA_PROPIA, ORG_ID,
+						null, "ORG_ADMIN", "ACTIVA", Instant.EPOCH, null, true, true)));
+		given(sesiones.findByIdInScope(ORG_ID, CONSULTORIO_ID, 1L))
+				.willReturn(Optional.of(sesionExistente(MEMBERSHIP_AJENA)));
+
+		assertThat(service.guardarBorrador(actor, CONSULTORIO_ID, 1L, "{}", 0L).profesionalId())
+				.isEqualTo(MEMBERSHIP_AJENA);
+	}
+
+	@Test
 	@DisplayName("Un turno sin profesional asignado lo atiende quien inicia")
 	void turno_sin_profesional() {
 		// Una oferta que no requiere profesional produce turnos sin uno —M27 lo permite— pero una

@@ -182,7 +182,9 @@ class HistoriaClinicaApiIT {
 		// lo que esta fuera de alcance se responde 404.
 		Tenant a = crearTenant("orga");
 		long personaDeA = crearPaciente(a);
-		Tenant b = crearTenant("orgbadm", "ORG_ADMIN");
+		// Desde el 08/12/2026 el ORG_ADMIN tiene hc:read: el actor sin permiso clinico es el
+		// ADMINISTRATIVO.
+		Tenant b = crearTenant("orgbadm", "ADMINISTRATIVO");
 		long personaDeB = crearPaciente(b);
 
 		assertThat(get(base(personaDeA), b.token()).status())

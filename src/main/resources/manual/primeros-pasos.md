@@ -73,7 +73,7 @@ solo las pantallas que su rol le permite.
 2. **Recepción**: cuando llega, lo marcás en la pestaña **Recepción** de la Agenda.
 3. **Atención**: el profesional registra la sesión. Al cerrarla, el sistema calcula lo que se debe.
 4. **Cobro**: en **Pagos y saldos** del paciente, o desde la recepción, registrás lo que paga.
-5. **Caja**: al final del día, en :icono[economia]: **Economía → Caja diaria**, contás el efectivo
+5. **Caja**: al final del día, en :icono[economia]: **Economía → Caja y movimientos**, contás el efectivo
    y cerrás.
 
 > [!importante]

@@ -143,14 +143,6 @@ class ContinuidadYServiciosEnElReporteIT {
 
 		LocalDate hoy = hoy();
 
-		// Sin hc:read la seccion no se calcula: se omite y se declara (CA-M23-008-02).
-		ReporteView sinPermiso = reportes.generar(reporteDe(t), t.consultorioId(), ReporteCode.CONTINUIDAD,
-				hoy.minusDays(5), hoy.plusDays(5));
-		assertThat(sinPermiso.secciones()).isEmpty();
-		assertThat(sinPermiso.omitidas()).extracting(ReporteView.SeccionOmitida::seccion)
-				.containsExactly("continuidad");
-
-		otorgarHcRead(t, membership);
 		ReporteView vista = reportes.generar(reporteDe(t), t.consultorioId(), ReporteCode.CONTINUIDAD,
 				hoy.minusDays(5), hoy.plusDays(5));
 
@@ -549,16 +541,6 @@ class ContinuidadYServiciosEnElReporteIT {
 				new BigDecimal(importe), new BigDecimal(importe), estado, oferta, new BigDecimal(importe),
 				anulada ? utc(Instant.now()) : null, anulada ? t.actor().accountId() : null,
 				anulada ? "Sintetica" : null);
-	}
-
-	private void otorgarHcRead(Tenant t, long membership) {
-		jdbc.update("""
-				INSERT INTO membership_grant (organization_id, membership_id, permission_code,
-				                              granted_by_account_id, reason, valid_from, active,
-				                              version, created_at, updated_at)
-				VALUES (?, ?, 'HC_READ', ?, 'sintetico', (CURRENT_TIMESTAMP - INTERVAL '1 days'), true, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-				""", t.organizationId(), membership, t.actor().accountId());
 	}
 
 	private static String utc(Instant instante) {

@@ -83,17 +83,15 @@ class ReporteReadIT {
 	// =================================================================================
 
 	@Test
-	@DisplayName("ORG_ADMIN ve el reporte de toda la sede; lo clinico se omite por permiso de seccion")
+	@DisplayName("ORG_ADMIN ve el reporte de toda la sede, tambien las sesiones (08/12/2026)")
 	void el_org_admin_ve_toda_la_sede() {
 		ReporteView vista = generar(centro.orgAdmin(), ReporteCode.OPERATIVO);
 
 		assertThat(valor(vista, "turnos", "turnos-totales")).isEqualByComparingTo("5");
 		// Tiene cobro:register: la economia de la sede le llega.
-		assertThat(secciones(vista)).contains("turnos", "economia");
-		assertThat(vista.omitidas())
-				.extracting(ReporteView.SeccionOmitida::seccion,
-						ReporteView.SeccionOmitida::permisoRequerido)
-				.containsExactly(tuple("sesiones", "sesion:register"));
+		// Desde el 08/12/2026 tiene sesion:register por base: las sesiones tambien le llegan.
+		assertThat(secciones(vista)).contains("turnos", "economia", "sesiones");
+		assertThat(vista.omitidas()).isEmpty();
 		assertThat(codigosDeAdvertencia(vista)).doesNotContain("alcance-actividad-propia");
 	}
 
@@ -275,11 +273,9 @@ class ReporteReadIT {
 		SerieDeReporteView serie = serie(centro.orgAdmin(), ReporteCode.OPERATIVO, AgrupacionDeSerie.DIA);
 
 		assertThat(totalDe(serie, "turnos-totales")).isEqualByComparingTo("5");
-		assertThat(serie.omitidas())
-				.extracting(ReporteView.SeccionOmitida::seccion, ReporteView.SeccionOmitida::permisoRequerido)
-				.containsExactly(tuple("sesiones", "sesion:register"));
+		assertThat(serie.omitidas()).isEmpty();
 		assertThat(serie.series()).extracting(SerieDeReporteView.Serie::seccion)
-				.doesNotContain("sesiones").contains("turnos", "economia");
+				.contains("turnos", "economia", "sesiones");
 		assertThat(serie.series()).allSatisfy(s -> assertThat(s.puntos()).hasSize(11));
 	}
 

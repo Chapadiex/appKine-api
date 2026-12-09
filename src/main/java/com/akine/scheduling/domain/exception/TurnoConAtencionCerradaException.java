@@ -11,8 +11,21 @@ public class TurnoConAtencionCerradaException extends RuntimeException {
 	private final long turnoId;
 
 	public TurnoConAtencionCerradaException(long turnoId) {
-		super("La atencion del turno " + turnoId + " ya se cerro: la practica no se puede cambiar");
+		this(turnoId, "La atencion del turno " + turnoId + " ya se cerro: la practica no se puede cambiar");
+	}
+
+	private TurnoConAtencionCerradaException(long turnoId, String mensaje) {
+		super(mensaje);
 		this.turnoId = turnoId;
+	}
+
+	/**
+	 * El turno ya se cobro (prepago o cobro desde el panel del turno): lo cobrado responde a la
+	 * practica del turno y cambiarla dejaria el cobro contando otra prestacion (08/12/2026).
+	 */
+	public static TurnoConAtencionCerradaException cobrado(long turnoId) {
+		return new TurnoConAtencionCerradaException(turnoId,
+				"El turno " + turnoId + " ya se cobro: la practica no se puede cambiar");
 	}
 
 	public long getTurnoId() {

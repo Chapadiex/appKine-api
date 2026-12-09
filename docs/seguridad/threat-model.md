@@ -42,8 +42,8 @@ servicio · E elevación de privilegios.
 | STRIDE | Amenaza | Controles existentes |
 |---|---|---|
 | S | Fuerza bruta / credential stuffing sobre el login | `RateLimitFilter` (30/min por ruta+IP, 5/min el registro, 10/min el alta directa); Argon2id; política de contraseñas con denylist |
-| S | Robo de refresh token | Cookie `akine_rt` `httpOnly`+`Secure`+`SameSite=Strict`, `Path=/api/v1/auth`; rotación en cada uso con **detección de reuso que revoca la familia** (ADR-0017); persistido solo como SHA-256 |
-| S | CSRF sobre `/auth/refresh` y `/auth/logout` | `SameSite=Strict` + filtro de `Origin`/`Referer` contra la lista CORS + `Content-Type: application/json` |
+| S | Robo de refresh token | Cookie `akine_rt` `httpOnly`+`Secure`+`SameSite=Lax`, `Path=/api/v1/auth`; rotación en cada uso con **detección de reuso que revoca la familia** (ADR-0017); persistido solo como SHA-256 |
+| S | CSRF sobre `/auth/refresh` y `/auth/logout` | `SameSite=Lax` + filtro de `Origin`/`Referer` contra la lista CORS + `Content-Type: application/json` |
 | I | Enumeración de cuentas | Respuestas uniformes en login, registro, reset y reenvío (ADR-0018). Excepción declarada: el alta directa de colaborador responde 404 si el email no existe, mitigado con su cupo propio y `MEMBERSHIP_ALTA_RECHAZADA` |
 | E | Token `pre_context` usado contra endpoints de negocio | `TenantContextFilter` rechaza todo endpoint de negocio sin `scope=context` (403, nunca 401) |
 | E | Rol revocado que sigue en un token vigente | El rol del claim no se usa para decidir: cada request re-resuelve la membership vigente contra la base (`PermissionEvaluatorService`) |
