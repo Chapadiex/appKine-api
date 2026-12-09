@@ -70,7 +70,8 @@ final class CoberturaDeLaFicha {
 			i = fin + 1;
 		}
 		tramos.sort(java.util.Comparator.comparingInt(Tramo::inicio));
-		return pegarLosDebiles(dictado, unidades, tramos).stream().map(Tramo::texto).toList();
+		return juntarLosDeUnaFrase(dictado, unidades, cubierta, pegarLosDebiles(dictado, unidades, tramos))
+				.stream().map(Tramo::texto).toList();
 	}
 
 	/** Una palabra que dice algo: ni un numero, ni relleno, ni un verbo o tipo generico ("colocaron", "operacion"). */
@@ -109,6 +110,38 @@ final class CoberturaDeLaFicha {
 			resultado.add(t);
 		}
 		return resultado;
+	}
+
+	/**
+	 * Los tramos de una misma frase que quedan separados solo por conectores, puntuacion o relleno (nada de
+	 * lo que haya en el medio esta dentro de una cita aceptada) se juntan en una observacion, con el texto
+	 * tal cual se dijo del primero al ultimo.
+	 */
+	private static List<Tramo> juntarLosDeUnaFrase(String dictado, List<TextoDeDictado.Unidad> unidades,
+			BitSet cubierta, List<Tramo> tramos) {
+		List<Tramo> resultado = new ArrayList<>();
+		for (Tramo t : tramos) {
+			Tramo anterior = resultado.isEmpty() ? null : resultado.get(resultado.size() - 1);
+			if (anterior != null && t.inicio() >= anterior.fin()
+					&& !FIN_DE_FRASE.matcher(dictado.substring(anterior.fin(), t.inicio())).find()
+					&& sinCitaEntre(unidades, cubierta, anterior.fin(), t.inicio())) {
+				resultado.set(resultado.size() - 1,
+						new Tramo(anterior.inicio(), t.fin(), dictado.substring(anterior.inicio(), t.fin())));
+			} else {
+				resultado.add(t);
+			}
+		}
+		return resultado;
+	}
+
+	private static boolean sinCitaEntre(List<TextoDeDictado.Unidad> unidades, BitSet cubierta, int desde, int hasta) {
+		for (int i = 0; i < unidades.size(); i++) {
+			TextoDeDictado.Unidad u = unidades.get(i);
+			if (u.inicio() >= desde && u.fin() <= hasta && cubierta.get(i)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static boolean esDebil(Tramo t) {

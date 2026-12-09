@@ -244,17 +244,16 @@ final class ControlDeLaFicha {
 				if (!valorSaleDeLaFrase(valor, frase)) {
 					return descartar(item, "palabras del valor que la frase no dice");
 				}
-				String zona = item.zona() != null && ControlDelDictado.estaDicho(item.zona(), frase.texto())
+				String zona = item.zona() != null && ControlDelDictado.estaDicho(item.zona(), citaPlana)
 						? item.zona().strip() : null;
 				if (item.zona() != null && zona == null) {
-					anotar(item, "zona que la frase no dice (se quita)");
+					anotar(item, "zona que la cita no dice (se quita)");
 				}
 				Integer anio = item.anio() != null && item.anio() >= CatalogoDeLaFicha.ANIO_MIN
-						&& item.anio() <= anioActual && (anioDicho(citaPlana, item.anio(), anioActual)
-								|| anioDicho(frase.texto(), item.anio(), anioActual))
+						&& item.anio() <= anioActual && anioDicho(citaPlana, item.anio(), anioActual)
 						? item.anio() : null;
 				if (item.anio() != null && anio == null) {
-					anotar(item, "anio fuera de rango o que ni la cita ni su frase dicen (se quita)");
+					anotar(item, "anio fuera de rango o que la cita no dice (se quita)");
 				}
 				return new Valido(new ItemDeFicha(CampoDeFicha.ANTECEDENTE, tipo, valor, anio, zona, citaPlana.strip(),
 						OrigenDeItemDeFicha.MODELO), false);

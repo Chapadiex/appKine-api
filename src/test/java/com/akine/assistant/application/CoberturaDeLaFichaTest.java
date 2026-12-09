@@ -95,6 +95,31 @@ class CoberturaDeLaFichaTest {
 				.containsExactly("por la mañana", "Después toma enalapril por la noche");
 	}
 
+	// ------------------------------------------------------------------ observaciones legibles
+
+	@Test
+	void los_tramos_de_una_frase_separados_por_conectores_se_juntan_en_una_observacion() {
+		String dictado = "Le pusieron dos stents hace cuatro años, en 2022, después de un infarto, y por eso toma aspirina de cien todos los días.";
+
+		List<ItemDeFicha> items = controlar(dictado,
+				new ItemDeFicha(CampoDeFicha.ANTECEDENTE, "MEDICACION", "aspirina de cien todos los días", null, null,
+						"toma aspirina de cien todos los días", MODELO));
+
+		assertThat(items).filteredOn(i -> i.origen() == SIN_UBICAR).extracting(ItemDeFicha::valor)
+				.containsExactly("Le pusieron dos stents hace cuatro años, en 2022, después de un infarto");
+	}
+
+	@Test
+	void no_se_junta_lo_que_tiene_una_cita_aceptada_en_el_medio_ni_lo_de_otra_frase() {
+		String dictado = "Pesa mucho, tiene diabetes, y duerme mal. Camina poco.";
+
+		List<ItemDeFicha> items = controlar(dictado,
+				new ItemDeFicha(CONDICION, null, "DIABETES", null, null, "tiene diabetes", MODELO));
+
+		assertThat(items).filteredOn(i -> i.origen() == SIN_UBICAR).extracting(ItemDeFicha::valor)
+				.containsExactly("Pesa mucho", "duerme mal", "Camina poco");
+	}
+
 	// ------------------------------------------------------------------ propiedad
 
 	private static List<String> dictados() throws Exception {

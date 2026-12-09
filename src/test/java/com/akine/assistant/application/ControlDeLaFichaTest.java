@@ -716,13 +716,35 @@ class ControlDeLaFichaTest {
 	}
 
 	@Test
-	void el_anio_tiene_que_estar_en_la_cita_o_en_su_frase_y_no_en_otra() {
-		// En la frase pero no en la cita: se acepta.
+	void el_anio_y_la_zona_tienen_que_salir_de_la_cita_y_no_de_la_frase() {
+		// En la frase pero no en la cita: se quita el atributo, el item queda.
 		ItemDeFicha enLaFrase = new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "cesárea", 1976, null, "dos cesáreas", MODELO);
-		assertThat(controlar(LARGO, enLaFrase).get(0).anio()).isEqualTo(1976);
-		// En otra frase: se quita.
-		ItemDeFicha enOtra = new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "cesárea", 2022, null, "dos cesáreas", MODELO);
-		assertThat(controlar(LARGO, enOtra).get(0).anio()).isNull();
+		ItemDeFicha sinAnio = controlar(LARGO, enLaFrase).get(0);
+		assertThat(sinAnio.valor()).isEqualTo("cesárea");
+		assertThat(sinAnio.anio()).isNull();
+		// En la cita: se conserva.
+		ItemDeFicha enLaCita = new ItemDeFicha(ANTECEDENTE, "QUIRURGICO", "cesárea", 1976, null, "dos cesáreas, en 1976", MODELO);
+		assertThat(controlar(LARGO, enLaCita).get(0).anio()).isEqualTo(1976);
+	}
+
+	@Test
+	void n_largo_03_la_sertralina_no_hereda_el_anio_de_la_muerte_del_marido() {
+		List<ItemDeFicha> items = controlar("Tuvo depresión después de que falleció su marido en 2018 y hoy toma sertralina de cincuenta.",
+				new ItemDeFicha(ANTECEDENTE, "MEDICACION", "sertralina de cincuenta", 2018, null,
+						"hoy toma sertralina de cincuenta", MODELO));
+
+		assertThat(items.get(0).valor()).isEqualTo("sertralina de cincuenta");
+		assertThat(items.get(0).anio()).isNull();
+	}
+
+	@Test
+	void n_med_02_el_ibuprofeno_no_hereda_la_rodilla_de_otra_parte_de_la_frase() {
+		List<ItemDeFicha> items = controlar("Está con ibuprofeno 600 cada ocho horas por el dolor de rodilla.",
+				new ItemDeFicha(ANTECEDENTE, "MEDICACION", "ibuprofeno 600 cada ocho horas", null, "rodilla",
+						"ibuprofeno 600 cada ocho horas", MODELO));
+
+		assertThat(items.get(0).valor()).isEqualTo("ibuprofeno 600 cada ocho horas");
+		assertThat(items.get(0).zona()).isNull();
 	}
 
 	@Test
@@ -800,8 +822,7 @@ class ControlDeLaFichaTest {
 				item(CONDICION, "Prótesis / implante", "prótesis total de cadera derecha en 2019"));
 
 		assertThat(campos(items)).containsExactly("CONDICION:Prótesis / implante:MODELO",
-				"OBSERVACION:le hicieron la rehabilitación en otro lugar:SIN_UBICAR",
-				"OBSERVACION:quedó muy conforme:SIN_UBICAR");
+				"OBSERVACION:le hicieron la rehabilitación en otro lugar, quedó muy conforme:SIN_UBICAR");
 	}
 
 	@Test
