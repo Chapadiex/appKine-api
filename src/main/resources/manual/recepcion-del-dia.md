@@ -113,9 +113,10 @@ arancel de la práctica, o **Coseguro** cuando la llegada se validó con cobertu
 el arancel menos lo que paga la obra social. Aunque el centro no cobre antes de atender, el importe aparece igual
 cuando el paciente llega, con la aclaración de que no se exige.
 
-1. Tocá **Cobrar** en la fila; antes de validar la llegada está en el menú **⋯**. Se abre
-   **Registrar un prepago**, con el importe ya cargado.
-2. Tocá **Registrar el prepago** y después **Volver a la recepción del día**. La fila dice
+1. Tocá **Cobrar** en la fila; antes de validar la llegada está en el menú **⋯**. Se abre un panel
+   al costado con la cuenta: el costo de la práctica, lo que paga la cobertura y lo que paga el
+   paciente, con el importe ya cargado.
+2. Elegí el **Medio de pago**, tocá **Cobrar** y confirmá. El panel se cierra y la fila dice
    **Cobrado** con el importe.
 
 Se puede cobrar antes de que llegue el paciente. Si al cerrar la sesión el importe resulta otro,
