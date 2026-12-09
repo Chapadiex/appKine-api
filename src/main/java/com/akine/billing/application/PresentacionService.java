@@ -588,20 +588,50 @@ public class PresentacionService {
 		if (!TextoDeBusqueda.hay(q)) {
 			return null;
 		}
-		return ETIQUETAS_DE_ESTADO.entrySet().stream()
-				.filter(e -> TextoDeBusqueda.contiene(e.getValue(), q))
-				.map(Map.Entry::getKey)
+		// Un borrador no tiene numero y la pantalla lo rotula "Sin número (borrador)".
+		return java.util.stream.Stream.concat(
+						ETIQUETAS_DE_ESTADO.entrySet().stream()
+								.filter(e -> TextoDeBusqueda.contiene(e.getValue(), q))
+								.map(Map.Entry::getKey),
+						TextoDeBusqueda.contiene("Sin número (borrador)", q)
+								? java.util.stream.Stream.of("BORRADOR") : java.util.stream.Stream.<String>empty())
+				.distinct()
 				.sorted()
 				.collect(java.util.stream.Collectors.joining(","));
 	}
 
+	/** Lo que puede ir antes del numero de lote, ya sin espacios ni puntos y en minusculas. */
+	private static final java.util.Set<String> PREFIJOS_DE_LOTE =
+			java.util.Set.of("", "n", "nº", "n°", "no", "nro", "#");
+
+	/** Mas largo que esto no es un numero de lote ("lote N.º 123456789" entra holgado). */
+	private static final int MAXIMO_TEXTO_DE_LOTE = 40;
+
 	/** El texto como numero de lote, si lo es; si no, {@code null}, que no coincide con nada. */
-	private static Integer numeroDelLote(String q) {
-		String texto = q == null ? "" : q.strip();
-		if (texto.isEmpty() || texto.length() > 9 || !texto.chars().allMatch(Character::isDigit)) {
+	static Integer numeroDelLote(String q) {
+		// "N.º 12", "Nº 12", "Nro 12", "lote 12" y "#12" son el lote 12, como lo rotula la pantalla.
+		// Sin expresiones regulares sobre el texto del usuario (CodeQL java/polynomial-redos): se
+		// separan los digitos del final y se compara el prefijo, sin espacios ni puntos, contra una lista.
+		if (q == null || q.length() > MAXIMO_TEXTO_DE_LOTE) {
 			return null;
 		}
-		return Integer.valueOf(texto);
+		String texto = q.strip().toLowerCase(java.util.Locale.ROOT);
+		int inicioDelNumero = texto.length();
+		while (inicioDelNumero > 0 && Character.isDigit(texto.charAt(inicioDelNumero - 1))) {
+			inicioDelNumero--;
+		}
+		String numero = texto.substring(inicioDelNumero);
+		if (numero.isEmpty() || numero.length() > 9) {
+			return null;
+		}
+		StringBuilder prefijo = new StringBuilder();
+		for (char c : texto.substring(0, inicioDelNumero).toCharArray()) {
+			if (!Character.isWhitespace(c) && c != '.') {
+				prefijo.append(c);
+			}
+		}
+		String sinLote = prefijo.indexOf("lote") == 0 ? prefijo.substring(4) : prefijo.toString();
+		return PREFIJOS_DE_LOTE.contains(sinLote) ? Integer.valueOf(numero) : null;
 	}
 
 	/** El detalle con sus items. */

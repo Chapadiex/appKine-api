@@ -300,6 +300,29 @@ class HistorialDeAgendaIT {
 				.getTotalElements()).isZero();
 	}
 
+	@Test
+	@DisplayName("historial: q encuentra por el texto del tipo como se ve ('Se canceló un turno'), con otras mayusculas y tildes")
+	void busqueda_por_el_texto_del_tipo() {
+		AgendaFixtures fixtures = new AgendaFixtures(jdbc);
+		Fixture sede = fixtures.crear(1);
+		long pro = sede.profesionalMembershipId();
+		TurnoView cancelado = turnos.reservar(sede.actor(), sede.consultorioId(), sede.ofertaId(),
+				new ReservaCommand(sede.personaA(), hora(9), pro, null)).turno();
+		ciclo.cancelar(sede.actor(), sede.consultorioId(), cancelado.id(), "motivo xyz", cancelado.version());
+		OperatingActor lector = new OperatingActor(
+				sede.actor().accountId(), false, sede.organizationId(), sede.consultorioId(), "ORG_ADMIN");
+
+		java.util.function.Function<String, java.util.List<TipoDeCambioDeAgenda>> buscar = q ->
+				historial.listar(lector, sede.organizationId(),
+						new FiltroDeHistorialDeAgenda(pro, null, Set.of(), null, null, q), PageRequest.of(0, 10))
+						.getContent().stream().map(CambioDeAgendaView::tipo).toList();
+
+		assertThat(buscar.apply("SE CANCELO UN TURNO")).containsExactly(TipoDeCambioDeAgenda.TURNO_CANCELACION);
+		assertThat(buscar.apply("se reservó un TURNO")).containsExactly(TipoDeCambioDeAgenda.TURNO_RESERVA);
+		assertThat(buscar.apply("turno trasladado")).isEmpty();
+		assertThat(buscar.apply(null)).hasSize(2);
+	}
+
 	private CambioDeAgendaView soloUno(OperatingActor lector, Fixture sede, TipoDeCambioDeAgenda tipo) {
 		Page<CambioDeAgendaView> pagina = historial.listar(lector, sede.organizationId(),
 				new FiltroDeHistorialDeAgenda(sede.profesionalMembershipId(), null, Set.of(tipo), null, null, null),

@@ -222,7 +222,7 @@ public class SerieDeTurnosController {
 			@RequestParam(defaultValue = "0") @Parameter(description = "Pagina, base cero") int page,
 			@RequestParam(defaultValue = "20") @Parameter(description = "Tamano de pagina, maximo 100") int size,
 			@RequestParam(required = false) @Parameter(
-					description = "Texto a buscar en el paciente (apellido, nombre, documento), la oferta o el profesional; varias palabras deben aparecer todas", example = "perez")
+					description = "Texto a buscar en el paciente (apellido, nombre, documento; tambien Apellido, Nombre o DNI 123), la oferta o el profesional; varias palabras deben aparecer todas", example = "perez")
 			String q,
 			@RequestParam(name = OrdenDeListado.PARAMETRO, required = false) @Parameter(
 					description = OrdenDeListado.DESCRIPCION + "las mas nuevas primero.",

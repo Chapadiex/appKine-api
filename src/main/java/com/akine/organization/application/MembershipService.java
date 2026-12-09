@@ -291,6 +291,10 @@ public class MembershipService implements MembershipProvisioning,
 		Map<Long, AccountIdentity> cuentas = accountDirectory.identidadesDe(
 				todas.stream().map(Membership::getAccountId).distinct().toList());
 
+		// La sede se ve por su nombre: se lee una vez por pedido, no una por fila.
+		Map<Long, String> sedes = new java.util.HashMap<>();
+		consultorioRepository.findAllByOrganizationId(organizationId)
+				.forEach(sede -> sedes.put(sede.getId(), sede.getName()));
 		List<MembershipView> filas = ListadoEnMemoria.filtrarYOrdenar(
 				todas.stream()
 						.map(membership -> MembershipView.de(
@@ -298,7 +302,8 @@ public class MembershipService implements MembershipProvisioning,
 						.toList(),
 				vista -> TextoDeBusqueda.algunoContiene(q, vista.accountName(), vista.accountEmail(),
 						etiquetaDeRol(vista.roleCode()), etiquetaDeEstado(vista.estado()),
-						vista.consultorioId() == null ? "Toda la organizacion" : null,
+						vista.consultorioId() == null ? "Toda la organizacion" : sedes.get(vista.consultorioId()),
+						vista.founder() ? "Fundador" : null,
 						vista.revokedReason()),
 				orden,
 				ORDEN_DE_COLABORADORES,

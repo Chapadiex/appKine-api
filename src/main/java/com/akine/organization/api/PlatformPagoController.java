@@ -75,7 +75,7 @@ public class PlatformPagoController {
 	public ResponseEntity<IntentoDePagoPageResponse> listar(
 			@Parameter(description = "Estado; sin el, todos", example = "A_REVISAR")
 			@RequestParam(required = false) EstadoDeIntento estado,
-			@Parameter(description = "Texto a buscar en el nombre del centro, la referencia, el motivo de revision o el plan", example = "movimiento")
+			@Parameter(description = "Texto a buscar en el nombre del centro, la referencia, el motivo de revision, el estado (Aprobado, A revisar...) o el plan (por nombre, codigo, nombre comercial o sigla)", example = "movimiento")
 			@RequestParam(required = false) String q,
 			@Parameter(description = "Pagina, base cero", example = "0")
 			@RequestParam(defaultValue = ApiPaging.PAGINA_POR_DEFECTO) int page,

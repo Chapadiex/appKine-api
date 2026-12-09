@@ -157,7 +157,7 @@ public class PedidoDeCambioDePlanController {
 	public ResponseEntity<PedidoDeCambioDePlanPageResponse> listar(
 			@Parameter(description = "Estado; sin el, todos", example = "PENDIENTE")
 			@RequestParam(required = false) PedidoDeCambioDePlan.Estado estado,
-			@Parameter(description = "Texto a buscar en el nombre del centro o en el nombre o codigo del plan nuevo o anterior", example = "movimiento")
+			@Parameter(description = "Texto a buscar en el nombre del centro, el estado (Pendiente, Aprobado...) o el plan nuevo o anterior (por nombre, codigo, nombre comercial o sigla)", example = "movimiento")
 			@RequestParam(required = false) String q,
 			@Parameter(description = "Pagina, base cero", example = "0")
 			@RequestParam(defaultValue = ApiPaging.PAGINA_POR_DEFECTO) int page,

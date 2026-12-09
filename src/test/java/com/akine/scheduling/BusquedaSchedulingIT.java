@@ -87,4 +87,23 @@ class BusquedaSchedulingIT {
 		assertThat(buscar(f, "zzzz")).isEmpty();
 		assertThat(buscar(f, null)).containsExactlyInAnyOrder(deA, deB);
 	}
+
+	@Test
+	@DisplayName("series: 'Apellido, Nombre' con coma y 'DNI 123...' con el prefijo encuentran a la persona")
+	void coma_y_prefijo_de_documento() {
+		Fixture f = fixtures.crear(1);
+		jdbc.update("""
+				UPDATE persona SET apellido = 'G\u00f3mez', nombre = 'Mart\u00edna', apellido_clave = 'GOMEZ',
+				       nombre_clave = 'MARTINA', tipo_documento = 'DNI', numero_documento = '30999888',
+				       documento_clave = '30999888' WHERE id = ?""", f.personaA());
+		long deA = serie(f, f.personaA(), 9);
+		long deB = serie(f, f.personaB(), 11);
+
+		assertThat(buscar(f, "gomez, martina")).containsExactly(deA);
+		assertThat(buscar(f, "G\u00d3MEZ,Mart\u00cdna")).containsExactly(deA);
+		assertThat(buscar(f, "DNI 30999888")).containsExactly(deA);
+		assertThat(buscar(f, "dni30999888")).containsExactly(deA);
+		assertThat(buscar(f, "DNI 11111111")).isEmpty();
+		assertThat(buscar(f, null)).containsExactlyInAnyOrder(deA, deB);
+	}
 }

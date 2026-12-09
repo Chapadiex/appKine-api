@@ -22,33 +22,40 @@ import java.util.stream.Collectors;
  */
 public enum TipoDeCambioDeAgenda {
 
-	HORARIO_ALTA("DISPONIBILIDAD_BLOQUE_CREATED", Entidad.HORARIO),
-	HORARIO_EDICION("DISPONIBILIDAD_BLOQUE_UPDATED", Entidad.HORARIO),
-	HORARIO_BAJA("DISPONIBILIDAD_BLOQUE_DEACTIVATED", Entidad.HORARIO),
-	EXCEPCION_ALTA("DISPONIBILIDAD_EXCEPCION_CREATED", Entidad.EXCEPCION),
-	EXCEPCION_EDICION("DISPONIBILIDAD_EXCEPCION_UPDATED", Entidad.EXCEPCION),
-	EXCEPCION_BAJA("DISPONIBILIDAD_EXCEPCION_DEACTIVATED", Entidad.EXCEPCION),
-	CIERRE_DE_SEDE_ALTA("DISPONIBILIDAD_EXCEPCION_CREATED", Entidad.CIERRE_DE_SEDE),
-	CIERRE_DE_SEDE_EDICION("DISPONIBILIDAD_EXCEPCION_UPDATED", Entidad.CIERRE_DE_SEDE),
-	CIERRE_DE_SEDE_BAJA("DISPONIBILIDAD_EXCEPCION_DEACTIVATED", Entidad.CIERRE_DE_SEDE),
-	TURNO_RESERVA("TURNO_RESERVADO", Entidad.TURNO),
-	TURNO_SOBRETURNO("TURNO_SOBRETURNO", Entidad.TURNO),
-	TURNO_CONFIRMACION("TURNO_CONFIRMADO", Entidad.TURNO),
-	TURNO_CANCELACION("TURNO_CANCELADO", Entidad.TURNO),
-	TURNO_AUSENCIA("TURNO_AUSENTE", Entidad.TURNO),
-	TURNO_REPROGRAMACION("TURNO_REPROGRAMADO", Entidad.TURNO),
-	TURNO_TRASLADO("TURNO_TRASLADADO", Entidad.TURNO),
-	TURNO_OBSERVACIONES("TURNO_OBSERVACIONES", Entidad.TURNO);
+	HORARIO_ALTA("DISPONIBILIDAD_BLOQUE_CREATED", Entidad.HORARIO, "Se agreg\u00f3 un horario"),
+	HORARIO_EDICION("DISPONIBILIDAD_BLOQUE_UPDATED", Entidad.HORARIO, "Se cambi\u00f3 un horario"),
+	HORARIO_BAJA("DISPONIBILIDAD_BLOQUE_DEACTIVATED", Entidad.HORARIO, "Se quit\u00f3 un horario"),
+	EXCEPCION_ALTA("DISPONIBILIDAD_EXCEPCION_CREATED", Entidad.EXCEPCION, "Se carg\u00f3 un cierre o apertura"),
+	EXCEPCION_EDICION("DISPONIBILIDAD_EXCEPCION_UPDATED", Entidad.EXCEPCION, "Se cambi\u00f3 un cierre o apertura"),
+	EXCEPCION_BAJA("DISPONIBILIDAD_EXCEPCION_DEACTIVATED", Entidad.EXCEPCION, "Se quit\u00f3 un cierre o apertura"),
+	CIERRE_DE_SEDE_ALTA("DISPONIBILIDAD_EXCEPCION_CREATED", Entidad.CIERRE_DE_SEDE, "Cierre general de sede"),
+	CIERRE_DE_SEDE_EDICION("DISPONIBILIDAD_EXCEPCION_UPDATED", Entidad.CIERRE_DE_SEDE, "Cierre general de sede modificado"),
+	CIERRE_DE_SEDE_BAJA("DISPONIBILIDAD_EXCEPCION_DEACTIVATED", Entidad.CIERRE_DE_SEDE, "Cierre general de sede revocado"),
+	TURNO_RESERVA("TURNO_RESERVADO", Entidad.TURNO, "Se reserv\u00f3 un turno"),
+	TURNO_SOBRETURNO("TURNO_SOBRETURNO", Entidad.TURNO, "Se dio un sobreturno"),
+	TURNO_CONFIRMACION("TURNO_CONFIRMADO", Entidad.TURNO, "Se confirm\u00f3 un turno"),
+	TURNO_CANCELACION("TURNO_CANCELADO", Entidad.TURNO, "Se cancel\u00f3 un turno"),
+	TURNO_AUSENCIA("TURNO_AUSENTE", Entidad.TURNO, "El paciente no vino"),
+	TURNO_REPROGRAMACION("TURNO_REPROGRAMADO", Entidad.TURNO, "Se movi\u00f3 un turno de horario"),
+	TURNO_TRASLADO("TURNO_TRASLADADO", Entidad.TURNO, "Turno trasladado"),
+	TURNO_OBSERVACIONES("TURNO_OBSERVACIONES", Entidad.TURNO, "Se cambiaron las observaciones de un turno");
 
 	/** Sobre que es el cambio. */
 	public enum Entidad { HORARIO, EXCEPCION, CIERRE_DE_SEDE, TURNO }
 
 	private final String eventType;
 	private final Entidad entidad;
+	private final String etiqueta;
 
-	TipoDeCambioDeAgenda(String eventType, Entidad entidad) {
+	TipoDeCambioDeAgenda(String eventType, Entidad entidad, String etiqueta) {
 		this.eventType = eventType;
 		this.entidad = entidad;
+		this.etiqueta = etiqueta;
+	}
+
+	/** El texto con que la pantalla de cambios de agenda muestra este tipo ({@code cambios-de-agenda.ts}). */
+	public String etiqueta() {
+		return etiqueta;
 	}
 
 	public String eventType() {
@@ -67,6 +74,28 @@ public enum TipoDeCambioDeAgenda {
 				.filter(tipo -> tipo.eventType.equals(eventType))
 				.filter(tipo -> (tipo.entidad == Entidad.CIERRE_DE_SEDE) == deSede)
 				.findFirst();
+	}
+
+	/**
+	 * Los tipos de evento cuya etiqueta en pantalla contiene {@code texto} (sin mayusculas ni
+	 * acentos), separados entre agenda propia y cierres de la sede entera, que comparten codigo de
+	 * evento. {@code null} si no hay texto o ninguna etiqueta coincide.
+	 */
+	static com.akine.platform.spi.audit.AuditAgendaFilter.TiposPorTexto tiposPorTexto(String texto) {
+		if (!com.akine.platform.spi.listado.TextoDeBusqueda.hay(texto)) {
+			return null;
+		}
+		Set<String> propios = Arrays.stream(values())
+				.filter(t -> t.entidad != Entidad.CIERRE_DE_SEDE)
+				.filter(t -> com.akine.platform.spi.listado.TextoDeBusqueda.contiene(t.etiqueta, texto))
+				.map(TipoDeCambioDeAgenda::eventType).collect(Collectors.toSet());
+		Set<String> deCierre = Arrays.stream(values())
+				.filter(t -> t.entidad == Entidad.CIERRE_DE_SEDE)
+				.filter(t -> com.akine.platform.spi.listado.TextoDeBusqueda.contiene(t.etiqueta, texto))
+				.map(TipoDeCambioDeAgenda::eventType).collect(Collectors.toSet());
+		return propios.isEmpty() && deCierre.isEmpty()
+				? null
+				: new com.akine.platform.spi.audit.AuditAgendaFilter.TiposPorTexto(propios, deCierre);
 	}
 
 	/** Los eventos de la agenda PROPIA del profesional. Vacio o {@code null} = todos. */

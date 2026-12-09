@@ -89,4 +89,28 @@ class BusquedaNotificationIT {
 		assertThat(listar(org, "zzzz")).isEmpty();
 		assertThat(listar(org, null)).containsExactlyInAnyOrder(a, b);
 	}
+
+	@Test
+	@DisplayName("notificaciones: q encuentra por estado, ultimo error, intentos e id, con otras mayusculas y tildes")
+	void por_estado_error_intentos_e_id() {
+		long org = new CoberturaFixtures(jdbc).organizacion();
+		long agotada = fila(org, "TURNO_RESERVADO", "a@ejemplo.test");
+		jdbc.update("UPDATE notification_outbox SET estado = 'AGOTADA', intentos = 5, error_sanitizado = ? WHERE id = ?",
+				"Falló la conexión SMTP", agotada);
+		long fallida = fila(org, "CUPO_LIBERADO", "b@ejemplo.test");
+
+		var todas = Set.of(OutboxStatus.values());
+		java.util.function.Function<String, List<Long>> buscar = q -> consulta
+				.listar(new OperatingActor(1L, false, org), org, todas, q, Optional.empty(), 0, 50)
+				.getContent().stream().map(NotificacionResumen::id).toList();
+
+		assertThat(buscar.apply("AGOTADA (SIN MAS INTENTOS)")).containsExactly(agotada);
+		assertThat(buscar.apply("agotada")).containsExactly(agotada);
+		assertThat(buscar.apply("fallida")).containsExactly(fallida);
+		assertThat(buscar.apply("FALLO LA CONEXION smtp")).containsExactly(agotada);
+		assertThat(buscar.apply("5 de 5")).containsExactly(agotada);
+		assertThat(buscar.apply("1 de 5")).containsExactly(fallida);
+		assertThat(buscar.apply(String.valueOf(agotada))).contains(agotada);
+		assertThat(buscar.apply("zzzz")).isEmpty();
+	}
 }

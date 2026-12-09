@@ -180,9 +180,11 @@ class BusquedaOrganizationIT {
 		return InsertarConId.insertar(jdbc, """
 				INSERT INTO pedido_de_cambio_de_plan (organization_id, plan_code, kinesiologia, actividades, ia,
 				       plan_code_anterior, kinesiologia_anterior, actividades_anterior, ia_anterior,
-				       estado, pedido_por, version, created_at, updated_at)
+				       estado, pedido_por, version, created_at, updated_at, resuelto_en)
 				VALUES (?, ?, true, false, false, ?, true, false, false, ?, 1, 0,
-				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""", org, planNuevo, planAnterior, estado);
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+				        CASE WHEN ?::text = 'PENDIENTE' THEN NULL ELSE CURRENT_TIMESTAMP END)""",
+				org, planNuevo, planAnterior, estado, estado);
 	}
 
 	@Test
@@ -315,5 +317,104 @@ class BusquedaOrganizationIT {
 		assertThat(colaboradores(org, "suspendida")).isEmpty();
 		assertThat(colaboradores(org, "zzz")).isEmpty();
 		assertThat(colaboradores(org, null)).containsExactlyInAnyOrder(admin, prof, revocado);
+	}
+
+	// -------------------------------------------- etiquetas que ve la consola
+
+	@Test
+	@DisplayName("intentos de pago: q encuentra por el estado y el plan como se ven (Aprobado, Inicial, Consultorio)")
+	void intentos_por_estado_y_plan_como_se_ven() {
+		String tok = token();
+		long org1 = organizacion("Centro Etiq A " + tok);
+		long org2 = organizacion("Centro Etiq B " + tok);
+		long aprobado = intento(org1, suscripcion(org1, "BASE"), UUID.randomUUID(), "BASE", "APROBADO", null);
+		long rechazado = intento(org2, suscripcion(org2, "CRECIMIENTO"), UUID.randomUUID(), "CRECIMIENTO",
+				"RECHAZADO", null);
+		UUID refAprobado = refDe(aprobado);
+		UUID refRechazado = refDe(rechazado);
+
+		assertThat(intentos(null, "APROBADO")).contains(refAprobado).doesNotContain(refRechazado);
+		assertThat(intentos(null, "rechazado")).contains(refRechazado).doesNotContain(refAprobado);
+		assertThat(intentos(null, "inicial")).contains(refAprobado).doesNotContain(refRechazado);
+		assertThat(intentos(null, "CONSULTORIO")).contains(refRechazado).doesNotContain(refAprobado);
+		assertThat(intentos(null, "co")).contains(refRechazado);
+		assertThat(intentos(EstadoDeIntento.APROBADO, "aprobado")).contains(refAprobado).doesNotContain(refRechazado);
+	}
+
+	private UUID refDe(long id) {
+		return jdbc.queryForObject("SELECT referencia FROM intento_de_pago WHERE id = ?", UUID.class, id);
+	}
+
+	@Test
+	@DisplayName("pedidos de cambio de plan: q encuentra por el estado y el plan como se ven")
+	void pedidos_por_estado_y_plan_como_se_ven() {
+		String tok = token();
+		long cancelado = pedido(organizacion("Centro Etiq C " + tok), "RED", "BASE", "CANCELADO");
+		long pendiente = pedido(organizacion("Centro Etiq D " + tok), "CRECIMIENTO", "BASE", "PENDIENTE");
+
+		assertThat(ids(pedidos.buscar(null, "CANCELADO POR EL CENTRO", PageRequest.of(0, 200)).getContent()))
+				.contains(cancelado).doesNotContain(pendiente);
+		assertThat(ids(pedidos.buscar(null, "pendiente", PageRequest.of(0, 200)).getContent()))
+				.contains(pendiente).doesNotContain(cancelado);
+		assertThat(ids(pedidos.buscar(null, "Consultorio", PageRequest.of(0, 200)).getContent()))
+				.contains(pendiente).doesNotContain(cancelado);
+		assertThat(ids(pedidos.buscar(null, "centro", PageRequest.of(0, 200)).getContent())).contains(cancelado);
+	}
+
+	@Test
+	@DisplayName("solicitudes de prueba: q encuentra por el estado y las sedes como se ven")
+	void solicitudes_por_estado_y_sedes_como_se_ven() {
+		String tok = token();
+		long hastaTres = InsertarConId.insertar(jdbc, """
+				INSERT INTO solicitud_de_prueba (nombre, apellido, email, nombre_centro, kinesiologia, actividades,
+				       sedes, interesa_ia, estado, idempotency_key, version, created_at, updated_at, resuelta_en)
+				VALUES ('Ana', ?, ?, 'Centro X', true, false, 'HASTA_TRES', false, 'DESCARTADA', ?, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
+				"Etiq" + tok, "e-" + tok + "@ejemplo.test", "sol-" + UUID.randomUUID());
+		long una = solicitud("Luz", "Etiq" + tok, "Centro Y");
+
+		assertThat(ids2("DESCARTADO")).contains(hastaTres).doesNotContain(una);
+		assertThat(ids2("hasta TRES sedes")).contains(hastaTres).doesNotContain(una);
+		assertThat(ids2("una sede")).contains(una).doesNotContain(hastaTres);
+		assertThat(ids2("pendiente")).contains(una).doesNotContain(hastaTres);
+	}
+
+	@Test
+	@DisplayName("colaboradores: q encuentra por el nombre de la sede del alcance y por 'Fundador'")
+	void colaboradores_por_sede_y_fundador() {
+		long org = organizacion("Centro Colab2 " + token());
+		long sede = InsertarConId.insertar(jdbc, """
+				INSERT INTO consultorio (organization_id, name, timezone, active, version, created_at, updated_at)
+				VALUES (?, 'Sede \u00d1and\u00fa', 'America/Argentina/Cordoba', true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""", org);
+		long enSede = colaborador(org, "Zeta", "Uno", "PROFESIONAL", sede, "ACTIVA", null);
+		long global = colaborador(org, "Yota", "Dos", "PROFESIONAL", null, "ACTIVA", null);
+		jdbc.update("UPDATE membership SET is_founder = true WHERE id = ?", global);
+
+		assertThat(colaboradores(org, "SEDE NANDU")).containsExactly(enSede);
+		assertThat(colaboradores(org, "\u00f1and\u00fa")).containsExactly(enSede);
+		assertThat(colaboradores(org, "fundador")).containsExactly(global);
+		assertThat(colaboradores(org, "FUNDADORA")).isEmpty();
+	}
+
+	@Test
+	@DisplayName("registro de pagos: q encuentra por el origen como se ve (Mercado Pago, D\u00e9bito autom\u00e1tico)")
+	void movimientos_por_origen() {
+		String tok = token();
+		long org = organizacion("Centro Orig " + tok);
+		long sub = suscripcion(org, "BASE");
+		long mp = InsertarConId.insertar(jdbc, """
+				INSERT INTO subscription_cobro (organization_id, subscription_id, periodo_desde, periodo_hasta,
+				       meses, nota, origen, registrado_por, registrado_en)
+				VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '30 days', 1, ?, 'MERCADO_PAGO', 1,
+				        CURRENT_TIMESTAMP)""", org, sub, "mp " + tok);
+		long deb = InsertarConId.insertar(jdbc, """
+				INSERT INTO subscription_cobro (organization_id, subscription_id, periodo_desde, periodo_hasta,
+				       meses, nota, origen, registrado_por, registrado_en)
+				VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + INTERVAL '30 days', 1, ?, 'DEBITO_AUTOMATICO', 1,
+				        CURRENT_TIMESTAMP)""", org, sub, "deb " + tok);
+
+		assertThat(movimientos("MERCADO PAGO")).contains(mp).doesNotContain(deb);
+		assertThat(movimientos("debito automatico")).contains(deb).doesNotContain(mp);
+		assertThat(movimientos("D\u00c9BITO")).contains(deb).doesNotContain(mp);
 	}
 }

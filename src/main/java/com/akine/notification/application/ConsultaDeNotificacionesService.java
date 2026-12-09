@@ -154,10 +154,37 @@ public class ConsultaDeNotificacionesService {
 						|| TextoDeBusqueda.contiene(tipo.name(), q)
 						|| TextoDeBusqueda.contiene(TEXTO_DE_TIPO.get(tipo), q))
 				.toList();
+		List<OutboxStatus> estadosPorTexto = Arrays.stream(OutboxStatus.values())
+				.filter(estado -> TextoDeBusqueda.contiene(TEXTO_DE_ESTADO.get(estado), q))
+				.toList();
+		String patron = TextoDeBusqueda.patronLike(q);
 		return repository.buscarPorTexto(organizationId, filtro, !tipos.isEmpty(),
 						tipos.isEmpty() ? List.of(NotificationType.values()) : tipos,
-						q.strip(), pagina)
+						q.strip(), !estadosPorTexto.isEmpty(),
+						estadosPorTexto.isEmpty() ? List.of(OutboxStatus.values()) : estadosPorTexto,
+						patron, patron, idBuscado(q), pagina)
 				.map(ConsultaDeNotificacionesService::resumir);
+	}
+
+	/**
+	 * El estado tal como lo muestra la tabla (el mismo texto que {@code TEXTO_ESTADO} del front):
+	 * la busqueda tambien encuentra "Agotada" o "Esperando reintento".
+	 */
+	static final Map<OutboxStatus, String> TEXTO_DE_ESTADO = Map.of(
+			OutboxStatus.PENDIENTE, "Pendiente",
+			OutboxStatus.PROCESANDO, "Enviandose",
+			OutboxStatus.ENVIADA, "Enviada",
+			OutboxStatus.FALLIDA, "Fallida",
+			OutboxStatus.REINTENTABLE, "Esperando reintento automático",
+			OutboxStatus.AGOTADA, "Agotada (sin mas intentos)");
+
+	/** El numero de la columna "Número" si {@code q} es solo digitos; si no, {@code -1}. */
+	static long idBuscado(String q) {
+		String limpio = q.strip();
+		if (limpio.isEmpty() || limpio.length() > 18 || !limpio.chars().allMatch(Character::isDigit)) {
+			return -1L;
+		}
+		return Long.parseLong(limpio);
 	}
 
 	static NotificacionResumen resumir(NotificationOutboxEntry entry) {

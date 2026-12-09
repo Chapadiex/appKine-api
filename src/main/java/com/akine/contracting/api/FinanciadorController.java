@@ -117,7 +117,7 @@ public class FinanciadorController {
 					Devuelve los financiadores de la organizacion del contexto, ordenados por \
 					nombre.
 
-					q busca por nombre, por codigo y por CUIT. Los comodines que el usuario \
+					q busca por nombre, codigo, CUIT, email, telefono, observaciones, tipo, estado y motivo de baja, como se ven en la tabla. Los comodines que el usuario \
 					escriba se escapan: un % tecleado busca un % literal y no todo el catalogo.
 
 					estado filtra por ciclo de vida y por defecto trae solo los ACTIVOS. Con el \

@@ -104,7 +104,7 @@ public class SolicitudDePruebaController {
 	public ResponseEntity<SolicitudDePruebaPageResponse> listar(
 			@Parameter(description = "Estado; sin el, todos", example = "PENDIENTE")
 			@RequestParam(required = false) SolicitudDePrueba.Estado estado,
-			@Parameter(description = "Texto a buscar en el centro, el correo, el nombre, el apellido o ambos juntos", example = "movimiento")
+			@Parameter(description = "Texto a buscar en el centro, el correo, el nombre, el apellido o ambos juntos, el estado o las sedes (Hasta tres sedes...)", example = "movimiento")
 			@RequestParam(required = false) String q,
 			@Parameter(description = "Pagina, base cero", example = "0")
 			@RequestParam(defaultValue = ApiPaging.PAGINA_POR_DEFECTO) int page,

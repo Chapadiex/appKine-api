@@ -43,6 +43,19 @@ public final class TextoDeBusqueda {
 		return "%" + escapado + "%";
 	}
 
+	/**
+	 * El texto de una busqueda de personas tal como lo tipea el mostrador: "Gomez, Martina" se
+	 * busca como "Gomez Martina" (la coma sobra) y "DNI 12.345.678" como "12.345.678" (el tipo de
+	 * documento no es parte del numero). Solo se saca el tipo si va seguido de un digito.
+	 */
+	public static String paraPersona(String q) {
+		if (q == null) {
+			return null;
+		}
+		String texto = q.replace(',', ' ').strip().replaceAll("\\s+", " ");
+		return texto.replaceFirst("(?iu)^(?:dni|lc|le|ci|pasaporte|documento|doc)\\.?\\s*(?=\\d)", "");
+	}
+
 	/** Minusculas y sin acentos, para comparar en memoria. {@code null} queda {@code null}. */
 	public static String plegar(String valor) {
 		if (valor == null) {

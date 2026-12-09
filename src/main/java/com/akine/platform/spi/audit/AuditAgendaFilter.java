@@ -32,7 +32,13 @@ public record AuditAgendaFilter(
 		Instant hasta,
 		String texto,
 		EventosDeSede eventosDeSede,
-		Traslados traslados) {
+		Traslados traslados,
+		TiposPorTexto tiposPorTexto) {
+
+	public AuditAgendaFilter(long organizationId, Set<Long> memberships, Set<String> eventTypes, Set<Long> sedes,
+			Instant desde, Instant hasta, String texto, EventosDeSede eventosDeSede, Traslados traslados) {
+		this(organizationId, memberships, eventTypes, sedes, desde, hasta, texto, eventosDeSede, traslados, null);
+	}
 
 	public AuditAgendaFilter {
 		if (memberships == null || memberships.isEmpty() || eventTypes == null) {
@@ -82,5 +88,19 @@ public record AuditAgendaFilter(
 	 * @param reserva    {@code TURNO_RESERVADO} del turno cuyo origen es el del visible
 	 */
 	public record Traslados(String visible, String cancelacion, String reserva) {
+	}
+
+	/**
+	 * Los tipos de evento cuyo TEXTO en pantalla ("Se cancelo un turno") contiene el texto buscado: el
+	 * llamador conoce las etiquetas y la auditoria solo guarda el codigo del evento. {@code propios} son
+	 * los de la agenda del profesional y {@code deCierre} los de un cierre de la sede entera, que
+	 * comparten codigo con las excepciones pero no llevan membership.
+	 */
+	public record TiposPorTexto(Set<String> propios, Set<String> deCierre) {
+
+		public TiposPorTexto {
+			propios = propios == null ? Set.of() : Set.copyOf(propios);
+			deCierre = deCierre == null ? Set.of() : Set.copyOf(deCierre);
+		}
 	}
 }
