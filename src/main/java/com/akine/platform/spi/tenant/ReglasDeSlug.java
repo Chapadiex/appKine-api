@@ -38,7 +38,9 @@ public final class ReglasDeSlug {
 	public static final Set<String> RESERVADOS_BASE = Set.of(
 			// Documento de contexto (§5.2).
 			"www", "api", "app", "admin", "auth", "login", "static", "assets", "cdn", "mail", "smtp",
-			"ftp", "status", "docs", "blog", "support", "help", "dev", "staging", "test", "demo",
+			"ftp", "status", "docs", "blog", "support", "help", "dev", "staging", "test",
+			// "demo" del documento NO: en el despliegue de codyssey.site ya hay un centro con ese slug
+			// y reservarlo lo renombraria (sumarlo por AKINE_TENANCY_RESERVED_SLUGS si hiciera falta).
 			// AKINE: consola y landing, rutas tecnicas, observabilidad, correo y DNS.
 			"plataforma", "platform", "consola", "akine", "web", "public", "publico", "landing",
 			"soporte", "ayuda", "registro", "health", "actuator", "swagger", "metrics", "grafana",

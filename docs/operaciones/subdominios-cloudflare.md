@@ -10,6 +10,7 @@ contra Cloudflare desde el repo**.
 | `AKINE_TENANCY_ENABLED` | backend (`deploy/compose.yaml` la pasa) | `true` |
 | `AKINE_BASE_DOMAIN` | backend; por defecto `AKINE_DOMINIO` | `akine.app` |
 | `AKINE_TENANCY_RESERVED_SLUGS` | backend, opcional | `intranet,beta` |
+| `AKINE_TENANCY_LEGACY_HOSTS` | backend, opcional | `akine.codyssey.site`: host histórico que sigue funcionando como un solo host (sin restricción de host) |
 | `AKINE_TRUSTED_PROXIES` | backend | subred de Docker donde corren cloudflared/Caddy/nginx (`172.30.0.0/24`) |
 | `AKINE_PUBLIC_BASE_URL` / `AKINE_PUBLIC_WEB_URL` | backend | `https://akine.app` (raíz: los enlaces de un centro le insertan `{slug}.`) |
 | `AKINE_IDENTITY_LINKS_BASE_URL` | backend, opcional | por defecto `AKINE_PUBLIC_BASE_URL` |
@@ -18,6 +19,12 @@ contra Cloudflare desde el repo**.
 `deploy/.env.example` y `deploy/.env.api.example` no se pudieron editar en esta rama (lectura
 bloqueada por permisos del agente): agregar a mano las tres primeras variables con el valor de
 arriba y el comentario "subdominios por centro".
+
+**Despliegue actual (beeserver, 09/12/2026):** base `codyssey.site`, wildcard `*.codyssey.site` ya
+activo (tunnel locally-managed, ingress `*.codyssey.site` → nginx). La app histórica vive en
+`akine.codyssey.site`: con el flag prendido declarar `AKINE_BASE_DOMAIN=codyssey.site` y
+`AKINE_TENANCY_LEGACY_HOSTS=akine.codyssey.site` para que siga igual; `akine` y `test` son reservados.
+`demo` **no** está reservado porque ya hay un centro con ese slug.
 
 **Antes de prender:** revisar `organization_slug_historial` (V91 cambió los slugs que no servían como
 subdominio) y avisar a esos centros su dirección nueva.

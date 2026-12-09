@@ -50,7 +50,7 @@ DECLARE
     formato CONSTANT text COLLATE "C" := '^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])$';
     reservados CONSTANT text[] COLLATE "C" := ARRAY[
         'www', 'api', 'app', 'admin', 'auth', 'login', 'static', 'assets', 'cdn', 'mail', 'smtp',
-        'ftp', 'status', 'docs', 'blog', 'support', 'help', 'dev', 'staging', 'test', 'demo',
+        'ftp', 'status', 'docs', 'blog', 'support', 'help', 'dev', 'staging', 'test',
         'plataforma', 'platform', 'consola', 'akine', 'web', 'public', 'publico', 'landing',
         'soporte', 'ayuda', 'registro', 'health', 'actuator', 'swagger', 'metrics', 'grafana',
         'prometheus', 'tunnel', 'ns1', 'ns2', 'imap', 'pop', 'webmail', 'autodiscover', 'localhost'];

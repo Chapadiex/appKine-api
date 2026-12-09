@@ -107,7 +107,7 @@ class SlugsTest {
 	@Test
 	@DisplayName("Un nombre que deriva en un reservado o en algo demasiado corto recibe sufijo")
 	void reservado_o_corto_se_resuelve_con_sufijo() {
-		assertThat(Slugs.derivar("Demo", NADA_OCUPADO, REGLAS)).isEqualTo("demo-2");
+		assertThat(Slugs.derivar("Admin", NADA_OCUPADO, REGLAS)).isEqualTo("admin-2");
 		assertThat(Slugs.derivar("Kx", NADA_OCUPADO, REGLAS)).isEqualTo("kx-2");
 	}
 

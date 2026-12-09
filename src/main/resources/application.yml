@@ -383,6 +383,9 @@ akine:
     base-domain: ${AKINE_BASE_DOMAIN:}
     # Subdominios reservados del despliegue, ademas de los de ReglasDeSlug. Separados por coma.
     reserved-slugs: ${AKINE_TENANCY_RESERVED_SLUGS:}
+    # Hosts que siguen como un solo host con el flag prendido (el historico del despliegue, p. ej.
+    # akine.codyssey.site). Separados por coma.
+    legacy-hosts: ${AKINE_TENANCY_LEGACY_HOSTS:}
     cache-ttl: 60s
 
   identity:

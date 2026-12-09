@@ -125,6 +125,10 @@ Piezas:
   nunca sale de otro header, query ni body.
 - **Con el flag apagado** el filtro publica `HostDelPedido.sinSubdominios()` y no mira nada: todo
   sigue como hoy.
+- **Hosts legados** (`akine.tenancy.legacy-hosts`, `AKINE_TENANCY_LEGACY_HOSTS`): el host histórico
+  del despliegue (`akine.codyssey.site` con base `codyssey.site`) sigue como un solo host, sin
+  restricción, mientras conviven los subdominios. `demo` sale de la lista de reservados del
+  documento: ya hay un centro con ese slug y reservarlo lo renombraría.
 - **Host desconocido con el flag prendido** (`localhost`, IP, `api.BASE_DOMAIN`, dos niveles): 404
   salvo `/actuator/**`, para que los probes del orquestador sigan respondiendo.
 - **Caché:** por instancia (el despliegue es de una). TTL acota lo viejo; el alta invalida.

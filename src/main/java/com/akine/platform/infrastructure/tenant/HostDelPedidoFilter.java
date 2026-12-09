@@ -49,9 +49,18 @@ public class HostDelPedidoFilter extends OncePerRequestFilter {
 	private final ClasificadorDeHost clasificador;
 	private final ResolutorDeHost resolutor;
 	private final ResolutorDeIpDeCliente ips;
+	private final java.util.Set<String> hostsLegados;
 
 	HostDelPedidoFilter(boolean habilitado, ClasificadorDeHost clasificador, ResolutorDeHost resolutor,
 			ResolutorDeIpDeCliente ips) {
+		this(habilitado, clasificador, resolutor, ips, java.util.List.of());
+	}
+
+	/** @param hostsLegados hosts que siguen como un solo host (akine.tenancy.legacy-hosts) */
+	HostDelPedidoFilter(boolean habilitado, ClasificadorDeHost clasificador, ResolutorDeHost resolutor,
+			ResolutorDeIpDeCliente ips, java.util.List<String> hostsLegados) {
+		this.hostsLegados = hostsLegados.stream().map(ClasificadorDeHost::sinPuerto)
+				.filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toUnmodifiableSet());
 		this.habilitado = habilitado;
 		this.clasificador = clasificador;
 		this.resolutor = resolutor;
@@ -68,6 +77,12 @@ public class HostDelPedidoFilter extends OncePerRequestFilter {
 		}
 
 		String host = hostDe(request);
+		if (hostsLegados.contains(ClasificadorDeHost.sinPuerto(host))) {
+			// Host historico: todo como con un solo host, sin restriccion de host.
+			HostDelPedidoHttp.publicar(request, HostDelPedido.sinSubdominios());
+			chain.doFilter(request, response);
+			return;
+		}
 		ClasificadorDeHost.Clasificacion clasificacion = clasificador.clasificar(host);
 		HostDelPedido resuelto;
 		switch (clasificacion.tipo()) {

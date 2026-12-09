@@ -33,6 +33,14 @@ public class TenancyProperties {
 	/** Subdominios reservados del despliegue, ademas de la lista base. */
 	private List<String> reservedSlugs = List.of();
 
+	/**
+	 * Hosts que siguen funcionando como un solo host aunque los subdominios esten prendidos: sin
+	 * restriccion de host, exactamente como con el flag apagado. Para el host historico del despliegue
+	 * (p. ej. {@code akine.codyssey.site}, con base {@code codyssey.site}) mientras convive con los
+	 * subdominios de los centros. Su primer nivel tiene que ser reservado ({@code akine} lo es).
+	 */
+	private List<String> legacyHosts = List.of();
+
 	/** Vida de una resolucion slug -> tenant en el cache, positiva o negativa. */
 	private Duration cacheTtl = Duration.ofSeconds(60);
 
@@ -79,6 +87,14 @@ public class TenancyProperties {
 
 	public void setReservedSlugs(List<String> reservedSlugs) {
 		this.reservedSlugs = reservedSlugs == null ? List.of() : reservedSlugs;
+	}
+
+	public List<String> getLegacyHosts() {
+		return legacyHosts;
+	}
+
+	public void setLegacyHosts(List<String> legacyHosts) {
+		this.legacyHosts = legacyHosts == null ? List.of() : legacyHosts;
 	}
 
 	public Duration getCacheTtl() {

@@ -95,6 +95,38 @@ class ClasificadorDeHostTest {
 	}
 
 	@Test
+	@DisplayName("Un host legado (el historico del despliegue) sigue como un solo host con el flag prendido")
+	void host_legado_sigue_como_un_solo_host() throws Exception {
+		ClasificadorDeHost codyssey = new ClasificadorDeHost("codyssey.site", new ReglasDeSlug());
+		DirectorioDeTenants vacio = new DirectorioDeTenants() {
+			@Override
+			public Optional<TenantPublico> porSlug(String slug) {
+				return Optional.empty();
+			}
+
+			@Override
+			public Optional<TenantPublico> porId(long organizationId) {
+				return Optional.of(ACME);
+			}
+		};
+		HostDelPedidoFilter filtro = new HostDelPedidoFilter(true, codyssey,
+				new ResolutorDeHost(vacio, Duration.ofSeconds(60), Clock.systemUTC()), ResolutorDeIpDeCliente.sinProxies(),
+				List.of("akine.codyssey.site"));
+		MockHttpServletRequest request = pedido("akine.codyssey.site");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+
+		filtro.doFilter(request, response, new MockFilterChain());
+
+		assertThat(response.getStatus()).isEqualTo(200);
+		assertThat(HostDelPedidoHttp.de(request)).isEqualTo(HostDelPedido.sinSubdominios());
+		// Y los enlaces de un centro van a su subdominio aunque la base publica sea el host historico.
+		assertThat(new EnlacesPorSubdominio(true, "codyssey.site", vacio).base("https://akine.codyssey.site", 7L))
+				.isEqualTo("https://acme.codyssey.site");
+		assertThat(new EnlacesPorSubdominio(false, "codyssey.site", vacio).base("https://akine.codyssey.site", 7L))
+				.isEqualTo("https://akine.codyssey.site");
+	}
+
+	@Test
 	@DisplayName("X-Forwarded-Host solo se cree desde un proxy de confianza")
 	void x_forwarded_host_solo_de_proxy_confiable() {
 		MockHttpServletRequest request = pedido("akine.app");

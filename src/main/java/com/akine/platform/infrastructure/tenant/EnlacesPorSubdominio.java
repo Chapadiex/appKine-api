@@ -56,12 +56,15 @@ final class EnlacesPorSubdominio implements EnlacesPublicos {
 			return base;
 		}
 		String host = uri.getHost();
-		if (uri.getScheme() == null || host == null || !host.equalsIgnoreCase(dominioBase)) {
+		// La base puede ser el dominio base o un host debajo de el (el host historico, p. ej.
+		// akine.codyssey.site): en los dos casos el enlace del centro es {slug}.{dominioBase}.
+		if (uri.getScheme() == null || host == null
+				|| !(host.equalsIgnoreCase(dominioBase) || host.toLowerCase(java.util.Locale.ROOT).endsWith("." + dominioBase))) {
 			avisar(base);
 			return base;
 		}
 		StringBuilder armada = new StringBuilder(uri.getScheme()).append("://").append(slug).append('.')
-				.append(host.toLowerCase(java.util.Locale.ROOT));
+				.append(dominioBase);
 		if (uri.getPort() >= 0) {
 			armada.append(':').append(uri.getPort());
 		}

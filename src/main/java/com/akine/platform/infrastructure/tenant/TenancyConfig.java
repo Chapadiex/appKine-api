@@ -50,7 +50,8 @@ public class TenancyConfig {
 	@Bean
 	public HostDelPedidoFilter hostDelPedidoFilter(TenancyProperties properties, ClasificadorDeHost clasificador,
 			ResolutorDeHost resolutor, ResolutorDeIpDeCliente ips) {
-		return new HostDelPedidoFilter(properties.isEnabled(), clasificador, resolutor, ips);
+		return new HostDelPedidoFilter(properties.isEnabled(), clasificador, resolutor, ips,
+				properties.getLegacyHosts());
 	}
 
 	@Bean
