@@ -32,6 +32,11 @@ public interface PasarelaDePago {
 		return ruta;
 	}
 
+	/** Igual, en el subdominio del centro si hay subdominios por centro ({@code null} = la raiz). */
+	default String urlPublica(String ruta, Long organizationId) {
+		return urlPublica(ruta);
+	}
+
 	/** Crea la preferencia de Checkout Pro. La URL de notificacion y las de retorno las pone el adaptador. */
 	PreferenciaCreada crearPreferencia(SolicitudDePreferencia solicitud);
 
@@ -91,7 +96,13 @@ public interface PasarelaDePago {
 	 * @param inicio       primer cobro; nulo o pasado = ahora
 	 */
 	record SolicitudDeSuscripcion(UUID referencia, String titulo, BigDecimal montoArs, String emailPagador,
-			Instant inicio) {
+			Instant inicio, Long organizationId) {
+
+		/** Sin centro: la URL de retorno va a la raiz. */
+		public SolicitudDeSuscripcion(UUID referencia, String titulo, BigDecimal montoArs, String emailPagador,
+				Instant inicio) {
+			this(referencia, titulo, montoArs, emailPagador, inicio, null);
+		}
 	}
 
 	record SuscripcionCreada(String preapprovalId, String initPoint) {
@@ -118,9 +129,16 @@ public interface PasarelaDePago {
 	 * @param emailDelPagador email del administrador que paga (o del comprador); puede ser nulo
 	 * @param rutaDeRetorno   ruta del frontend, con su query, a la que vuelve el usuario; nula = la de
 	 *                        Suscripcion con {@code ?pago=<referencia>}
+	 * @param organizationId  el centro que paga: con subdominios por centro la vuelta es a su subdominio
+	 *                        (09/12/2026). Nulo = la raiz (compra directa desde la landing)
 	 */
 	record SolicitudDePreferencia(UUID referencia, String titulo, BigDecimal total, String moneda,
-			Instant expiraEn, String emailDelPagador, String rutaDeRetorno) {
+			Instant expiraEn, String emailDelPagador, String rutaDeRetorno, Long organizationId) {
+
+		public SolicitudDePreferencia(UUID referencia, String titulo, BigDecimal total, String moneda,
+				Instant expiraEn, String emailDelPagador, String rutaDeRetorno) {
+			this(referencia, titulo, total, moneda, expiraEn, emailDelPagador, rutaDeRetorno, null);
+		}
 
 		/** Un pago del centro: vuelve a Suscripcion. */
 		public SolicitudDePreferencia(UUID referencia, String titulo, BigDecimal total, String moneda,

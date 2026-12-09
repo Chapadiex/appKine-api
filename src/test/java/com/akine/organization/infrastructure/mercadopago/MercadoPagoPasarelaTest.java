@@ -220,12 +220,12 @@ class MercadoPagoPasarelaTest {
 	void configuracion() {
 		MercadoPagoConfig config = new MercadoPagoConfig();
 
-		PasarelaDePago real = config.mercadoPagoPasarela(propiedades());
+		PasarelaDePago real = config.mercadoPagoPasarela(propiedades(), sinEnlaces());
 		assertThat(real).isInstanceOf(MercadoPagoPasarela.class);
 		assertThat(real.habilitada()).isTrue();
 		assertThatThrownBy(() -> config.mercadoPagoPasarela(new MercadoPagoProperties(true, BASE, " ", null,
 				"https://api.akine.test/notificaciones", "https://akine.test", Duration.ofSeconds(1),
-				Duration.ofSeconds(1))))
+				Duration.ofSeconds(1)), sinEnlaces()))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("AKINE_MP_ACCESS_TOKEN");
 	}
@@ -333,5 +333,10 @@ class MercadoPagoPasarelaTest {
 		return new MercadoPagoProperties(true, BASE, "TEST-token", "secreto",
 				"https://api.akine.test/notificaciones", "https://akine.test", Duration.ofSeconds(1),
 				Duration.ofSeconds(1));
+	}
+
+	private static org.springframework.beans.factory.ObjectProvider<com.akine.platform.spi.tenant.EnlacesPublicos> sinEnlaces() {
+		return new org.springframework.beans.factory.support.StaticListableBeanFactory()
+				.getBeanProvider(com.akine.platform.spi.tenant.EnlacesPublicos.class);
 	}
 }

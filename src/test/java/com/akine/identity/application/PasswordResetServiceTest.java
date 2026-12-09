@@ -114,7 +114,7 @@ class PasswordResetServiceTest {
 		given(tokenGenerator.nuevoToken()).willReturn(TOKEN_PLANO);
 		given(tokenRepository.save(any()))
 				.willReturn(token(TipoTokenVerificacion.RESET, TOKEN_PLANO));
-		given(linkBuilder.enlaceDe(TipoTokenVerificacion.RESET, TOKEN_PLANO)).willReturn(ENLACE);
+		given(linkBuilder.enlaceDe(TipoTokenVerificacion.RESET, TOKEN_PLANO, (Long) null)).willReturn(ENLACE);
 
 		service().solicitar(EMAIL);
 

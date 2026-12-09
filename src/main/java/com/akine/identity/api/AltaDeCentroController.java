@@ -73,7 +73,7 @@ public class AltaDeCentroController {
 				request.nombreCentro(), request.nombrePrimeraSede(), request.zonaHoraria(), request.planCode(),
 				EnumSet.copyOf(request.servicios()),
 				request.adicionales().isEmpty() ? EnumSet.noneOf(Adicional.class) : EnumSet.copyOf(request.adicionales()),
-				request.prueba(), request.solicitudId(), actor.accountId()),
+				request.prueba(), request.solicitudId(), actor.accountId(), request.slug()),
 				request.emailDuenio());
 		return ResponseEntity.status(HttpStatus.CREATED).body(new AltaDeCentroResponse(
 				resultado.organizationId(), resultado.consultorioId(), resultado.invitacionId(),

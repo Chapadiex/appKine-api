@@ -105,7 +105,7 @@ class PlatformAdminBootstrapServiceTest {
 				SEMBRADA_ID, TipoTokenVerificacion.ACTIVACION)).willReturn(List.of());
 		given(tokenGenerator.nuevoToken()).willReturn("token-plano");
 		given(tokenRepository.save(any())).willAnswer(inv -> conId(inv.getArgument(0), 77L));
-		given(linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, "token-plano"))
+		given(linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, "token-plano", (Long) null))
 				.willReturn("https://app.ejemplo.test/activar?token=token-plano");
 
 		assertThat(service.ejecutar("  " + EMAIL_OPERADOR + " "))

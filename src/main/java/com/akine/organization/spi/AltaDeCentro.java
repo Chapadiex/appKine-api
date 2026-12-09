@@ -22,6 +22,8 @@ public interface AltaDeCentro {
 	/**
 	 * @param prueba       con {@code true} la suscripcion nace en PRUEBA por {@link #DIAS_DE_PRUEBA} dias
 	 * @param solicitudId  pedido de la landing que este alta resuelve, o {@code null}
+	 * @param slug         subdominio elegido por la plataforma (corrige el propuesto en el pedido), o
+	 *                     {@code null}: el propuesto por el pedido y, si no hay, el derivado del nombre
 	 */
 	record Comando(
 			String nombreCentro,
@@ -32,7 +34,16 @@ public interface AltaDeCentro {
 			Set<Adicional> adicionales,
 			boolean prueba,
 			Long solicitudId,
-			long actorAccountId) {
+			long actorAccountId,
+			String slug) {
+
+		/** Sin subdominio elegido. */
+		public Comando(String nombreCentro, String nombrePrimeraSede, String zonaHoraria, String planCode,
+				Set<Servicio> servicios, Set<Adicional> adicionales, boolean prueba, Long solicitudId,
+				long actorAccountId) {
+			this(nombreCentro, nombrePrimeraSede, zonaHoraria, planCode, servicios, adicionales, prueba, solicitudId,
+					actorAccountId, null);
+		}
 
 		public Comando {
 			if (nombreCentro == null || nombreCentro.isBlank()) {

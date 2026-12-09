@@ -114,14 +114,18 @@ public class MeContextController {
 					content = @Content(
 							mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
-	public ResponseEntity<List<AuthorizedContextResponse>> contexts() {
+	public ResponseEntity<List<AuthorizedContextResponse>> contexts(jakarta.servlet.http.HttpServletRequest http) {
 		ApiActor actor = ApiActor.current(tenantContextHolder);
+		// En el subdominio de un centro, solo los contextos de ese centro (09/12/2026).
+		com.akine.platform.spi.tenant.HostDelPedido host = com.akine.platform.spi.tenant.HostDelPedidoHttp.de(http);
 
 		Optional<ActiveContext> ultimo = accountContextDirectory.activeContext(actor.accountId());
 		List<AuthorizedContextResponse> contextos = java.util.stream.Stream.concat(
 				accountContextDirectory.authorizedContexts(actor.accountId()).stream()
+						.filter(contexto -> host.admiteOrganizacion(contexto.organizationId()))
 						.map(contexto -> AuthorizedContextResponse.from(contexto, ultimo)),
 				accountContextDirectory.contextosSinAcceso(actor.accountId()).stream()
+						.filter(contexto -> host.admiteOrganizacion(contexto.organizationId()))
 						.map(AuthorizedContextResponse::sinAcceso))
 				.toList();
 

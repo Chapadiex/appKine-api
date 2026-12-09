@@ -97,12 +97,26 @@ public class MensajesDeTelegram {
 	private final Clock clock = Clock.systemUTC();
 	private final SecureRandom azar = new SecureRandom();
 	private final Map<String, Aclaracion> aclaraciones = new ConcurrentHashMap<>();
+	/** Con subdominios por centro, el enlace de la respuesta va al del centro (09/12/2026); nulo = la raiz. */
+	private final com.akine.platform.spi.tenant.EnlacesPublicos enlacesPublicos;
 
 	@SuppressWarnings("java:S107")
 	public MensajesDeTelegram(TelegramAjustes ajustes, ClienteDeTelegram telegram, VinculosDeTelegram vinculos,
 			MembershipDirectory memberships, TenantContextHolder tenantContext, AsistenteService asistente,
 			AccionesDelAsistente acciones, DictadoService dictado, AccountIdentityDirectory identidades,
 			ConsultorioDirectory sedes, AuditoriaDelAsistente auditoria) {
+		this(ajustes, telegram, vinculos, memberships, tenantContext, asistente, acciones, dictado, identidades, sedes,
+				auditoria, null);
+	}
+
+	@SuppressWarnings("java:S107")
+	@org.springframework.beans.factory.annotation.Autowired
+	public MensajesDeTelegram(TelegramAjustes ajustes, ClienteDeTelegram telegram, VinculosDeTelegram vinculos,
+			MembershipDirectory memberships, TenantContextHolder tenantContext, AsistenteService asistente,
+			AccionesDelAsistente acciones, DictadoService dictado, AccountIdentityDirectory identidades,
+			ConsultorioDirectory sedes, AuditoriaDelAsistente auditoria,
+			com.akine.platform.spi.tenant.EnlacesPublicos enlacesPublicos) {
+		this.enlacesPublicos = enlacesPublicos;
 		this.ajustes = ajustes;
 		this.telegram = telegram;
 		this.vinculos = vinculos;
@@ -352,7 +366,9 @@ public class MensajesDeTelegram {
 		resultado.detalles().forEach(d -> texto.append("\n• ").append(d));
 		accion.avisos().forEach(a -> texto.append("\n⚠️ ").append(a));
 		if (resultado.enlace() != null && !ajustes.urlApp().isEmpty()) {
-			texto.append("\n").append(ajustes.urlApp()).append(resultado.enlace());
+			String base = enlacesPublicos == null ? ajustes.urlApp()
+					: enlacesPublicos.base(ajustes.urlApp(), actor.organizationId());
+			texto.append("\n").append(base).append(resultado.enlace());
 		}
 		responder(bot, novedad, texto.toString(), List.of());
 	}

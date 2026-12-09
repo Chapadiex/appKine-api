@@ -82,7 +82,7 @@ public class SolicitudDePruebaController {
 				request.nombre(), request.apellido(), request.email(), request.telefono(),
 				request.nombreCentro(), request.ciudad(), request.kinesiologia(), request.actividades(),
 				request.sedes(), request.interesaIa(), request.comentario(), request.sitioWeb(),
-				request.aceptaTerminos(), request.versionTerminos(), request.nivelIaEfectivo()),
+				request.aceptaTerminos(), request.versionTerminos(), request.nivelIaEfectivo(), request.slug()),
 				idempotencyKey);
 		return ResponseEntity.status(HttpStatus.ACCEPTED).build();
 	}

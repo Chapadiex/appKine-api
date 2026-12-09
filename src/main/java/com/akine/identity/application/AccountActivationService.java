@@ -100,6 +100,12 @@ public class AccountActivationService {
 	 */
 	@Transactional
 	public void reenviarActivacion(String email) {
+		reenviarActivacion(email, null);
+	}
+
+	/** @param organizacionDelHost el centro de cuyo subdominio se pidio; {@code null} = la raiz */
+	@Transactional
+	public void reenviarActivacion(String email, Long organizacionDelHost) {
 		Optional<Cuenta> encontrada = buscarPorEmail(email);
 		if (encontrada.isEmpty()) {
 			log.info("Reenvio de activacion para un email sin cuenta: no se emite nada");
@@ -117,7 +123,7 @@ public class AccountActivationService {
 		}
 
 		Instant ahora = Instant.now();
-		TokenVerificacion token = emitirEnlaceDeActivacion(cuenta, ahora);
+		TokenVerificacion token = emitirEnlaceDeActivacion(cuenta, ahora, organizacionDelHost);
 
 		IdentityAuditEvents.registrar(auditTrail, IdentityAuditEvents.ACTIVACION_REENVIADA,
 				null, cuenta.getId(), cuenta.getId(), null, null,
@@ -139,6 +145,12 @@ public class AccountActivationService {
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public TokenVerificacion emitirEnlaceDeActivacion(Cuenta cuenta, Instant ahora) {
+		return emitirEnlaceDeActivacion(cuenta, ahora, null);
+	}
+
+	/** Igual, con el enlace al subdominio del centro ({@code null} = la raiz). */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public TokenVerificacion emitirEnlaceDeActivacion(Cuenta cuenta, Instant ahora, Long organizationId) {
 		invalidarTokensDeActivacion(cuenta, ahora);
 
 		String tokenPlano = tokenGenerator.nuevoToken();
@@ -158,7 +170,7 @@ public class AccountActivationService {
 				cuenta.getEmail(),
 				datos,
 				// El enlace va al campo de transporte, jamas al payload consultable (T-11).
-				linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, tokenPlano),
+				linkBuilder.enlaceDe(TipoTokenVerificacion.ACTIVACION, tokenPlano, organizationId),
 				"activacion:" + token.getId()));
 		return token;
 	}

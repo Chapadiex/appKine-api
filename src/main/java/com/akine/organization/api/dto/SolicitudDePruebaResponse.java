@@ -27,7 +27,10 @@ public record SolicitudDePruebaResponse(
 		@Schema(description = "Cuando se resolvio") Instant resueltaEn,
 		long version,
 		@io.swagger.v3.oas.annotations.media.Schema(description = "Nivel de IA que le interesa; nulo en pedidos anteriores a 0.220.0")
-		com.akine.organization.spi.NivelIa nivelIa) {
+		com.akine.organization.spi.NivelIa nivelIa,
+		@Schema(description = "Subdominio que propuso quien pidio la prueba; nulo si no propuso", example = "kine-norte",
+				nullable = true)
+		String slug) {
 
 	public static SolicitudDePruebaResponse from(SolicitudDePruebaView s) {
 		return new SolicitudDePruebaResponse(
@@ -35,6 +38,6 @@ public record SolicitudDePruebaResponse(
 				s.nombreCentro(), s.ciudad(), s.kinesiologia(), s.actividades(),
 				s.sedes(), s.interesaIa(), s.comentario(), s.estado(),
 				s.motivoDescarte(), s.organizationId(), s.recibidaEn(), s.resueltaEn(),
-				s.version(), s.nivelIa());
+				s.version(), s.nivelIa(), s.slug());
 	}
 }

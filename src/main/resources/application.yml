@@ -373,7 +373,26 @@ akine:
     # secreto, pero tampoco se versiona: es la casilla de quien opera cada despliegue.
     admin-email: ${AKINE_BOOTSTRAP_ADMIN_EMAIL:}
 
+  # Subdominios por centro (09/12/2026, docs/diseno/multitenant-subdominios.md). Apagado por
+  # defecto: un solo host, todo como antes. Prendido, cada centro entra por {slug}.base-domain y el
+  # dominio raiz queda para la landing, el pedido de alta y la consola de la plataforma. Prendido sin
+  # base-domain la aplicacion no arranca. Runbook: docs/operaciones/subdominios-cloudflare.md.
+  tenancy:
+    enabled: ${AKINE_TENANCY_ENABLED:false}
+    # Dominio raiz sin esquema ni puerto (akine.app; localhost en desarrollo).
+    base-domain: ${AKINE_BASE_DOMAIN:}
+    # Subdominios reservados del despliegue, ademas de los de ReglasDeSlug. Separados por coma.
+    reserved-slugs: ${AKINE_TENANCY_RESERVED_SLUGS:}
+    # Hosts que siguen como un solo host con el flag prendido (el historico del despliegue, p. ej.
+    # akine.codyssey.site). Separados por coma.
+    legacy-hosts: ${AKINE_TENANCY_LEGACY_HOSTS:}
+    cache-ttl: 60s
+
   identity:
+    links:
+      # Raiz del frontend para los enlaces de activacion, recuperacion e invitacion. Hasta el
+      # 09/12/2026 no leia ninguna variable y en produccion quedaba en http://localhost:4200.
+      base-url: ${AKINE_IDENTITY_LINKS_BASE_URL:${AKINE_PUBLIC_BASE_URL:http://localhost:4200}}
     session:
       # Vigencia ABSOLUTA de la sesion de refresh desde el login (ADR-0017). La rotacion NO
       # la extiende: una sesion robada no se vuelve eterna por usarla.

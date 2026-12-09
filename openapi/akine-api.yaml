@@ -8,6 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
+  version: 0.234.0
   version: 0.235.0
 servers:
 - description: Servidor que sirve este contrato
@@ -34408,6 +34409,30 @@ paths:
       summary: Estado de una compra desde la landing
       tags:
       - Pagos
+  /api/v1/public/host-context:
+    get:
+      description: |-
+        Publico. Dice si el despliegue tiene subdominios por centro y, si los tiene, si el pedido llego por el dominio raiz (landing, pedido de alta y consola de la plataforma) o por el subdominio de un centro (login y aplicacion de ese centro), con su slug y su nombre.
+
+        El centro sale solo del Host del pedido. Con los subdominios apagados responde subdominiosHabilitados=false y tipo RAIZ: todo funciona en un solo host, como antes.
+      operationId: getHostContext
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HostContextResponse"
+          description: Contexto del host
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El subdominio no es de ningun centro vigente
+      security: []
+      summary: "Contexto del host: raiz de la plataforma o subdominio de un centro"
+      tags:
+      - Platform
   /api/v1/public/mercadopago/notificaciones:
     post:
       description: "Publica: la llama Mercado Pago. Valida x-signature si viene, consulta\
@@ -34483,6 +34508,37 @@ paths:
       summary: "Precios, descuentos y tipo de cambio vigentes de la suscripcion"
       tags:
       - Pagos
+  /api/v1/public/slugs/{slug}/disponibilidad:
+    get:
+      description: "Publico, sin sesion y limitado por IP (cupo general, contado por\
+        \ la ruta y no por el slug). Normaliza lo tipeado como el alta (minusculas,\
+        \ sin acentos) y dice si se puede pedir. Consultivo: no reserva nada; otro\
+        \ puede tomarlo antes del alta. Que un subdominio esta ocupado lo averigua\
+        \ cualquiera tipeandolo: no revela nada del centro."
+      operationId: consultarDisponibilidadDeSlug
+      parameters:
+      - in: path
+        name: slug
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DisponibilidadDeSlugResponse"
+          description: Disponibilidad
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Demasiadas consultas desde esta direccion
+      security: []
+      summary: Si un subdominio esta libre para un centro nuevo
+      tags:
+      - Pedidos de prueba
   /api/v1/public/solicitudes-de-prueba:
     post:
       description: "Publico, sin sesion, limitado por IP. Responde siempre 202 con\
@@ -35998,6 +36054,15 @@ components:
             - KINESIOLOGIA
             - ACTIVIDADES
           minItems: 1
+        slug:
+          type: string
+          description: "Subdominio del centro (opcional). Corrige el que propuso el\
+            \ pedido de la landing; sin el, el propuesto y, si no hay, el derivado del\
+            \ nombre. 400 organization-slug-invalid si no sirve, 409 organization-slug-taken\
+            \ si ya es de otro centro"
+          example: kine-norte
+          maxLength: 64
+          minLength: 0
         solicitudId:
           type: integer
           format: int64
@@ -44266,6 +44331,31 @@ components:
           type: string
           description: Provincia o estado
           example: Cordoba
+    DisponibilidadDeSlugResponse:
+      type: object
+      description: "Si un subdominio se puede pedir para un centro nuevo. Consultivo:\
+        \ no reserva nada"
+      properties:
+        disponible:
+          type: boolean
+          description: true solo con motivo LIBRE
+          example: true
+        motivo:
+          type: string
+          description: "LIBRE, OCUPADO (ya es de otro centro), RESERVADO (nombre que\
+            \ nunca es de un centro) o INVALIDO (no cumple 3 a 30 de minusculas, numeros\
+            \ o guiones, sin guion al borde)"
+          enum:
+          - LIBRE
+          - OCUPADO
+          - RESERVADO
+          - INVALIDO
+          example: LIBRE
+        slug:
+          type: string
+          description: "El subdominio normalizado (minusculas, sin acentos): lo que\
+            \ la pantalla tiene que mostrar"
+          example: kine-norte
     DisponibilidadDeTurnos:
       type: object
       description: "Horarios libres de una prestacion, del mas cercano al mas lejano."
@@ -47578,6 +47668,42 @@ components:
           description: "Hora local de cierre, EXCLUSIVA. La medianoche viaja como\
             \ 24:00"
           example: 13:00
+    HostContextResponse:
+      type: object
+      description: "Donde llego el pedido: el dominio raiz o el subdominio de un centro"
+      properties:
+        dominioBase:
+          type:
+          - string
+          - "null"
+          description: "Dominio raiz del despliegue, sin esquema ni puerto; null con\
+            \ los subdominios apagados"
+          example: akine.app
+        nombreCentro:
+          type:
+          - string
+          - "null"
+          description: Nombre del centro; solo en TENANT
+          example: Centro Kine Norte
+        slug:
+          type:
+          - string
+          - "null"
+          description: Subdominio del centro; solo en TENANT
+          example: kine-norte
+        subdominiosHabilitados:
+          type: boolean
+          description: "Si el despliegue tiene un subdominio por centro. false = un\
+            \ solo host, todo como antes"
+          example: true
+        tipo:
+          type: string
+          description: "RAIZ: landing, pedido de alta y consola de la plataforma. TENANT:\
+            \ subdominio de un centro"
+          enum:
+          - RAIZ
+          - TENANT
+          example: TENANT
     HuecoLiberado:
       type: object
       description: "Un horario que libero una cancelacion, sigue libre y le sirve\
@@ -54001,7 +54127,9 @@ components:
       - https://akine.app/problems/terminos-pendientes
       - https://akine.app/problems/missing-tenant-context
       - https://akine.app/problems/csrf-rejected
+      - https://akine.app/problems/wrong-tenant-host
       - https://akine.app/problems/organization-slug-taken
+      - https://akine.app/problems/organization-slug-invalid
       - https://akine.app/problems/invalid-subscription-transition
       - https://akine.app/problems/plan-limit-exceeded
       - https://akine.app/problems/feature-not-available
@@ -58689,6 +58817,14 @@ components:
             \ se ignora y la respuesta es la misma"
           maxLength: 200
           minLength: 0
+        slug:
+          type: string
+          description: "Subdominio que propone para el centro (opcional). 3 a 30 de\
+            \ minusculas, numeros o guiones; ver GET /api/v1/public/slugs/{slug}/disponibilidad.\
+            \ La plataforma puede corregirlo al aprobar"
+          example: kine-norte
+          maxLength: 64
+          minLength: 0
         telefono:
           type: string
           description: "Telefono, opcional"
@@ -58767,6 +58903,12 @@ components:
           - UNA
           - HASTA_TRES
           - MAS_DE_TRES
+        slug:
+          type:
+          - string
+          - "null"
+          description: Subdominio que propuso quien pidio la prueba; nulo si no propuso
+          example: kine-norte
         telefono:
           type: string
         version:

@@ -902,7 +902,7 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 				NotificationOutboxPort.TipoNotificacion.INVITACION_COLABORADOR,
 				invitacion.getEmailNormalizado(),
 				datos,
-				linkBuilder.enlaceDe(TipoTokenVerificacion.INVITACION, tokenPlano),
+				linkBuilder.enlaceDe(TipoTokenVerificacion.INVITACION, tokenPlano, invitacion.getOrganizationId()),
 				"invitacion:" + invitacion.getId() + ":" + invitacion.getExpiraEn().toEpochMilli()));
 	}
 

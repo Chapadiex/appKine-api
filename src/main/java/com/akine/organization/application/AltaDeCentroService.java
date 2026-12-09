@@ -40,6 +40,20 @@ public class AltaDeCentroService implements AltaDeCentro {
 		if (comando.solicitudId() != null) {
 			solicitudes.exigirPendiente(comando.solicitudId());
 		}
+		// 400 si no sirve como subdominio, 409 si ya es de otro centro, antes de tocar nada.
+		organizationService.requireSlugDisponible(slugElegido(comando));
+	}
+
+	/**
+	 * El subdominio del centro: el que eligio la plataforma, si no el que propuso el pedido, si no
+	 * {@code null} (se deriva del nombre). Explicito y ocupado es 409, no un sufijo inventado: la
+	 * persona espera ESE subdominio.
+	 */
+	private String slugElegido(Comando comando) {
+		if (comando.slug() != null && !comando.slug().isBlank()) {
+			return comando.slug();
+		}
+		return comando.solicitudId() == null ? null : solicitudes.slugPropuesto(comando.solicitudId());
 	}
 
 	@Override
@@ -53,7 +67,7 @@ public class AltaDeCentroService implements AltaDeCentro {
 				? comando.nombreCentro()
 				: comando.nombrePrimeraSede();
 		ProvisionedTenant tenant = organizationService.provisionTenant(
-				comando.nombreCentro(), null, comando.zonaHoraria(), plan, sede,
+				comando.nombreCentro(), slugElegido(comando), comando.zonaHoraria(), plan, sede,
 				comando.actorAccountId(), pruebaHasta);
 		long organizationId = tenant.organization().getId();
 		contratacionService.asignar(organizationId, comando.servicios(), comando.adicionales());

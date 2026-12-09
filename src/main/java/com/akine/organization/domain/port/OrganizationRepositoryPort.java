@@ -46,6 +46,9 @@ public interface OrganizationRepositoryPort {
 	 */
 	boolean existsBySlug(String slug);
 
+	/** La organizacion de un slug, vigente o no (09/12/2026: el slug es su subdominio). */
+	Optional<Organization> findBySlug(String slug);
+
 	/**
 	 * Organizaciones vigentes con su suscripcion y su plan, para la administracion de
 	 * plataforma, ordenadas por nombre y desempatadas por id.

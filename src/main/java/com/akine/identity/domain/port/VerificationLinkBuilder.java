@@ -24,4 +24,12 @@ public interface VerificationLinkBuilder {
 	 *                   correo, no hacia un log ni hacia la base
 	 */
 	String enlaceDe(TipoTokenVerificacion tipo, String tokenPlano);
+
+	/**
+	 * Igual, al subdominio del centro cuando hay subdominios por centro
+	 * (docs/diseno/multitenant-subdominios.md §3.7). {@code null} = la raiz.
+	 */
+	default String enlaceDe(TipoTokenVerificacion tipo, String tokenPlano, Long organizationId) {
+		return enlaceDe(tipo, tokenPlano);
+	}
 }

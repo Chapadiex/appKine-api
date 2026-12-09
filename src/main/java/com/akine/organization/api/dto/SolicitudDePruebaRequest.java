@@ -45,14 +45,26 @@ public record SolicitudDePruebaRequest(
 		@Size(max = 40, message = "La version de los terminos admite hasta 40 caracteres") String versionTerminos,
 		@Schema(description = "Nivel de IA que le interesa: NINGUNA, PROPIA (con su key) o INTEGRADA. Opcional; si "
 				+ "viene, manda sobre interesaIa")
-		NivelIa nivelIa) {
+		NivelIa nivelIa,
+		@Schema(description = "Subdominio que propone para el centro (opcional). 3 a 30 de minusculas, numeros o "
+				+ "guiones; ver GET /api/v1/public/slugs/{slug}/disponibilidad. La plataforma puede corregirlo al "
+				+ "aprobar", example = "kine-norte")
+		@Size(max = 64, message = "El slug del centro admite hasta 64 caracteres") String slug) {
+
+	/** Sin subdominio propuesto (clientes anteriores a 0.234.0). */
+	public SolicitudDePruebaRequest(String nombre, String apellido, String email, String telefono, String nombreCentro,
+			String ciudad, boolean kinesiologia, boolean actividades, SolicitudDePrueba.Sedes sedes, boolean interesaIa,
+			String comentario, String sitioWeb, Boolean aceptaTerminos, String versionTerminos, NivelIa nivelIa) {
+		this(nombre, apellido, email, telefono, nombreCentro, ciudad, kinesiologia, actividades, sedes, interesaIa,
+				comentario, sitioWeb, aceptaTerminos, versionTerminos, nivelIa, null);
+	}
 
 	/** Sin nivel de IA (clientes anteriores a 0.220.0). */
 	public SolicitudDePruebaRequest(String nombre, String apellido, String email, String telefono, String nombreCentro,
 			String ciudad, boolean kinesiologia, boolean actividades, SolicitudDePrueba.Sedes sedes, boolean interesaIa,
 			String comentario, String sitioWeb, Boolean aceptaTerminos, String versionTerminos) {
 		this(nombre, apellido, email, telefono, nombreCentro, ciudad, kinesiologia, actividades, sedes, interesaIa,
-				comentario, sitioWeb, aceptaTerminos, versionTerminos, null);
+				comentario, sitioWeb, aceptaTerminos, versionTerminos, null, null);
 	}
 
 	/** El nivel declarado, o el que se deduce de {@code interesaIa}. */

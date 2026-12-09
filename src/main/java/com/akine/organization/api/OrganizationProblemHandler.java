@@ -30,6 +30,7 @@ import com.akine.organization.domain.exception.FeatureNotAvailableException;
 import com.akine.organization.domain.exception.CobroNoAdmitidoException;
 import com.akine.organization.domain.exception.InvalidSubscriptionTransitionException;
 import com.akine.organization.domain.exception.OrganizationNotFoundException;
+import com.akine.organization.domain.exception.OrganizationSlugInvalidException;
 import com.akine.organization.domain.exception.OrganizationSlugTakenException;
 import com.akine.organization.domain.exception.PlanLimitExceededException;
 import com.akine.organization.domain.exception.ServicioNoContratadoException;
@@ -613,6 +614,25 @@ public class OrganizationProblemHandler {
 				"El identificador de la organizacion ya esta en uso. Elija otro.");
 		problem.setTitle("Identificador de organizacion en uso");
 		problem.setType(ORGANIZATION_SLUG_TAKEN);
+		return problem;
+	}
+
+	/**
+	 * El slug pedido no sirve como subdominio: mal formado o reservado (09/12/2026).
+	 *
+	 * <p>{@code motivo} dice cual de las dos, para que la pantalla explique que corregir. El slug
+	 * no vuelve en el cuerpo, por lo mismo que en {@link #handleSlugTaken}.
+	 */
+	@ExceptionHandler(OrganizationSlugInvalidException.class)
+	public ProblemDetail handleSlugInvalid(OrganizationSlugInvalidException exception) {
+		log.info("Slug de organizacion rechazado: slug={} motivo={}", exception.getSlug(), exception.getMotivo());
+
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+				HttpStatus.BAD_REQUEST, exception.getMessage()
+						+ ". Usa de 3 a 30 letras minusculas, numeros o guiones, sin guion al principio ni al final.");
+		problem.setTitle("Identificador de organizacion invalido");
+		problem.setType(ProblemType.ORGANIZATION_SLUG_INVALID.uri());
+		problem.setProperty("motivo", exception.getMotivo().name());
 		return problem;
 	}
 

@@ -25,14 +25,16 @@ public class MercadoPagoConfig {
 	 */
 	@Bean
 	@ConditionalOnProperty(name = "akine.pago.mercadopago.enabled", havingValue = "true")
-	public PasarelaDePago mercadoPagoPasarela(MercadoPagoProperties properties) {
+	public PasarelaDePago mercadoPagoPasarela(MercadoPagoProperties properties,
+			org.springframework.beans.factory.ObjectProvider<com.akine.platform.spi.tenant.EnlacesPublicos> enlaces) {
 		exigir(properties.accessToken(), "AKINE_MP_ACCESS_TOKEN");
 		exigir(properties.notificationUrl(), "AKINE_MP_NOTIFICATION_URL");
 		exigir(properties.publicWebUrl(), "AKINE_PUBLIC_WEB_URL");
 		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
 				HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
 		requestFactory.setReadTimeout(properties.readTimeout());
-		return new MercadoPagoPasarela(RestClient.builder().requestFactory(requestFactory), properties);
+		return new MercadoPagoPasarela(RestClient.builder().requestFactory(requestFactory), properties,
+				enlaces.getIfAvailable());
 	}
 
 	/** Apagado, el default: las operaciones de pago responden 404. */

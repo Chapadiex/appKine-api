@@ -148,6 +148,22 @@ public class IdentityProblemHandler {
 	 *
 	 * <p>Los ids pedidos van al log y nunca a la respuesta.
 	 */
+	/**
+	 * Cuenta valida en el host equivocado (09/12/2026, subdominios por centro): en la raiz solo la
+	 * plataforma, en un subdominio solo sus miembros. {@code centros} trae slug y nombre de los
+	 * centros de la cuenta, para que el frontend la mande al suyo. Va despues de verificar la
+	 * contrasena: no revela nada que la cuenta no sepa.
+	 */
+	@ExceptionHandler(com.akine.identity.domain.exception.CuentaFueraDelHostException.class)
+	public ProblemDetail handleCuentaFueraDelHost(com.akine.identity.domain.exception.CuentaFueraDelHostException exception) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(org.springframework.http.HttpStatus.FORBIDDEN,
+				"Esta cuenta no trabaja desde esta direccion. Entra por el subdominio de tu centro.");
+		problem.setTitle("Entra por el subdominio de tu centro");
+		problem.setType(com.akine.platform.spi.problem.ProblemType.WRONG_TENANT_HOST.uri());
+		problem.setProperty("centros", exception.centros());
+		return problem;
+	}
+
 	@ExceptionHandler(ContextNotAvailableException.class)
 	public ProblemDetail handleContextNotAvailable(ContextNotAvailableException exception) {
 		log.info("Contexto no disponible: organizationId={} consultorioId={}",

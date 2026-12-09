@@ -35,5 +35,9 @@ public record AltaDeCentroRequest(
 		@Schema(description = "Con true la suscripcion nace en prueba gratis por 30 dias", example = "true")
 		boolean prueba,
 		@Schema(description = "Pedido de la landing que este alta aprueba, si vino de uno", example = "3")
-		Long solicitudId) {
+		Long solicitudId,
+		@Schema(description = "Subdominio del centro (opcional). Corrige el que propuso el pedido de la landing; sin "
+				+ "el, el propuesto y, si no hay, el derivado del nombre. 400 organization-slug-invalid si no sirve, "
+				+ "409 organization-slug-taken si ya es de otro centro", example = "kine-norte")
+		@Size(max = 64, message = "El slug del centro admite hasta 64 caracteres") String slug) {
 }

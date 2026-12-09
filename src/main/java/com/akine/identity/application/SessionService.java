@@ -17,7 +17,11 @@ import com.akine.platform.spi.audit.AuditTrail;
 import com.akine.platform.spi.security.AccessTokenIssuer;
 import com.akine.platform.spi.security.AccessTokenScope;
 import com.akine.platform.spi.security.IssuedAccessToken;
+import com.akine.platform.spi.tenant.DirectorioDeTenants;
+import com.akine.platform.spi.tenant.HostDelPedido;
 import com.akine.platform.spi.tenant.MembershipDirectory;
+import com.akine.platform.spi.tenant.PlatformRoleDirectory;
+import com.akine.identity.domain.exception.CuentaFueraDelHostException;
 import com.akine.platform.spi.tenant.TenantMembership;
 import com.akine.platform.spi.tenant.TenantOperationalStatus;
 import org.slf4j.Logger;
@@ -90,7 +94,10 @@ public class SessionService {
 	private final SessionSettings settings;
 	private final IdentityClock clock;
 	private final AuditTrail auditTrail;
+	private final PlatformRoleDirectory platformRoleDirectory;
+	private final DirectorioDeTenants directorioDeTenants;
 
+	/** Sin subdominios por centro: los tests que no los ejercitan. */
 	public SessionService(
 			AuthenticationService authenticationService,
 			CuentaRepositoryPort cuentaRepository,
@@ -102,6 +109,26 @@ public class SessionService {
 			SessionSettings settings,
 			IdentityClock clock,
 			AuditTrail auditTrail) {
+		this(authenticationService, cuentaRepository, refreshTokenRepository, tokenGenerator, accessTokenIssuer,
+				membershipDirectory, accountContextDirectory, settings, clock, auditTrail, null, null);
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	public SessionService(
+			AuthenticationService authenticationService,
+			CuentaRepositoryPort cuentaRepository,
+			RefreshTokenRepositoryPort refreshTokenRepository,
+			TokenGenerator tokenGenerator,
+			AccessTokenIssuer accessTokenIssuer,
+			MembershipDirectory membershipDirectory,
+			AccountContextDirectory accountContextDirectory,
+			SessionSettings settings,
+			IdentityClock clock,
+			AuditTrail auditTrail,
+			PlatformRoleDirectory platformRoleDirectory,
+			DirectorioDeTenants directorioDeTenants) {
+		this.platformRoleDirectory = platformRoleDirectory;
+		this.directorioDeTenants = directorioDeTenants;
 		this.authenticationService = authenticationService;
 		this.cuentaRepository = cuentaRepository;
 		this.refreshTokenRepository = refreshTokenRepository;
@@ -148,7 +175,21 @@ public class SessionService {
 	@Transactional(noRollbackFor = InvalidCredentialsException.class)
 	public SesionEmitida abrirSesion(
 			String email, String password, boolean recordar, DatosDeCliente cliente) {
+		return abrirSesion(email, password, recordar, cliente, HostDelPedido.sinSubdominios());
+	}
+
+	/**
+	 * Igual, acotado al host (docs/diseno/multitenant-subdominios.md §3.5): en el subdominio de un
+	 * centro solo entran sus miembros; en la raiz, solo la plataforma. El rechazo va DESPUES de la
+	 * contrasena: con credenciales invalidas sigue siendo el 401 uniforme de ADR-0018.
+	 *
+	 * @throws CuentaFueraDelHostException 403 {@code wrong-tenant-host}, con los centros de la cuenta
+	 */
+	@Transactional(noRollbackFor = {InvalidCredentialsException.class, CuentaFueraDelHostException.class})
+	public SesionEmitida abrirSesion(
+			String email, String password, boolean recordar, DatosDeCliente cliente, HostDelPedido host) {
 		Cuenta cuenta = authenticationService.autenticar(email, password);
+		exigirHostDeLogin(cuenta.getId(), host);
 
 		Instant ahora = clock.now();
 		Instant expiraEn = ahora.plus(settings.vigencia(recordar));
@@ -211,6 +252,17 @@ public class SessionService {
 	// que para ellas commitear es equivalente a revertir.
 	@Transactional(noRollbackFor = InvalidRefreshTokenException.class)
 	public SesionEmitida refrescar(String refreshPlano, DatosDeCliente cliente) {
+		return refrescar(refreshPlano, cliente, HostDelPedido.sinSubdominios());
+	}
+
+	/**
+	 * Igual, acotado al host (docs/diseno/multitenant-subdominios.md §3.5). La cookie es host-only y
+	 * el navegador no la cruza de subdominio, pero quien la copie a mano tampoco: en un subdominio,
+	 * una cuenta sin membership vigente en ese centro no renueva (401), y un contexto recordado de
+	 * otro centro se degrada a {@code pre_context}. En la raiz solo renueva la plataforma.
+	 */
+	@Transactional(noRollbackFor = InvalidRefreshTokenException.class)
+	public SesionEmitida refrescar(String refreshPlano, DatosDeCliente cliente, HostDelPedido host) {
 		Instant ahora = clock.now();
 		if (refreshPlano == null || refreshPlano.isBlank()) {
 			// El navegador no mando la cookie. Es distinto de mandar una que no sirve: apunta al
@@ -247,7 +299,15 @@ public class SessionService {
 			throw new InvalidRefreshTokenException();
 		}
 
+		if (!admiteHost(cuenta.getId(), host, ahora)) {
+			log.info("Refresh rechazado por host: cuentaId={} host={}", cuenta.getId(), host.slug());
+			throw new InvalidRefreshTokenException();
+		}
+
 		ContextoDeSesion contexto = revalidarContexto(cuenta.getId(), presentado, ahora);
+		if (contexto.organizationId() != null && !host.admiteOrganizacion(contexto.organizationId())) {
+			contexto = ContextoDeSesion.sinContexto();
+		}
 
 		RefreshEmitido sucesor = emitirRefresh(
 				cuenta.getId(),
@@ -382,10 +442,21 @@ public class SessionService {
 	@Transactional
 	public AccesoEmitido cambiarContexto(
 			long cuentaId, String familiaId, long organizationId, long consultorioId) {
+		return cambiarContexto(cuentaId, familiaId, organizationId, consultorioId, HostDelPedido.sinSubdominios());
+	}
+
+	/**
+	 * Igual, acotado al host: en el subdominio de un centro solo se elige una sede de ese centro. Otra
+	 * organizacion responde el mismo 404 que un contexto inaccesible, auditado igual.
+	 */
+	@Transactional
+	public AccesoEmitido cambiarContexto(
+			long cuentaId, String familiaId, long organizationId, long consultorioId, HostDelPedido host) {
 
 		Instant ahora = clock.now();
-		Optional<TenantMembership> resuelta = membershipDirectory.resolveMembership(
-				cuentaId, organizationId, consultorioId, ahora);
+		Optional<TenantMembership> resuelta = host.admiteOrganizacion(organizationId)
+				? membershipDirectory.resolveMembership(cuentaId, organizationId, consultorioId, ahora)
+				: Optional.empty();
 
 		Optional<TenantMembership> accesible = resuelta
 				.filter(membership -> admiteContexto(membership, cuentaId, organizationId, consultorioId));
@@ -510,6 +581,49 @@ public class SessionService {
 		log.info("Sesiones cerradas en masa: cuentaId={} sesionesRevocadas={}",
 				cuentaId, vivos.size());
 		return vivos.size();
+	}
+
+	// =================================================================================
+	// Host (subdominios por centro, 09/12/2026)
+	// =================================================================================
+
+	/** Si la cuenta puede trabajar desde el host: raiz = plataforma; subdominio = miembro vigente. */
+	private boolean admiteHost(long cuentaId, HostDelPedido host, Instant ahora) {
+		if (host.esRaiz()) {
+			return platformRoleDirectory != null && platformRoleDirectory.isPlatformAdmin(cuentaId, ahora);
+		}
+		if (host.esTenant()) {
+			return accountContextDirectory.hasActiveMembership(cuentaId, host.organizationId());
+		}
+		return true;
+	}
+
+	private void exigirHostDeLogin(long cuentaId, HostDelPedido host) {
+		Instant ahora = clock.now();
+		if (admiteHost(cuentaId, host, ahora)) {
+			return;
+		}
+		Map<String, String> details = new LinkedHashMap<>();
+		details.put("host", host.esTenant() ? host.slug() : "raiz");
+		IdentityAuditEvents.registrar(auditTrail, IdentityAuditEvents.LOGIN_RECHAZADO_HOST,
+				null, cuentaId, cuentaId, null, null, details, null, ahora);
+		log.info("Login rechazado por host: cuentaId={} host={}", cuentaId, details.get("host"));
+		throw new CuentaFueraDelHostException(centrosDe(cuentaId));
+	}
+
+	/** Los centros de la cuenta, con su subdominio: los que puede elegir y los cerrados por falta de pago. */
+	private List<CuentaFueraDelHostException.Centro> centrosDe(long cuentaId) {
+		if (directorioDeTenants == null) {
+			return List.of();
+		}
+		java.util.Set<Long> organizaciones = new java.util.LinkedHashSet<>();
+		accountContextDirectory.authorizedContexts(cuentaId).forEach(c -> organizaciones.add(c.organizationId()));
+		accountContextDirectory.contextosSinAcceso(cuentaId).forEach(c -> organizaciones.add(c.organizationId()));
+		return organizaciones.stream()
+				.map(directorioDeTenants::porId)
+				.flatMap(Optional::stream)
+				.map(t -> new CuentaFueraDelHostException.Centro(t.slug(), t.nombre()))
+				.toList();
 	}
 
 	// =================================================================================
