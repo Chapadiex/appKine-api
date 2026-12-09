@@ -95,6 +95,10 @@ public class SolicitudDePrueba extends TimestampedEntity {
 	@Column(name = "idempotency_key", nullable = false, length = 80, updatable = false)
 	private String idempotencyKey;
 
+	/** Subdominio que propuso quien pide (V92); la plataforma puede corregirlo al aprobar. */
+	@Column(name = "slug_propuesto", length = 64)
+	private String slugPropuesto;
+
 	@Version
 	@Column(name = "version", nullable = false)
 	private long version;
@@ -183,6 +187,12 @@ public class SolicitudDePrueba extends TimestampedEntity {
 	}
 
 	public String getComentario() { return comentario; }
+	public String getSlugPropuesto() { return slugPropuesto; }
+
+	/** El subdominio propuesto, ya normalizado y validado por quien llama. */
+	public void proponerSlug(String slug) {
+		this.slugPropuesto = slug;
+	}
 	public Estado getEstado() { return estado; }
 	public String getMotivoDescarte() { return motivoDescarte; }
 	public Long getOrganizationId() { return organizationId; }

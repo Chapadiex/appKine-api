@@ -38,9 +38,13 @@ public class SolicitudDePruebaService {
 	private final AuditTrail auditTrail;
 	private final ApplicationEventPublisher eventos;
 	private final TerminosVigentes terminos;
+	private final com.akine.platform.spi.tenant.ReglasDeSlug reglasDeSlug;
 
+	/** {@code reglasDeSlug} tolera {@code null} (lista base) para los tests que arman el servicio a mano. */
 	public SolicitudDePruebaService(SolicitudDePruebaRepositoryPort repository, AuditTrail auditTrail,
-			ApplicationEventPublisher eventos, TerminosVigentes terminos) {
+			ApplicationEventPublisher eventos, TerminosVigentes terminos,
+			com.akine.platform.spi.tenant.ReglasDeSlug reglasDeSlug) {
+		this.reglasDeSlug = reglasDeSlug == null ? new com.akine.platform.spi.tenant.ReglasDeSlug() : reglasDeSlug;
 		this.repository = repository;
 		this.auditTrail = auditTrail;
 		this.eventos = eventos;
@@ -51,14 +55,24 @@ public class SolicitudDePruebaService {
 	public record Pedido(String nombre, String apellido, String email, String telefono,
 			String nombreCentro, String ciudad, boolean kinesiologia, boolean actividades,
 			SolicitudDePrueba.Sedes sedes, boolean interesaIa, String comentario, String trampa,
-			Boolean aceptaTerminos, String versionTerminos, com.akine.organization.spi.NivelIa nivelIa) {
+			Boolean aceptaTerminos, String versionTerminos, com.akine.organization.spi.NivelIa nivelIa,
+			String slug) {
+
+		public Pedido(String nombre, String apellido, String email, String telefono, String nombreCentro,
+				String ciudad, boolean kinesiologia, boolean actividades, SolicitudDePrueba.Sedes sedes,
+				boolean interesaIa, String comentario, String trampa, Boolean aceptaTerminos, String versionTerminos,
+				com.akine.organization.spi.NivelIa nivelIa) {
+			this(nombre, apellido, email, telefono, nombreCentro, ciudad, kinesiologia, actividades, sedes, interesaIa,
+					comentario, trampa, aceptaTerminos, versionTerminos, nivelIa, null);
+		}
 
 		public Pedido(String nombre, String apellido, String email, String telefono, String nombreCentro,
 				String ciudad, boolean kinesiologia, boolean actividades, SolicitudDePrueba.Sedes sedes,
 				boolean interesaIa, String comentario, String trampa, Boolean aceptaTerminos, String versionTerminos) {
 			this(nombre, apellido, email, telefono, nombreCentro, ciudad, kinesiologia, actividades, sedes, interesaIa,
 					comentario, trampa, aceptaTerminos, versionTerminos,
-					interesaIa ? com.akine.organization.spi.NivelIa.INTEGRADA : com.akine.organization.spi.NivelIa.NINGUNA);
+					interesaIa ? com.akine.organization.spi.NivelIa.INTEGRADA : com.akine.organization.spi.NivelIa.NINGUNA,
+					null);
 		}
 	}
 
@@ -76,6 +90,10 @@ public class SolicitudDePruebaService {
 			return;
 		}
 		String versionAceptada = exigirTerminos(pedido);
+		// Subdominio propuesto (09/12/2026): formato y reservados se exigen ya (400); que este libre
+		// no, porque es consultivo y lo resuelve la plataforma al aprobar.
+		String slugPropuesto = pedido.slug() == null || pedido.slug().isBlank()
+				? null : Slugs.exigirValido(pedido.slug(), reglasDeSlug);
 		if (repository.findByIdempotencyKey(idempotencyKey).isPresent()) {
 			return;
 		}
@@ -92,6 +110,7 @@ public class SolicitudDePruebaService {
 			if (versionAceptada != null) {
 				nueva.aceptarTerminos(versionAceptada, Instant.now());
 			}
+			nueva.proponerSlug(slugPropuesto);
 			SolicitudDePrueba guardada = repository.saveAndFlush(nueva);
 			// La plataforma se entera por correo (lo encola identity, en esta transaccion).
 			eventos.publishEvent(new SolicitudDePruebaRecibida(guardada.getId(), guardada.getNombreCentro(),
@@ -161,6 +180,12 @@ public class SolicitudDePruebaService {
 		Instant ahora = Instant.now();
 		solicitud.aprobar(organizationId, actorAccountId, ahora);
 		auditar(repository.saveAndFlush(solicitud), actorAccountId, ahora);
+	}
+
+	/** El subdominio que propuso el pedido, o {@code null}. */
+	@Transactional(readOnly = true)
+	String slugPropuesto(long id) {
+		return cargar(id).getSlugPropuesto();
 	}
 
 	/** 404 si no existe; 409 si ya la resolvio otro. */
