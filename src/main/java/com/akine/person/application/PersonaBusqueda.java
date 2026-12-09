@@ -25,6 +25,11 @@ public record PersonaBusqueda(
 		String texto, PersonaEstadoFiltro estado, PerfilFiltro perfil, String orden,
 		ActividadFiltro actividad, HistoriaFiltro historia) {
 
+	/** Normaliza lo tipeado: sin coma de "Apellido, Nombre" y sin el prefijo del tipo de documento. */
+	public PersonaBusqueda {
+		texto = com.akine.platform.spi.listado.TextoDeBusqueda.paraPersona(texto);
+	}
+
 	/** DP-45: los campos por los que se ordena el padron. */
 	public static final java.util.Set<String> CAMPOS_DE_ORDEN =
 			java.util.Set.of("apellido", "nombre", "documento", "nacimiento", "alta");

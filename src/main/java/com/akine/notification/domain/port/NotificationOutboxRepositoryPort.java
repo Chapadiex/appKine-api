@@ -76,5 +76,10 @@ public interface NotificationOutboxRepositoryPort {
 			boolean porTipo,
 			Collection<NotificationType> tipos,
 			String destinatario,
+			boolean porEstado,
+			Collection<OutboxStatus> estadosPorTexto,
+			String patronDelError,
+			String patronDeIntentos,
+			long idBuscado,
 			Pageable pageable);
 }

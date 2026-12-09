@@ -276,7 +276,7 @@ public class EspacioController {
 			@Parameter(description = "Elementos por pagina, acotado a 100", example = "20")
 			@RequestParam(defaultValue = ApiPaging.TAMANO_POR_DEFECTO) int size,
 
-			@Parameter(description = "Texto a buscar en el nombre, las notas, el tipo, la capacidad o el motivo de baja del espacio", example = "box")
+			@Parameter(description = "Texto a buscar en el nombre, las notas, el tipo, la capacidad, el estado (Activo y en servicio, Dado de baja...) o el motivo de baja del espacio", example = "box")
 			@RequestParam(required = false) String q,
 
 			@Parameter(description = OrdenDeListado.DESCRIPCION + "nombre ascendente.",
@@ -298,8 +298,9 @@ public class EspacioController {
 
 	/**
 	 * La busqueda compara contra lo que la tabla muestra: nombre, notas, tipo (con el texto de la
-	 * pantalla), capacidad y el motivo de la baja. El estado y la vigencia dependen de la hora y de
-	 * la zona de la sede y los arma la pantalla: no se buscan aca.
+	 * pantalla), capacidad, el estado de servicio (con su texto), "Sin fin previsto" y el motivo de
+	 * la baja. Las fechas de la vigencia y de la baja las formatea la pantalla en la zona de la sede
+	 * y no se buscan aca.
 	 */
 	static boolean coincideConLoQueMuestraLaTabla(EspacioView espacio, String q) {
 		return TextoDeBusqueda.algunoContiene(q,
@@ -307,7 +308,26 @@ public class EspacioController {
 				espacio.notes(),
 				etiquetaDeTipo(espacio.tipo()),
 				espacio.capacidad() == 1 ? "1 persona a la vez" : espacio.capacidad() + " personas a la vez",
+				etiquetaDeServicio(espacio, Instant.now()),
+				espacio.validUntil() == null ? "Sin fin previsto" : null,
 				"INACTIVO".equals(espacio.estado()) ? espacio.deactivationReason() : null);
+	}
+
+	/** El estado de servicio como lo redacta la pantalla ({@code situacion-de-servicio.ts}). */
+	static String etiquetaDeServicio(EspacioView espacio, Instant ahora) {
+		if ("INACTIVO".equals(espacio.estado())) {
+			return "Dado de baja";
+		}
+		if (espacio.enServicio()) {
+			return "Activo y en servicio";
+		}
+		if (espacio.validFrom() != null && espacio.validFrom().isAfter(ahora)) {
+			return "Activo, todavía sin servicio";
+		}
+		if (espacio.validUntil() != null && !espacio.validUntil().isAfter(ahora)) {
+			return "Activo, fuera de servicio";
+		}
+		return "Activo, sin servicio";
 	}
 
 	/** El tipo como lo escribe la pantalla (Box, Sala grupal...). */

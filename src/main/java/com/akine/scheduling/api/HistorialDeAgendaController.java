@@ -143,7 +143,7 @@ public class HistorialDeAgendaController {
 			@Parameter(description = "Hasta (exclusivo)", example = "2026-12-01T03:00:00Z")
 			@RequestParam(required = false) Instant hasta,
 
-			@Parameter(description = "Texto: contiene, en el motivo y en el tipo de evento", example = "licencia")
+			@Parameter(description = "Texto: contiene, en el motivo, en el tipo de evento y en su texto (Se cancelo un turno)", example = "licencia")
 			@RequestParam(required = false) String q,
 
 			@Parameter(description = "Pagina, base cero", example = "0")

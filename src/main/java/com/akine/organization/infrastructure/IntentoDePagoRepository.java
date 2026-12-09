@@ -1,5 +1,6 @@
 package com.akine.organization.infrastructure;
 
+import com.akine.organization.domain.EtiquetasDeLaConsola;
 import com.akine.organization.domain.EstadoDeCompra;
 import com.akine.organization.domain.EstadoDeIntento;
 import com.akine.organization.domain.IntentoDePago;
@@ -14,6 +15,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -69,13 +71,19 @@ public interface IntentoDePagoRepository
 	@Override
 	default Page<IntentoDePago> buscar(EstadoDeIntento estado, String q, Instant trabadasAntesDe, Pageable pageable) {
 		String patron = TextoDeBusqueda.hay(q) ? TextoDeBusqueda.patronLike(q) : "%";
+		// El estado y el plan se ven con otro texto que el guardado ("Aprobado", "Inicial"): se traducen.
+		List<EstadoDeIntento> porTexto = EtiquetasDeLaConsola.porTexto(EtiquetasDeLaConsola.ESTADO_DE_INTENTO, q);
+		boolean porEstado = !porTexto.isEmpty();
+		List<EstadoDeIntento> estados = porEstado ? porTexto : List.of(EstadoDeIntento.CREADO);
+		List<String> planes = EtiquetasDeLaConsola.planesPorTexto(q);
 		if (estado == null) {
-			return buscarTodos(patron, pageable);
+			return buscarTodos(patron, planes, porEstado, estados, pageable);
 		}
 		if (estado == EstadoDeIntento.A_REVISAR) {
-			return buscarARevisar(patron, EstadoDeCompra.PROVISIONANDO, trabadasAntesDe, pageable);
+			return buscarARevisar(patron, planes, porEstado, estados, EstadoDeCompra.PROVISIONANDO,
+					trabadasAntesDe, pageable);
 		}
-		return buscarPorEstado(estado, patron, pageable);
+		return buscarPorEstado(estado, patron, planes, porEstado, estados, pageable);
 	}
 
 	@Query(value = """
@@ -84,9 +92,10 @@ public interface IntentoDePagoRepository
 			  left join CompraDirecta c on c.intentoId = i.id
 			 where (coalesce(o.name, c.nombreCentro) like :patron
 			        or i.motivoRevision like :patron
+			        or (:porEstado = true and i.estado in :estados)
 			        or lower(cast(i.referencia as string)) like lower(:patron)
 			        or exists (select 1 from Plan pl where pl.code = i.planCode
-			                    and (pl.name like :patron or pl.code like :patron)))
+			                    and (pl.name like :patron or pl.code like :patron or pl.code in :planes)))
 			 order by i.createdAt desc, i.id desc
 			""", countQuery = """
 			select count(i) from IntentoDePago i
@@ -94,11 +103,14 @@ public interface IntentoDePagoRepository
 			  left join CompraDirecta c on c.intentoId = i.id
 			 where (coalesce(o.name, c.nombreCentro) like :patron
 			        or i.motivoRevision like :patron
+			        or (:porEstado = true and i.estado in :estados)
 			        or lower(cast(i.referencia as string)) like lower(:patron)
 			        or exists (select 1 from Plan pl where pl.code = i.planCode
-			                    and (pl.name like :patron or pl.code like :patron)))
+			                    and (pl.name like :patron or pl.code like :patron or pl.code in :planes)))
 			""")
-	Page<IntentoDePago> buscarTodos(@Param("patron") String patron, Pageable pageable);
+	Page<IntentoDePago> buscarTodos(@Param("patron") String patron,
+			@Param("planes") List<String> planes, @Param("porEstado") boolean porEstado,
+			@Param("estados") List<EstadoDeIntento> estados, Pageable pageable);
 
 	@Query(value = """
 			select i from IntentoDePago i
@@ -106,9 +118,10 @@ public interface IntentoDePagoRepository
 			  left join CompraDirecta c on c.intentoId = i.id
 			 where i.estado = :estado and (coalesce(o.name, c.nombreCentro) like :patron
 			        or i.motivoRevision like :patron
+			        or (:porEstado = true and i.estado in :estados)
 			        or lower(cast(i.referencia as string)) like lower(:patron)
 			        or exists (select 1 from Plan pl where pl.code = i.planCode
-			                    and (pl.name like :patron or pl.code like :patron)))
+			                    and (pl.name like :patron or pl.code like :patron or pl.code in :planes)))
 			 order by i.createdAt desc, i.id desc
 			""", countQuery = """
 			select count(i) from IntentoDePago i
@@ -116,12 +129,15 @@ public interface IntentoDePagoRepository
 			  left join CompraDirecta c on c.intentoId = i.id
 			 where i.estado = :estado and (coalesce(o.name, c.nombreCentro) like :patron
 			        or i.motivoRevision like :patron
+			        or (:porEstado = true and i.estado in :estados)
 			        or lower(cast(i.referencia as string)) like lower(:patron)
 			        or exists (select 1 from Plan pl where pl.code = i.planCode
-			                    and (pl.name like :patron or pl.code like :patron)))
+			                    and (pl.name like :patron or pl.code like :patron or pl.code in :planes)))
 			""")
 	Page<IntentoDePago> buscarPorEstado(@Param("estado") EstadoDeIntento estado,
-			@Param("patron") String patron, Pageable pageable);
+			@Param("patron") String patron, @Param("planes") List<String> planes,
+			@Param("porEstado") boolean porEstado,
+			@Param("estados") List<EstadoDeIntento> estados, Pageable pageable);
 
 	@Query(value = """
 			select i from IntentoDePago i
@@ -131,9 +147,10 @@ public interface IntentoDePagoRepository
 			        or (c.estado = :provisionando and c.updatedAt < :antesDe))
 			   and (coalesce(o.name, c.nombreCentro) like :patron
 			        or i.motivoRevision like :patron
+			        or (:porEstado = true and i.estado in :estados)
 			        or lower(cast(i.referencia as string)) like lower(:patron)
 			        or exists (select 1 from Plan pl where pl.code = i.planCode
-			                    and (pl.name like :patron or pl.code like :patron)))
+			                    and (pl.name like :patron or pl.code like :patron or pl.code in :planes)))
 			 order by i.createdAt desc, i.id desc
 			""", countQuery = """
 			select count(i) from IntentoDePago i
@@ -143,11 +160,14 @@ public interface IntentoDePagoRepository
 			        or (c.estado = :provisionando and c.updatedAt < :antesDe))
 			   and (coalesce(o.name, c.nombreCentro) like :patron
 			        or i.motivoRevision like :patron
+			        or (:porEstado = true and i.estado in :estados)
 			        or lower(cast(i.referencia as string)) like lower(:patron)
 			        or exists (select 1 from Plan pl where pl.code = i.planCode
-			                    and (pl.name like :patron or pl.code like :patron)))
+			                    and (pl.name like :patron or pl.code like :patron or pl.code in :planes)))
 			""")
 	Page<IntentoDePago> buscarARevisar(@Param("patron") String patron,
+			@Param("planes") List<String> planes, @Param("porEstado") boolean porEstado,
+			@Param("estados") List<EstadoDeIntento> estados,
 			@Param("provisionando") EstadoDeCompra provisionando, @Param("antesDe") Instant antesDe,
 			Pageable pageable);
 

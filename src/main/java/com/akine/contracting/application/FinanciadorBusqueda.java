@@ -11,7 +11,7 @@ import com.akine.contracting.domain.TipoFinanciador;
  */
 public record FinanciadorBusqueda(
 
-		/** Texto libre. Se compara contra el nombre, el codigo y el CUIT. */
+		/** Texto libre. Se compara contra todo lo que muestra la tabla: nombre, codigo, CUIT, contacto, observaciones, tipo y estado. */
 		String q,
 
 		EstadoFiltro estado,

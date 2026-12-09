@@ -147,7 +147,11 @@ public interface AuditEventRepository extends Repository<AuditEvent, Long> {
 			+ " and (:unificar = false or e.eventType <> :reserva or e.agendaTurnoOrigenRef is null)"
 			+ " and e.occurredAt >= :desde and e.occurredAt < :hasta"
 			+ " and (:patron is null or e.reason like :patron escape '\\'"
-			+ "      or e.eventType like :patron escape '\\')")
+			+ "      or e.eventType like :patron escape '\\'"
+			+ "      or (:porTipoPropio = true and e.eventType in :tiposPropiosPorTexto"
+			+ "          and e.agendaMembershipRef is not null)"
+			+ "      or (:porTipoDeCierre = true and e.eventType in :tiposDeCierrePorTexto"
+			+ "          and e.agendaMembershipRef is null))")
 	Page<AuditEvent> deAgenda(
 			@Param("organizationId") Long organizationId,
 			@Param("memberships") java.util.Collection<String> memberships,
@@ -165,6 +169,10 @@ public interface AuditEventRepository extends Repository<AuditEvent, Long> {
 			@Param("desde") Instant desde,
 			@Param("hasta") Instant hasta,
 			@Param("patron") String patron,
+			@Param("porTipoPropio") boolean porTipoPropio,
+			@Param("tiposPropiosPorTexto") java.util.Collection<String> tiposPropiosPorTexto,
+			@Param("porTipoDeCierre") boolean porTipoDeCierre,
+			@Param("tiposDeCierrePorTexto") java.util.Collection<String> tiposDeCierrePorTexto,
 			Pageable pageable);
 
 	/**

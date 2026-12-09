@@ -588,16 +588,23 @@ public class PresentacionService {
 		if (!TextoDeBusqueda.hay(q)) {
 			return null;
 		}
-		return ETIQUETAS_DE_ESTADO.entrySet().stream()
-				.filter(e -> TextoDeBusqueda.contiene(e.getValue(), q))
-				.map(Map.Entry::getKey)
+		// Un borrador no tiene numero y la pantalla lo rotula "Sin número (borrador)".
+		return java.util.stream.Stream.concat(
+						ETIQUETAS_DE_ESTADO.entrySet().stream()
+								.filter(e -> TextoDeBusqueda.contiene(e.getValue(), q))
+								.map(Map.Entry::getKey),
+						TextoDeBusqueda.contiene("Sin número (borrador)", q)
+								? java.util.stream.Stream.of("BORRADOR") : java.util.stream.Stream.<String>empty())
+				.distinct()
 				.sorted()
 				.collect(java.util.stream.Collectors.joining(","));
 	}
 
 	/** El texto como numero de lote, si lo es; si no, {@code null}, que no coincide con nada. */
-	private static Integer numeroDelLote(String q) {
-		String texto = q == null ? "" : q.strip();
+	static Integer numeroDelLote(String q) {
+		// "N.º 12", "Nº 12", "Nro 12", "lote 12" y "#12" son el lote 12, como lo rotula la pantalla.
+		String texto = q == null ? "" : q.strip()
+				.replaceFirst("(?iu)^(?:lote\\s*)?(?:n\\s*\\.?\\s*[º°o]\\.?|nro\\.?|n\\.?|#)?\\s*(?=\\d)", "");
 		if (texto.isEmpty() || texto.length() > 9 || !texto.chars().allMatch(Character::isDigit)) {
 			return null;
 		}

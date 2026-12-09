@@ -93,7 +93,7 @@ public class PlatformCatalogoFinanciadorController {
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<List<CatalogoFinanciadorResponse>> list(
-			@Parameter(description = "Texto a buscar en nombre, codigo, CUIT, motivo de baja y nombre o codigo de sus planes") @RequestParam(required = false) String q,
+			@Parameter(description = "Texto a buscar en nombre, codigo, CUIT, tipo, estado, motivo de baja y nombre, codigo, estado o vigencia de sus planes") @RequestParam(required = false) String q,
 			@Parameter(description = "Filtro por ciclo de vida. Si se omite, ACTIVO") @RequestParam(required = false) EstadoFiltro estado,
 			@Parameter(description = "Filtro por clasificacion") @RequestParam(required = false) TipoFinanciador tipo) {
 

@@ -2179,7 +2179,8 @@ paths:
           - especialidades
           - practicas
           - nomencladores
-      - description: "Texto a buscar en el nombre, el codigo o la descripcion"
+      - description: "Texto a buscar en el nombre, el codigo, la descripcion, el alcance\
+          \ (De la plataforma o De este centro), el estado o el motivo de baja"
         example: kinesio
         in: query
         name: q
@@ -11586,8 +11587,9 @@ paths:
           type: integer
           format: int32
           default: 0
-      - description: "Texto a buscar en el numero de lote o de factura, el estado\
-          \ (tambien por su texto en espanol) o el nombre del financiador"
+      - description: "Texto a buscar en el numero de lote (tambien como N.o 12 o Nro\
+          \ 12) o de factura, Sin numero (borrador), el estado (tambien por su texto\
+          \ en espanol) o el nombre del financiador"
         in: query
         name: q
         required: false
@@ -13983,8 +13985,9 @@ paths:
           type: integer
           format: int32
           default: 20
-      - description: "Texto a buscar en el paciente (apellido, nombre, documento),\
-          \ la oferta o el profesional; varias palabras deben aparecer todas"
+      - description: "Texto a buscar en el paciente (apellido, nombre, documento;\
+          \ tambien Apellido, Nombre o DNI 123), la oferta o el profesional; varias\
+          \ palabras deben aparecer todas"
         example: perez
         in: query
         name: q
@@ -18158,7 +18161,7 @@ paths:
       description: |-
         Devuelve los financiadores de la organizacion del contexto, ordenados por nombre.
 
-        q busca por nombre, por codigo y por CUIT. Los comodines que el usuario escriba se escapan: un % tecleado busca un % literal y no todo el catalogo.
+        q busca por nombre, codigo, CUIT, email, telefono, observaciones, tipo, estado y motivo de baja, como se ven en la tabla. Los comodines que el usuario escriba se escapan: un % tecleado busca un % literal y no todo el catalogo.
 
         estado filtra por ciclo de vida y por defecto trae solo los ACTIVOS. Con el default, un selector nunca ofrece un financiador dado de baja.
 
@@ -21541,7 +21544,8 @@ paths:
         schema:
           type: string
           format: date-time
-      - description: "Texto: contiene, en el motivo y en el tipo de evento"
+      - description: "Texto: contiene, en el motivo, en el tipo de evento y en su\
+          \ texto (Se cancelo un turno)"
         example: licencia
         in: query
         name: q
@@ -23530,8 +23534,9 @@ paths:
           type: integer
           format: int32
           default: 20
-      - description: "Texto a buscar en el nombre, las notas, el tipo, la capacidad\
-          \ o el motivo de baja del espacio"
+      - description: "Texto a buscar en el nombre, las notas, el tipo, la capacidad,\
+          \ el estado (Activo y en servicio, Dado de baja...) o el motivo de baja\
+          \ del espacio"
         example: box
         in: query
         name: q
@@ -24664,7 +24669,8 @@ paths:
           format: int32
           default: 20
       - description: "Texto a buscar en el nombre, el correo, el rol, el estado, el\
-          \ alcance o el motivo de revocacion del colaborador"
+          \ alcance (nombre de la sede o toda la organizacion), Fundador o el motivo\
+          \ de revocacion del colaborador"
         example: perez
         in: query
         name: q
@@ -26824,7 +26830,7 @@ paths:
   /api/v1/personas:
     get:
       description: |-
-        Busca por documento, apellido, nombre o telefono, todo con el mismo parametro q. La comparacion ignora mayusculas y acentos, y los separadores del documento y del telefono: buscar 12345678, 12.345.678 o Perez encuentra a la misma persona. Tambien encuentra por correo, completo o en parte.
+        Busca por documento, apellido, nombre o telefono, todo con el mismo parametro q. La comparacion ignora mayusculas y acentos, y los separadores del documento y del telefono: buscar 12345678, DNI 12.345.678, Perez o Perez, Ana encuentra a la misma persona. Tambien encuentra por correo, completo o en parte.
 
         Sin q devuelve el padron completo, paginado y ordenado por apellido.
 
@@ -30641,8 +30647,8 @@ paths:
         \ son de la lectura de un centro."
       operationId: listCatalogoFinanciadoresDePlataforma
       parameters:
-      - description: "Texto a buscar en nombre, codigo, CUIT, motivo de baja y nombre\
-          \ o codigo de sus planes"
+      - description: "Texto a buscar en nombre, codigo, CUIT, tipo, estado, motivo\
+          \ de baja y nombre, codigo, estado o vigencia de sus planes"
         in: query
         name: q
         required: false
@@ -31084,8 +31090,8 @@ paths:
         \ administracion de plataforma."
       operationId: listMovimientosDePlataforma
       parameters:
-      - description: "Texto a buscar en el nombre del centro, el detalle o la nota\
-          \ del movimiento"
+      - description: "Texto a buscar en el nombre del centro, el detalle, la nota\
+          \ o el origen (Manual, Mercado Pago, Debito automatico) del movimiento"
         in: query
         name: q
         required: false
@@ -32940,7 +32946,8 @@ paths:
           - A_REVISAR
           - DEVUELTO
       - description: "Texto a buscar en el nombre del centro, la referencia, el motivo\
-          \ de revision o el plan"
+          \ de revision, el estado (Aprobado, A revisar...) o el plan (por nombre,\
+          \ codigo, nombre comercial o sigla)"
         example: movimiento
         in: query
         name: q
@@ -33149,8 +33156,9 @@ paths:
           - APROBADO
           - RECHAZADO
           - CANCELADO
-      - description: Texto a buscar en el nombre del centro o en el nombre o codigo
-          del plan nuevo o anterior
+      - description: "Texto a buscar en el nombre del centro, el estado (Pendiente,\
+          \ Aprobado...) o el plan nuevo o anterior (por nombre, codigo, nombre comercial\
+          \ o sigla)"
         example: movimiento
         in: query
         name: q
@@ -33617,7 +33625,7 @@ paths:
           - APROBADA
           - DESCARTADA
       - description: "Texto a buscar en el centro, el correo, el nombre, el apellido\
-          \ o ambos juntos"
+          \ o ambos juntos, el estado o las sedes (Hasta tres sedes...)"
         example: movimiento
         in: query
         name: q

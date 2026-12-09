@@ -24,7 +24,10 @@ public interface FinanciadorCatalogoRepository
 			        OR deactivation_reason LIKE :patron
 			        OR EXISTS (SELECT 1 FROM plan_catalogo p
 			                    WHERE p.financiador_catalogo_id = financiador_catalogo.id
-			                      AND (p.nombre LIKE :patron OR p.codigo LIKE :patron)))
+			                      AND (p.nombre LIKE :patron OR p.codigo LIKE :patron
+			                           OR p.deactivation_reason LIKE :patron
+			                           OR CAST(p.vigencia_desde AS varchar) LIKE :patron
+			                           OR CAST(p.vigencia_hasta AS varchar) LIKE :patron)))
 			 ORDER BY nombre ASC
 			""", nativeQuery = true)
 	List<FinanciadorCatalogo> buscar(

@@ -92,9 +92,18 @@ public class CatalogoDeFinanciadoresService {
 			OperatingActor actor, FinanciadorBusqueda filtros) {
 
 		exigirPlataforma(actor, "listar el catalogo global de financiadores");
-		List<FinanciadorCatalogo> encontrados =
-				catalogo.buscar(filtros.patron(), filtros.activoFiltro(), filtros.tipoFiltro());
-		Map<Long, List<PlanCatalogo>> planes = planesDe(encontrados);
+		// Tipo, Estado y los textos de relleno los arma la pantalla: si el texto coincide con una de
+		// esas etiquetas, la consulta trae todo y se filtra contra lo que se ve.
+		boolean porEtiqueta = EtiquetasDeFinanciador.coincideConAlgunaEtiqueta(filtros.q());
+		List<FinanciadorCatalogo> candidatos = catalogo.buscar(
+				porEtiqueta ? "%" : filtros.patron(), filtros.activoFiltro(), filtros.tipoFiltro());
+		Map<Long, List<PlanCatalogo>> planes = planesDe(candidatos);
+		List<FinanciadorCatalogo> encontrados = porEtiqueta
+				? candidatos.stream()
+						.filter(f -> EtiquetasDeFinanciador.coincideCatalogo(
+								f, planes.getOrDefault(f.getId(), List.of()), filtros.q()))
+						.toList()
+				: candidatos;
 		return encontrados.stream()
 				.map(f -> vista(f, planes.getOrDefault(f.getId(), List.of()), null, false))
 				.toList();

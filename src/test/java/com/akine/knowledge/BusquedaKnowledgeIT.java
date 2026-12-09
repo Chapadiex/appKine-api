@@ -80,4 +80,20 @@ class BusquedaKnowledgeIT {
 		assertThat(buscar(org, "edicion ajena")).isEmpty();
 		assertThat(libros.buscar(org, "manual", null, EstadoLibro.ERROR, null, PageRequest.of(0, 50)).getContent()).isEmpty();
 	}
+
+	@Test
+	@DisplayName("libros: q encuentra por el estado como se ve (En cola, Con error, Inactivo), con otras mayusculas")
+	void libros_por_estado_como_se_ve() {
+		long org = new CoberturaFixtures(jdbc).organizacion();
+		long enCola = libro(org, "Uno", null, null, "PENDIENTE", null);
+		long conError = libro(org, "Dos", null, null, "ERROR", "falla");
+		long listo = libro(org, "Tres", null, null, "LISTO", null);
+		long inactivo = libro(org, "Cuatro", null, null, "LISTO", null);
+		jdbc.update("UPDATE libro SET activo = false WHERE id = ?", inactivo);
+
+		assertThat(buscar(org, "EN COLA")).containsExactly(enCola);
+		assertThat(buscar(org, "con ERROR")).containsExactly(conError);
+		assertThat(buscar(org, "listo")).containsExactlyInAnyOrder(listo);
+		assertThat(buscar(org, "inactivo")).containsExactly(inactivo);
+	}
 }

@@ -83,7 +83,13 @@ public interface NotificationOutboxRepository
 			select e from NotificationOutboxEntry e
 			 where e.organizationId = :organizationId
 			   and e.estado in :estados
-			   and ((:porTipo = true and e.tipo in :tipos) or e.destinatario = :destinatario)
+			   and ((:porTipo = true and e.tipo in :tipos)
+			        or e.destinatario = :destinatario
+			        or (:porEstado = true and e.estado in :estadosPorTexto)
+			        or e.errorSanitizado like :patronDelError
+			        or concat(cast(e.intentos as string), ' de ', cast(e.maxIntentos as string))
+			           like :patronDeIntentos
+			        or e.id = :idBuscado)
 			""")
 	Page<NotificationOutboxEntry> buscarPorTexto(
 			@Param("organizationId") Long organizationId,
@@ -91,5 +97,10 @@ public interface NotificationOutboxRepository
 			@Param("porTipo") boolean porTipo,
 			@Param("tipos") Collection<NotificationType> tipos,
 			@Param("destinatario") String destinatario,
+			@Param("porEstado") boolean porEstado,
+			@Param("estadosPorTexto") Collection<OutboxStatus> estadosPorTexto,
+			@Param("patronDelError") String patronDelError,
+			@Param("patronDeIntentos") String patronDeIntentos,
+			@Param("idBuscado") long idBuscado,
 			Pageable pageable);
 }

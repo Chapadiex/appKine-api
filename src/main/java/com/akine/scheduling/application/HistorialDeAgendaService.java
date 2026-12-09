@@ -168,7 +168,8 @@ public class HistorialDeAgendaService {
 		}
 
 		Page<AuditEventSummary> hechos = auditoria.deAgenda(new AuditAgendaFilter(organizationId, deLaPersona,
-				propios, alcance.sedes(), filtro.desde(), filtro.hasta(), filtro.texto(), deSede, TRASLADOS), pagina);
+				propios, alcance.sedes(), filtro.desde(), filtro.hasta(), filtro.texto(), deSede, TRASLADOS,
+				TipoDeCambioDeAgenda.tiposPorTexto(filtro.texto())), pagina);
 		return componer(organizationId, hechos, alcance, persona, cierres);
 	}
 

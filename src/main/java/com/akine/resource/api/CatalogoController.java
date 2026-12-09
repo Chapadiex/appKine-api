@@ -304,7 +304,7 @@ public class CatalogoController {
 							"especialidades", "practicas", "nomencladores"}))
 			@PathVariable String tipo,
 
-			@Parameter(description = "Texto a buscar en el nombre, el codigo o la descripcion",
+			@Parameter(description = "Texto a buscar en el nombre, el codigo, la descripcion, el alcance (De la plataforma o De este centro), el estado o el motivo de baja",
 					example = "kinesio")
 			@RequestParam(required = false) String q,
 
