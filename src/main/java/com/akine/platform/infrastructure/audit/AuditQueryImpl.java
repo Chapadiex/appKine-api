@@ -116,6 +116,9 @@ public class AuditQueryImpl implements AuditQuery {
 		boolean conSede = deSede != null && !deSede.entityIds().isEmpty() && !deSede.eventTypes().isEmpty();
 		AuditAgendaFilter.Traslados traslados = filtro.traslados();
 		boolean unificar = traslados != null;
+		AuditAgendaFilter.TiposPorTexto porTexto = filtro.tiposPorTexto();
+		boolean porTipoPropio = porTexto != null && !porTexto.propios().isEmpty();
+		boolean porTipoDeCierre = porTexto != null && !porTexto.deCierre().isEmpty();
 		return auditEventRepository
 				.deAgenda(filtro.organizationId(),
 						filtro.memberships().stream().map(String::valueOf).toList(),
@@ -133,6 +136,8 @@ public class AuditQueryImpl implements AuditQuery {
 						filtro.desde() == null ? DESDE_SIN_LIMITE : filtro.desde(),
 						filtro.hasta() == null ? HASTA_SIN_LIMITE : filtro.hasta(),
 						TextoDeBusqueda.patronLike(filtro.texto()),
+						porTipoPropio, porTipoPropio ? porTexto.propios() : List.of(NINGUNO),
+						porTipoDeCierre, porTipoDeCierre ? porTexto.deCierre() : List.of(NINGUNO),
 						conOrden(pageable))
 				.map(this::resumir);
 	}

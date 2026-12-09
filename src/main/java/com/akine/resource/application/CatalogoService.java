@@ -179,10 +179,13 @@ public class CatalogoService {
 		exigirLectura(actor);
 		List<Long> owners = ownersSegunFiltro(actor, filtros.alcance());
 		Instant ahora = Instant.now();
-		String patron = filtros.patron();
+		// Si el texto coincide con una etiqueta de "De quien es" o "Estado", que la pantalla arma
+		// y que ninguna columna guarda, la consulta trae todo y se filtra contra lo que se ve.
+		boolean porEtiqueta = EtiquetasDelCatalogo.coincideConAlgunaEtiqueta(filtros.q());
+		String patron = porEtiqueta ? "%" : filtros.patron();
 		int activo = filtros.activoFiltro();
 
-		return switch (tipo) {
+		List<CatalogoConceptoView> vistas = switch (tipo) {
 			case ESPECIALIDAD -> especialidades.buscar(owners, patron, activo).stream()
 					.map(e -> CatalogoConceptoView.de(e, tipo, ahora))
 					.toList();
@@ -195,6 +198,9 @@ public class CatalogoService {
 					.map(n -> CatalogoConceptoView.de(n, tipo, ahora))
 					.toList();
 		};
+		return porEtiqueta
+				? vistas.stream().filter(v -> EtiquetasDelCatalogo.coincide(v, filtros.q())).toList()
+				: vistas;
 	}
 
 	/**

@@ -629,7 +629,7 @@ public class PresentacionController {
 			@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
 			@RequestParam(defaultValue = "50") int limite,
 			@RequestParam(defaultValue = "0") int desplazamiento,
-			@Parameter(description = "Texto a buscar en el numero de lote o de factura, el estado (tambien por su texto en espanol) o el nombre del financiador")
+			@Parameter(description = "Texto a buscar en el numero de lote (tambien como N.o 12 o Nro 12) o de factura, Sin numero (borrador), el estado (tambien por su texto en espanol) o el nombre del financiador")
 			@RequestParam(required = false) String q) {
 
 		return presentaciones.buscar(

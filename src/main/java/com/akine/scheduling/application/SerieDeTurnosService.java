@@ -309,8 +309,7 @@ public class SerieDeTurnosService {
 				.map(inicio -> omisiones.registrar(new OcurrenciaOmitida(
 						serie, inicio, fechaLocal(inicio, zona), OcurrenciaOmitida.Motivo.FERIADO)))
 				.toList();
-
-		List<Turno> creados = new ArrayList<>();
+		List<Turno> creados = new ArrayList<>();
 		for (Instant inicio : aReservar) {
 			// Una ocurrencia puede ir con otro profesional que el de la serie, y dura lo que dura con el.
 			Long profesional = profesionalElegido.getOrDefault(inicio, command.profesionalId());
@@ -502,7 +501,7 @@ public class SerieDeTurnosService {
 							oferta == null ? null : oferta.nombreComercial(),
 							cuenta == null ? null : cuenta.nombreCompleto()};
 					// Varias palabras = Y: cada una tiene que aparecer en algun dato, en cualquier orden.
-					return java.util.Arrays.stream(q.strip().split("\\s+"))
+					return java.util.Arrays.stream(TextoDeBusqueda.paraPersona(q).split("\\s+"))
 							.allMatch(palabra -> TextoDeBusqueda.algunoContiene(palabra, datos));
 				})
 				.toList();

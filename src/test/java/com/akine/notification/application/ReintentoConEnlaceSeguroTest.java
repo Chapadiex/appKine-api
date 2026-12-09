@@ -256,6 +256,11 @@ class ReintentoConEnlaceSeguroTest {
 				boolean porTipo,
 				java.util.Collection<com.akine.notification.spi.NotificationType> tipos,
 				String destinatario,
+				boolean porEstado,
+				java.util.Collection<com.akine.notification.domain.OutboxStatus> estadosPorTexto,
+				String patronDelError,
+				String patronDeIntentos,
+				long idBuscado,
 				org.springframework.data.domain.Pageable pageable) {
 			throw new UnsupportedOperationException("este test no lista");
 		}

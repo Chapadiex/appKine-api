@@ -15,6 +15,10 @@ import org.springframework.data.repository.query.Param;
 import com.akine.platform.spi.listado.TextoDeBusqueda;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface LibroRepository extends JpaRepository<Libro, Long>, LibroRepositoryPort {
@@ -31,15 +35,32 @@ public interface LibroRepository extends JpaRepository<Libro, Long>, LibroReposi
 	@Override
 	default Page<Libro> buscar(long orgId, String q, String area, EstadoLibro estado, Boolean activo,
 			Pageable pageable) {
-		return buscarPorPatron(orgId, TextoDeBusqueda.patronLike(q), area, estado, activo, pageable);
+		List<EstadoLibro> porEstado = Arrays.stream(EstadoLibro.values())
+				.filter(e -> TextoDeBusqueda.contiene(TEXTO_DE_ESTADO.get(e), q))
+				.toList();
+		return buscarPorPatron(orgId, TextoDeBusqueda.patronLike(q), !porEstado.isEmpty(),
+				porEstado.isEmpty() ? List.of(EstadoLibro.values()) : porEstado,
+				TextoDeBusqueda.contiene(TEXTO_INACTIVO, q), area, estado, activo, pageable);
 	}
+
+	/** El estado tal como lo muestra la tabla (como {@code etiquetas-de-biblioteca.ts}). */
+	Map<EstadoLibro, String> TEXTO_DE_ESTADO = Map.of(
+			EstadoLibro.PENDIENTE, "En cola",
+			EstadoLibro.PROCESANDO, "Procesando",
+			EstadoLibro.LISTO, "Listo",
+			EstadoLibro.ERROR, "Con error");
+
+	/** Un libro dado de baja se ve "Inactivo", sea cual sea su estado de procesamiento. */
+	String TEXTO_INACTIVO = "Inactivo";
 
 	@Query(value = """
 			select l from Libro l
 			 where l.organizationId = :orgId
 			   and (:patron is null or l.titulo like :patron or coalesce(l.autores, '') like :patron
 			        or coalesce(l.edicion, '') like :patron or coalesce(l.area, '') like :patron
-			        or coalesce(l.motivoError, '') like :patron)
+			        or coalesce(l.motivoError, '') like :patron
+			        or (:porEstado = true and l.activo = true and l.estado in :estadosPorTexto)
+			        or (:inactivoPorTexto = true and l.activo = false))
 			   and (:area is null or l.area = :area)
 			   and (:estado is null or l.estado = :estado)
 			   and (:activo is null or l.activo = :activo)
@@ -49,12 +70,17 @@ public interface LibroRepository extends JpaRepository<Libro, Long>, LibroReposi
 			 where l.organizationId = :orgId
 			   and (:patron is null or l.titulo like :patron or coalesce(l.autores, '') like :patron
 			        or coalesce(l.edicion, '') like :patron or coalesce(l.area, '') like :patron
-			        or coalesce(l.motivoError, '') like :patron)
+			        or coalesce(l.motivoError, '') like :patron
+			        or (:porEstado = true and l.activo = true and l.estado in :estadosPorTexto)
+			        or (:inactivoPorTexto = true and l.activo = false))
 			   and (:area is null or l.area = :area)
 			   and (:estado is null or l.estado = :estado)
 			   and (:activo is null or l.activo = :activo)
 			""")
-	Page<Libro> buscarPorPatron(@Param("orgId") long orgId, @Param("patron") String patron, @Param("area") String area,
+	Page<Libro> buscarPorPatron(@Param("orgId") long orgId, @Param("patron") String patron,
+			@Param("porEstado") boolean porEstado,
+			@Param("estadosPorTexto") Collection<EstadoLibro> estadosPorTexto,
+			@Param("inactivoPorTexto") boolean inactivoPorTexto, @Param("area") String area,
 			@Param("estado") EstadoLibro estado, @Param("activo") Boolean activo, Pageable pageable);
 
 	@Override

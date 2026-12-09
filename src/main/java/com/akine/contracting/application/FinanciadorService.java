@@ -99,11 +99,18 @@ public class FinanciadorService {
 	public List<FinanciadorView> buscar(OperatingActor actor, FinanciadorBusqueda filtros) {
 		long organizationId =
 				AutorizacionDeCatalogo.exigirLectura(permissionGuard, actor, "Buscar financiadores");
-		return financiadores
-				.buscar(organizationId, filtros.patron(), filtros.activoFiltro(), filtros.tipoFiltro())
+		// Tipo y Estado los arma la pantalla y ninguna columna los guarda con ese texto: si el texto
+		// coincide con una etiqueta, la consulta trae todo y se filtra contra lo que se ve.
+		boolean porEtiqueta = EtiquetasDeFinanciador.coincideConAlgunaEtiqueta(filtros.q());
+		String patron = porEtiqueta ? "%" : filtros.patron();
+		List<FinanciadorView> vistas = financiadores
+				.buscar(organizationId, patron, filtros.activoFiltro(), filtros.tipoFiltro())
 				.stream()
 				.map(FinanciadorView::de)
 				.toList();
+		return porEtiqueta
+				? vistas.stream().filter(v -> EtiquetasDeFinanciador.coincide(v, filtros.q())).toList()
+				: vistas;
 	}
 
 	/** Un financiador de la organizacion, activo o no. 404 si no existe o es de otro tenant. */

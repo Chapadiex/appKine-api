@@ -38,7 +38,7 @@ public interface FinanciadorRepository
 			   AND (CAST(:tipo AS varchar) IS NULL OR tipo = :tipo)
 			   AND (nombre LIKE :patron OR codigo LIKE :patron OR cuit LIKE :patron
 			        OR observaciones LIKE :patron OR email_contacto LIKE :patron
-			        OR telefono_contacto LIKE :patron)
+			        OR telefono_contacto LIKE :patron OR deactivation_reason LIKE :patron)
 			 ORDER BY nombre ASC
 			""", nativeQuery = true)
 	List<Financiador> buscar(

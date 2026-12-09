@@ -82,11 +82,13 @@ class MovimientosDePlataformaRepository implements MovimientosDePlataformaPort {
 	private static String where(Filtro filtro, List<Object> parametros) {
 		StringBuilder sql = new StringBuilder(" WHERE 1 = 1");
 		if (filtro.q() != null && !filtro.q().isBlank()) {
-			sql.append(" AND (m.centro LIKE ? OR m.detalle LIKE ? OR m.nota LIKE ?)");
+			sql.append(" AND (m.centro LIKE ? OR m.detalle LIKE ? OR m.nota LIKE ?"
+					+ " OR m.origen = ANY (string_to_array(?, ',')))");
 			String patron = "%" + filtro.q().strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
 			parametros.add(patron);
 			parametros.add(patron);
 			parametros.add(patron);
+			parametros.add(origenesPorEtiqueta(filtro.q()));
 		}
 		if (filtro.tipo() != null) {
 			sql.append(" AND m.tipo = ?");
@@ -109,6 +111,18 @@ class MovimientosDePlataformaRepository implements MovimientosDePlataformaPort {
 			parametros.add(filtro.hasta());
 		}
 		return sql.toString();
+	}
+
+	/** El origen se ve como "Mercado Pago" o "Débito automático": codigos cuya etiqueta contiene el texto. */
+	private static String origenesPorEtiqueta(String q) {
+		java.util.Map<String, String> etiquetas = java.util.Map.of(
+				"MANUAL", "Manual", "MERCADO_PAGO", "Mercado Pago",
+				"DEBITO_AUTOMATICO", "Débito automático");
+		String codigos = etiquetas.entrySet().stream()
+				.filter(e -> com.akine.platform.spi.listado.TextoDeBusqueda.contiene(e.getValue(), q))
+				.map(java.util.Map.Entry::getKey).sorted()
+				.collect(java.util.stream.Collectors.joining(","));
+		return codigos.isEmpty() ? "-" : codigos;
 	}
 
 	private static Instant instante(Timestamp ts) {
