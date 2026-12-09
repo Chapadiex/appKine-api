@@ -388,7 +388,11 @@ class ObligacionDelFinanciadorIT {
 				.isEqualByComparingTo("7000.00");
 		assertThat(despues.advertencias()).isEmpty();
 		assertThat(despues.filas()).singleElement().satisfies(fila ->
-				assertThat(fila.celdas()).startsWith(String.valueOf(f.financiador()), "7000.00"));
+				{
+					// La fila muestra el nombre de la obra social, no su id.
+					assertThat(fila.celdas().get(0)).startsWith("Financiador ");
+					assertThat(fila.celdas().get(1)).isEqualTo("7000.00");
+				});
 	}
 
 	// =================================================================================
