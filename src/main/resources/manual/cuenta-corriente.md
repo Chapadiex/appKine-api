@@ -40,7 +40,8 @@ lista no aparece y queda sólo **Saldo a favor**.
 
 ![El formulario del cobro, con una deuda elegida, el medio de pago y el importe recibido marcados](captura:cuenta-corriente/registrar-cobro)
 
-1. En Pagos y saldos, tocá :icono[agregar]: **Registrar un cobro**.
+1. En Pagos y saldos, tocá :icono[agregar]: **Registrar un cobro**. El formulario se abre en un
+   panel al costado, sin salir de la ficha.
 2. En **Deudas a las que se imputa**, marcá las deudas que paga. Se propone el saldo completo;
    podés bajarlo en **Importe a imputar a esta deuda**.
 3. En **Cómo entró la plata**, elegí el **Medio de pago**.
@@ -49,15 +50,15 @@ lista no aparece y queda sólo **Saldo a favor**.
 5. Revisá **Totales**: **Imputado a deuda** y **Recibido por medios** tienen que dar lo mismo.
    Tocá **Registrar el cobro**. Si no se puede tocar, mirá **Falta esto para poder cobrar**.
 
-Sale un comprobante con número correlativo por sede: es lo que se lleva el paciente. El efectivo
-necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
+Sale un comprobante con número correlativo por sede: es lo que se lleva el paciente. **Listo**
+cierra el panel y la lista se actualiza. El efectivo necesita la caja abierta. Un pago parcial deja la deuda **Pagada en parte**.
 
 ### Cobrar un prepago desde la recepción
 
-1. En la recepción del día, tocá **Cobrar** en la fila del turno. Se abre **Registrar un
-   prepago**.
+1. En la recepción del día, tocá **Cobrar** en la fila del turno. Se abre un panel al costado con
+   la cuenta del turno.
 2. Elegí el **Medio de pago** y revisá el importe: viene el sugerido y lo podés cambiar.
-3. Tocá **Registrar el prepago** y después **Volver a la recepción del día**.
+3. Tocá **Cobrar** y confirmá. El panel se cierra y la fila dice **Cobrado**.
 
 El prepago es un anticipo: se aplica solo a la deuda cuando se cierra la atención.
 
