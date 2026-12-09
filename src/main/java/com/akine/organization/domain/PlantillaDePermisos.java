@@ -259,6 +259,15 @@ public final class PlantillaDePermisos {
 				: item.descripcion();
 	}
 
+	/**
+	 * Si el permiso, marcado en la plantilla, vale para todo el centro y no solo para la sede de la
+	 * membership. Son los que la pantalla presenta como "de todo el centro" (datos y suscripcion,
+	 * sedes, equipo, coberturas, catalogo, auditoria...).
+	 */
+	public static boolean esDeTodoElCentro(PermissionCode codigo) {
+		return DE_TODO_EL_CENTRO.contains(codigo);
+	}
+
 	public static Optional<Item> item(RoleCode rol, PermissionCode codigo) {
 		return Optional.ofNullable(POR_CODIGO.get(codigo)).filter(i -> i.roles().contains(rol));
 	}
