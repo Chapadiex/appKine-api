@@ -5,7 +5,7 @@ grupo: Agenda
 rutas: ["/agenda/lista-de-espera"]
 permisos: [turno:read]
 relacionadas: [agenda, buscar-disponibilidad, recepcion-del-dia]
-palabras: [espera, anotar paciente, sin lugar, avisar cuando se libere, turno liberado, prioridad, cancelación, lista de pendientes]
+palabras: [espera, horarios liberados, turno cancelado, hueco, anotar paciente, sin lugar, avisar cuando se libere, turno liberado, prioridad, cancelación, lista de pendientes]
 ---
 
 ## Para qué sirve
@@ -16,10 +16,9 @@ prioridad y, a igual prioridad, por quién espera hace más tiempo.
 Estar en la lista **no ocupa la agenda**. Asignar crea un turno común, con los mismos controles
 que cualquier reserva.
 
-> [!importante]
-> La lista de espera no está en el menú ni en las pestañas de la agenda. Se abre desde el aviso
-> **Ver lista de espera** que aparece al cancelar un turno, y se anota gente desde **Nuevo turno**
-> o desde la pestaña **Disponibilidad** de :icono[operacion]: **Agenda**.
+Se abre desde la pestaña **Lista de espera** de :icono[operacion]: **Agenda**. El número al lado
+de la pestaña cuenta los horarios cancelados que todavía están libres y le sirven a alguien que
+espera. Se anota gente desde **Nuevo turno** o desde la pestaña **Disponibilidad**.
 
 ## Tareas
 
@@ -48,12 +47,20 @@ que cualquier reserva.
 El turno queda reservado y la entrada pasa a **Asignadas**. Si el horario ya no está, la persona
 sigue en la lista.
 
-### Ver quién puede usar un turno que se canceló
+### Ofrecer un turno que se canceló
 
-Cuando cancelás un turno en la agenda y alguien de la lista puede usar ese horario, aparece un
-aviso. Tocá **Ver lista de espera**: arriba se muestra **Compatibles con el horario que se
-liberó**, con el teléfono para llamar. Tocá **Asignar** en la persona elegida. **Dejar de
-mostrar** oculta ese bloque.
+Toda cancelación libera el horario, venga de la agenda, del portal del paciente, de una serie o de
+**Bloquear agenda**. Una cancelación no genera ningún cobro ni devolución: la atención no se hizo.
+
+1. En la lista de espera, arriba, **Horarios liberados para ofrecer** muestra los turnos cancelados
+   de los próximos 30 días que siguen libres y le sirven a alguien, con cuántas personas esperan
+   cada uno.
+2. Tocá **Ver quiénes** en el horario. Se muestra **Compatibles con el horario que se liberó**,
+   con el teléfono para llamar.
+3. Tocá **Asignar** en la persona elegida. **Dejar de mostrar** vuelve a la lista.
+
+Cuando cancelás desde el detalle del turno, el aviso **Ver lista de espera** lleva directo al paso 2.
+Un horario que alguien volvió a reservar sale solo de la lista.
 
 ### Sacar a alguien de la lista
 
