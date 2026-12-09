@@ -24,7 +24,7 @@ public interface LibroRepository extends JpaRepository<Libro, Long>, LibroReposi
 	Optional<Libro> findByIdAndOrganization(@Param("id") long id, @Param("orgId") long orgId);
 
 	/**
-	 * {@code q} busca "contiene" en titulo y autores, sin mayusculas ni tildes: lo resuelve la
+	 * {@code q} busca "contiene" en lo que muestra la tabla (titulo, autores, edicion, area y motivo de error), sin mayusculas ni tildes: lo resuelve la
 	 * collation {@code akine_ci} con un {@code LIKE} de patron escapado. No {@code locate()}: en
 	 * PostgreSQL las busquedas de subcadena no admiten una collation no determinista.
 	 */
@@ -37,7 +37,9 @@ public interface LibroRepository extends JpaRepository<Libro, Long>, LibroReposi
 	@Query(value = """
 			select l from Libro l
 			 where l.organizationId = :orgId
-			   and (:patron is null or l.titulo like :patron or coalesce(l.autores, '') like :patron)
+			   and (:patron is null or l.titulo like :patron or coalesce(l.autores, '') like :patron
+			        or coalesce(l.edicion, '') like :patron or coalesce(l.area, '') like :patron
+			        or coalesce(l.motivoError, '') like :patron)
 			   and (:area is null or l.area = :area)
 			   and (:estado is null or l.estado = :estado)
 			   and (:activo is null or l.activo = :activo)
@@ -45,7 +47,9 @@ public interface LibroRepository extends JpaRepository<Libro, Long>, LibroReposi
 			countQuery = """
 			select count(l) from Libro l
 			 where l.organizationId = :orgId
-			   and (:patron is null or l.titulo like :patron or coalesce(l.autores, '') like :patron)
+			   and (:patron is null or l.titulo like :patron or coalesce(l.autores, '') like :patron
+			        or coalesce(l.edicion, '') like :patron or coalesce(l.area, '') like :patron
+			        or coalesce(l.motivoError, '') like :patron)
 			   and (:area is null or l.area = :area)
 			   and (:estado is null or l.estado = :estado)
 			   and (:activo is null or l.activo = :activo)

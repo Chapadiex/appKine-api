@@ -35,7 +35,7 @@ public interface EspecialidadRepository
 			SELECT * FROM especialidad
 			 WHERE owner_key IN (:owners)
 			   AND (:activoFiltro = -1 OR active = (:activoFiltro = 1))
-			   AND (name LIKE :patron OR codigo LIKE :patron)
+			   AND (name LIKE :patron OR codigo LIKE :patron OR descripcion LIKE :patron)
 			 ORDER BY name ASC
 			""", nativeQuery = true)
 	List<Especialidad> buscar(

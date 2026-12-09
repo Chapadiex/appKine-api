@@ -174,7 +174,7 @@ public class PersonaController {
 					content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public PersonaPageResponse buscar(
-			@Parameter(description = "Texto libre: documento, apellido, nombre, telefono o numero de afiliado")
+			@Parameter(description = "Texto libre: documento, apellido, nombre (tambien nombre completo en cualquier orden), telefono, correo o numero de afiliado")
 			@RequestParam(required = false) String q,
 
 			@Parameter(description = "Filtro por ciclo de vida. Por defecto solo las ACTIVAS")

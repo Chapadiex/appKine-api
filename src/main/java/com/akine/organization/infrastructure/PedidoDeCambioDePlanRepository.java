@@ -24,14 +24,18 @@ public interface PedidoDeCambioDePlanRepository
 
 	@Query("""
 			select p from PedidoDeCambioDePlan p, Organization o
-			 where o.id = p.organizationId and o.name like :patron
+			 where o.id = p.organizationId and (o.name like :patron or exists (
+			       select 1 from Plan pl where (pl.code = p.planCode or pl.code = p.planCodeAnterior)
+			          and (pl.name like :patron or pl.code like :patron)))
 			 order by p.createdAt desc, p.id desc
 			""")
 	Page<PedidoDeCambioDePlan> buscarTodos(@Param("patron") String patron, Pageable pageable);
 
 	@Query("""
 			select p from PedidoDeCambioDePlan p, Organization o
-			 where o.id = p.organizationId and p.estado = :estado and o.name like :patron
+			 where o.id = p.organizationId and p.estado = :estado and (o.name like :patron or exists (
+			       select 1 from Plan pl where (pl.code = p.planCode or pl.code = p.planCodeAnterior)
+			          and (pl.name like :patron or pl.code like :patron)))
 			 order by p.createdAt desc, p.id desc
 			""")
 	Page<PedidoDeCambioDePlan> buscarPorEstado(@Param("estado") PedidoDeCambioDePlan.Estado estado,

@@ -117,7 +117,7 @@ public class NotificationController {
 			@Parameter(description = "Elementos por pagina. Se acota a 100", example = "20")
 			@RequestParam(defaultValue = "20") int size,
 
-			@Parameter(description = "Tipo de notificacion o destinatario exacto",
+			@Parameter(description = "Tipo de notificacion (nombre o texto en espanol) o destinatario exacto",
 					example = "INVITACION")
 			@RequestParam(required = false) String q,
 

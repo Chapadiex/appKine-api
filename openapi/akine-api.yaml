@@ -1691,14 +1691,15 @@ paths:
   /api/v1/catalogo-financiadores:
     get:
       description: |-
-        Lo que el centro puede adoptar: las entradas ACTIVAS del catalogo de la plataforma, con sus planes ACTIVOS, ordenadas por nombre. q busca por nombre, codigo y CUIT.
+        Lo que el centro puede adoptar: las entradas ACTIVAS del catalogo de la plataforma, con sus planes ACTIVOS, ordenadas por nombre. q busca por nombre, codigo, CUIT, motivo de baja y nombre o codigo de sus planes.
 
         Por cada entrada, financiadorAdoptadoId es la copia VIGENTE que este centro ya adopto (null si no la adopto), y actualizacionDisponible avisa que la entrada cambio despues de adoptarla. Es solo informativo: la copia no se actualiza sola.
 
         Exige convenio:read con la sede del contexto.
       operationId: listCatalogoFinanciadores
       parameters:
-      - description: "Texto a buscar en nombre, codigo y CUIT"
+      - description: "Texto a buscar en nombre, codigo, CUIT, motivo de baja y nombre\
+          \ o codigo de sus planes"
         example: osde
         in: query
         name: q
@@ -2178,7 +2179,7 @@ paths:
           - especialidades
           - practicas
           - nomencladores
-      - description: Texto a buscar en el nombre o en el codigo
+      - description: "Texto a buscar en el nombre, el codigo o la descripcion"
         example: kinesio
         in: query
         name: q
@@ -7627,7 +7628,9 @@ paths:
           type: integer
           format: int32
           default: 0
-      - in: query
+      - description: "Texto a buscar en el beneficiario (nombre y documento), el concepto,\
+          \ el comprobante, la categoria o el estado (tambien por su texto en espanol)"
+        in: query
         name: q
         required: false
         schema:
@@ -11583,7 +11586,9 @@ paths:
           type: integer
           format: int32
           default: 0
-      - in: query
+      - description: "Texto a buscar en el numero de lote o de factura, el estado\
+          \ (tambien por su texto en espanol) o el nombre del financiador"
+        in: query
         name: q
         required: false
         schema:
@@ -13978,7 +13983,8 @@ paths:
           type: integer
           format: int32
           default: 20
-      - description: "Texto a buscar en el paciente, la oferta o el profesional"
+      - description: "Texto a buscar en el paciente (apellido, nombre, documento),\
+          \ la oferta o el profesional; varias palabras deben aparecer todas"
         example: perez
         in: query
         name: q
@@ -18161,7 +18167,8 @@ paths:
         Exige contexto de organizacion activo: sin el, 403.
       operationId: listFinanciadores
       parameters:
-      - description: "Texto a buscar en nombre, codigo y CUIT. Vacio trae todo"
+      - description: "Texto a buscar en nombre, codigo, CUIT, observaciones, email\
+          \ y telefono de contacto. Vacio trae todo"
         example: osde
         in: query
         name: q
@@ -20894,7 +20901,7 @@ paths:
         DP-45: sort ordena por codigo, nombre o tipo; sin el, por nombre.
       operationId: searchMedicionDefiniciones
       parameters:
-      - description: Texto a buscar en el nombre o en el codigo
+      - description: "Texto a buscar en el nombre, el codigo o la descripcion"
         example: rodilla
         in: query
         name: q
@@ -22166,8 +22173,9 @@ paths:
       - Biblioteca
   /api/v1/organizations/{orgId}/biblioteca/libros:
     get:
-      description: "`q` busca en titulo y autores; `estado=INACTIVO` lista los dados\
-        \ de baja. `sort` ordena por titulo, creadoEn o estado."
+      description: "`q` busca en titulo, autores, edicion, area y motivo de error;\
+        \ `estado=INACTIVO` lista los dados de baja. `sort` ordena por titulo, creadoEn\
+        \ o estado."
       operationId: listarLibros
       parameters:
       - in: path
@@ -23147,7 +23155,8 @@ paths:
           type: integer
           format: int32
           default: 20
-      - description: Texto a buscar en el nombre de la sede
+      - description: "Texto a buscar en el nombre, el alias, la direccion, la zona\
+          \ horaria, el estado o el motivo de baja de la sede"
         example: centro
         in: query
         name: q
@@ -23521,7 +23530,8 @@ paths:
           type: integer
           format: int32
           default: 20
-      - description: Texto a buscar en el nombre del espacio
+      - description: "Texto a buscar en el nombre, las notas, el tipo, la capacidad\
+          \ o el motivo de baja del espacio"
         example: box
         in: query
         name: q
@@ -24653,7 +24663,8 @@ paths:
           type: integer
           format: int32
           default: 20
-      - description: Texto a buscar en el nombre o el correo del colaborador
+      - description: "Texto a buscar en el nombre, el correo, el rol, el estado, el\
+          \ alcance o el motivo de revocacion del colaborador"
         example: perez
         in: query
         name: q
@@ -25299,7 +25310,8 @@ paths:
           type: integer
           format: int32
           default: 20
-      - description: Tipo de notificacion o destinatario exacto
+      - description: Tipo de notificacion (nombre o texto en espanol) o destinatario
+          exacto
         example: INVITACION
         in: query
         name: q
@@ -26823,8 +26835,8 @@ paths:
         DP-45: sort ordena por apellido, nombre, documento, nacimiento o alta; detras va siempre apellido, nombre e id.
       operationId: buscarPersonas
       parameters:
-      - description: "Texto libre: documento, apellido, nombre, telefono o numero\
-          \ de afiliado"
+      - description: "Texto libre: documento, apellido, nombre (tambien nombre completo\
+          \ en cualquier orden), telefono, correo o numero de afiliado"
         in: query
         name: q
         required: false
@@ -30629,7 +30641,8 @@ paths:
         \ son de la lectura de un centro."
       operationId: listCatalogoFinanciadoresDePlataforma
       parameters:
-      - description: "Texto a buscar en nombre, codigo y CUIT"
+      - description: "Texto a buscar en nombre, codigo, CUIT, motivo de baja y nombre\
+          \ o codigo de sus planes"
         in: query
         name: q
         required: false
@@ -31071,7 +31084,8 @@ paths:
         \ administracion de plataforma."
       operationId: listMovimientosDePlataforma
       parameters:
-      - description: Texto a buscar en el nombre del centro
+      - description: "Texto a buscar en el nombre del centro, el detalle o la nota\
+          \ del movimiento"
         in: query
         name: q
         required: false
@@ -31176,7 +31190,8 @@ paths:
         \ por plan, servicio contratado, adicional de IA (01/12/2026) y nivel de IA."
       operationId: listPlatformOrganizations
       parameters:
-      - description: Texto a buscar en el nombre o el slug del centro
+      - description: "Texto a buscar en el nombre o el slug del centro, o en el nombre\
+          \ o codigo de su plan"
         example: kinesio
         in: query
         name: q
@@ -32924,7 +32939,8 @@ paths:
           - VENCIDO
           - A_REVISAR
           - DEVUELTO
-      - description: Texto a buscar en el nombre del centro
+      - description: "Texto a buscar en el nombre del centro, la referencia, el motivo\
+          \ de revision o el plan"
         example: movimiento
         in: query
         name: q
@@ -33133,7 +33149,8 @@ paths:
           - APROBADO
           - RECHAZADO
           - CANCELADO
-      - description: Texto a buscar en el nombre del centro
+      - description: Texto a buscar en el nombre del centro o en el nombre o codigo
+          del plan nuevo o anterior
         example: movimiento
         in: query
         name: q
@@ -33599,7 +33616,8 @@ paths:
           - PENDIENTE
           - APROBADA
           - DESCARTADA
-      - description: Texto a buscar
+      - description: "Texto a buscar en el centro, el correo, el nombre, el apellido\
+          \ o ambos juntos"
         example: movimiento
         in: query
         name: q

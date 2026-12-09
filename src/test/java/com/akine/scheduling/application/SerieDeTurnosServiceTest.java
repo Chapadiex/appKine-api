@@ -291,13 +291,18 @@ class SerieDeTurnosServiceTest {
 		assertThat(service.listar(actor, CONSULTORIO_ID, null, null, "sosa", java.util.Optional.empty(),
 				0, 20).contenido()).as("profesional")
 				.extracting(SerieResumenView::id).containsExactly(21L);
+		assertThat(service.listar(actor, CONSULTORIO_ID, null, null, "paula perez 30111", java.util.Optional.empty(),
+				0, 20).contenido()).as("varias palabras = Y entre apellido, nombre y documento")
+				.extracting(SerieResumenView::id).containsExactly(20L);
+		assertThat(service.listar(actor, CONSULTORIO_ID, null, null, "paula sosa", java.util.Optional.empty(),
+				0, 20).contenido()).as("la Y no mezcla filas: Paula es de la 20 y Sosa de la 21").isEmpty();
 		SeriePagina porOferta = service.listar(actor, CONSULTORIO_ID, null, null, "kinesio",
 				com.akine.platform.spi.listado.OrdenDeListado.leer("creadaEn,asc", "creadaEn"), 0, 1);
 		assertThat(porOferta.total()).as("el total es de lo que coincide, no de la pagina").isEqualTo(2);
 		assertThat(porOferta.contenido()).extracting(SerieResumenView::id)
 				.as("la mas vieja primero (o el id si comparten instante)").containsExactly(20L);
 		verify(series, never()).contar(anyLong(), anyLong(), any(), any(), any());
-		verify(pacientes, org.mockito.Mockito.atMost(8)).findAll(anyLong(), any());
+		verify(pacientes, org.mockito.Mockito.atMost(12)).findAll(anyLong(), any());
 	}
 
 	@Test

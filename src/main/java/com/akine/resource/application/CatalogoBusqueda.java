@@ -21,7 +21,7 @@ import com.akine.resource.domain.TipoPractica;
  */
 public record CatalogoBusqueda(
 
-		/** Texto libre. Se compara contra el nombre Y el codigo, insensible a acentos y caso. */
+		/** Texto libre. Se compara contra el nombre, el codigo Y la descripcion, insensible a acentos y caso. */
 		String q,
 
 		CatalogoEstadoFiltro estado,

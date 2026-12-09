@@ -75,7 +75,9 @@ public interface PresentacionRepository
 			   AND (CAST(:financiadorId AS bigint) IS NULL OR financiador_id = :financiadorId)
 			   AND (CAST(:desde AS date) IS NULL OR periodo_hasta >= :desde)
 			   AND (CAST(:hasta AS date) IS NULL OR periodo_desde <= :hasta)
-			   AND (CAST(:patron AS varchar) IS NULL OR factura_numero LIKE :patron OR numero = :numero)
+			   AND (CAST(:patron AS varchar) IS NULL OR factura_numero LIKE :patron OR numero = :numero
+			        OR estado = ANY(string_to_array(CAST(:estadosPorTexto AS varchar), ','))
+			        OR financiador_id = ANY(CAST(string_to_array(CAST(:financiadoresPorTexto AS varchar), ',') AS bigint[])))
 			 ORDER BY periodo_hasta DESC, id DESC
 			 LIMIT :limite OFFSET :desplazamiento
 			""", nativeQuery = true)
@@ -88,6 +90,8 @@ public interface PresentacionRepository
 			@Param("hasta") LocalDate hasta,
 			@Param("patron") String patron,
 			@Param("numero") Integer numero,
+			@Param("estadosPorTexto") String estadosPorTexto,
+			@Param("financiadoresPorTexto") String financiadoresPorTexto,
 			@Param("limite") int limite,
 			@Param("desplazamiento") int desplazamiento);
 

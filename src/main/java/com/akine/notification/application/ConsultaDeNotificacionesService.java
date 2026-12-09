@@ -80,6 +80,37 @@ public class ConsultaDeNotificacionesService {
 			"intentos", "intentos");
 
 	/**
+	 * El tipo tal como lo muestra la tabla de notificaciones (el mismo texto que el front): la
+	 * busqueda tiene que encontrar lo que el usuario lee, no solo el nombre del enum.
+	 */
+	static final Map<NotificationType, String> TEXTO_DE_TIPO = Map.ofEntries(
+			Map.entry(NotificationType.ACTIVACION_CUENTA, "Activación de cuenta"),
+			Map.entry(NotificationType.INVITACION_COLABORADOR, "Invitación a colaborar"),
+			Map.entry(NotificationType.RECUPERACION_PASSWORD, "Recuperacion de contraseña"),
+			Map.entry(NotificationType.CUENTA_YA_REGISTRADA, "Aviso de cuenta ya registrada"),
+			Map.entry(NotificationType.CLASE_MODIFICADA, "Clase modificada"),
+			Map.entry(NotificationType.CUPO_LIBERADO, "Cupo liberado"),
+			Map.entry(NotificationType.INSCRIPCION_A_CLASE, "Inscripción a clase"),
+			Map.entry(NotificationType.TURNO_RESERVADO, "Turno reservado"),
+			Map.entry(NotificationType.TURNO_CANCELADO, "Turno cancelado"),
+			Map.entry(NotificationType.TURNO_REPROGRAMADO, "Turno reprogramado"),
+			Map.entry(NotificationType.PASE_POR_VENCER, "Pase o abono por vencer"),
+			Map.entry(NotificationType.PASE_SALDO_BAJO, "Pase con pocos creditos"),
+			Map.entry(NotificationType.ABONO_RENOVACION_APAGADA,
+					"Renovacion de abonos apagada por desvinculacion"),
+			Map.entry(NotificationType.PEDIDO_DE_PRUEBA_RECIBIDO, "Pedido de prueba gratis recibido"),
+			Map.entry(NotificationType.PRUEBA_POR_VENCER, "Prueba gratis por vencer"),
+			Map.entry(NotificationType.PRUEBA_VENCIDA, "Prueba gratis vencida"),
+			Map.entry(NotificationType.SUSCRIPCION_POR_VENCER, "Suscripción por vencer"),
+			Map.entry(NotificationType.SUSCRIPCION_VENCIDA, "Suscripción vencida"),
+			Map.entry(NotificationType.DEBITO_AUTOMATICO_RECHAZADO, "Pago automático rechazado"),
+			Map.entry(NotificationType.DEBITO_AUTOMATICO_CANCELADO, "Pago automático cancelado"),
+			Map.entry(NotificationType.SUSCRIPCION_SUSPENDIDA, "Suscripción en solo lectura"),
+			Map.entry(NotificationType.SUSCRIPCION_CERRADA, "Acceso cerrado por falta de pago"),
+			Map.entry(NotificationType.PAGO_A_REVISAR, "Pago a revisar"),
+			Map.entry(NotificationType.COMPROBANTE_FISCAL, "Comprobante fiscal"));
+
+	/**
 	 * Notificaciones de la organizacion en los estados pedidos, de la mas nueva a la mas vieja.
 	 *
 	 * <p>DP-45: {@code q} coincide con el TIPO que contiene el texto (sin mayusculas ni acentos)
@@ -120,7 +151,8 @@ public class ConsultaDeNotificacionesService {
 		}
 		List<NotificationType> tipos = Arrays.stream(NotificationType.values())
 				.filter(tipo -> TextoDeBusqueda.contiene(tipo.name().replace('_', ' '), q)
-						|| TextoDeBusqueda.contiene(tipo.name(), q))
+						|| TextoDeBusqueda.contiene(tipo.name(), q)
+						|| TextoDeBusqueda.contiene(TEXTO_DE_TIPO.get(tipo), q))
 				.toList();
 		return repository.buscarPorTexto(organizationId, filtro, !tipos.isEmpty(),
 						tipos.isEmpty() ? List.of(NotificationType.values()) : tipos,

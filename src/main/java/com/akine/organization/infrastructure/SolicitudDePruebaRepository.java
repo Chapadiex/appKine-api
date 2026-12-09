@@ -29,6 +29,7 @@ public interface SolicitudDePruebaRepository
 			select s from SolicitudDePrueba s
 			 where s.nombreCentro like :patron or s.email like :patron
 			    or s.nombre like :patron or s.apellido like :patron
+			    or concat(s.nombre, ' ', s.apellido) like :patron
 			 order by s.createdAt desc, s.id desc
 			""")
 	Page<SolicitudDePrueba> buscarTodas(@Param("patron") String patron, Pageable pageable);
@@ -37,7 +38,8 @@ public interface SolicitudDePruebaRepository
 			select s from SolicitudDePrueba s
 			 where s.estado = :estado
 			   and (s.nombreCentro like :patron or s.email like :patron
-			        or s.nombre like :patron or s.apellido like :patron)
+			        or s.nombre like :patron or s.apellido like :patron
+			        or concat(s.nombre, ' ', s.apellido) like :patron)
 			 order by s.createdAt desc, s.id desc
 			""")
 	Page<SolicitudDePrueba> buscarPorEstado(@Param("estado") SolicitudDePrueba.Estado estado,

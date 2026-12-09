@@ -90,6 +90,25 @@ class PresentacionAcceso {
 				.orElse(null);
 	}
 
+	/**
+	 * Los ids (separados por coma) de los financiadores con algun plan cuyo nombre contiene
+	 * {@code q}, sin mayusculas ni acentos: la bandeja los busca por nombre aunque el nombre sea de
+	 * {@code contracting}. {@code null} si no hay texto; cadena vacia si ninguno coincide.
+	 */
+	String financiadoresPorNombre(long organizationId, String q) {
+		if (!com.akine.platform.spi.listado.TextoDeBusqueda.hay(q)) {
+			return null;
+		}
+		return financiadores.planes(organizationId).stream()
+				.filter(plan -> com.akine.platform.spi.listado.TextoDeBusqueda
+						.contiene(plan.financiadorNombre(), q))
+				.map(plan -> plan.financiadorId())
+				.distinct()
+				.sorted()
+				.map(String::valueOf)
+				.collect(java.util.stream.Collectors.joining(","));
+	}
+
 	/** Exige {@code cobro:register} con la sede como alcance. */
 	void exigirOperar(OperatingActor actor, long organizationId, long consultorioId) {
 		permissionGuard.requirePermission(new PermissionQuery(

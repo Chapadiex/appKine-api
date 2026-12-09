@@ -495,12 +495,15 @@ public class SerieDeTurnosService {
 					ConsultorioMembershipSnapshot profesional = serie.getProfesionalMembershipId() == null
 							? null : profesionales.get(serie.getProfesionalMembershipId());
 					AccountIdentity cuenta = profesional == null ? null : cuentas.get(profesional.accountId());
-					return TextoDeBusqueda.algunoContiene(q,
+					String[] datos = {
 							persona == null ? null : persona.apellido(),
 							persona == null ? null : persona.nombre(),
 							persona == null ? null : persona.numeroDocumento(),
 							oferta == null ? null : oferta.nombreComercial(),
-							cuenta == null ? null : cuenta.nombreCompleto());
+							cuenta == null ? null : cuenta.nombreCompleto()};
+					// Varias palabras = Y: cada una tiene que aparecer en algun dato, en cualquier orden.
+					return java.util.Arrays.stream(q.strip().split("\\s+"))
+							.allMatch(palabra -> TextoDeBusqueda.algunoContiene(palabra, datos));
 				})
 				.toList();
 	}

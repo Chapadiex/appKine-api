@@ -82,13 +82,21 @@ public interface IntentoDePagoRepository
 			select i from IntentoDePago i
 			  left join Organization o on o.id = i.organizationId
 			  left join CompraDirecta c on c.intentoId = i.id
-			 where coalesce(o.name, c.nombreCentro) like :patron
+			 where (coalesce(o.name, c.nombreCentro) like :patron
+			        or i.motivoRevision like :patron
+			        or lower(cast(i.referencia as string)) like lower(:patron)
+			        or exists (select 1 from Plan pl where pl.code = i.planCode
+			                    and (pl.name like :patron or pl.code like :patron)))
 			 order by i.createdAt desc, i.id desc
 			""", countQuery = """
 			select count(i) from IntentoDePago i
 			  left join Organization o on o.id = i.organizationId
 			  left join CompraDirecta c on c.intentoId = i.id
-			 where coalesce(o.name, c.nombreCentro) like :patron
+			 where (coalesce(o.name, c.nombreCentro) like :patron
+			        or i.motivoRevision like :patron
+			        or lower(cast(i.referencia as string)) like lower(:patron)
+			        or exists (select 1 from Plan pl where pl.code = i.planCode
+			                    and (pl.name like :patron or pl.code like :patron)))
 			""")
 	Page<IntentoDePago> buscarTodos(@Param("patron") String patron, Pageable pageable);
 
@@ -96,13 +104,21 @@ public interface IntentoDePagoRepository
 			select i from IntentoDePago i
 			  left join Organization o on o.id = i.organizationId
 			  left join CompraDirecta c on c.intentoId = i.id
-			 where i.estado = :estado and coalesce(o.name, c.nombreCentro) like :patron
+			 where i.estado = :estado and (coalesce(o.name, c.nombreCentro) like :patron
+			        or i.motivoRevision like :patron
+			        or lower(cast(i.referencia as string)) like lower(:patron)
+			        or exists (select 1 from Plan pl where pl.code = i.planCode
+			                    and (pl.name like :patron or pl.code like :patron)))
 			 order by i.createdAt desc, i.id desc
 			""", countQuery = """
 			select count(i) from IntentoDePago i
 			  left join Organization o on o.id = i.organizationId
 			  left join CompraDirecta c on c.intentoId = i.id
-			 where i.estado = :estado and coalesce(o.name, c.nombreCentro) like :patron
+			 where i.estado = :estado and (coalesce(o.name, c.nombreCentro) like :patron
+			        or i.motivoRevision like :patron
+			        or lower(cast(i.referencia as string)) like lower(:patron)
+			        or exists (select 1 from Plan pl where pl.code = i.planCode
+			                    and (pl.name like :patron or pl.code like :patron)))
 			""")
 	Page<IntentoDePago> buscarPorEstado(@Param("estado") EstadoDeIntento estado,
 			@Param("patron") String patron, Pageable pageable);
@@ -113,7 +129,11 @@ public interface IntentoDePagoRepository
 			  left join CompraDirecta c on c.intentoId = i.id
 			 where (i.estado = com.akine.organization.domain.EstadoDeIntento.A_REVISAR
 			        or (c.estado = :provisionando and c.updatedAt < :antesDe))
-			   and coalesce(o.name, c.nombreCentro) like :patron
+			   and (coalesce(o.name, c.nombreCentro) like :patron
+			        or i.motivoRevision like :patron
+			        or lower(cast(i.referencia as string)) like lower(:patron)
+			        or exists (select 1 from Plan pl where pl.code = i.planCode
+			                    and (pl.name like :patron or pl.code like :patron)))
 			 order by i.createdAt desc, i.id desc
 			""", countQuery = """
 			select count(i) from IntentoDePago i
@@ -121,7 +141,11 @@ public interface IntentoDePagoRepository
 			  left join CompraDirecta c on c.intentoId = i.id
 			 where (i.estado = com.akine.organization.domain.EstadoDeIntento.A_REVISAR
 			        or (c.estado = :provisionando and c.updatedAt < :antesDe))
-			   and coalesce(o.name, c.nombreCentro) like :patron
+			   and (coalesce(o.name, c.nombreCentro) like :patron
+			        or i.motivoRevision like :patron
+			        or lower(cast(i.referencia as string)) like lower(:patron)
+			        or exists (select 1 from Plan pl where pl.code = i.planCode
+			                    and (pl.name like :patron or pl.code like :patron)))
 			""")
 	Page<IntentoDePago> buscarARevisar(@Param("patron") String patron,
 			@Param("provisionando") EstadoDeCompra provisionando, @Param("antesDe") Instant antesDe,

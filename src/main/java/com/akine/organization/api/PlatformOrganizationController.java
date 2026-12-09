@@ -95,7 +95,7 @@ public class PlatformOrganizationController {
 							mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<PlatformOrganizationPageResponse> list(
-			@Parameter(description = "Texto a buscar en el nombre o el slug del centro",
+			@Parameter(description = "Texto a buscar en el nombre o el slug del centro, o en el nombre o codigo de su plan",
 					example = "kinesio")
 			@RequestParam(required = false) String q,
 

@@ -166,7 +166,7 @@ public class MedicionDefinicionController {
 							schema = @Schema(implementation = ProblemDetail.class)))})
 	public ResponseEntity<MedicionDefinicionPageResponse> search(
 
-			@Parameter(description = "Texto a buscar en el nombre o en el codigo",
+			@Parameter(description = "Texto a buscar en el nombre, el codigo o la descripcion",
 					example = "rodilla")
 			@RequestParam(required = false) String q,
 

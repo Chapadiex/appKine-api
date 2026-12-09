@@ -46,10 +46,15 @@ public interface PresentacionRepositoryPort {
 	 * @param financiadorId {@code null} no filtra
 	 * @param patron        DP-45: {@code LIKE} sobre el numero de factura, o {@code null}
 	 * @param numero        DP-45: el numero del lote si el texto es un numero, o {@code null}
+	 * @param estadosPorTexto       codigos de estado (separados por coma) cuya etiqueta en
+	 *                              pantalla contiene el texto, o {@code null} si no hay texto
+	 * @param financiadoresPorTexto ids de financiador (separados por coma) cuyo nombre contiene
+	 *                              el texto, o {@code null} si no hay texto
 	 */
 	List<Presentacion> buscar(
 			long organizationId, long consultorioId, String estado, Long financiadorId,
-			LocalDate desde, LocalDate hasta, String patron, Integer numero, int limite,
+			LocalDate desde, LocalDate hasta, String patron, Integer numero,
+			String estadosPorTexto, String financiadoresPorTexto, int limite,
 			int desplazamiento);
 
 	/** Si ese numero de factura ya esta tomado por otro lote del mismo financiador. */

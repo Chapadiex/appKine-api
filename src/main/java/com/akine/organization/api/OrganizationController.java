@@ -338,7 +338,7 @@ public class OrganizationController {
 			@Parameter(description = "Elementos por pagina, acotado a 100", example = "20")
 			@RequestParam(defaultValue = ApiPaging.TAMANO_POR_DEFECTO) int size,
 
-			@Parameter(description = "Texto a buscar en el nombre de la sede", example = "centro")
+			@Parameter(description = "Texto a buscar en el nombre, el alias, la direccion, la zona horaria, el estado o el motivo de baja de la sede", example = "centro")
 			@RequestParam(required = false) String q,
 
 			@Parameter(description = OrdenDeListado.DESCRIPCION + "el de alta de las sedes.",
@@ -351,12 +351,32 @@ public class OrganizationController {
 
 		List<ConsultorioView> sedes = ListadoEnMemoria.filtrarYOrdenar(
 				organizationService.consultorios(orgId, estado),
-				sede -> TextoDeBusqueda.contiene(sede.name(), q),
+				sede -> coincideConLoQueMuestraLaTabla(sede, q),
 				OrdenDeListado.leer(sort, ORDEN_DE_SEDES.keySet()),
 				ORDEN_DE_SEDES,
 				Comparator.comparingLong(ConsultorioView::id));
 		return ResponseEntity.ok(
 				ConsultorioPageResponse.of(sedes, ApiPaging.pagina(page), ApiPaging.tamano(size)));
+	}
+
+	/**
+	 * La busqueda de sedes compara contra lo que la tabla muestra: nombre, alias, direccion, zona
+	 * horaria (el ultimo tramo, como la pantalla), intervalo de turnos, etiquetas y estado.
+	 */
+	static boolean coincideConLoQueMuestraLaTabla(ConsultorioView sede, String q) {
+		String zona = sede.timezone() == null ? null
+				: sede.timezone().substring(sede.timezone().lastIndexOf('/') + 1).replace('_', ' ');
+		boolean baja = !sede.active();
+		return TextoDeBusqueda.algunoContiene(q,
+				sede.name(),
+				sede.alias(),
+				sede.direccionFormateada(),
+				zona,
+				sede.slotMinutes() > 0 ? "Turnos de " + sede.slotMinutes() + " min" : null,
+				baja ? "Dada de baja" : "Activa",
+				baja ? sede.deactivationReason() : null,
+				!baja && !sede.agendaHabilitada() ? "Sin agenda" : null,
+				!baja && sede.ubicacionPendiente() ? "Ubicacion pendiente" : null);
 	}
 
 	/** DP-45: los campos por los que se ordenan las sedes, con su comparador ascendente. */
