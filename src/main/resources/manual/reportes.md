@@ -34,24 +34,6 @@ permiso. Los reportes disponibles son **Operativo de la sede**, **Turnos**, **Ac
 **Económico**, **Financiadores**, **Clases**, **Continuidad del circuito de salud**, **Ingresos
 por servicio** y **Pases**.
 
-### Pedir un reporte con palabras
-
-El botón **Generar con IA** aparece solo si el centro tiene la IA activa y tenés permiso para usar
-el asistente.
-
-1. Tocá **Generar con IA**, al lado de **Generar reporte**.
-2. En **¿Qué reporte querés?** escribí el pedido con tus palabras, por ejemplo **Turnos de los
-   últimos 5 días** o **Lo cobrado este año**.
-3. Tocá **Armar reporte** (o apretá Enter). Para cerrar el campo sin pedir nada, apretá Escape.
-
-La IA **solo elige el reporte y el período**: completa **Reporte**, **Desde** y **Hasta**, te dice
-**Entendí:** y qué eligió, y el reporte se arma igual que siempre, con tus permisos y los números
-de la sede. Podés cambiar cualquier filtro y generarlo de nuevo.
-
-Si el pedido no corresponde a ningún reporte, aparece un aviso que dice qué faltó y no se genera
-nada: reescribilo con el nombre del reporte y el período. Si dice que la IA no está activa o no
-está disponible, usá los filtros de siempre.
-
 ### Leer un indicador
 
 1. Buscá la sección del reporte.
