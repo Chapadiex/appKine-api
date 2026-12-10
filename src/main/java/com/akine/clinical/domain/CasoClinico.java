@@ -2,6 +2,8 @@ package com.akine.clinical.domain;
 
 import com.akine.clinical.domain.exception.CasoClinicoCerradoException;
 import com.akine.clinical.domain.exception.CierreDeCasoSinMotivoException;
+import com.akine.clinical.spi.LadoDelCaso;
+import com.akine.clinical.spi.ZonaCorporal;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -106,6 +108,19 @@ public class CasoClinico extends MarcaTemporal {
 	private String motivoCierre;
 
 	/**
+	 * Region del cuerpo (V93). {@code null} = «Sin zona»: los casos anteriores a V93 que el
+	 * backfill no pudo mapear. Los casos nuevos la exigen en el alta, pero eso lo valida la API y
+	 * no esta clase, porque la entidad tiene que poder leer los viejos.
+	 */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "zona", length = 32)
+	private ZonaCorporal zona;
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "lateralidad", length = 16)
+	private LadoDelCaso lateralidad;
+
+	/**
 	 * Bloqueo optimista, y no es un adorno.
 	 *
 	 * <p>Dos profesionales del equipo editando el objetivo del mismo caso son el caso normal, no
@@ -165,6 +180,25 @@ public class CasoClinico extends MarcaTemporal {
 		this.diagnosticoPresuntivo = exigirTexto(
 				diagnosticoPresuntivo, "El caso exige un diagnostico presuntivo");
 		this.objetivoTerapeutico = vacioEsNulo(objetivoTerapeutico);
+	}
+
+	/**
+	 * Fija la zona y el lado del caso (V93).
+	 *
+	 * <p>Un lado sin zona no significa nada y se rechaza. Un caso cerrado no se reubica: es
+	 * contenido clinico, como el diagnostico.
+	 *
+	 * @return {@code true} si cambio algo
+	 */
+	public boolean ubicar(ZonaCorporal nuevaZona, LadoDelCaso nuevoLado) {
+		exigirActivo();
+		if (nuevaZona == null && nuevoLado != null) {
+			throw new IllegalArgumentException("El lado del caso exige una zona");
+		}
+		boolean cambio = nuevaZona != zona || nuevoLado != lateralidad;
+		this.zona = nuevaZona;
+		this.lateralidad = nuevoLado;
+		return cambio;
 	}
 
 	/**
@@ -322,6 +356,14 @@ public class CasoClinico extends MarcaTemporal {
 
 	public String getMotivoCierre() {
 		return motivoCierre;
+	}
+
+	public ZonaCorporal getZona() {
+		return zona;
+	}
+
+	public LadoDelCaso getLateralidad() {
+		return lateralidad;
 	}
 
 	public long getVersion() {

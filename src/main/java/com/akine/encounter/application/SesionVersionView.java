@@ -2,6 +2,7 @@ package com.akine.encounter.application;
 
 import com.akine.encounter.domain.LateralidadMedicion;
 import com.akine.encounter.domain.SesionVersion;
+import com.akine.encounter.domain.SesionVersionActividad;
 import com.akine.encounter.domain.SesionVersionMedicion;
 import com.akine.encounter.domain.SesionVersionTratamiento;
 import com.akine.resource.spi.MedicionTipo;
@@ -50,7 +51,22 @@ public record SesionVersionView(
 		long registradaPor,
 		String registradaPorNombre,
 		List<TratamientoEnVersion> tratamientos,
-		List<MedicionEnVersion> mediciones) {
+		List<MedicionEnVersion> mediciones,
+		List<ActividadEnVersion> actividades) {
+
+	/** El valor de una actividad del caso tal como estaba en esta version (V96). */
+	public record ActividadEnVersion(
+			long actividadId,
+			String nombre,
+			int valor,
+			Instant registradaEn,
+			long registradaPor) {
+
+		static ActividadEnVersion de(SesionVersionActividad foto) {
+			return new ActividadEnVersion(foto.getActividadId(), foto.getActividadNombre(),
+					foto.getValor(), foto.getRegistradaEn(), foto.getRegistradaPorCuentaId());
+		}
+	}
 
 	/**
 	 * Un tratamiento tal como estaba en esta version (C-6). {@code tratamientoId} es el del
@@ -160,7 +176,8 @@ public record SesionVersionView(
 				version.getRegistradaPor(),
 				registradaPorNombre,
 				version.getTratamientos().stream().map(TratamientoEnVersion::de).toList(),
-				version.getMediciones().stream().map(MedicionEnVersion::de).toList());
+				version.getMediciones().stream().map(MedicionEnVersion::de).toList(),
+				version.getActividades().stream().map(ActividadEnVersion::de).toList());
 	}
 
 	/** Los enums viajan como texto para que el cliente no dependa del enum de este modulo. */

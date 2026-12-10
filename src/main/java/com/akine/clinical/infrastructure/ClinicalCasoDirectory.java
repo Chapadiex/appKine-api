@@ -62,7 +62,9 @@ public class ClinicalCasoDirectory implements CasoDirectory {
 						caso.getNumeroCaso(),
 						caso.getEstado().name(),
 						caso.getDiagnosticoPresuntivo(),
-						caso.getObjetivoTerapeutico()));
+						caso.getObjetivoTerapeutico(),
+						caso.getZona(),
+						caso.getLateralidad()));
 	}
 
 	@Override

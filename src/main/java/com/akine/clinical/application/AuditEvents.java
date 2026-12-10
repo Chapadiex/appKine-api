@@ -75,6 +75,16 @@ final class AuditEvents {
 	static final String CASO_CLINICO_REOPENED = "CASO_CLINICO_REOPENED";
 	static final String CASO_EQUIPO_CHANGED = "CASO_EQUIPO_CHANGED";
 
+	/** Metas del caso (V95). Con prefijo CASO_CLINICO_ para que la auditoria las trate como clinicas. */
+	static final String CASO_META_REGISTRADA = "CASO_CLINICO_META_REGISTRADA";
+	static final String CASO_META_EDITADA = "CASO_CLINICO_META_EDITADA";
+	static final String CASO_META_SACADA = "CASO_CLINICO_META_SACADA";
+
+	/** Actividades del paciente en el caso (V96). */
+	static final String CASO_ACTIVIDAD_REGISTRADA = "CASO_CLINICO_ACTIVIDAD_REGISTRADA";
+	static final String CASO_ACTIVIDAD_EDITADA = "CASO_CLINICO_ACTIVIDAD_EDITADA";
+	static final String CASO_ACTIVIDAD_SACADA = "CASO_CLINICO_ACTIVIDAD_SACADA";
+
 	/**
 	 * La lectura de un caso, de la lista de casos o de su historial.
 	 *
@@ -137,6 +147,8 @@ final class AuditEvents {
 	static final String ENTITY_PERSONA = "Persona";
 	static final String ENTITY_PLAN_TRATAMIENTO = "PlanTratamiento";
 	static final String ENTITY_CASO_CLINICO = "CasoClinico";
+	static final String ENTITY_CASO_META = "MetaDelCaso";
+	static final String ENTITY_CASO_ACTIVIDAD = "ActividadDelCaso";
 	static final String ENTITY_ANTECEDENTE = "AntecedenteClinico";
 	static final String ENTITY_ENTRADA_CLINICA = "EntradaClinica";
 	static final String ENTITY_ADJUNTO_CLINICO = "AdjuntoClinico";

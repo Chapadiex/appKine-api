@@ -1,6 +1,8 @@
 package com.akine.clinical.api.dto;
 
 import com.akine.clinical.application.CasoClinicoView;
+import com.akine.clinical.spi.LadoDelCaso;
+import com.akine.clinical.spi.ZonaCorporal;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.Instant;
@@ -82,7 +84,15 @@ public record CasoClinicoResponse(
 
 		@Schema(description = "Devolvela al editar, cerrar, reabrir o cambiar el equipo. Dos "
 				+ "profesionales del equipo sobre el mismo caso son el caso normal", example = "3")
-		long version) {
+		long version,
+
+		@Schema(description = "Region del cuerpo del caso (0.239.0). Ausente = «Sin zona»: caso "
+				+ "anterior a la zona obligatoria que no se pudo completar solo. Se corrige "
+				+ "editando el caso", example = "RODILLA")
+		ZonaCorporal zona,
+
+		@Schema(description = "Lado del caso (0.239.0). Ausente si no se sabe", example = "DERECHA")
+		LadoDelCaso lateralidad) {
 
 	public static CasoClinicoResponse from(CasoClinicoView view) {
 		return new CasoClinicoResponse(
@@ -101,6 +111,8 @@ public record CasoClinicoResponse(
 				view.cerradoPor(),
 				view.motivoCierre(),
 				view.equipo().stream().map(CasoProfesionalResponse::from).toList(),
-				view.version());
+				view.version(),
+				view.zona(),
+				view.lateralidad());
 	}
 }

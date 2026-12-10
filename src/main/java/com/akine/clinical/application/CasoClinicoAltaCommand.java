@@ -1,5 +1,8 @@
 package com.akine.clinical.application;
 
+import com.akine.clinical.spi.LadoDelCaso;
+import com.akine.clinical.spi.ZonaCorporal;
+
 import java.util.List;
 
 /**
@@ -25,9 +28,23 @@ public record CasoClinicoAltaCommand(
 		String diagnosticoPresuntivo,
 		String objetivoTerapeutico,
 		List<IntegranteDelEquipo> equipo,
-		boolean confirmaPosibleDuplicado) {
+		boolean confirmaPosibleDuplicado,
+		ZonaCorporal zona,
+		LadoDelCaso lateralidad) {
 
 	public CasoClinicoAltaCommand {
 		equipo = equipo == null ? List.of() : List.copyOf(equipo);
+	}
+
+	/** Sin zona ni lado: los caminos anteriores a V93. */
+	public CasoClinicoAltaCommand(
+			long historiaClinicaId,
+			long ofertaId,
+			String diagnosticoPresuntivo,
+			String objetivoTerapeutico,
+			List<IntegranteDelEquipo> equipo,
+			boolean confirmaPosibleDuplicado) {
+		this(historiaClinicaId, ofertaId, diagnosticoPresuntivo, objetivoTerapeutico, equipo,
+				confirmaPosibleDuplicado, null, null);
 	}
 }

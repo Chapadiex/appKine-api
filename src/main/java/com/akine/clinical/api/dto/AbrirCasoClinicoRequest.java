@@ -1,5 +1,7 @@
 package com.akine.clinical.api.dto;
 
+import com.akine.clinical.spi.LadoDelCaso;
+import com.akine.clinical.spi.ZonaCorporal;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -53,5 +55,15 @@ public record AbrirCasoClinicoRequest(
 				+ "invariante: RN-M10-002 admite varios casos activos, y esto registra que "
 				+ "alguien miro.",
 				example = "false")
-		Boolean confirmaPosibleDuplicado) {
+		Boolean confirmaPosibleDuplicado,
+
+		@Schema(description = "Region del cuerpo del caso (0.239.0). Obligatoria en los casos "
+				+ "nuevos: es lo que permite comparar un episodio con el anterior de la misma zona",
+				example = "RODILLA", requiredMode = Schema.RequiredMode.REQUIRED)
+		@NotNull(message = "La zona del caso es obligatoria")
+		ZonaCorporal zona,
+
+		@Schema(description = "Lado del caso (0.239.0). Opcional; NO_APLICA en la columna, el "
+				+ "torax o lo general", example = "DERECHA")
+		LadoDelCaso lateralidad) {
 }

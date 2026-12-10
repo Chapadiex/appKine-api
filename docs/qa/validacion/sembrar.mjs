@@ -269,7 +269,7 @@ const hc = await pedir('PUT', `/api/v1/historias-clinicas/por-persona/${e.person
 e.historia = hc.id;
 await pedir('POST', `/api/v1/historias-clinicas/${e.historia}/entradas`, { token: prof.token, headers: J, json: { tipo: 'EVOLUCION', cuerpo: 'Entrada sintetica QA' } });
 const caso = await pedir('POST', `/api/v1/historias-clinicas/${e.historia}/casos`, {
-	token: prof.token, headers: J, json: { diagnosticoPresuntivo: 'Diagnostico sintetico QA', ofertaId: e.oferta },
+	token: prof.token, headers: J, json: { diagnosticoPresuntivo: 'Diagnostico sintetico QA', ofertaId: e.oferta, zona: 'RODILLA' },
 });
 e.caso = caso.id;
 

@@ -162,7 +162,8 @@ class SesionServiceTest {
 				tratamientos, parametros, mediciones, tratamientoService, medicionService,
 				List.of(observador), List.of(requisitoDePrecio), List.of(tituloDeClase), identidades,
 				mock(PlatformTransactionManager.class), politicaDeEnmienda, reemplazos, permissionEvaluator,
-				recepcionAlIniciar);
+				recepcionAlIniciar,
+				mock(com.akine.encounter.application.ActividadesDeSesionService.class));
 		org.mockito.Mockito.lenient().when(politicaDeEnmienda.ventanaDe(anyLong())).thenReturn(30);
 
 		given(consultorios.find(ORG_ID, CONSULTORIO_ID)).willReturn(Optional.of(
