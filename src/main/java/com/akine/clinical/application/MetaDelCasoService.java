@@ -108,6 +108,7 @@ public class MetaDelCasoService {
 		CasoAutorizado autorizado = acceso.exigir(actor, consultorioId, casoId,
 				PermissionCodes.HC_WRITE, justificacion, "Editar meta del caso");
 		autorizado.caso().exigirActivo();
+		acceso.bloquear(autorizado.caso());
 
 		long organizationId = autorizado.organizationId();
 		MetaDelCaso meta = metas.buscar(organizationId, casoId, metaId)
