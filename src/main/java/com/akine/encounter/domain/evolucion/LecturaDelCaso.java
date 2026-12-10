@@ -8,9 +8,15 @@ import java.util.List;
  * Lo que la pestana Evolucion del paciente lee de un caso, ademas de los indicadores de M31. Los
  * textos ya vienen armados: describen, no aconsejan.
  *
- * @param problema            zona y lado mas frecuentes del dolor, p. ej. "Rodilla derecha"
+ * @param problema            la zona y el lado del caso, p. ej. "Rodilla derecha"; si el caso no
+ *                            tiene zona, la zona y el lado mas frecuentes del dolor en sus sesiones
  * @param desdeLaUltimaSesion {@code null} si el caso no tiene sesiones
+ * @param zona                la zona del caso ({@code ZonaCorporal}); {@code null} si no tiene
+ * @param lateralidad         el lado del caso, o si no tiene zona el del dolor en sus sesiones;
+ *                            {@code null} si no aplica
+ * @param actividades         las actividades del caso que tienen al menos un valor
  */
+@SuppressWarnings("java:S107")
 public record LecturaDelCaso(
 		String problema,
 		List<SesionLeida> sesiones,
@@ -19,9 +25,28 @@ public record LecturaDelCaso(
 		List<EventoDelPlan> eventosDelPlan,
 		List<LecturaDeMedida> medidas,
 		List<ItemParaHoy> paraHoy,
-		DesdeLaUltimaSesion desdeLaUltimaSesion) {
+		DesdeLaUltimaSesion desdeLaUltimaSesion,
+		String zona,
+		String lateralidad,
+		List<ActividadLeida> actividades) {
+
+	/** Sin zona del caso ni actividades. */
+	@SuppressWarnings("java:S107")
+	public LecturaDelCaso(
+			String problema,
+			List<SesionLeida> sesiones,
+			CambioDelDolor cambioDelDolor,
+			List<Hueco> huecos,
+			List<EventoDelPlan> eventosDelPlan,
+			List<LecturaDeMedida> medidas,
+			List<ItemParaHoy> paraHoy,
+			DesdeLaUltimaSesion desdeLaUltimaSesion) {
+		this(problema, sesiones, cambioDelDolor, huecos, eventosDelPlan, medidas, paraHoy, desdeLaUltimaSesion,
+				null, null, null);
+	}
 
 	public LecturaDelCaso {
+		actividades = actividades == null ? List.of() : List.copyOf(actividades);
 		sesiones = sesiones == null ? List.of() : List.copyOf(sesiones);
 		huecos = huecos == null ? List.of() : List.copyOf(huecos);
 		eventosDelPlan = eventosDelPlan == null ? List.of() : List.copyOf(eventosDelPlan);
@@ -96,7 +121,11 @@ public record LecturaDelCaso(
 	 * Lo que se lee de una serie de medicion, por definicion y lado.
 	 *
 	 * @param sesionesDesdeUltima sesiones presentes del caso despues de la ultima toma
+	 * @param grupo               el grupo de la definicion; {@code null} si no se conoce
+	 * @param cambioImportante    el cambio que la definicion considera importante, o {@code null}
+	 * @param meta                la meta del caso para la medida y el lado, o {@code null}
 	 */
+	@SuppressWarnings("java:S107")
 	public record LecturaDeMedida(
 			long definicionId,
 			String lateralidad,
@@ -107,7 +136,28 @@ public record LecturaDelCaso(
 			LocalDate ultimaFecha,
 			int sesionesDesdeUltima,
 			Estado estado,
-			String texto) {
+			String texto,
+			String grupo,
+			BigDecimal cambioImportante,
+			MetaDeMedida meta) {
+	}
+
+	/** La meta del caso para una medida. */
+	public record MetaDeMedida(BigDecimal valor, LocalDate fechaObjetivo) {
+	}
+
+	/**
+	 * Una actividad del caso leida como una medida de funcion de 0 a 10 que mejora cuando sube.
+	 *
+	 * @param serie   un punto por sesion cerrada con valor, en orden
+	 * @param lectura la lectura de la serie, igual que la de una medida
+	 */
+	public record ActividadLeida(
+			long actividadId,
+			String nombre,
+			int orden,
+			AnalisisDeEvolucion.Serie serie,
+			LecturaDeMedida lectura) {
 	}
 
 	/** Que dice cada item de "Para hoy", en el orden en que se muestran. */

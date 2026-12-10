@@ -49,7 +49,7 @@ class EvolucionDelPacienteControllerTest {
 	private static final String COMPARACION = "/api/v1/consultorios/7/casos/41/evolucion/comparacion?con=17";
 	private static final ZoneId ZONA = ZoneId.of("America/Argentina/Buenos_Aires");
 	private static final Caso ACTUAL = new Caso(41L, 4, "ACTIVO", "Gonalgia",
-			Instant.parse("2026-10-05T13:00:00Z"), null, null);
+			Instant.parse("2026-10-05T13:00:00Z"), null, null, "RODILLA", "DERECHA");
 	private static final Caso ANTERIOR = new Caso(17L, 2, "CERRADO", "Gonalgia",
 			Instant.parse("2025-03-01T13:00:00Z"), Instant.parse("2025-05-01T13:00:00Z"), "Alta");
 
@@ -75,14 +75,14 @@ class EvolucionDelPacienteControllerTest {
 				.andExpect(jsonPath("$.historiaClinicaId").value(12))
 				.andExpect(jsonPath("$.casos[0].casoId").value(41))
 				.andExpect(jsonPath("$.casos[0].problema").value("Rodilla derecha"))
+				.andExpect(jsonPath("$.casos[0].zona").value("RODILLA"))
 				.andExpect(jsonPath("$.casos[0].abiertoEn").value("2026-10-05"))
 				.andExpect(jsonPath("$.casos[0].sesiones").value(13))
 				.andExpect(jsonPath("$.casos[0].dolorFinal").value(3))
 				.andExpect(jsonPath("$.casos[0].profesionalPrincipal").value("Ana Perez"))
 				.andExpect(jsonPath("$.casos[0].medidas[0].inicial").value(95))
 				.andExpect(jsonPath("$.casos[0].medidas[0].final").value(118))
-				.andExpect(jsonPath("$.casos[0].comparableCon").value(17))
-				.andExpect(jsonPath("$.casos[0].zona").doesNotExist());
+				.andExpect(jsonPath("$.casos[0].comparableCon").value(17));
 	}
 
 	@Test

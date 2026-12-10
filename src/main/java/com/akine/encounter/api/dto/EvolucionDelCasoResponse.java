@@ -65,8 +65,9 @@ public record EvolucionDelCasoResponse(
 				+ "hallazgos viene vacio")
 		boolean alertasDisponibles,
 
-		@Schema(description = "Zona y lado mas frecuentes del dolor en las sesiones, p. ej. \"Rodilla "
-				+ "derecha\". Ausente si ninguna sesion tiene zona", example = "Rodilla derecha")
+		@Schema(description = "La zona y el lado del caso como se leen, p. ej. \"Rodilla derecha\" o "
+				+ "\"Columna lumbar\". Si el caso no tiene zona, la zona y el lado mas frecuentes del dolor en "
+				+ "las sesiones. Ausente si no hay ninguno", example = "Rodilla derecha")
 		String problema,
 
 		@Schema(description = "Las sesiones cerradas analizadas, de la mas vieja a la mas nueva")
@@ -86,7 +87,17 @@ public record EvolucionDelCasoResponse(
 		EvolucionDelCasoParaHoy paraHoy,
 
 		@Schema(description = "Lo que paso desde la ultima sesion. Ausente si el caso no tiene sesiones")
-		EvolucionDelCasoDesdeLaUltimaSesion desdeLaUltimaSesion) {
+		EvolucionDelCasoDesdeLaUltimaSesion desdeLaUltimaSesion,
+
+		@Schema(description = "Zona del caso. Ausente si el caso no tiene zona cargada", example = "RODILLA",
+				allowableValues = {"CABEZA_ATM", "CERVICAL", "DORSAL", "LUMBAR", "SACRO_COXIS", "TORAX",
+						"ABDOMEN_PELVIS", "HOMBRO", "BRAZO", "CODO", "ANTEBRAZO", "MUNECA_MANO", "CADERA",
+						"MUSLO", "RODILLA", "PIERNA", "TOBILLO_PIE", "HEMICUERPO", "GENERAL", "OTRA"})
+		String zona,
+
+		@Schema(description = "Lado del caso; si no tiene zona, el del dolor en sus sesiones. Ausente si no "
+				+ "aplica", example = "DERECHA", allowableValues = {"IZQUIERDA", "DERECHA", "BILATERAL"})
+		String lateralidad) {
 
 	public static EvolucionDelCasoResponse de(EvolucionDelCasoView vista) {
 		AnalisisDeEvolucion analisis = vista.analisis();
@@ -110,7 +121,7 @@ public record EvolucionDelCasoResponse(
 						EvolucionDelCasoSerieResponse.de(ind.dolor()),
 						EvolucionDelCasoConteoResponse.de(ind.evolucion()),
 						EvolucionDelCasoConteoResponse.de(ind.tolerancia()),
-						ind.mediciones().stream().map(s -> EvolucionDelCasoMedicionResponse.de(s, lectura)).toList(),
+						mediciones(ind, lectura),
 						EvolucionDelCasoAdherenciaResponse.de(ind.adherencia()),
 						new EvolucionDelCasoFrecuenciaResponse(ind.frecuencia().semanas(),
 								ind.frecuencia().realPorSemana(), ind.frecuencia().planificadaPorSemana()),
@@ -132,7 +143,20 @@ public record EvolucionDelCasoResponse(
 						.toList(),
 				lectura == null ? null : new EvolucionDelCasoParaHoy(lectura.paraHoy().stream()
 						.map(i -> new EvolucionDelCasoItemParaHoy(i.clave(), i.texto(), i.requiereAccion())).toList()),
-				lectura == null ? null : EvolucionDelCasoDesdeLaUltimaSesion.de(lectura.desdeLaUltimaSesion()));
+				lectura == null ? null : EvolucionDelCasoDesdeLaUltimaSesion.de(lectura.desdeLaUltimaSesion()),
+				lectura == null ? null : lectura.zona(),
+				lectura == null ? null : lectura.lateralidad());
+	}
+
+	/** Las medidas del catalogo y despues las actividades del caso, como medidas de funcion. */
+	private static List<EvolucionDelCasoMedicionResponse> mediciones(
+			AnalisisDeEvolucion.Indicadores ind, LecturaDelCaso lectura) {
+		List<EvolucionDelCasoMedicionResponse> mediciones = new java.util.ArrayList<>(
+				ind.mediciones().stream().map(s -> EvolucionDelCasoMedicionResponse.de(s, lectura)).toList());
+		if (lectura != null) {
+			lectura.actividades().stream().map(EvolucionDelCasoMedicionResponse::de).forEach(mediciones::add);
+		}
+		return mediciones;
 	}
 
 	@Schema(description = "Una alerta de evolucion con lo que la origina (RF-M31-002)")
@@ -163,7 +187,8 @@ public record EvolucionDelCasoResponse(
 			EvolucionDelCasoConteoResponse evolucion,
 			@Schema(description = "Tolerancia: BUENA, REGULAR, MALA")
 			EvolucionDelCasoConteoResponse tolerancia,
-			@Schema(description = "Una serie por medida numerica y lado")
+			@Schema(description = "Una serie por medida numerica y lado, y despues una por actividad del caso "
+					+ "con algun valor (actividad = true)")
 			List<EvolucionDelCasoMedicionResponse> mediciones,
 			EvolucionDelCasoAdherenciaResponse adherencia,
 			EvolucionDelCasoFrecuenciaResponse frecuencia,
@@ -193,9 +218,13 @@ public record EvolucionDelCasoResponse(
 		}
 	}
 
-	@Schema(description = "Serie de una medida por definicion y lado")
+	@Schema(description = "Serie de una medida por definicion y lado, o de una actividad del caso "
+			+ "(actividad = true): FUNCION, de 0 a 10 en \"/10\", mejora cuando sube")
 	public record EvolucionDelCasoMedicionResponse(
+			@Schema(description = "La definicion de la medida; en una actividad, el id de la actividad del caso")
 			long definicionId,
+			@Schema(description = "Codigo de la definicion; en una actividad, \"ACTIVIDAD_\" y su id",
+					example = "GONIO_FLEXION_RODILLA")
 			String codigo,
 			String nombre,
 			@Schema(description = "Ausente si la unidad cambio dentro de la serie")
@@ -211,11 +240,13 @@ public record EvolucionDelCasoResponse(
 			BigDecimal minimo,
 			@Schema(description = "Maximo del rango de la definicion. Ausente si no lo declara")
 			BigDecimal maximo,
-			@Schema(description = "Grupo de la medida (funcion, movilidad, ...). Todavia ausente")
+			@Schema(description = "Grupo de la medida. FUNCION en las actividades", example = "MOVILIDAD",
+					allowableValues = {"FUNCION", "MOVILIDAD", "FUERZA", "EDEMA", "EQUILIBRIO", "OTRO"})
 			String grupo,
-			@Schema(description = "Cambio que la definicion considera importante. Todavia ausente")
+			@Schema(description = "Cambio que la definicion considera importante: una mejora que llega a "
+					+ "el se lee MEJORA_IMPORTANTE. Ausente si la definicion no lo declara")
 			BigDecimal cambioImportante,
-			@Schema(description = "Meta del caso para la medida. Todavia ausente")
+			@Schema(description = "Meta viva del caso para la medida y el lado. Ausente si no hay")
 			EvolucionDelCasoMeta meta,
 			@Schema(description = "Fecha de la primera toma")
 			LocalDate primeraFecha,
@@ -224,7 +255,10 @@ public record EvolucionDelCasoResponse(
 			@Schema(description = "Sesiones presentes del caso despues de la ultima toma", example = "0")
 			int sesionesDesdeUltima,
 			@Schema(description = "Lectura de la serie: ultimo contra primero segun el sentido de mejora")
-			EvolucionDelCasoLecturaDeMedida lectura) {
+			EvolucionDelCasoLecturaDeMedida lectura,
+			@Schema(description = "Es una actividad del caso (las que el paciente quiere recuperar), no una "
+					+ "medida del catalogo")
+			boolean actividad) {
 
 		static EvolucionDelCasoMedicionResponse de(AnalisisDeEvolucion.SerieDeMedicion s, LecturaDelCaso lectura) {
 			LecturaDelCaso.LecturaDeMedida medida = lectura == null ? null : lectura.medidas().stream()
@@ -236,14 +270,26 @@ public record EvolucionDelCasoResponse(
 					EvolucionDelCasoSerieResponse.de(s.serie()),
 					medida == null ? null : medida.minimo(),
 					medida == null ? null : medida.maximo(),
-					null,
-					null,
-					null,
+					medida == null ? null : medida.grupo(),
+					medida == null ? null : medida.cambioImportante(),
+					medida == null || medida.meta() == null ? null
+							: new EvolucionDelCasoMeta(medida.meta().valor(), medida.meta().fechaObjetivo()),
 					medida == null ? null : medida.primeraFecha(),
 					medida == null ? null : medida.ultimaFecha(),
 					medida == null ? 0 : medida.sesionesDesdeUltima(),
 					medida == null ? null
-							: new EvolucionDelCasoLecturaDeMedida(medida.estado().name(), medida.texto()));
+							: new EvolucionDelCasoLecturaDeMedida(medida.estado().name(), medida.texto()),
+					false);
+		}
+
+		static EvolucionDelCasoMedicionResponse de(LecturaDelCaso.ActividadLeida a) {
+			LecturaDelCaso.LecturaDeMedida medida = a.lectura();
+			return new EvolucionDelCasoMedicionResponse(a.actividadId(), "ACTIVIDAD_" + a.actividadId(), a.nombre(),
+					"/10", "NO_APLICA", "SUBE", false, EvolucionDelCasoSerieResponse.de(a.serie()),
+					medida.minimo(), medida.maximo(), medida.grupo(), null, null,
+					medida.primeraFecha(), medida.ultimaFecha(), medida.sesionesDesdeUltima(),
+					new EvolucionDelCasoLecturaDeMedida(medida.estado().name(), medida.texto()),
+					true);
 		}
 	}
 

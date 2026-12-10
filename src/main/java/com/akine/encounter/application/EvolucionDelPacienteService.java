@@ -230,7 +230,8 @@ public class EvolucionDelPacienteService {
 
 	private static Caso caso(CasoDeLaHistoriaSnapshot c) {
 		return new Caso(c.id(), c.numeroCaso(), c.estado(), c.diagnosticoPresuntivo(), c.abiertoEn(),
-				c.cerradoEn(), c.motivoCierre());
+				c.cerradoEn(), c.motivoCierre(), c.zona() == null ? null : c.zona().name(),
+				c.lateralidad() == null ? null : c.lateralidad().name());
 	}
 
 	/** Las sesiones en tipos planos, con sus tomas numericas: una consulta para todas las tomas. */
