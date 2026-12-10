@@ -237,6 +237,49 @@ class ReportesContraElMotorIT {
 	}
 
 	@Test
+	@DisplayName("D3 · con mas de 500 grupos dia por estado los totales cuentan el periodo entero y el detalle sigue con su tope")
+	void los_totales_de_turnos_no_dependen_del_tope_del_detalle() {
+		// 251 dias con un RESERVADO y un AUSENTE cada uno: 502 grupos dia por estado, dos mas que el
+		// tope del detalle (RNF-M23-004). Antes los totales se sumaban desde el detalle cortado y el
+		// ultimo dia se perdia del indicador; la serie, con su propio tope, lo contaba entero.
+		Centro centro = crearCentro(CORDOBA);
+		LocalDate hoy = LocalDate.now(ZoneId.of(CORDOBA));
+		LocalDate desde = hoy.minusDays(250);
+		Instant mediodiaDelPrimerDia = desde.atTime(LocalTime.NOON).atZone(ZoneId.of(CORDOBA)).toInstant();
+		jdbc.update("""
+				INSERT INTO turno (organization_id, consultorio_id, oferta_id, persona_id,
+				                   profesional_membership_id, inicio, fin, estado,
+				                   reservado_por_cuenta_id, reservado_en, version,
+				                   created_at, updated_at)
+				SELECT ?, ?, ?, ?, ?,
+				       CAST(? AS timestamptz) + d * INTERVAL '1 day' + e * INTERVAL '1 hour',
+				       CAST(? AS timestamptz) + d * INTERVAL '1 day' + e * INTERVAL '1 hour'
+				                              + INTERVAL '15 minutes',
+				       CASE WHEN e = 0 THEN 'RESERVADO' ELSE 'AUSENTE' END,
+				       ?, CURRENT_TIMESTAMP, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+				  FROM generate_series(0, 250) AS d, generate_series(0, 1) AS e
+				""", centro.organizationId(), centro.consultorioId(), centro.ofertaId(),
+				centro.personaId(), centro.membershipProfesional(), utc(mediodiaDelPrimerDia),
+				utc(mediodiaDelPrimerDia), centro.cuentaId());
+
+		ReporteView vista = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.TURNOS, desde, hoy);
+		SerieDeReporteView serie = reportes.generarSerie(centro.actor(), centro.consultorioId(),
+				ReporteCode.TURNOS, desde, hoy, AgrupacionDeSerie.SEMANA);
+
+		assertThat(seccion(vista, "turnos").filas())
+				.as("el detalle conserva su tope")
+				.hasSize(500);
+		assertThat(valor(vista, "turnos", "turnos-totales")).isEqualByComparingTo("502");
+		assertThat(valor(vista, "turnos", "turnos-reservados")).isEqualByComparingTo("251");
+		assertThat(valor(vista, "turnos", "turnos-ausentes")).isEqualByComparingTo("251");
+		assertThat(valor(vista, "turnos", "tasa-ausentismo")).isEqualByComparingTo("50.00");
+		assertThat(serieDe(serie, "turnos-totales").total())
+				.as("la serie y el indicador son la misma cuenta")
+				.isEqualByComparingTo(valor(vista, "turnos", "turnos-totales"));
+	}
+
+	@Test
 	@DisplayName("DP-45 · en la serie, el turno de las 21:30 de Cordoba cae el 10 y el mismo instante en Tokio el 11")
 	void la_serie_agrupa_por_el_dia_de_la_sede() {
 		LocalDate dia = LocalDate.of(2026, 3, 10);

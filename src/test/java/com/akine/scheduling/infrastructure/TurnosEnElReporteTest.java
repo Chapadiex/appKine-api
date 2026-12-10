@@ -17,7 +17,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,6 +61,8 @@ class TurnosEnElReporteTest {
 		given(turnos.contarPorDiaYEstadoEnElReporte(
 				anyLong(), anyLong(), any(), any(), anyString(), anyInt(), anyBoolean(), any()))
 				.willReturn(List.of());
+		given(turnos.contarPorEstadoEnElReporte(anyLong(), anyLong(), any(), any(), anyBoolean(), any()))
+				.willReturn(List.of());
 		given(turnos.contarReprogramadosEnElReporte(anyLong(), anyLong(), any(), any(), anyBoolean(), any()))
 				.willReturn(0L);
 	}
@@ -86,13 +91,11 @@ class TurnosEnElReporteTest {
 	@Test
 	@DisplayName("Cuenta por estado y totaliza: cada fila del dia suma al indicador que le toca")
 	void cuenta_por_estado() {
-		given(turnos.contarPorDiaYEstadoEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyString(), anyInt(), anyBoolean(), any()))
-				.willReturn(List.<Object[]>of(
-						fila("2026-09-01", "RESERVADO", 4L),
-						fila("2026-09-01", "CONFIRMADO", 3L),
-						fila("2026-09-02", "AUSENTE", 2L),
-						fila("2026-09-02", "CANCELADO", 1L)));
+		dadosLosTurnos(
+				fila("2026-09-01", "RESERVADO", 4L),
+				fila("2026-09-01", "CONFIRMADO", 3L),
+				fila("2026-09-02", "AUSENTE", 2L),
+				fila("2026-09-02", "CANCELADO", 1L));
 
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
@@ -109,12 +112,10 @@ class TurnosEnElReporteTest {
 	void el_ausentismo_no_cuenta_cancelados() {
 		// Diez turnos, cinco cancelados, uno ausente. Sobre el total daria 10 %; sobre los que
 		// seguian en pie da 20 %, que es la cuenta que mide lo que el indicador dice medir.
-		given(turnos.contarPorDiaYEstadoEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyString(), anyInt(), anyBoolean(), any()))
-				.willReturn(List.<Object[]>of(
-						fila("2026-09-01", "RESERVADO", 4L),
-						fila("2026-09-01", "CANCELADO", 5L),
-						fila("2026-09-01", "AUSENTE", 1L)));
+		dadosLosTurnos(
+				fila("2026-09-01", "RESERVADO", 4L),
+				fila("2026-09-01", "CANCELADO", 5L),
+				fila("2026-09-01", "AUSENTE", 1L));
 
 		assertThat(valorDe(contributor.aportar(consulta()), "tasa-ausentismo"))
 				.isEqualByComparingTo(new BigDecimal("20.00"));
@@ -123,9 +124,7 @@ class TurnosEnElReporteTest {
 	@Test
 	@DisplayName("Un periodo entero cancelado no divide por cero: devuelve cero")
 	void todo_cancelado() {
-		given(turnos.contarPorDiaYEstadoEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyString(), anyInt(), anyBoolean(), any()))
-				.willReturn(List.<Object[]>of(fila("2026-09-01", "CANCELADO", 3L)));
+		dadosLosTurnos(fila("2026-09-01", "CANCELADO", 3L));
 
 		assertThat(valorDe(contributor.aportar(consulta()), "tasa-ausentismo"))
 				.isEqualByComparingTo(BigDecimal.ZERO);
@@ -136,14 +135,42 @@ class TurnosEnElReporteTest {
 	void estado_desconocido() {
 		// El dia que una etapa agregue un estado nuevo, el reporte tiene que seguir cuadrando en
 		// vez de fallar: la fila se muestra igual y el total la cuenta.
-		given(turnos.contarPorDiaYEstadoEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyString(), anyInt(), anyBoolean(), any()))
-				.willReturn(List.<Object[]>of(fila("2026-09-01", "LLEGO_TARDE", 2L)));
+		dadosLosTurnos(fila("2026-09-01", "LLEGO_TARDE", 2L));
 
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
 		assertThat(valorDe(aporte, "turnos-totales")).isEqualByComparingTo(new BigDecimal("2"));
 		assertThat(aporte.filas()).hasSize(1);
+	}
+
+	@Test
+	@DisplayName("Los totales no dependen del tope del detalle: 500 filas de detalle y 600 turnos dan 600 (D3)")
+	void los_totales_no_dependen_del_tope_del_detalle() {
+		// El detalle llega cortado en el tope (RNF-M23-004) y el periodo tiene 600 turnos. Si los
+		// indicadores se sumaran desde el detalle, dirian 500 y se perderian los ultimos dias.
+		List<Object[]> detalle = new ArrayList<>();
+		for (int i = 0; i < 500; i++) {
+			detalle.add(fila(LocalDate.of(2026, 1, 1).plusDays(i / 2).toString(),
+					i % 2 == 0 ? "RESERVADO" : "AUSENTE", 1L));
+		}
+		given(turnos.contarPorDiaYEstadoEnElReporte(
+				anyLong(), anyLong(), any(), any(), anyString(), anyInt(), anyBoolean(), any()))
+				.willReturn(detalle);
+		given(turnos.contarPorEstadoEnElReporte(anyLong(), anyLong(), any(), any(), anyBoolean(), any()))
+				.willReturn(List.<Object[]>of(
+						new Object[]{"RESERVADO", 300L},
+						new Object[]{"AUSENTE", 200L},
+						new Object[]{"CANCELADO", 100L}));
+
+		AporteDeReporte aporte = contributor.aportar(consulta());
+
+		assertThat(aporte.filas()).hasSize(500);
+		assertThat(valorDe(aporte, "turnos-totales")).isEqualByComparingTo(new BigDecimal("600"));
+		assertThat(valorDe(aporte, "turnos-reservados")).isEqualByComparingTo(new BigDecimal("300"));
+		assertThat(valorDe(aporte, "turnos-ausentes")).isEqualByComparingTo(new BigDecimal("200"));
+		assertThat(valorDe(aporte, "turnos-cancelados")).isEqualByComparingTo(new BigDecimal("100"));
+		// 200 ausentes sobre 500 turnos no cancelados.
+		assertThat(valorDe(aporte, "tasa-ausentismo")).isEqualByComparingTo(new BigDecimal("40.00"));
 	}
 
 	@Test
@@ -184,9 +211,9 @@ class TurnosEnElReporteTest {
 	}
 
 	@Test
-	@DisplayName("Recortada a la actividad propia, las dos consultas reciben el recorte (G-1)")
-	void la_actividad_propia_viaja_a_las_dos_consultas() {
-		// Si una sola de las dos consultas se olvidara del recorte, el profesional veria sus turnos
+	@DisplayName("Recortada a la actividad propia, las tres consultas reciben el recorte (G-1)")
+	void la_actividad_propia_viaja_a_las_tres_consultas() {
+		// Si una sola de las consultas se olvidara del recorte, el profesional veria sus turnos
 		// por estado y los reprogramados de todo el equipo, y nada fallaria.
 		assertThat(contributor.filtraPorActividadPropia()).isTrue();
 		ConsultaDeReporte base = consulta();
@@ -198,6 +225,10 @@ class TurnosEnElReporteTest {
 
 		org.mockito.Mockito.verify(turnos).contarPorDiaYEstadoEnElReporte(
 				anyLong(), anyLong(), any(), any(), anyString(), anyInt(),
+				org.mockito.ArgumentMatchers.eq(true),
+				org.mockito.ArgumentMatchers.eq(java.util.Set.of(77L)));
+		org.mockito.Mockito.verify(turnos).contarPorEstadoEnElReporte(
+				anyLong(), anyLong(), any(), any(),
 				org.mockito.ArgumentMatchers.eq(true),
 				org.mockito.ArgumentMatchers.eq(java.util.Set.of(77L)));
 		org.mockito.Mockito.verify(turnos).contarReprogramadosEnElReporte(
@@ -217,6 +248,24 @@ class TurnosEnElReporteTest {
 		return new ConsultaDeReporte(ORG_ID, CONSULTORIO_ID, desde, hasta, zona,
 				desde.atStartOfDay(zona).toInstant(), hasta.plusDays(1).atStartOfDay(zona)
 				.toInstant(), 500);
+	}
+
+	/**
+	 * Los mismos turnos por las dos consultas: abiertos por dia para el detalle y sumados por
+	 * estado para los totales, como los devuelve la base cuando el detalle no llega al tope.
+	 */
+	private void dadosLosTurnos(Object[]... filasDelDia) {
+		given(turnos.contarPorDiaYEstadoEnElReporte(
+				anyLong(), anyLong(), any(), any(), anyString(), anyInt(), anyBoolean(), any()))
+				.willReturn(List.of(filasDelDia));
+		Map<String, Long> porEstado = new LinkedHashMap<>();
+		for (Object[] fila : filasDelDia) {
+			porEstado.merge((String) fila[1], (Long) fila[2], Long::sum);
+		}
+		given(turnos.contarPorEstadoEnElReporte(anyLong(), anyLong(), any(), any(), anyBoolean(), any()))
+				.willReturn(porEstado.entrySet().stream()
+						.map(e -> new Object[]{e.getKey(), e.getValue()})
+						.toList());
 	}
 
 	private static Object[] fila(String dia, String estado, long cantidad) {
