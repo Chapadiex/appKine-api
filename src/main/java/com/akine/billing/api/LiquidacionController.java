@@ -6,6 +6,7 @@ import com.akine.billing.api.dto.LiquidacionDtos.EstadoDeCuentaResponse;
 import com.akine.billing.api.dto.LiquidacionDtos.IngresoResponse;
 import com.akine.billing.api.dto.LiquidacionDtos.RegistrarAjusteRequest;
 import com.akine.billing.api.dto.LiquidacionDtos.RegistrarIngresoRequest;
+import com.akine.billing.api.dto.LiquidacionDtos.ResumenDeFinanciadorResponse;
 import com.akine.billing.api.dto.LiquidacionDtos.SaldoDadoDeBajaResponse;
 import com.akine.billing.application.LiquidacionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -83,6 +84,30 @@ public class LiquidacionController {
 
 		return ResponseEntity.status(HttpStatus.CREATED).body(IngresoResponse.de(liquidaciones.ingresar(
 				apiActor.current(), consultorioId, financiadorId, request.comoComando())));
+	}
+
+	@GetMapping("/financiadores/estados-de-cuenta")
+	@Operation(
+			operationId = "listarEstadosDeCuentaDeFinanciadores",
+			summary = "Que obra social esta al dia y cual debe",
+			description = """
+					Una fila por obra social con liquidaciones presentadas o con prestaciones sin presentar: \
+					presentado, debitado, retenido, cobrado, saldo y lo que falta presentar. Las que deben \
+					primero, de mayor a menor saldo; saldo cero es al dia. El detalle de cada una es \
+					`verEstadoDeCuentaDeFinanciador`.
+
+					**De toda la organizacion**, igual que el estado de cuenta. La sede de la ruta solo decide \
+					el acceso.""")
+	@ApiResponses({
+			@ApiResponse(responseCode = "200", description = "Las obras sociales, las que deben primero"),
+			@ApiResponse(responseCode = "403", description = "Sin `cobro:register` en esa sede",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(responseCode = "404", description = "La sede no existe",
+					content = @Content(schema = @Schema(implementation = ProblemDetail.class)))})
+	public ResponseEntity<List<ResumenDeFinanciadorResponse>> estadosDeCuenta(@PathVariable long consultorioId) {
+		return ResponseEntity.ok(liquidaciones.resumenDeFinanciadores(apiActor.current(), consultorioId).stream()
+				.map(ResumenDeFinanciadorResponse::de)
+				.toList());
 	}
 
 	@GetMapping("/financiadores/{financiadorId}/estado-de-cuenta")

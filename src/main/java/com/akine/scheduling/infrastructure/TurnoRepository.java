@@ -82,6 +82,22 @@ public interface TurnoRepository extends JpaRepository<Turno, Long>, TurnoReposi
 			@Param("desde") Instant desde,
 			@Param("hasta") Instant hasta);
 
+	@Override
+	@Query("""
+			SELECT t FROM Turno t
+			 WHERE t.organizationId = :organizationId
+			   AND t.consultorioId = :consultorioId
+			   AND t.estado = com.akine.scheduling.domain.EstadoTurno.CANCELADO
+			   AND t.inicio >= :desde
+			   AND t.inicio < :hasta
+			 ORDER BY t.inicio ASC, t.id ASC
+			""")
+	List<Turno> findCanceladosDeLaSedeEnVentana(
+			@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId,
+			@Param("desde") Instant desde,
+			@Param("hasta") Instant hasta);
+
 	/**
 	 * <p>Cuentan RESERVADO y CONFIRMADO (un turno con el paciente en la recepcion sigue en uno de los dos) con {@code deletedAt IS NULL}; CANCELADO y
 	 * AUSENTE quedan afuera.

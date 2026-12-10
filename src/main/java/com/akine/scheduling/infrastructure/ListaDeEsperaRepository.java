@@ -86,4 +86,16 @@ public interface ListaDeEsperaRepository
 			@Param("organizationId") long organizationId,
 			@Param("consultorioId") long consultorioId,
 			@Param("ofertaId") long ofertaId);
+
+	@Override
+	@Query("""
+			SELECT e FROM EntradaDeListaDeEspera e
+			 WHERE e.organizationId = :organizationId
+			   AND e.consultorioId = :consultorioId
+			   AND e.estado = com.akine.scheduling.domain.EstadoListaDeEspera.ACTIVA
+			 ORDER BY e.creadaEn ASC, e.id ASC
+			""")
+	List<EntradaDeListaDeEspera> findActivasDeLaSede(
+			@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId);
 }
