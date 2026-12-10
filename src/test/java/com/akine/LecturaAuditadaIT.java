@@ -136,6 +136,15 @@ class LecturaAuditadaIT {
 
 		assertThat(vistas).hasSize(1);
 		assertThat(auditados(mundo, "TRATAMIENTO_CONSULTADO")).isEqualTo(1);
+		// D5: lo que se leyo es el listado de la sesion, y la fila tiene que apuntar a ella. Con
+		// TRATAMIENTO_REALIZADO y el id de la sesion, la lectura aparecia en el historial de un
+		// tratamiento cualquiera con ese id, y no en el de la sesion.
+		var fila = jdbc.queryForMap("""
+				SELECT entity_type, entity_id FROM audit_event
+				 WHERE organization_id = ? AND event_type = 'TRATAMIENTO_CONSULTADO'
+				""", mundo.organizationId());
+		assertThat(fila.get("entity_type")).isEqualTo("Sesion");
+		assertThat(((Number) fila.get("entity_id")).longValue()).isEqualTo(sesionId);
 	}
 
 	@Test

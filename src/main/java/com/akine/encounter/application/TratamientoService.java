@@ -900,14 +900,22 @@ public class TratamientoService {
 				Instant.now()));
 	}
 
-	/** DP-03: toda lectura clinica se audita, no solo las mutaciones. */
+	/**
+	 * DP-03: toda lectura clinica se audita, no solo las mutaciones.
+	 *
+	 * <p>Lo que se lee es el listado de tratamientos <b>de la sesion</b>, asi que la entidad es la
+	 * {@code Sesion} y el id el de la sesion (D5). Hasta D5 se grababa {@code TRATAMIENTO_REALIZADO}
+	 * con el id de la sesion, y la lectura aparecia en el historial de un tratamiento cualquiera con
+	 * ese id. Esas filas quedan como estan —{@code audit_event} es append-only—; su
+	 * {@code details.sesionId} dice a que sesion apuntan.
+	 */
 	private void auditarLectura(OperatingActor actor, Sesion sesion, int cuantos) {
 		auditTrail.record(new AuditEntry(
 				sesion.getOrganizationId(),
 				sesion.getConsultorioId(),
 				actor.accountId(),
 				AuditEvents.TRATAMIENTO_CONSULTADO,
-				AuditEvents.ENTITY_TRATAMIENTO,
+				AuditEvents.ENTITY_SESION,
 				sesion.getId(),
 				null,
 				null,
