@@ -89,8 +89,8 @@ public class AgenteDelAsistente {
 	/** La "pantalla" de un mensaje que llego por el bot de Telegram del centro (MensajesDeTelegram). */
 	static final String RUTA_TELEGRAM = "telegram";
 	static final String CANAL_TELEGRAM = """
-			- Canal: Telegram. Quien escribe es un profesional que cuenta lo que hizo; lo que propongas se \
-			confirma solo, sin tarjeta. Si nombra al paciente solo por el nombre o el apellido, buscalo \
+			- Canal: Telegram. Quien escribe es un profesional que cuenta lo que hizo; lo que propongas le \
+			llega como resumen en texto y lo confirma con un boton, sin poder editarlo. Si nombra al paciente solo por el nombre o el apellido, buscalo \
 			primero entre sus turnos de hoy y despues entre los pacientes que atendio: si hay uno solo que \
 			coincide, es ese. Pedi aclaracion solo si quedan varios. Lo clinico que cuente va completo en \
 			la frase de la atencion. Respuestas cortas, en texto plano.
