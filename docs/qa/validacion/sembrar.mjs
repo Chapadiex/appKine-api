@@ -10,6 +10,12 @@
 // contrasena es un valor de prueba de una base efimera que se borra con `stack.sh down`.
 //
 // Escribe en <estado.json> los ids que la guia usa como variables de MySQL (@org_a, @sede_a, ...).
+//
+// Al final deja el caso de e.persona listo para la pestana Evolucion del paciente: zona y lado
+// (Rodilla derecha), 2 metas (LEFS y la flexion QA), 2 actividades y 5 sesiones cerradas del caso
+// con EVA, flexion, LEFS en la 1, la 3 y la 5, y el valor de las actividades. Las sesiones se abren
+// sin turno, asi que quedan todas con la fecha de hoy (la API no deja fecharlas antes). Para verla
+// en la pantalla el backend tiene que tener AKINE_EVOLUCION_PACIENTE_ENABLED=true.
 
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -269,7 +275,7 @@ const hc = await pedir('PUT', `/api/v1/historias-clinicas/por-persona/${e.person
 e.historia = hc.id;
 await pedir('POST', `/api/v1/historias-clinicas/${e.historia}/entradas`, { token: prof.token, headers: J, json: { tipo: 'EVOLUCION', cuerpo: 'Entrada sintetica QA' } });
 const caso = await pedir('POST', `/api/v1/historias-clinicas/${e.historia}/casos`, {
-	token: prof.token, headers: J, json: { diagnosticoPresuntivo: 'Diagnostico sintetico QA', ofertaId: e.oferta, zona: 'RODILLA' },
+	token: prof.token, headers: J, json: { diagnosticoPresuntivo: 'Diagnostico sintetico QA', ofertaId: e.oferta, zona: 'RODILLA', lateralidad: 'DERECHA' },
 });
 e.caso = caso.id;
 
@@ -371,9 +377,10 @@ const planTratamiento = await pedir('POST', `/api/v1/casos-clinicos/${e.caso}/pl
 });
 e.plan_tratamiento = planTratamiento.id;
 await pedir('POST', `/api/v1/planes-tratamiento/${planTratamiento.id}/activacion`, { token: prof.token, headers: J, json: { expectedVersion: planTratamiento.version } });
-await pedir('POST', '/api/v1/mediciones/definiciones', {
-	token: a.token, json: { codigo: `QA-FLEX-${sufijo}`, name: 'Flexion QA', tipo: 'NUMERICO', unidad: 'grados', minimo: 0, maximo: 160, alcance: 'ORGANIZACION' },
+const flexion = await pedir('POST', '/api/v1/mediciones/definiciones', {
+	token: a.token, json: { codigo: `QA-FLEX-${sufijo}`, name: 'Flexion QA', tipo: 'NUMERICO', unidad: 'grados', minimo: 0, maximo: 160, alcance: 'ORGANIZACION', mejoraCuando: 'SUBE', grupo: 'MOVILIDAD', cambioImportante: 10 },
 });
+e.medicion_flexion = flexion.id;
 
 await pedir('POST', `/api/v1/organizations/${e.org_a}/colaborador-invitaciones`, {
 	token: a.token, json: { email: correo('invitado'), roleCode: 'ADMINISTRATIVO', consultorioId: e.sede_a },
@@ -411,6 +418,53 @@ await pedir('POST', `/api/v1/consultorios/${e.sede_a}/convenios/${e.convenio}/ar
 
 paso('permisos otorgables por rol');
 await pedir('GET', `/api/v1/organizations/${e.org_a}/roles/PROFESIONAL/permisos-otorgables`, { token: a.token });
+
+paso('evolucion del paciente: metas, actividades y 5 sesiones del caso con EVA, flexion, LEFS y actividades');
+const definiciones = await pedir('GET', '/api/v1/mediciones/definiciones?q=LEFS&alcance=TODOS&size=50', { token: prof.token });
+const lefs = (Array.isArray(definiciones) ? definiciones : definiciones.content ?? []).find((d) => d.codigo === 'LEFS');
+if (!lefs) throw new Error('no esta la medida global LEFS (V94)');
+e.medicion_lefs = lefs.id;
+const CASO = `/api/v1/consultorios/${e.sede_a}/casos/${e.caso}`;
+e.meta_lefs = (await pedir('POST', `${CASO}/metas`, { token: prof.token, headers: J, json: { definicionId: e.medicion_lefs, valor: 60, fechaObjetivo: hoy(45) } })).id;
+e.meta_flexion = (await pedir('POST', `${CASO}/metas`, { token: prof.token, headers: J, json: { definicionId: e.medicion_flexion, lateralidad: 'DERECHA', valor: 130 } })).id;
+const escaleras = await pedir('POST', `${CASO}/actividades`, { token: prof.token, headers: J, json: { nombre: 'Subir escaleras' } });
+const caminar = await pedir('POST', `${CASO}/actividades`, { token: prof.token, headers: J, json: { nombre: 'Caminar 20 cuadras' } });
+e.actividad_escaleras = escaleras.id;
+e.actividad_caminar = caminar.id;
+// Por sesion: EVA, flexion de rodilla derecha, LEFS (solo en algunas) y las dos actividades.
+const evolucion = [
+	{ eva: 7, flexion: 95, lefs: 32, escaleras: 3, caminar: 2 },
+	{ eva: 6, flexion: 102, escaleras: 4 },
+	{ eva: 5, flexion: 110, lefs: 41, escaleras: 5, caminar: 4 },
+	{ eva: 4, flexion: 116, escaleras: 6 },
+	{ eva: 3, flexion: 122, lefs: 52, escaleras: 7, caminar: 6 },
+];
+e.sesiones_evolucion = [];
+for (const [i, d] of evolucion.entries()) {
+	const S = `/api/v1/consultorios/${e.sede_a}/sesiones`;
+	let s = await pedir('POST', S, {
+		token: prof.token, json: { personaId: e.persona, ofertaId: e.oferta, casoId: e.caso, motivo: `Sesion de evolucion sintetica QA ${i + 1}`, idempotencyKey: randomUUID() },
+	});
+	await pedir('PUT', `${S}/${s.id}/evaluacion`, {
+		token: prof.token, json: { dolorEva: d.eva, dolorZona: 'Rodilla', dolorLateralidad: 'DERECHA', evolucion: i === 0 ? 'SIN_REFERENCIA' : 'MEJOR', version: s.version },
+	});
+	await pedir('PUT', `${S}/${s.id}/mediciones/${e.medicion_flexion}?lateralidad=DERECHA`, { token: prof.token, json: { valorNumerico: d.flexion } });
+	if (d.lefs !== undefined) {
+		await pedir('PUT', `${S}/${s.id}/mediciones/${e.medicion_lefs}`, { token: prof.token, json: { valorNumerico: d.lefs } });
+	}
+	const valores = [{ actividadId: escaleras.id, valor: d.escaleras }];
+	if (d.caminar !== undefined) valores.push({ actividadId: caminar.id, valor: d.caminar });
+	await pedir('PUT', `${S}/${s.id}/actividades`, { token: prof.token, json: { valores } });
+	s = await pedir('GET', `${S}/${s.id}`, { token: prof.token });
+	await pedir('POST', `${S}/${s.id}/tratamientos`, {
+		token: prof.token, json: { practicaId: e.practica, version: s.version, duracionMinutos: 20, zona: 'Rodilla', lateralidad: 'DERECHA' },
+	});
+	s = await pedir('GET', `${S}/${s.id}`, { token: prof.token });
+	await pedir('POST', `${S}/${s.id}/cierre`, {
+		token: prof.token, json: { asistencia: 'PRESENTE', tolerancia: 'BUENA', proximaConducta: 'CONTINUA', notaDeCierre: 'Sesion de evolucion sintetica QA', version: s.version },
+	});
+	e.sesiones_evolucion.push(s.id);
+}
 
 writeFileSync(archivo, JSON.stringify({ ...e, sufijo, cuentas: Object.fromEntries(['admin-a', 'profesional', 'administrativo', 'paciente', 'admin-b'].map((r) => [r, correo(r)])) }, null, 2));
 console.log(`[sembrado] listo: ${archivo}`);

@@ -164,7 +164,8 @@ class AnalizadorDelCaso {
 		Map<Long, DatosDelCaso.Definicion> porDefinicion = definiciones
 				.findTodas(organizationId, definicionIds).stream()
 				.collect(Collectors.toMap(MedicionDefinicionSnapshot::id, d -> new DatosDelCaso.Definicion(
-						d.minimo(), d.maximo(), d.mejoraCuando() == null ? null : d.mejoraCuando().name())));
+						d.minimo(), d.maximo(), d.mejoraCuando() == null ? null : d.mejoraCuando().name(),
+						d.grupo() == null ? null : d.grupo().name(), d.cambioImportante())));
 
 		List<DatosDelCaso.Sesion> sesionesDelCaso = cerradas.stream()
 				.map(s -> new DatosDelCaso.Sesion(

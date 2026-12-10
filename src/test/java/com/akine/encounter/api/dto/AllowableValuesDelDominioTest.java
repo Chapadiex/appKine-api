@@ -7,6 +7,8 @@ import com.akine.encounter.domain.EstadoSesion;
 import com.akine.encounter.domain.Evolucion;
 import com.akine.encounter.domain.Lateralidad;
 import com.akine.encounter.domain.LateralidadMedicion;
+import com.akine.clinical.spi.ZonaCorporal;
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.MedicionTipo;
 import com.akine.encounter.domain.ModoSesion;
 import com.akine.encounter.domain.ProximaConducta;
@@ -76,7 +78,11 @@ class AllowableValuesDelDominioTest {
 			Map.entry("EvolucionDelCasoCambioDelDolor.estado", LecturaDelCaso.Estado.class),
 			Map.entry("EvolucionDelCasoLecturaDeMedida.estado", LecturaDelCaso.Estado.class),
 			Map.entry("EvolucionDelCasoItemParaHoy.clave", LecturaDelCaso.ClaveParaHoy.class),
-			Map.entry("EvolucionDeLaPersonaCaso.lateralidad", Lateralidad.class));
+			Map.entry("EvolucionDeLaPersonaCaso.lateralidad", Lateralidad.class),
+			Map.entry("EvolucionDeLaPersonaCaso.zona", ZonaCorporal.class),
+			Map.entry("EvolucionDelCasoResponse.zona", ZonaCorporal.class),
+			Map.entry("EvolucionDelCasoResponse.lateralidad", Lateralidad.class),
+			Map.entry("EvolucionDelCasoMedicionResponse.grupo", GrupoDeMedida.class));
 
 	/**
 	 * Campos de entrada que aceptan a proposito solo una parte del enum: publican un subconjunto, en el
@@ -87,7 +93,8 @@ class AllowableValuesDelDominioTest {
 			// La lectura de una medida no tiene basal: nunca EMPEZO_BAJO.
 			"EvolucionDelCasoLecturaDeMedida.estado",
 			// El problema tiene lado solo si es IZQUIERDA, DERECHA o BILATERAL.
-			"EvolucionDeLaPersonaCaso.lateralidad");
+			"EvolucionDeLaPersonaCaso.lateralidad",
+			"EvolucionDelCasoResponse.lateralidad");
 
 	@Test
 	@DisplayName("Los allowableValues de encounter coinciden exactamente con su enum de dominio")

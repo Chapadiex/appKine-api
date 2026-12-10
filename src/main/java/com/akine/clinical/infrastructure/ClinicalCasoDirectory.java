@@ -79,7 +79,9 @@ public class ClinicalCasoDirectory implements CasoDirectory {
 						c.getAbiertoEn(),
 						c.getCerradoEn(),
 						c.getMotivoCierre(),
-						c.getOfertaConsultorioId()))
+						c.getOfertaConsultorioId(),
+						c.getZona(),
+						c.getLateralidad()))
 				.toList();
 	}
 
