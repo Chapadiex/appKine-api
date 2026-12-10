@@ -19,6 +19,8 @@ akine:
       enabled: ${AKINE_ASISTENTE_ACCIONES_ENABLED:true}
   evolucion:
     enabled: ${AKINE_EVOLUCION_ENABLED:true}
+    paciente:
+      enabled: ${AKINE_EVOLUCION_PACIENTE_ENABLED:true}
     sugerencias:
       enabled: ${AKINE_EVOLUCION_SUGERENCIAS_ENABLED:true}
   biblioteca:

@@ -237,6 +237,11 @@ akine:
   # diseno y esperan aprobacion clinica (RN-M31-004): ver EvolucionProperties.
   evolucion:
     enabled: ${AKINE_EVOLUCION_ENABLED:false}
+    # Pestana Evolucion del paciente (D1). No es IA: con esta prendida, la evolucion del caso
+    # responde aunque evolucion.enabled o la funcion de IA del centro esten apagadas (sin alertas),
+    # y existen el resumen de la persona y la comparacion de episodios. Apagada: 404.
+    paciente:
+      enabled: ${AKINE_EVOLUCION_PACIENTE_ENABLED:false}
     # Sugerencias de revision con respaldo de la biblioteca (M31 fase 2). Apagadas por defecto;
     # exigen tambien evolucion.enabled y biblioteca.enabled: con cualquiera apagado, 404.
     sugerencias:
