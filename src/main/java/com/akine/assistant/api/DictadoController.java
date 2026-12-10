@@ -128,7 +128,9 @@ public class DictadoController {
 					IA o sin credencial, 503 `asistente-sin-servicio`), y el servidor descarta lo que la \
 					cita no respalda: una cita que no esta en el dictado, un valor que la cita no dice, un \
 					numero fuera de rango. Lo negado (\"sin alergias conocidas\") vuelve como observacion \
-					con `origen = NEGADO`, y lo dicho que ningun dato cubre, como observacion con \
+					con `origen = NEGADO`; una condicion de la lista negada (\"no es hipertenso\"), como \
+					`CONDICION` con su codigo y `origen = NEGADO`, para sacarla de la ficha. Lo dicho que \
+					ningun dato cubre vuelve como observacion con \
 					`origen = SIN_UBICAR`: nada se pierde. **No escribe en la ficha**: la pantalla muestra \
 					la propuesta y aplica lo que corresponde.
 

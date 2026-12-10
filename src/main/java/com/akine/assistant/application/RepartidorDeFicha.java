@@ -48,8 +48,9 @@ public class RepartidorDeFicha {
 	/**
 	 * Esquema de la salida estructurada: {@code campo}, el {@code tipo} del antecedente y el valor de la
 	 * {@code ACTIVIDAD} son enumeraciones, asi que el modelo no puede salirse de ellas. Tres formas de item:
-	 * la de la actividad (valor del catalogo), la del antecedente (con tipo, anio y zona) y la del resto.
-	 * Lo opcional se omite en vez de ir en null. El adaptador completa el {@code additionalProperties}.
+	 * la de la actividad (valor del catalogo), la del antecedente (con tipo, anio y zona) y la del resto,
+	 * donde una {@code CONDICION} negada ("no es hipertenso") lleva {@code "negado": true}. Lo opcional se
+	 * omite en vez de ir en null. El adaptador completa el {@code additionalProperties}.
 	 */
 	static final String ESQUEMA = """
 			{"type":"object","properties":{"items":{"type":"array","items":{"anyOf":[\
@@ -62,7 +63,8 @@ public class RepartidorDeFicha {
 			"cita":{"type":"string"}},"required":["campo","tipo","valor","cita"]},\
 			{"type":"object","properties":{"campo":{"type":"string","enum":["OCUPACION","PESO","ALTURA",\
 			"DETALLE_ACTIVIDAD","CONDICION","OTRA_CONDICION","OBSERVACION"]},\
-			"valor":{"type":"string"},"cita":{"type":"string"}},"required":["campo","valor","cita"]}\
+			"valor":{"type":"string"},"negado":{"type":"boolean"},"cita":{"type":"string"}},\
+			"required":["campo","valor","cita"]}\
 			]}}},"required":["items"]}""";
 
 	private final ModelosPorCentro modelos;
@@ -137,8 +139,12 @@ public class RepartidorDeFicha {
 		catch (IllegalArgumentException e) {
 			return null;
 		}
+		// Una condicion negada llega como NEGADO: el control comprueba la negacion en la cita.
+		JsonNode negado = nodo.get("negado");
+		OrigenDeItemDeFicha origen = campoDeFicha == CampoDeFicha.CONDICION && negado != null && negado.isBoolean()
+				&& negado.asBoolean() ? OrigenDeItemDeFicha.NEGADO : OrigenDeItemDeFicha.MODELO;
 		return new ItemDeFicha(campoDeFicha, texto(nodo.get("tipo"), 40), valor, anio(nodo.get("anio")),
-				texto(nodo.get("zona"), MAX_ZONA), cita, OrigenDeItemDeFicha.MODELO);
+				texto(nodo.get("zona"), MAX_ZONA), cita, origen);
 	}
 
 	/** El texto sin espacios de los bordes; {@code null} si no es texto, esta vacio o pasa de {@code maximo}. */

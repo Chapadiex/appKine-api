@@ -860,4 +860,120 @@ class ControlDeLaFichaTest {
 
 		assertThat(campos(items)).containsExactly("CONDICION:DIABETES:MODELO", "OBSERVACION:En 2022:SIN_UBICAR");
 	}
+
+	// ------------------------------------------------------------------ condiciones negadas
+
+	private static ItemDeFicha condicionNegadaDelModelo(String codigo, String cita) {
+		return new ItemDeFicha(CONDICION, null, codigo, null, null, cita, NEGADO);
+	}
+
+	private static List<String> conCita(List<ItemDeFicha> items) {
+		return items.stream().map(i -> i.campo() + ":" + i.valor() + ":" + i.origen() + ":" + i.cita()).toList();
+	}
+
+	@Test
+	void una_condicion_negada_sin_cubrir_vuelve_como_condicion_negada_y_no_va_a_observaciones() {
+		assertThat(conCita(controlar("No tiene hipertensión.")))
+				.containsExactly("CONDICION:HIPERTENSION:NEGADO:No tiene hipertensión");
+		assertThat(conCita(controlar("No es hipertenso.")))
+				.containsExactly("CONDICION:HIPERTENSION:NEGADO:No es hipertenso");
+		assertThat(conCita(controlar("Niega diabetes.")))
+				.containsExactly("CONDICION:DIABETES:NEGADO:Niega diabetes");
+		assertThat(conCita(controlar("Sin marcapasos.")))
+				.containsExactly("CONDICION:MARCAPASOS:NEGADO:Sin marcapasos");
+		assertThat(conCita(controlar("No tiene la presión alta.")))
+				.containsExactly("CONDICION:HIPERTENSION:NEGADO:No tiene la presión alta");
+		assertThat(conCita(controlar("No tiene artrosis.")))
+				.containsExactly("CONDICION:Artrosis:NEGADO:No tiene artrosis");
+	}
+
+	@Test
+	void varias_condiciones_negadas_en_una_frase_son_un_item_cada_una() {
+		assertThat(campos(controlar("No tiene diabetes ni asma.")))
+				.containsExactly("CONDICION:DIABETES:NEGADO", "CONDICION:RESPIRATORIA:NEGADO");
+		assertThat(campos(controlar("No tiene diabetes, hipertensión ni asma.")))
+				.containsExactly("CONDICION:DIABETES:NEGADO", "CONDICION:HIPERTENSION:NEGADO",
+						"CONDICION:RESPIRATORIA:NEGADO");
+	}
+
+	@Test
+	void la_condicion_negada_que_propone_el_modelo_vuelve_como_condicion_negada() {
+		assertThat(conCita(controlar("Pesa 82 kilos. No es hipertenso.", item(PESO, "82", "pesa 82 kilos"),
+				condicionNegadaDelModelo("HIPERTENSION", "No es hipertenso"))))
+				.containsExactly("PESO:82:MODELO:pesa 82 kilos", "CONDICION:HIPERTENSION:NEGADO:No es hipertenso");
+	}
+
+	@Test
+	void la_condicion_negada_que_el_modelo_manda_sin_marcar_tambien_se_reconoce() {
+		// Antes iba a observaciones como NEGADO: ahora es una condicion negada.
+		assertThat(campos(controlar("No tiene hipertensión.", item(CONDICION, "HIPERTENSION", "no tiene hipertensión"))))
+				.containsExactly("CONDICION:HIPERTENSION:NEGADO");
+		assertThat(campos(controlar("No tiene hipertensión.", item(OBSERVACION, "no tiene hipertensión",
+				"no tiene hipertensión"))))
+				.containsExactly("CONDICION:HIPERTENSION:NEGADO");
+	}
+
+	@Test
+	void si_el_modelo_dice_negado_y_la_cita_no_lo_niega_no_se_carga_como_afirmada() {
+		List<ItemDeFicha> items = controlar("Tiene diabetes.", condicionNegadaDelModelo("DIABETES", "Tiene diabetes"));
+
+		assertThat(campos(items)).containsExactly("OBSERVACION:Tiene diabetes:SIN_UBICAR");
+	}
+
+	@Test
+	void la_negacion_de_un_familiar_no_saca_la_condicion_del_paciente() {
+		assertThat(campos(controlar("El padre no es diabético.")))
+				.containsExactly("OBSERVACION:El padre no es diabético:SIN_UBICAR");
+		assertThat(campos(controlar("La madre no tiene hipertensión.",
+				condicionNegadaDelModelo("HIPERTENSION", "no tiene hipertensión"))))
+				.noneMatch(c -> c.startsWith("CONDICION"));
+	}
+
+	@Test
+	void una_duda_no_es_una_negacion() {
+		assertThat(campos(controlar("No sé si tiene presión alta.")))
+				.containsExactly("OBSERVACION:No sé si tiene presión alta:SIN_UBICAR");
+		assertThat(campos(controlar("Creo que no es diabético.")))
+				.containsExactly("OBSERVACION:Creo que no es diabético:SIN_UBICAR");
+		assertThat(campos(controlar("No se acuerda si tiene asma.")))
+				.containsExactly("OBSERVACION:No se acuerda si tiene asma:SIN_UBICAR");
+	}
+
+	@Test
+	void lo_negado_que_no_es_una_condicion_de_la_lista_sigue_en_observaciones() {
+		assertThat(campos(controlar("No es alérgico a nada.", antecedente("ALERGIA", "alérgico", "no es alérgico a nada"))))
+				.containsExactly("OBSERVACION:no es alérgico a nada:NEGADO");
+		assertThat(campos(controlar("Nunca fumó.", antecedente("HABITO", "fumó", "nunca fumó"))))
+				.containsExactly("OBSERVACION:nunca fumó:NEGADO");
+	}
+
+	@Test
+	void un_negador_que_no_alcanza_a_la_condicion_no_la_niega() {
+		assertThat(campos(controlar("No camina bien y tiene diabetes.")))
+				.doesNotContain("CONDICION:DIABETES:NEGADO");
+		assertThat(campos(controlar("No, tiene diabetes.")))
+				.doesNotContain("CONDICION:DIABETES:NEGADO");
+		assertThat(campos(controlar("En esa época no fumaba.")))
+				.noneMatch(c -> c.startsWith("CONDICION"));
+	}
+
+	@Test
+	void lo_que_el_tramo_dice_ademas_de_la_negacion_sigue_en_observaciones() {
+		List<ItemDeFicha> items = controlar("No tiene diabetes y le duele la rodilla.");
+
+		assertThat(campos(items)).containsExactly("CONDICION:DIABETES:NEGADO",
+				"OBSERVACION:le duele la rodilla:SIN_UBICAR");
+	}
+
+	@Test
+	void lo_dicho_entre_dos_negaciones_no_se_pierde() {
+		List<ItemDeFicha> items = controlar("No tiene diabetes, no tiene problemas del corazón, que lo aclaro porque "
+				+ "se lo preguntó la médica, y no tiene marcapasos.");
+
+		assertThat(conCita(items)).containsExactly(
+				"CONDICION:DIABETES:NEGADO:No tiene diabetes, no tiene problemas del corazón",
+				"CONDICION:CARDIOPATIA:NEGADO:No tiene diabetes, no tiene problemas del corazón",
+				"CONDICION:MARCAPASOS:NEGADO:no tiene marcapasos",
+				"OBSERVACION:que lo aclaro porque se lo preguntó la médica:SIN_UBICAR:que lo aclaro porque se lo preguntó la médica");
+	}
 }

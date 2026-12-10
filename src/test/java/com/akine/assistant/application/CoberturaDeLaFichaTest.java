@@ -14,6 +14,7 @@ import java.util.Random;
 import static com.akine.assistant.application.CampoDeFicha.CONDICION;
 import static com.akine.assistant.application.CampoDeFicha.OBSERVACION;
 import static com.akine.assistant.application.OrigenDeItemDeFicha.MODELO;
+import static com.akine.assistant.application.OrigenDeItemDeFicha.NEGADO;
 import static com.akine.assistant.application.OrigenDeItemDeFicha.SIN_UBICAR;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -217,7 +218,10 @@ class CoberturaDeLaFichaTest {
 		for (Caso caso : casosAlAzar()) {
 			List<ItemDeFicha> salida = ControlDeLaFicha.controlar(caso.dictado(), caso.aceptados(), ANIO).items();
 
-			List<String> observaciones = salida.stream().filter(i -> i.origen() == SIN_UBICAR).map(ItemDeFicha::valor).toList();
+			// Una condicion de la lista negada ("no tiene marcapasos") no va a observaciones: queda en su cita.
+			List<String> observaciones = salida.stream()
+					.filter(i -> i.origen() == SIN_UBICAR || (i.origen() == NEGADO && i.campo() == CampoDeFicha.CONDICION))
+					.map(i -> i.origen() == SIN_UBICAR ? i.valor() : i.cita()).toList();
 			// El control no repite una observacion igual (el mismo texto dicho dos veces sale una vez).
 			Map<String, Integer> enObservaciones = palabrasDe(observaciones);
 			Map<String, Integer> distintos = new HashMap<>();
@@ -226,9 +230,17 @@ class CoberturaDeLaFichaTest {
 				assertThat(distintos).as("«%s» sin cubrir en: %s", falta.getKey(), caso.dictado())
 						.containsKey(falta.getKey());
 			}
-			// Y cada cita aceptada sigue en la salida: ninguna se pierde ni se pasa a otro lugar.
-			assertThat(salida).filteredOn(i -> i.origen() == MODELO).hasSameSizeAs(
-					caso.aceptados().stream().map(ItemDeFicha::valor).distinct().toList());
+			// Y cada cita aceptada sigue en la salida: ninguna se pierde ni se pasa a otro lugar, salvo la que
+			// es solo la negacion de una condicion de la lista, que vuelve como esa condicion negada.
+			List<String> modelo = salida.stream().filter(i -> i.origen() == MODELO).map(ItemDeFicha::valor).toList();
+			List<String> negadas = salida.stream().filter(i -> i.origen() == NEGADO && i.campo() == CampoDeFicha.CONDICION)
+					.map(ItemDeFicha::cita).toList();
+			List<String> distintas = caso.aceptados().stream().map(ItemDeFicha::valor).distinct().toList();
+			List<String> convertidas = distintas.stream().filter(v -> !modelo.contains(v)).toList();
+			for (String v : convertidas) {
+				assertThat(negadas).as("«%s» no sigue en la salida", v).anyMatch(v::contains);
+			}
+			assertThat(modelo).hasSize(distintas.size() - convertidas.size());
 		}
 	}
 

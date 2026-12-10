@@ -32,4 +32,9 @@ public record ItemDeFicha(
 	static ItemDeFicha observacion(String texto, OrigenDeItemDeFicha origen) {
 		return new ItemDeFicha(CampoDeFicha.OBSERVACION, null, texto, null, null, texto, origen);
 	}
+
+	/** Una condicion de la lista que el paciente nego ("no es hipertenso"): la pantalla la saca de la ficha. */
+	static ItemDeFicha condicionNegada(String codigo, String cita) {
+		return new ItemDeFicha(CampoDeFicha.CONDICION, null, codigo, null, null, cita, OrigenDeItemDeFicha.NEGADO);
+	}
 }

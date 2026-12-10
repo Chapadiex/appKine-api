@@ -176,4 +176,27 @@ class RepartidorDeFichaTest {
 				"Hechos distintos van en items distintos", "la ocupacion actual, corta",
 				"solo lleva palabras de su propia cita", "un infarto no es CARDIOPATIA");
 	}
+
+	@Test
+	void una_condicion_con_negado_llega_al_control_como_negada() {
+		PropuestaDeFicha p = repartidor.leer("""
+				{"items":[{"campo":"CONDICION","valor":"HIPERTENSION","negado":true,"cita":"No es hipertenso"}]}""",
+				"No es hipertenso.");
+
+		assertThat(p.items()).singleElement().satisfies(i -> {
+			assertThat(i.campo()).isEqualTo(CampoDeFicha.CONDICION);
+			assertThat(i.valor()).isEqualTo("HIPERTENSION");
+			assertThat(i.origen()).isEqualTo(OrigenDeItemDeFicha.NEGADO);
+		});
+	}
+
+	@Test
+	void el_prompt_pide_las_condiciones_negadas_como_condicion() throws Exception {
+		String prompt = new String(getClass().getResourceAsStream("/asistente/prompt-ficha-dictada.txt").readAllBytes(),
+				StandardCharsets.UTF_8);
+
+		assertThat(prompt).contains("\"negado\": true", "\"negado\":true", "salvo las condiciones de la lista",
+				"no es una negacion");
+		assertThat(RepartidorDeFicha.ESQUEMA).contains("\"negado\":{\"type\":\"boolean\"}");
+	}
 }

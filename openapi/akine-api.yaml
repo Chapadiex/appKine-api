@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.234.0
+  version: 0.235.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -7319,7 +7319,7 @@ paths:
   /api/v1/consultorios/{consultorioId}/dictado/fichas:
     post:
       description: |-
-        Propone ocupacion, peso, altura, actividad, condiciones, antecedentes y observaciones a partir de un texto dictado. Cada dato vuelve con la `cita` del dictado de donde sale. Lo decide el servicio de IA del plan del centro (Claude con su credencial; sin IA o sin credencial, 503 `asistente-sin-servicio`), y el servidor descarta lo que la cita no respalda: una cita que no esta en el dictado, un valor que la cita no dice, un numero fuera de rango. Lo negado ("sin alergias conocidas") vuelve como observacion con `origen = NEGADO`, y lo dicho que ningun dato cubre, como observacion con `origen = SIN_UBICAR`: nada se pierde. **No escribe en la ficha**: la pantalla muestra la propuesta y aplica lo que corresponde.
+        Propone ocupacion, peso, altura, actividad, condiciones, antecedentes y observaciones a partir de un texto dictado. Cada dato vuelve con la `cita` del dictado de donde sale. Lo decide el servicio de IA del plan del centro (Claude con su credencial; sin IA o sin credencial, 503 `asistente-sin-servicio`), y el servidor descarta lo que la cita no respalda: una cita que no esta en el dictado, un valor que la cita no dice, un numero fuera de rango. Lo negado ("sin alergias conocidas") vuelve como observacion con `origen = NEGADO`; una condicion de la lista negada ("no es hipertenso"), como `CONDICION` con su codigo y `origen = NEGADO`, para sacarla de la ficha. Lo dicho que ningun dato cubre vuelve como observacion con `origen = SIN_UBICAR`: nada se pierde. **No escribe en la ficha**: la pantalla muestra la propuesta y aplica lo que corresponde.
 
         Requiere `dictado:use` y el interruptor `akine.dictado.enabled`. No guarda nada: el texto se guarda cuando el profesional guarda la pantalla.
       operationId: proponerFichaDictada
@@ -48574,8 +48574,9 @@ components:
           type: string
           description: "`MODELO`: lo propuso el modelo y paso el control. `SIN_UBICAR`:\
             \ frase dictada que ninguna cita cubrio, va a observaciones. `NEGADO`:\
-            \ dato que el paciente nego (\"sin alergias conocidas\"), va a observaciones\
-            \ y no se carga como dato"
+            \ dato que el paciente nego; en `OBSERVACION` (\"sin alergias conocidas\"\
+            ) va a observaciones y no se carga como dato, y en `CONDICION` (\"no es\
+            \ hipertenso\", con el codigo en `valor`) la condicion se saca de la ficha"
           enum:
           - MODELO
           - SIN_UBICAR

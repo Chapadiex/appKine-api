@@ -37,7 +37,10 @@ import java.util.regex.Pattern;
  * que no esta en la lista pasa a {@code OTRA_CONDICION} con el texto de la cita.</li>
  * <li><b>Negacion</b>: un negador antes del valor y en la misma frase de la cita ("no es sedentario",
  * "sin alergias conocidas") manda el item a observaciones como {@code NEGADO}. "No, el peso son 82" se
- * carga: la coma corta la frase.</li>
+ * carga: la coma corta la frase. Una condicion de la lista negada ("no es hipertenso", "niega diabetes")
+ * no va a observaciones: vuelve como {@code CONDICION} {@code NEGADO} con su codigo, para que la pantalla
+ * la saque ({@link NegacionDeCondiciones}). Vale lo proponga el modelo (con {@code "negado": true} o no) o
+ * quede en un tramo sin cubrir. Si el modelo dice negado y la cita no lo niega, el item se descarta.</li>
  * <li><b>Duplicados</b>: misma descripcion normalizada en el mismo campo y tipo, uno. En los campos de
  * un solo valor (peso, altura, actividad...) queda el ultimo dicho: una correccion.</li>
  * <li><b>Una cita, un dato</b>: dos items de campos distintos que se solapan en el dictado, queda el de
@@ -102,6 +105,7 @@ final class ControlDeLaFicha {
 		List<int[]> rangos = new ArrayList<>();
 		List<Aceptado> validos = new ArrayList<>();
 		Map<String, ItemDeFicha> negados = new LinkedHashMap<>();
+		Map<String, ItemDeFicha> condicionesNegadas = new LinkedHashMap<>();
 		for (ItemDeFicha propuesto : propuestos) {
 			List<String> citaPalabras = TextoDeDictado.palabras(TextoDeDictado.unidades(propuesto.cita()));
 			int[] rango = citaPalabras.isEmpty() ? null : rango(dictadoPalabras, citaPalabras, rangos);
@@ -110,7 +114,20 @@ final class ControlDeLaFicha {
 				continue;
 			}
 			rangos.add(rango);
-			if (propuesto.campo() != CampoDeFicha.OBSERVACION && negado(valido.item())) {
+			boolean afirmaNegado = propuesto.origen() == OrigenDeItemDeFicha.NEGADO;
+			boolean esNegado = propuesto.campo() != CampoDeFicha.OBSERVACION && negado(valido.item());
+			if ((afirmaNegado || esNegado || propuesto.campo() == CampoDeFicha.OBSERVACION)
+					&& negarCondiciones(propuesto.cita(), fraseDe(dictado, unidades, rango).texto(), condicionesNegadas)) {
+				anotar(propuesto, "condicion negada: va como CONDICION NEGADO");
+				continue;
+			}
+			if (afirmaNegado && !esNegado) {
+				// El modelo dice que se nego, pero el control no ve la negacion: no se carga como afirmada.
+				anotar(propuesto, "negado segun el modelo, sin negador en la cita");
+				rangos.remove(rangos.size() - 1);
+				continue;
+			}
+			if (esNegado) {
 				anotar(propuesto, "negado: va a observaciones como NEGADO");
 				negados.putIfAbsent(TextoDeDictado.normalizar(propuesto.cita()),
 						ItemDeFicha.observacion(propuesto.cita().strip(), OrigenDeItemDeFicha.NEGADO));
@@ -129,8 +146,11 @@ final class ControlDeLaFicha {
 		List<ItemDeFicha> sinUbicar = new ArrayList<>();
 		List<Aceptado> firmes = unaCitaUnDato(sinRepetir, dictadoPalabras, sinUbicar);
 
+		List<String> sinCubrir = sinCubrirSinCondicionesNegadas(dictado, rangos, condicionesNegadas);
+
 		List<ItemDeFicha> items = new ArrayList<>();
 		firmes.stream().sorted(Comparator.comparingInt(Aceptado::orden)).forEach(a -> items.add(a.item()));
+		items.addAll(condicionesNegadas.values());
 		items.addAll(negados.values());
 		Set<String> yaDichas = new LinkedHashSet<>();
 		for (ItemDeFicha perdido : sinUbicar) {
@@ -138,12 +158,124 @@ final class ControlDeLaFicha {
 				items.add(perdido);
 			}
 		}
-		for (String frase : CoberturaDeLaFicha.sinUbicar(dictado, rangos)) {
+		for (String frase : sinCubrir) {
 			if (yaDichas.add(TextoDeDictado.normalizar(frase))) {
 				items.add(ItemDeFicha.observacion(frase, OrigenDeItemDeFicha.SIN_UBICAR));
 			}
 		}
 		return new PropuestaDeFicha(items);
+	}
+
+	// ------------------------------------------------------------------ condiciones negadas
+
+	/**
+	 * Si la cita niega condiciones de la lista ({@link NegacionDeCondiciones}), las suma a
+	 * {@code condicionesNegadas} con la cita de la negacion y devuelve {@code true} cuando eso es todo lo
+	 * que dice la cita. Si la cita dice algo mas ("no tiene diabetes ni alergias"), devuelve {@code false}
+	 * y el item sigue su camino (a observaciones): lo demas no se pierde.
+	 */
+	private static boolean negarCondiciones(String cita, String frase, Map<String, ItemDeFicha> condicionesNegadas) {
+		if (NegacionDeCondiciones.noAplica(frase) || NegacionDeCondiciones.noAplica(cita)) {
+			return false;
+		}
+		List<NegacionDeCondiciones.Negada> negadas = NegacionDeCondiciones.en(cita);
+		if (negadas.isEmpty()) {
+			return false;
+		}
+		StringBuilder resto = new StringBuilder();
+		int desde = 0;
+		for (NegacionDeCondiciones.Grupo g : NegacionDeCondiciones.agrupar(cita, negadas)) {
+			String negacion = cita.substring(g.inicio(), g.fin()).strip();
+			g.codigos().forEach(c -> condicionesNegadas.putIfAbsent(c, ItemDeFicha.condicionNegada(c, negacion)));
+			resto.append(cita, desde, g.inicio()).append(' ');
+			desde = g.fin();
+		}
+		resto.append(cita.substring(desde));
+		return !NegacionDeCondiciones.tieneContenido(resto.toString());
+	}
+
+	/**
+	 * Lo que ninguna cita cubrio ({@link CoberturaDeLaFicha#sinUbicar}), salvo las negaciones de condiciones
+	 * de la lista: esas van como {@code CONDICION} {@code NEGADO} y no a observaciones. Lo que el tramo dice
+	 * ademas de la negacion ("no tiene diabetes y le duele la rodilla") sigue saliendo como observacion.
+	 */
+	private static List<String> sinCubrirSinCondicionesNegadas(String dictado, List<int[]> rangos,
+			Map<String, ItemDeFicha> condicionesNegadas) {
+		List<String> resultado = new ArrayList<>();
+		int desde = 0;
+		for (String tramo : CoberturaDeLaFicha.sinUbicar(dictado, rangos)) {
+			int inicio = dictado.indexOf(tramo, desde);
+			if (inicio < 0) {
+				inicio = dictado.indexOf(tramo);
+			}
+			if (inicio < 0) {
+				resultado.add(tramo);
+				continue;
+			}
+			desde = inicio + tramo.length();
+			resultado.addAll(sinCondicionesNegadas(dictado, inicio, inicio + tramo.length(), condicionesNegadas));
+		}
+		return resultado;
+	}
+
+	/** El tramo {@code [inicio, fin)} del dictado sin sus negaciones de condiciones: lo que queda con contenido. */
+	private static List<String> sinCondicionesNegadas(String dictado, int inicio, int fin,
+			Map<String, ItemDeFicha> condicionesNegadas) {
+		String tramo = dictado.substring(inicio, fin);
+		int fraseDesde = inicio;
+		while (fraseDesde > 0 && !FIN_DE_FRASE.matcher(String.valueOf(dictado.charAt(fraseDesde - 1))).matches()) {
+			fraseDesde--;
+		}
+		int fraseHasta = fin;
+		while (fraseHasta < dictado.length() && !FIN_DE_FRASE.matcher(String.valueOf(dictado.charAt(fraseHasta))).matches()) {
+			fraseHasta++;
+		}
+		String frase = dictado.substring(fraseDesde, fraseHasta);
+		int desplazamiento = fraseDesde;
+		if (NegacionDeCondiciones.noAplica(frase)) {
+			return List.of(tramo);
+		}
+		// Se analiza la frase entera ("no tiene diabetes, hipertension ni asma" puede llegar en dos tramos) y
+		// se toman las condiciones nombradas dentro del tramo.
+		List<NegacionDeCondiciones.Negada> negadas = NegacionDeCondiciones.en(frase).stream()
+				.filter(n -> desplazamiento + n.fin() > inicio && desplazamiento + n.fin() <= fin)
+				.toList();
+		if (negadas.isEmpty()) {
+			return List.of(tramo);
+		}
+		List<String> resto = new ArrayList<>();
+		int desde = inicio;
+		for (NegacionDeCondiciones.Grupo g : NegacionDeCondiciones.agrupar(frase, negadas)) {
+			int grupoDesde = desplazamiento + g.inicio();
+			int grupoHasta = desplazamiento + g.fin();
+			String negacion = dictado.substring(grupoDesde, grupoHasta).strip();
+			g.codigos().forEach(c -> condicionesNegadas.putIfAbsent(c, ItemDeFicha.condicionNegada(c, negacion)));
+			agregarSiTieneContenido(dictado.substring(desde, Math.max(desde, Math.min(fin, grupoDesde))), resto);
+			desde = Math.max(desde, Math.min(fin, grupoHasta));
+		}
+		agregarSiTieneContenido(dictado.substring(desde, fin), resto);
+		return resto;
+	}
+
+	private static void agregarSiTieneContenido(String parte, List<String> resto) {
+		String limpia = sinConectoresEnLosBordes(parte);
+		if (NegacionDeCondiciones.tieneContenido(limpia)) {
+			resto.add(limpia);
+		}
+	}
+
+	/** Recorta puntuacion, espacios y conectores ("y", "pero") de los bordes de un pedazo de tramo. */
+	private static String sinConectoresEnLosBordes(String parte) {
+		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(parte);
+		int primera = 0;
+		int ultima = unidades.size() - 1;
+		while (primera <= ultima && CoberturaDeLaFicha.CONECTORES.contains(unidades.get(primera).palabra())) {
+			primera++;
+		}
+		while (ultima >= primera && CoberturaDeLaFicha.CONECTORES.contains(unidades.get(ultima).palabra())) {
+			ultima--;
+		}
+		return primera > ultima ? "" : parte.substring(unidades.get(primera).inicio(), unidades.get(ultima).fin());
 	}
 
 	// ------------------------------------------------------------------ cita y valor
