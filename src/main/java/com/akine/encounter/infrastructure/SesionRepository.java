@@ -499,6 +499,25 @@ public interface SesionRepository extends JpaRepository<Sesion, Long>, SesionRep
 			@Param("tope") int tope);
 
 	@Override
+	@QueryHints(@QueryHint(name = org.hibernate.jpa.HibernateHints.HINT_READ_ONLY, value = "true"))
+	@Query(value = """
+			SELECT s.* FROM sesion s
+			  JOIN (SELECT r.id, ROW_NUMBER() OVER (PARTITION BY r.caso_id
+			                                       ORDER BY r.cerrada_en DESC, r.id DESC) AS orden
+			          FROM sesion r
+			         WHERE r.organization_id = :organizationId
+			           AND r.caso_id IN (:casoIds)
+			           AND r.estado = 'CERRADA'
+			           AND r.deleted_at IS NULL) ultimas ON ultimas.id = s.id
+			 WHERE ultimas.orden <= :topePorCaso
+			 ORDER BY s.caso_id, s.cerrada_en DESC, s.id DESC
+			""", nativeQuery = true)
+	List<Sesion> findCerradasDeCasos(
+			@Param("organizationId") long organizationId,
+			@Param("casoIds") java.util.Collection<Long> casoIds,
+			@Param("topePorCaso") int topePorCaso);
+
+	@Override
 	@Query(value = """
 			SELECT COUNT(*) FROM sesion s
 			 WHERE s.organization_id = :organizationId

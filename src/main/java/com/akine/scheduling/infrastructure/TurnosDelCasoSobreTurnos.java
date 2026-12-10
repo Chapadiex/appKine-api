@@ -26,6 +26,20 @@ class TurnosDelCasoSobreTurnos implements TurnosDelCasoDirectory {
 				.toList();
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public java.util.Map<Long, List<TurnoDelCasoSnapshot>> deCasos(
+			long organizationId, java.util.Collection<Long> casoIds) {
+		if (casoIds.isEmpty()) {
+			return java.util.Map.of();
+		}
+		java.util.Map<Long, List<TurnoDelCasoSnapshot>> porCaso = new java.util.HashMap<>();
+		for (Turno turno : turnos.findDeCasosConCancelados(organizationId, casoIds)) {
+			porCaso.computeIfAbsent(turno.getCasoId(), k -> new java.util.ArrayList<>()).add(proyectar(turno));
+		}
+		return porCaso;
+	}
+
 	private static TurnoDelCasoSnapshot proyectar(Turno turno) {
 		return new TurnoDelCasoSnapshot(
 				turno.getId(),

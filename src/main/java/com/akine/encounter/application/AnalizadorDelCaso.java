@@ -142,30 +142,60 @@ class AnalizadorDelCaso {
 
 		List<Long> ids = cerradas.stream().map(Sesion::getId).toList();
 		Map<Long, List<DatosDelCaso.Medicion>> medicionesPorSesion = new LinkedHashMap<>();
-		Set<Long> definicionIds = new LinkedHashSet<>();
 		Map<Long, List<DatosDelCaso.Tratamiento>> tratamientosPorSesion = new LinkedHashMap<>();
+		Map<Long, DatosDelCaso.Definicion> porDefinicion =
+				medicionesYDefiniciones(organizationId, ids, medicionesPorSesion);
 		if (!ids.isEmpty()) {
-			for (SesionMedicion fila : mediciones.listarDeSesiones(organizationId, ids)) {
-				if (fila.getValorNumerico() == null || !fila.getDefinicionTipo().esNumerico()) {
-					continue;
-				}
-				definicionIds.add(fila.getDefinicionId());
-				medicionesPorSesion.computeIfAbsent(fila.getSesionId(), k -> new ArrayList<>())
-						.add(new DatosDelCaso.Medicion(fila.getDefinicionId(), fila.getDefinicionCodigo(),
-								fila.getDefinicionNombre(), fila.getDefinicionUnidad(),
-								fila.getLateralidad().name(), fila.getValorNumerico()));
-			}
 			for (TratamientoRealizado fila : tratamientos.listarVigentesDeSesiones(organizationId, ids)) {
 				tratamientosPorSesion.computeIfAbsent(fila.getSesionId(), k -> new ArrayList<>())
 						.add(new DatosDelCaso.Tratamiento(fila.getPracticaId(), fila.getPracticaNombre()));
 			}
 		}
+		return datos(caso.activo(), cerradas, plan, turnosDelCaso, zona, medicionesPorSesion,
+				tratamientosPorSesion, porDefinicion);
+	}
 
-		Map<Long, DatosDelCaso.Definicion> porDefinicion = definiciones
-				.findTodas(organizationId, definicionIds).stream()
+	/**
+	 * Las tomas numericas de esas sesiones (en {@code porSesion}) y sus definiciones: dos consultas
+	 * sin importar cuantas sesiones o casos sean. Lo usa tambien el seguimiento del asistente.
+	 */
+	Map<Long, DatosDelCaso.Definicion> medicionesYDefiniciones(
+			long organizationId, List<Long> sesionIds, Map<Long, List<DatosDelCaso.Medicion>> porSesion) {
+		Set<Long> definicionIds = new LinkedHashSet<>();
+		List<SesionMedicion> filas = sesionIds.isEmpty() ? List.of()
+				: mediciones.listarDeSesiones(organizationId, sesionIds);
+		for (SesionMedicion fila : filas) {
+			if (fila.getValorNumerico() == null || !fila.getDefinicionTipo().esNumerico()) {
+				continue;
+			}
+			definicionIds.add(fila.getDefinicionId());
+			porSesion.computeIfAbsent(fila.getSesionId(), k -> new ArrayList<>())
+					.add(new DatosDelCaso.Medicion(fila.getDefinicionId(), fila.getDefinicionCodigo(),
+							fila.getDefinicionNombre(), fila.getDefinicionUnidad(),
+							fila.getLateralidad().name(), fila.getValorNumerico()));
+		}
+		return definiciones.findTodas(organizationId, definicionIds).stream()
 				.collect(Collectors.toMap(MedicionDefinicionSnapshot::id, d -> new DatosDelCaso.Definicion(
 						d.minimo(), d.maximo(), d.mejoraCuando() == null ? null : d.mejoraCuando().name(),
 						d.grupo() == null ? null : d.grupo().name(), d.cambioImportante())));
+	}
+
+	/**
+	 * Los datos del caso en tipos planos, con lo ya leido. Sin consultas: lo comparten el analisis
+	 * de un caso y el seguimiento de varios.
+	 *
+	 * @param cerradas de la mas vieja a la mas nueva
+	 */
+	@SuppressWarnings("checkstyle:ParameterNumber")
+	static DatosDelCaso datos(
+			boolean casoActivo,
+			List<Sesion> cerradas,
+			PlanVigenteSnapshot plan,
+			List<TurnoDelCasoSnapshot> turnosDelCaso,
+			ZoneId zona,
+			Map<Long, List<DatosDelCaso.Medicion>> medicionesPorSesion,
+			Map<Long, List<DatosDelCaso.Tratamiento>> tratamientosPorSesion,
+			Map<Long, DatosDelCaso.Definicion> porDefinicion) {
 
 		List<DatosDelCaso.Sesion> sesionesDelCaso = cerradas.stream()
 				.map(s -> new DatosDelCaso.Sesion(
@@ -196,6 +226,10 @@ class AnalizadorDelCaso {
 				plan.duracionSemanas(),
 				plan.completo());
 
-		return new DatosDelCaso(caso.activo(), sesionesDelCaso, turnosPlanos, planPlano, porDefinicion);
+		return new DatosDelCaso(casoActivo, sesionesDelCaso, turnosPlanos, planPlano, porDefinicion);
+	}
+
+	ConfiguracionDeEvolucion configuracion() {
+		return configuracion;
 	}
 }

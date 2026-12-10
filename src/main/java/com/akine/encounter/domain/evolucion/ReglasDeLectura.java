@@ -578,7 +578,7 @@ public final class ReglasDeLectura {
 					? "Dolor igual en " + ultimas.size() + " sesiones (" + hasta + ")"
 					: "Dolor " + (hasta < desde ? "↓" : "↑") + " en " + ultimas.size() + " sesiones ("
 							+ desde + " → " + hasta + ")";
-			items.add(new ItemParaHoy(ClaveParaHoy.DOLOR.name(), texto, false));
+			items.add(new ItemParaHoy(ClaveParaHoy.DOLOR.name(), texto, false, hasta, desde, null, false));
 		}
 
 		Plan plan = datos.plan();
@@ -591,7 +591,8 @@ public final class ReglasDeLectura {
 			Integer total = extra.sesionesPlanificadas();
 			items.add(new ItemParaHoy(ClaveParaHoy.SESION_DEL_PLAN.name(), total == null || total == 0
 					? "Sesión " + enElPlan + " del plan"
-					: "Sesión " + enElPlan + " de " + total + " del plan", false));
+					: "Sesión " + enElPlan + " de " + total + " del plan", false, enElPlan,
+					total == null || total == 0 ? null : total, null, false));
 		} else {
 			items.add(new ItemParaHoy(ClaveParaHoy.SESION_DEL_PLAN.name(), "Sin plan activo", true));
 		}
@@ -602,7 +603,7 @@ public final class ReglasDeLectura {
 			}
 			int saldo = autorizacion.saldo();
 			items.add(new ItemParaHoy(ClaveParaHoy.AUTORIZACIONES.name(), textoDeAutorizacion(autorizacion.nombre(),
-					saldo), saldo <= AUTORIZACIONES_POCAS));
+					saldo), saldo <= AUTORIZACIONES_POCAS, Math.max(saldo, 0), null, null, false));
 		}
 
 		if (hayQueReevaluar(plan, planActivo, enElPlan, extra.sesionesPlanificadas(), presentes, medidas, hoy)) {
@@ -612,7 +613,8 @@ public final class ReglasDeLectura {
 		extra.turnos().stream()
 				.filter(t -> hoy.equals(t.fecha()) && !"CANCELADO".equals(t.estado()) && !"AUSENTE".equals(t.estado()))
 				.min(Comparator.comparing(TurnoAgendado::hora, Comparator.nullsLast(Comparator.naturalOrder())))
-				.ifPresent(t -> items.add(new ItemParaHoy(ClaveParaHoy.TURNO_HOY.name(), textoDelTurno(t), false)));
+				.ifPresent(t -> items.add(new ItemParaHoy(ClaveParaHoy.TURNO_HOY.name(), textoDelTurno(t), false,
+						null, null, t.hora(), t.conElActor())));
 		return items;
 	}
 

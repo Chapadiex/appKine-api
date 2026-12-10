@@ -99,6 +99,33 @@ public interface CasoClinicoRepository
 			@Param("historiaClinicaId") Long historiaClinicaId,
 			@Param("ofertaId") Long ofertaId);
 
+	@Override
+	default List<CasoClinico> buscarActivosDelEquipo(
+			Long organizationId, Long consultorioId, java.util.Collection<Long> memberships, int tope) {
+		return activosDelEquipo(organizationId, consultorioId, memberships,
+				org.springframework.data.domain.Limit.of(tope));
+	}
+
+	/** EXISTS y no JOIN: quien entro, salio y volvio al equipo tiene dos filas. */
+	@Query("""
+			SELECT c FROM CasoClinico c
+			 WHERE c.organizationId = :organizationId
+			   AND c.ofertaConsultorioId = :consultorioId
+			   AND c.estado = com.akine.clinical.domain.EstadoCaso.ACTIVO
+			   AND EXISTS (
+			        SELECT cp.id FROM CasoProfesional cp
+			         WHERE cp.organizationId = c.organizationId
+			           AND cp.casoId = c.id
+			           AND cp.hasta IS NULL
+			           AND cp.profesionalMembershipId IN :memberships)
+			 ORDER BY c.abiertoEn DESC, c.id DESC
+			""")
+	List<CasoClinico> activosDelEquipo(
+			@Param("organizationId") Long organizationId,
+			@Param("consultorioId") Long consultorioId,
+			@Param("memberships") java.util.Collection<Long> memberships,
+			org.springframework.data.domain.Limit tope);
+
 	// =================================================================================
 	// M23 — agregaciones de reporte (AKINE-07.06)
 	// =================================================================================

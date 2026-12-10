@@ -10,6 +10,10 @@ import com.akine.encounter.application.EvolucionDelCasoView;
 import com.akine.encounter.application.EvolucionDelPacienteService;
 import com.akine.encounter.application.EvolucionDelPacienteService.ComparacionDeEpisodios;
 import com.akine.encounter.application.EvolucionDelPacienteService.ResumenDeLaPersona;
+import com.akine.encounter.application.SeguimientoDeMisPacientesService;
+import com.akine.encounter.application.SeguimientoDeMisPacientesService.CasoEnSeguimiento;
+import com.akine.encounter.application.SeguimientoDeMisPacientesService.Seguimiento;
+import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento.Marca;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.exception.CasoNoAsignableException;
 import com.akine.encounter.domain.exception.HistoriaNoAccesibleException;
@@ -49,6 +53,7 @@ class EvolucionDelPacienteIT {
 
 	@Autowired private EvolucionDelCasoService evolucionDelCaso;
 	@Autowired private EvolucionDelPacienteService evolucionDelPaciente;
+	@Autowired private SeguimientoDeMisPacientesService seguimiento;
 	@Autowired private JdbcTemplate jdbc;
 
 	private EncounterFixtures fixtures;
@@ -277,9 +282,55 @@ class EvolucionDelPacienteIT {
 				"Interconsulta")).isInstanceOf(CasoNoAsignableException.class);
 	}
 
+	@Test
+	@DisplayName("el seguimiento mira los casos activos de mi equipo en la sede, con sus sesiones y turnos agrupados")
+	void seguimiento_de_mis_pacientes() {
+		Mundo m = fixtures.crearMundo();
+		long mio = fixtures.crearCaso(m, 1);
+		long deOtro = fixtures.crearCaso(m, 2);
+		long cerrado = fixtures.crearCaso(m, 3);
+		long sali = fixtures.crearCaso(m, 4);
+		equipo(m, mio, null);
+		equipo(m, cerrado, null);
+		equipo(m, sali, AHORA.minus(1, ChronoUnit.DAYS));
+		cerrar(m, cerrado, AHORA.minus(90, ChronoUnit.DAYS), AHORA.minus(30, ChronoUnit.DAYS));
+		// Dolor igual en cinco sesiones; la ultima, hace 20 dias.
+		for (int i = 0; i < 5; i++) {
+			sesionCerrada(m, mio, AHORA.minus(48 - 7L * i, ChronoUnit.DAYS), 6, true);
+		}
+		sesionCerrada(m, deOtro, AHORA.minus(3, ChronoUnit.DAYS), 6, true);
+		turno(m, mio, AHORA.minus(10, ChronoUnit.DAYS), "AUSENTE");
+
+		Seguimiento resultado = seguimiento.seguimiento(m.actor(), m.consultorioId());
+
+		assertThat(resultado.casos()).extracting(CasoEnSeguimiento::casoId).containsExactly(mio);
+		CasoEnSeguimiento caso = resultado.casos().getFirst();
+		assertThat(caso.lectura().sesiones()).hasSize(5);
+		assertThat(caso.analisis().indicadores().adherencia().ausentesEnTurno()).isEqualTo(1);
+		assertThat(caso.marcas()).contains(Marca.SIN_MEJORA_DE_DOLOR, Marca.SIN_SESIONES_14_DIAS);
+		assertThat(caso.personaId()).isEqualTo(jdbc.queryForObject(
+				"SELECT persona_id FROM historia_clinica WHERE id = ?", Long.class, m.historiaClinicaId()));
+		assertThat(caso.persona()).startsWith("Paciente" + m.sufijo());
+		Integer auditorias = jdbc.queryForObject("""
+				SELECT COUNT(*) FROM audit_event
+				 WHERE organization_id = ? AND event_type = 'SEGUIMIENTO_DE_PACIENTES_CONSULTADO'
+				""", Integer.class, m.organizationId());
+		assertThat(auditorias).isEqualTo(1);
+	}
+
 	// =================================================================================
 	// Armado
 	// =================================================================================
+
+	/** El profesional del mundo en el equipo del caso; con {@code hasta}, ya salio. */
+	private void equipo(Mundo m, long caso, Instant hasta) {
+		jdbc.update("""
+				INSERT INTO caso_profesional (organization_id, caso_id, profesional_membership_id, rol, desde, hasta,
+				                              created_at, updated_at)
+				VALUES (?, ?, ?, 'TRATANTE', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", m.organizationId(), caso, m.profesional().membershipId(),
+				ts(AHORA.minus(100, ChronoUnit.DAYS)), hasta == null ? null : ts(hasta));
+	}
 
 	private int auditadas(Mundo m, String evento, String entidad, long id) {
 		return jdbc.queryForObject("""

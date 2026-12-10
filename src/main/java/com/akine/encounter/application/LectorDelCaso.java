@@ -11,7 +11,9 @@ import com.akine.clinical.spi.PlanVigenteDirectory;
 import com.akine.clinical.spi.PlanVigenteSnapshot;
 import com.akine.encounter.domain.Sesion;
 import com.akine.encounter.domain.ValorDeActividadEnSesion;
+import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
 import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
+import com.akine.encounter.domain.evolucion.DatosDelCaso;
 import com.akine.encounter.domain.evolucion.DatosDeLectura;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.evolucion.ReglasDeLectura;
@@ -23,6 +25,7 @@ import com.akine.scheduling.spi.TurnoDelCasoSnapshot;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -104,11 +107,10 @@ class LectorDelCaso {
 						v.registradaEn().atZone(zona).toLocalDate(), v.frecuenciaSemanal(), v.duracionSemanas(),
 						v.motivoModificacion()))
 				.toList();
-		Integer planificadas = calculo.plan()
-				.map(p -> p.items().stream().mapToInt(PlanVigenteSnapshot.ItemDelPlan::planificadas).sum())
-				.orElse(null);
+		Integer planificadas = planificadas(calculo.plan());
 
-		List<DatosDeLectura.Autorizacion> delCaso = autorizacionesDelCaso(calculo, organizationId, casoId);
+		List<DatosDeLectura.Autorizacion> delCaso =
+				autorizacionesDelCaso(organizationId, calculo.historia().personaId(), casoId, calculo.hoy());
 
 		List<DatosDeLectura.Adjunto> nuevos = List.of();
 		if (!calculo.cerradas().isEmpty()) {
@@ -138,15 +140,45 @@ class LectorDelCaso {
 	}
 
 	/**
+	 * La lectura para el seguimiento del asistente: la misma regla, sin nombres, versiones del plan,
+	 * adjuntos ni turnos con hora (que el seguimiento no muestra). Lee solo las autorizaciones del caso.
+	 */
+	@SuppressWarnings("checkstyle:ParameterNumber")
+	LecturaDelCaso leerParaSeguimiento(
+			long organizationId,
+			long personaId,
+			long casoId,
+			DatosDelCaso datos,
+			AnalisisDeEvolucion analisis,
+			List<Sesion> cerradas,
+			Optional<PlanVigenteSnapshot> plan,
+			LocalDate hoy) {
+		Map<Long, DatosDeLectura.SesionAmpliada> porSesion = new HashMap<>();
+		for (Sesion sesion : cerradas) {
+			porSesion.put(sesion.getId(), new DatosDeLectura.SesionAmpliada(sesion.getNumeroEnCaso(),
+					sesion.getProfesionalMembershipId(),
+					sesion.getDolorLateralidad() == null ? null : sesion.getDolorLateralidad().name(), null, null));
+		}
+		DatosDeLectura extra = new DatosDeLectura(porSesion, Map.of(), List.of(), planificadas(plan),
+				autorizacionesDelCaso(organizationId, personaId, casoId, hoy), List.of(), List.of());
+		return ReglasDeLectura.leer(datos, extra, analisis, configuracion.umbrales(), hoy);
+	}
+
+	private static Integer planificadas(Optional<PlanVigenteSnapshot> plan) {
+		return plan.map(p -> p.items().stream().mapToInt(PlanVigenteSnapshot.ItemDelPlan::planificadas).sum())
+				.orElse(null);
+	}
+
+	/**
 	 * Las autorizaciones del caso que habilitan o se agotaron, con el nombre del financiador de su
 	 * cobertura ("OSDE"). Sin nombre a mano, el texto cuenta sesiones ("Quedan 2 sesiones autorizadas").
 	 */
 	private List<DatosDeLectura.Autorizacion> autorizacionesDelCaso(
-			CasoAnalizado calculo, long organizationId, long casoId) {
+			long organizationId, long personaId, long casoId, LocalDate hoy) {
 		List<AutorizacionSnapshot> vigentes = new ArrayList<>();
 		for (Long autorizacionId : autorizacionesDelCaso.delCaso(organizationId, casoId)) {
-			Optional<AutorizacionSnapshot> autorizacion = autorizaciones.find(organizationId,
-					calculo.historia().personaId(), autorizacionId, calculo.hoy());
+			Optional<AutorizacionSnapshot> autorizacion = autorizaciones.find(organizationId, personaId,
+					autorizacionId, hoy);
 			autorizacion
 					.filter(a -> a.habilita() || "AGOTADA".equals(a.motivoNoElegible()))
 					.ifPresent(vigentes::add);

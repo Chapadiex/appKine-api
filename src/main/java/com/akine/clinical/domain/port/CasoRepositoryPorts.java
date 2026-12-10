@@ -85,6 +85,13 @@ public final class CasoRepositoryPorts {
 		 */
 		List<CasoClinico> buscarActivosPorOferta(
 				Long organizationId, Long historiaClinicaId, Long ofertaId);
+
+		/**
+		 * Los casos ACTIVOS de la sede en cuyo equipo vigente esta alguna de {@code memberships}, los
+		 * abiertos mas recientemente primero, hasta {@code tope} (seguimiento del asistente).
+		 */
+		List<CasoClinico> buscarActivosDelEquipo(
+				Long organizationId, Long consultorioId, java.util.Collection<Long> memberships, int tope);
 	}
 
 	/**

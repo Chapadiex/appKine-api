@@ -170,11 +170,25 @@ public record LecturaDelCaso(
 	}
 
 	/**
-	 * Un item de la linea "Para hoy".
+	 * Un item de la linea "Para hoy", con las cifras de las que sale el texto (las usa el asistente,
+	 * que no devuelve textos).
 	 *
-	 * @param clave el nombre de una {@link ClaveParaHoy}
+	 * @param clave      el nombre de una {@link ClaveParaHoy}
+	 * @param valor      DOLOR: el ultimo; SESION_DEL_PLAN: las sesiones del plan hechas;
+	 *                   AUTORIZACIONES: las que quedan; si no, {@code null}
+	 * @param total      DOLOR: el primero de la ventana; SESION_DEL_PLAN: las planificadas o
+	 *                   {@code null}; si no, {@code null}
+	 * @param hora       TURNO_HOY: la hora del turno, o {@code null}
+	 * @param conElActor TURNO_HOY: el turno es con quien pregunta
 	 */
-	public record ItemParaHoy(String clave, String texto, boolean requiereAccion) {
+	public record ItemParaHoy(
+			String clave, String texto, boolean requiereAccion, Integer valor, Integer total,
+			java.time.LocalTime hora, boolean conElActor) {
+
+		/** Solo el texto, sin cifras. */
+		public ItemParaHoy(String clave, String texto, boolean requiereAccion) {
+			this(clave, texto, requiereAccion, null, null, null, false);
+		}
 	}
 
 	/** Lo que paso desde la ultima sesion del caso. */

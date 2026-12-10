@@ -69,6 +69,19 @@ public class ClinicalCasoDirectory implements CasoDirectory {
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<com.akine.clinical.spi.CasoDelEquipoSnapshot> activosDelEquipo(
+			long organizationId, long consultorioId, java.util.Collection<Long> membershipIds, int tope) {
+		if (membershipIds.isEmpty() || tope <= 0) {
+			return List.of();
+		}
+		return casos.buscarActivosDelEquipo(organizationId, consultorioId, membershipIds, tope).stream()
+				.map(c -> new com.akine.clinical.spi.CasoDelEquipoSnapshot(
+						c.getId(), c.getHistoriaClinicaId(), c.getNumeroCaso(), c.getAbiertoEn()))
+				.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public List<CasoDeLaHistoriaSnapshot> deLaHistoria(long organizationId, long historiaClinicaId) {
 		return casos.buscarDeHistoria(organizationId, historiaClinicaId, false).stream()
 				.map(c -> new CasoDeLaHistoriaSnapshot(
