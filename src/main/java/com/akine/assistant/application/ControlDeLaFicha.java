@@ -8,9 +8,11 @@ import java.math.RoundingMode;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,12 +46,16 @@ import java.util.regex.Pattern;
  * no va a observaciones: vuelve como {@code CONDICION} {@code NEGADO} con su codigo, para que la pantalla
  * la saque ({@link NegacionDeCondiciones}). Vale lo proponga el modelo (con {@code "negado": true} o no) o
  * quede en un tramo sin cubrir. Si el modelo dice negado y la cita no lo niega, el item se descarta.</li>
- * <li><b>Duplicados</b>: misma descripcion normalizada en el mismo campo y tipo, uno. En los campos de
- * un solo valor (peso, altura, actividad...) queda el ultimo dicho: una correccion.</li>
+ * <li><b>Duplicados</b>: misma descripcion normalizada en el mismo campo y tipo, uno. Varios detalles de
+ * la actividad se unen en uno ({@link #unirDetalles}): el detalle es un solo campo y cada actividad dicha
+ * cuenta. En los demas campos de un solo valor (peso, altura, actividad...) queda el ultimo dicho: una
+ * correccion.</li>
  * <li><b>Una cita, un dato</b>: dos items de campos distintos que se solapan en el dictado, queda el de
  * mayor prioridad; el otro va a observaciones como {@code SIN_UBICAR} para no perder lo que decia. La
  * actividad y su detalle pueden compartir cita.</li>
- * <li><b>Cobertura</b>: las frases cuyas palabras ninguna cita cubrio.</li>
+ * <li><b>Cobertura</b>: las frases cuyas palabras ninguna cita cubrio. Solo cubre la cita de lo que queda
+ * en la salida: la de un item que se descarta en cualquier paso (duplicado, correccion, detalle que no
+ * entra) vuelve a observaciones, salvo que sus palabras ya esten todas en la cita del que lo reemplazo.</li>
  * </ol>
  *
  * <p>Una frase de mas en observaciones se borra con una tecla; un dato clinico perdido o inventado, no.
@@ -117,7 +123,10 @@ final class ControlDeLaFicha {
 	static PropuestaDeFicha controlar(String dictado, List<ItemDeFicha> propuestos, int anioActual) {
 		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(dictado);
 		List<String> dictadoPalabras = TextoDeDictado.palabras(unidades);
+		// Donde quedo cada cita, para que dos items con la misma frase dicha dos veces tomen cada uno la suya.
 		List<int[]> rangos = new ArrayList<>();
+		// Lo que cubre la cobertura: solo las citas de lo que sale (ver Perdido).
+		List<int[]> cubiertos = new ArrayList<>();
 		List<Aceptado> validos = new ArrayList<>();
 		Map<String, ItemDeFicha> negados = new LinkedHashMap<>();
 		Map<String, ItemDeFicha> condicionesNegadas = new LinkedHashMap<>();
@@ -134,6 +143,7 @@ final class ControlDeLaFicha {
 			if ((afirmaNegado || esNegado || propuesto.campo() == CampoDeFicha.OBSERVACION)
 					&& negarCondiciones(propuesto.cita(), fraseDe(dictado, unidades, rango).texto(), condicionesNegadas)) {
 				anotar(propuesto, "condicion negada: va como CONDICION NEGADO");
+				cubiertos.add(rango);
 				continue;
 			}
 			if (afirmaNegado && !esNegado) {
@@ -146,6 +156,7 @@ final class ControlDeLaFicha {
 				anotar(propuesto, "negado: va a observaciones como NEGADO");
 				negados.putIfAbsent(TextoDeDictado.normalizar(propuesto.cita()),
 						ItemDeFicha.observacion(propuesto.cita().strip(), OrigenDeItemDeFicha.NEGADO));
+				cubiertos.add(rango);
 				continue;
 			}
 			ItemDeFicha item = valido.item();
@@ -154,14 +165,31 @@ final class ControlDeLaFicha {
 				item = new ItemDeFicha(CampoDeFicha.OTRA_CONDICION, null, propuesto.cita().strip(), null, null,
 						item.cita(), OrigenDeItemDeFicha.MODELO);
 			}
-			validos.add(new Aceptado(item, validos.size(), rango[0], rango[1]));
+			validos.add(new Aceptado(item, validos.size(), List.of(rango)));
 		}
 
-		List<Aceptado> sinRepetir = ultimoDeCadaCampo(sinDuplicados(validos));
+		List<Perdido> perdidos = new ArrayList<>();
+		Map<Aceptado, Aceptado> unidoEn = new IdentityHashMap<>();
+		List<Aceptado> sinRepetir = ultimoDeCadaCampo(
+				unirDetalles(sinDuplicados(validos, perdidos), dictado, unidades, unidoEn), perdidos);
 		List<ItemDeFicha> sinUbicar = new ArrayList<>();
-		List<Aceptado> firmes = unaCitaUnDato(sinRepetir, dictadoPalabras, sinUbicar);
+		Set<Aceptado> salen = Collections.newSetFromMap(new IdentityHashMap<>());
+		List<Aceptado> firmes = unaCitaUnDato(sinRepetir, dictadoPalabras, sinUbicar, salen);
+		salen.forEach(a -> cubiertos.addAll(a.tramos()));
+		for (Perdido p : perdidos) {
+			// Solo si el ganador sale (solo o unido a otro detalle): si tambien se pierde, su cita y la del
+			// perdedor vuelven por cobertura.
+			Aceptado ganador = p.ganador() == null ? null : unidoEn.getOrDefault(p.ganador(), p.ganador());
+			if (ganador != null && salen.contains(ganador)
+					&& dichoEn(p.perdedor().item().cita(), p.ganador().item().cita())) {
+				cubiertos.addAll(p.perdedor().tramos());
+			}
+			else {
+				anotar(p.perdedor().item(), "descartado: su cita vuelve por cobertura");
+			}
+		}
 
-		List<String> sinCubrir = sinCubrirSinCondicionesNegadas(dictado, rangos, condicionesNegadas);
+		List<String> sinCubrir = sinCubrirSinCondicionesNegadas(dictado, cubiertos, condicionesNegadas);
 
 		List<ItemDeFicha> items = new ArrayList<>();
 		firmes.stream().sorted(Comparator.comparingInt(Aceptado::orden)).forEach(a -> items.add(a.item()));
@@ -665,24 +693,135 @@ final class ControlDeLaFicha {
 
 	// ------------------------------------------------------------------ duplicados y citas compartidas
 
-	private record Aceptado(ItemDeFicha item, int orden, int inicio, int fin) {
+	/**
+	 * Un item que paso el control, con los tramos del dictado ({@code [inicio, fin)} en palabras) que dice:
+	 * uno, salvo el detalle de la actividad unido de varios ({@link #unirDetalles}).
+	 */
+	private record Aceptado(ItemDeFicha item, int orden, List<int[]> tramos) {
+
+		int inicio() {
+			return tramos.get(0)[0];
+		}
+	}
+
+	/**
+	 * Un item valido que no sale, y el que salio en su lugar ({@code null} si ninguno). Su cita no cuenta
+	 * como cubierta y vuelve a observaciones por cobertura, salvo que el ganador ya la diga entera (el mismo
+	 * dato con la misma cita): asi ningun descarte se lleva lo dicho.
+	 */
+	private record Perdido(Aceptado perdedor, Aceptado ganador) {
+	}
+
+	/** Si las palabras con contenido (y los numeros) de {@code cita} estan todas en {@code otra}. */
+	private static boolean dichoEn(String cita, String otra) {
+		Set<String> enOtra = new HashSet<>(TextoDeDictado.palabras(TextoDeDictado.unidades(otra)));
+		return TextoDeDictado.palabras(TextoDeDictado.unidades(cita)).stream()
+				.filter(p -> ControlDelDictado.esPalabraConContenido(p) || p.chars().allMatch(Character::isDigit))
+				.allMatch(enOtra::contains);
 	}
 
 	/** Misma descripcion normalizada en el mismo campo y tipo: se queda el primero. */
-	private static List<Aceptado> sinDuplicados(List<Aceptado> validos) {
+	private static List<Aceptado> sinDuplicados(List<Aceptado> validos, List<Perdido> perdidos) {
 		Map<String, Aceptado> vistos = new LinkedHashMap<>();
 		for (Aceptado a : validos) {
 			ItemDeFicha i = a.item();
 			String clave = i.campo() + "|" + i.tipo() + "|" + TextoDeDictado.normalizar(i.valor()) + "|" + i.anio();
-			if (vistos.putIfAbsent(clave, a) != null) {
+			Aceptado previo = vistos.putIfAbsent(clave, a);
+			if (previo != null) {
 				anotar(i, "duplicado de otro item del mismo dictado");
+				perdidos.add(new Perdido(a, previo));
 			}
 		}
 		return new ArrayList<>(vistos.values());
 	}
 
+	/**
+	 * Une los detalles de la actividad en uno: el detalle es un solo campo y se pueden dictar varias
+	 * actividades ("camina todos los dias y los martes va a gimnasia"). El valor son las actividades en el
+	 * orden dictado, separadas por coma; la cita, el tramo del dictado de la primera a la ultima. Las veces
+	 * por semana son las de la que las tenga; si varias las tienen y no coinciden, no van, y cada frecuencia
+	 * queda en el valor como se dijo ("camina todos los dias, gimnasia martes y jueves"). Lo que no entra en
+	 * el largo maximo no se une: su cita no queda cubierta y vuelve a observaciones.
+	 */
+	private static List<Aceptado> unirDetalles(List<Aceptado> validos, String dictado,
+			List<TextoDeDictado.Unidad> unidades, Map<Aceptado, Aceptado> unidoEn) {
+		List<Aceptado> detalles = validos.stream().filter(a -> a.item().campo() == CampoDeFicha.DETALLE_ACTIVIDAD)
+				.sorted(Comparator.comparingInt(Aceptado::inicio)).toList();
+		if (detalles.size() < 2) {
+			return validos;
+		}
+		Set<Integer> frecuencias = new LinkedHashSet<>();
+		detalles.stream().map(a -> a.item().vecesPorSemana()).filter(v -> v != null).forEach(frecuencias::add);
+		boolean frecuenciasEnElValor = frecuencias.size() > 1;
+		List<Aceptado> unidos = new ArrayList<>();
+		StringBuilder valor = new StringBuilder();
+		for (Aceptado d : detalles) {
+			String parte = d.item().valor().strip();
+			if (frecuenciasEnElValor && d.item().vecesPorSemana() != null && frecuenciasDe(parte).isEmpty()) {
+				String frecuencia = frecuenciaDicha(d.item().cita());
+				if (frecuencia != null) {
+					parte = parte + " " + frecuencia;
+				}
+			}
+			String junto = valor.isEmpty() ? parte : valor + ", " + parte;
+			if (junto.length() > CatalogoDeLaFicha.DETALLE_MAX) {
+				anotar(d.item(), "el detalle unido pasaria los 120 caracteres: su cita vuelve por cobertura");
+				continue;
+			}
+			valor.setLength(0);
+			valor.append(junto);
+			unidos.add(d);
+		}
+		if (unidos.isEmpty()) {
+			// Solo si la primera con su frecuencia no entra: va sola, como la dio el modelo.
+			unidos.add(detalles.get(0));
+			valor.append(detalles.get(0).item().valor().strip());
+		}
+		List<int[]> tramos = unidos.stream().flatMap(a -> a.tramos().stream()).sorted(Comparator.comparingInt(t -> t[0]))
+				.toList();
+		int desde = tramos.get(0)[0];
+		int hasta = tramos.stream().mapToInt(t -> t[1]).max().orElseThrow();
+		String cita = unidos.size() == 1 ? unidos.get(0).item().cita()
+				: dictado.substring(unidades.get(desde).inicio(), unidades.get(hasta - 1).fin());
+		Integer veces = unidos.size() == 1 ? unidos.get(0).item().vecesPorSemana()
+				: frecuenciasEnElValor || frecuencias.isEmpty() ? null : frecuencias.iterator().next();
+		Aceptado unido = new Aceptado(new ItemDeFicha(CampoDeFicha.DETALLE_ACTIVIDAD, null, valor.toString(), null,
+				null, cita, OrigenDeItemDeFicha.MODELO, veces),
+				unidos.stream().mapToInt(Aceptado::orden).min().orElseThrow(), tramos);
+		unidos.forEach(a -> unidoEn.put(a, unido));
+		List<Aceptado> resultado = new ArrayList<>();
+		boolean puesto = false;
+		for (Aceptado a : validos) {
+			if (a.item().campo() != CampoDeFicha.DETALLE_ACTIVIDAD) {
+				resultado.add(a);
+			}
+			else if (!puesto) {
+				resultado.add(unido);
+				puesto = true;
+			}
+		}
+		return resultado;
+	}
+
+	/**
+	 * El tramo mas corto de la cita, tal cual se dijo, que dice una frecuencia ({@link #frecuenciasDe}):
+	 * "todos los días" de "camina cuarenta minutos todos los días". {@code null} si no dice ninguna.
+	 */
+	static String frecuenciaDicha(String cita) {
+		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(cita);
+		for (int largo = 1; largo <= unidades.size(); largo++) {
+			for (int i = 0; i + largo <= unidades.size(); i++) {
+				String tramo = cita.substring(unidades.get(i).inicio(), unidades.get(i + largo - 1).fin());
+				if (!frecuenciasDe(tramo).isEmpty()) {
+					return tramo;
+				}
+			}
+		}
+		return null;
+	}
+
 	/** En un campo de un solo valor queda el ultimo dicho: "peso 80, no, son 82" carga 82. */
-	private static List<Aceptado> ultimoDeCadaCampo(List<Aceptado> validos) {
+	private static List<Aceptado> ultimoDeCadaCampo(List<Aceptado> validos, List<Perdido> perdidos) {
 		Map<CampoDeFicha, Aceptado> ultimos = new LinkedHashMap<>();
 		for (Aceptado a : validos) {
 			if (DE_UN_SOLO_VALOR.contains(a.item().campo())) {
@@ -694,6 +833,7 @@ final class ControlDeLaFicha {
 					boolean queda = !DE_UN_SOLO_VALOR.contains(a.item().campo()) || ultimos.get(a.item().campo()) == a;
 					if (!queda) {
 						anotar(a.item(), "corregido por un valor dicho despues en el mismo campo");
+						perdidos.add(new Perdido(a, ultimos.get(a.item().campo())));
 					}
 					return queda;
 				})
@@ -703,10 +843,11 @@ final class ControlDeLaFicha {
 	/**
 	 * Recorre de mayor a menor prioridad y se queda con cada item que no pisa la cita de uno ya
 	 * elegido. Lo que pierde (salvo una observacion, que ya esta dicha en el ganador) se suma a
-	 * {@code sinUbicar} con su cita, para que no se pierda.
+	 * {@code sinUbicar} con su cita, para que no se pierda. En {@code salen} quedan los que salen con su
+	 * cita entera (los elegidos y los que van a observaciones), para la cobertura.
 	 */
 	private static List<Aceptado> unaCitaUnDato(List<Aceptado> candidatos, List<String> dictado,
-			List<ItemDeFicha> sinUbicar) {
+			List<ItemDeFicha> sinUbicar, Set<Aceptado> salen) {
 		List<Aceptado> ordenados = candidatos.stream()
 				.sorted(Comparator.comparingInt((Aceptado a) -> PRIORIDAD.indexOf(a.item().campo()))
 						.thenComparingInt(Aceptado::orden))
@@ -715,11 +856,14 @@ final class ControlDeLaFicha {
 		for (Aceptado a : ordenados) {
 			if (firmes.stream().noneMatch(f -> comparten(a, f, dictado))) {
 				firmes.add(a);
+				salen.add(a);
 			}
 			else if (a.item().campo() != CampoDeFicha.OBSERVACION) {
 				anotar(a.item(), "comparte cita con un campo de mayor prioridad: va a observaciones");
 				sinUbicar.add(ItemDeFicha.observacion(a.item().cita(), OrigenDeItemDeFicha.SIN_UBICAR));
+				salen.add(a);
 			}
+			// La observacion que pierde no cubre nada: lo que dice de mas que el ganador vuelve por cobertura.
 		}
 		return firmes;
 	}
@@ -731,10 +875,17 @@ final class ControlDeLaFicha {
 		if (ca == cb || (EnumSet.of(CampoDeFicha.ACTIVIDAD, CampoDeFicha.DETALLE_ACTIVIDAD).containsAll(List.of(ca, cb)))) {
 			return false;
 		}
-		int desde = Math.max(a.inicio(), b.inicio());
-		int hasta = Math.min(a.fin(), b.fin());
-		return dictado.subList(Math.min(desde, hasta), hasta).stream()
-				.anyMatch(p -> p.length() >= LARGO_DE_PALABRA_CON_CONTENIDO || p.chars().allMatch(Character::isDigit));
+		for (int[] ta : a.tramos()) {
+			for (int[] tb : b.tramos()) {
+				int desde = Math.max(ta[0], tb[0]);
+				int hasta = Math.min(ta[1], tb[1]);
+				if (dictado.subList(Math.min(desde, hasta), hasta).stream()
+						.anyMatch(p -> p.length() >= LARGO_DE_PALABRA_CON_CONTENIDO || p.chars().allMatch(Character::isDigit))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/**

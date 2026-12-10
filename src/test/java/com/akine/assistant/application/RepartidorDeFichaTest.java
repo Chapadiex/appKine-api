@@ -192,7 +192,8 @@ class RepartidorDeFichaTest {
 		assertThat(prompt).contains("NUNCA deduzcas el nivel de una frecuencia", "nada de actividad",
 				"son tipo MEDICO, no OTRO", "no hagas DETALLE_ACTIVIDAD con eso", "\"anio\" siempre con cuatro cifras",
 				"Hechos distintos van en items distintos", "la ocupacion actual, corta",
-				"solo lleva palabras de su propia cita", "un infarto no es CARDIOPATIA");
+				"solo lleva palabras de su propia cita", "un infarto no es CARDIOPATIA",
+				"proponé UN solo DETALLE_ACTIVIDAD con todas");
 	}
 
 	@Test

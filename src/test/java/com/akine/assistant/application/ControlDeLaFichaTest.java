@@ -305,7 +305,8 @@ class ControlDeLaFichaTest {
 		List<ItemDeFicha> items = controlar("Pesa 80, no, el peso son 82.",
 				item(PESO, "80", "pesa 80"), item(PESO, "82", "el peso son 82"));
 
-		assertThat(campos(items)).containsExactly("PESO:82:MODELO");
+		// Lo corregido no se pierde: vuelve a observaciones y se borra con una tecla.
+		assertThat(campos(items)).containsExactly("PESO:82:MODELO", "OBSERVACION:Pesa 80:SIN_UBICAR");
 	}
 
 	// ------------------------------------------------------------------ una cita, un dato
