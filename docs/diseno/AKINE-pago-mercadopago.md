@@ -164,6 +164,11 @@ Si la creación de la preferencia falla, el intento queda `RECHAZADO` con `detal
    **A verificar con credenciales de prueba al empezar:** que las notificaciones de la `notification_url`
    de la preferencia traen `x-signature`. Si no la traen, el paso 1 queda como defensa opcional y el diseño
    no cambia.
+   **Verificado el 10/12/2026:** los avisos `MercadoPago WebHook v1.0` (`?data.id=…&type=payment`) traen
+   `x-signature` y validan. Los `MercadoPago Feed v2.0` (IPN, `?id=…&topic=…`) también traen `x-signature`, pero
+   no validan con este manifiesto y reciben `401`; no hacen falta. Llegan desde servidores en EE. UU.: un WAF o
+   filtro por país delante tiene que dejar pasar el `POST` a esta ruta. Detalle en
+   [`../operaciones/mercadopago-notificaciones.md`](../operaciones/mercadopago-notificaciones.md).
 2. **Sólo `type=payment`.** Lo demás → `200` y se ignora.
 3. **No se le cree al cuerpo:** consulta `GET /v1/payments/{id}` con el access token y usa esa respuesta.
 4. Busca el intento por `external_reference`. Inexistente → `200`, log de advertencia.

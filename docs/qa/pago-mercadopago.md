@@ -66,6 +66,11 @@ SELECT * FROM subscription WHERE organization_id = :org;
 
 ## 2. Primer chequeo: la notificación llega firmada
 
+> Si el entorno tiene un WAF o un filtro por país delante (por ejemplo Cloudflare), los avisos no van a
+> llegar hasta que deje pasar el `POST` a la ruta de notificaciones: salen de servidores en EE. UU. Ver
+> [`../operaciones/mercadopago-notificaciones.md`](../operaciones/mercadopago-notificaciones.md). En modo
+> prueba, el email del pagador en el checkout tiene que ser el del comprador de prueba.
+
 1. Hacer un pago de prueba cualquiera (caso 3.1).
 2. En el log del backend (o en el inspector del túnel) confirmar que la notificación `POST .../notificaciones`
    trae los headers **`x-signature`** (`ts=...,v1=...`) y **`x-request-id`**, y que el backend responde `200`.
