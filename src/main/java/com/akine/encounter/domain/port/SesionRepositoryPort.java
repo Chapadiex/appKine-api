@@ -197,6 +197,12 @@ public interface SesionRepositoryPort {
 	List<Sesion> findCerradasDelCaso(long organizationId, long casoId, int tope);
 
 	/**
+	 * Las sesiones cerradas con caso de una historia, las mas recientes primero, hasta {@code tope}
+	 * (evolucion del paciente: el resumen de todos sus casos en una consulta).
+	 */
+	List<Sesion> findCerradasConCasoDeHistoria(long organizationId, long historiaClinicaId, int tope);
+
+	/**
 	 * Cuantas sesiones cerradas de la historia NO tienen caso y se cerraron en {@code [desde, hasta]}
 	 * (M31, RN-M31-005): no entran en el analisis, y la respuesta lo avisa.
 	 */
