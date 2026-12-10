@@ -188,6 +188,51 @@ class ReportesContraElMotorIT {
 		}
 	}
 
+	@Test
+	@DisplayName("A4b · con mas financiadores que el tope del detalle, los indicadores suman a todos y el detalle sigue con su tope")
+	void los_totales_de_financiadores_no_dependen_del_tope_del_detalle() {
+		// 501 financiadores, cada uno con $100 prestados y un lote de $100 presentado: uno mas que
+		// el tope del detalle (RNF-M23-004). Si los indicadores se sumaran desde las filas cortadas,
+		// faltarian los $100 de un financiador en prestado, presentado y pendiente.
+		Centro centro = crearCentro(CORDOBA);
+		LocalDate hoy = LocalDate.now(ZoneId.of(CORDOBA));
+		int cuantos = 501;
+		jdbc.update("""
+				INSERT INTO financiador (organization_id, codigo, nombre, tipo, version,
+				                         created_at, updated_at)
+				SELECT ?, 'A4B-' || g, 'Financiador ' || g, 'OBRA_SOCIAL', 0,
+				       CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+				  FROM generate_series(1, ?) AS g
+				""", centro.organizationId(), cuantos);
+		List<Long> financiadores = jdbc.queryForList(
+				"SELECT id FROM financiador WHERE organization_id = ? ORDER BY id",
+				Long.class, centro.organizationId());
+		assertThat(financiadores).hasSize(cuantos);
+		int numero = 0;
+		for (long financiadorId : financiadores) {
+			prestadoAFinanciador(centro, financiadorId, new BigDecimal("100.00"));
+			jdbc.update("""
+					INSERT INTO presentacion (organization_id, consultorio_id, financiador_id, numero,
+					                          periodo_desde, periodo_hasta, moneda, estado,
+					                          total_presentado, saldo, confirmada_en,
+					                          confirmada_por_cuenta_id, creada_en, creada_por_cuenta_id)
+					VALUES (?, ?, ?, ?, ?, ?, 'ARS', 'PRESENTADA', 100.00, 100.00, CURRENT_TIMESTAMP, ?,
+					        CURRENT_TIMESTAMP, ?)
+					""", centro.organizationId(), centro.consultorioId(), financiadorId, ++numero,
+					hoy, hoy, centro.cuentaId(), centro.cuentaId());
+		}
+
+		ReporteView vista = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.FINANCIADORES, hoy, hoy);
+
+		assertThat(seccion(vista, "financiadores").filas())
+				.as("el detalle conserva su tope")
+				.hasSize(500);
+		assertThat(valor(vista, "financiadores", "prestado")).isEqualByComparingTo("50100.00");
+		assertThat(valor(vista, "financiadores", "presentado")).isEqualByComparingTo("50100.00");
+		assertThat(valor(vista, "financiadores", "pendiente")).isEqualByComparingTo("50100.00");
+	}
+
 	// =================================================================================
 	// 51 — CONVERT_TZ y el turno de las 21:30
 	// =================================================================================
@@ -541,6 +586,44 @@ class ReportesContraElMotorIT {
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", centro.organizationId(), centro.consultorioId(), sesionId, centro.personaId(),
 				importe, importe, centro.ofertaId(), importe);
+	}
+
+	/**
+	 * Una sesion y la parte del financiador que devenga, con el snapshot de cobertura completo que
+	 * exige {@code ck_obligacion_snapshot_convenio_coherente}. Los ids del snapshot son copias sin
+	 * FK: el reporte no los sigue.
+	 */
+	private void prestadoAFinanciador(Centro centro, long financiadorId, BigDecimal importe) {
+		long sesionId = insertar("""
+				INSERT INTO sesion (organization_id, consultorio_id, historia_clinica_id, oferta_id,
+				                    profesional_membership_id, estado, iniciada_en,
+				                    iniciada_por_cuenta_id, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, 'BORRADOR', CURRENT_TIMESTAMP, ?, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", centro.organizationId(), centro.consultorioId(), centro.historiaId(),
+				centro.ofertaId(), centro.membershipProfesional(), centro.cuentaId());
+		jdbc.update("""
+				INSERT INTO obligacion (organization_id, consultorio_id, sesion_id, persona_id,
+				                        responsable, financiador_id, concepto, practica_id, cobertura_id,
+				                        importe_original, saldo, moneda, estado, oferta_id,
+				                        snapshot_nombre, snapshot_precio, snapshot_arancel_id,
+				                        snapshot_plan_id, snapshot_importe_total,
+				                        snapshot_importe_financiador, snapshot_coseguro,
+				                        snapshot_requeria_orden, snapshot_requeria_autorizacion,
+				                        snapshot_requeria_credencial, snapshot_credencial_vencida,
+				                        snapshot_vigente_el, snapshot_capturado_en, devengada_en,
+				                        version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, 'FINANCIADOR', ?, 'FINANCIADOR', 1, 1,
+				        CAST(? AS numeric), CAST(? AS numeric), 'ARS', 'PENDIENTE', ?,
+				        'Sesion sintetica', CAST(? AS numeric), 1,
+				        1, CAST(? AS numeric),
+				        CAST(? AS numeric), 0,
+				        false, false,
+				        false, false,
+				        CURRENT_DATE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+				        0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", centro.organizationId(), centro.consultorioId(), sesionId, centro.personaId(),
+				financiadorId, importe, importe, centro.ofertaId(), importe, importe, importe);
 	}
 
 	/** Un turno RESERVADO de 15 minutos que empieza en {@code inicio}, escrito con microsegundos. */

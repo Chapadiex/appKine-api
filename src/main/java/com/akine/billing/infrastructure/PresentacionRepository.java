@@ -284,4 +284,33 @@ public interface PresentacionRepository
 			@Param("desde") LocalDate desde,
 			@Param("hasta") LocalDate hasta,
 			@Param("limite") int limite);
+
+	/**
+	 * Los mismos cinco totales que {@link #resumirPorFinanciadorEnElReporte}, <b>sin tope</b> y sin
+	 * abrir por financiador. El {@code LIMIT} de aquella es solo para las filas de detalle
+	 * (RNF-M23-004); los indicadores no pueden depender de el (A4b, mismo defecto que D3).
+	 *
+	 * @return una sola fila {@code [presentado, facturado, debitado, cobrado, pendiente]}; con
+	 *         {@code null} en cada columna si no hay lotes
+	 */
+	@Query(value = """
+			SELECT SUM(p.total_presentado)                                         AS presentado,
+			       SUM(CASE WHEN p.estado IN ('FACTURADA', 'CONCILIADA')
+			                THEN p.total_presentado ELSE 0 END)                     AS facturado,
+			       SUM(p.total_debitado)                                            AS debitado,
+			       SUM(p.total_cobrado)                                             AS cobrado,
+			       SUM(p.saldo)                                                     AS pendiente
+			  FROM presentacion p
+			 WHERE p.organization_id = :organizationId
+			   AND p.consultorio_id = :consultorioId
+			   AND p.estado IN ('PRESENTADA', 'FACTURADA', 'CONCILIADA')
+			   AND p.deleted_at IS NULL
+			   AND p.periodo_desde <= :hasta
+			   AND p.periodo_hasta >= :desde
+			""", nativeQuery = true)
+	List<Object[]> resumirEnElReporte(
+			@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId,
+			@Param("desde") LocalDate desde,
+			@Param("hasta") LocalDate hasta);
 }
