@@ -125,10 +125,11 @@ class AnalizadorDelCaso {
 		Collections.reverse(cerradas);
 
 		Optional<PlanVigenteSnapshot> plan = planes.delCaso(organizationId, casoId);
-		DatosDelCaso datos = datos(organizationId, caso, cerradas, plan.orElse(null),
-				turnos.delCaso(organizationId, casoId), zona);
+		List<TurnoDelCasoSnapshot> turnosDelCaso = turnos.delCaso(organizationId, casoId);
+		DatosDelCaso datos = datos(organizationId, caso, cerradas, plan.orElse(null), turnosDelCaso, zona);
 		AnalisisDeEvolucion analisis = ReglasDeEvolucion.analizar(datos, configuracion.umbrales(), hoy);
-		return new CasoAnalizado(sede, caso, historia, cerradas, recortada, plan, datos, analisis);
+		return new CasoAnalizado(sede, caso, historia, cerradas, recortada, plan, datos, analisis,
+				turnosDelCaso, zona, hoy);
 	}
 
 	private DatosDelCaso datos(

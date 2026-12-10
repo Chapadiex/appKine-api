@@ -440,9 +440,9 @@ public final class ReglasDeEvolucion {
 				}
 				porPractica.merge(clave,
 						new TratamientoResumido(tratamiento.practicaId(), tratamiento.practicaNombre(),
-								1, sesion.fecha()),
+								1, sesion.fecha(), sesion.fecha()),
 						(viejo, nuevo) -> new TratamientoResumido(viejo.practicaId(), viejo.practica(),
-								viejo.sesiones() + 1, nuevo.ultima()));
+								viejo.sesiones() + 1, nuevo.ultima(), viejo.primera()));
 			}
 		}
 		return List.copyOf(porPractica.values());

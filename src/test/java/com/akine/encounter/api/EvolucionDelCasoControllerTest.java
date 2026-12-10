@@ -14,6 +14,7 @@ import com.akine.encounter.application.EvolucionDelCasoView;
 import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
 import com.akine.encounter.domain.evolucion.CodigoDeHallazgo;
 import com.akine.encounter.domain.evolucion.Hallazgo.Severidad;
+import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.platform.spi.tenant.AuthenticatedPrincipal;
 import com.akine.platform.spi.tenant.TenantContextHolder;
@@ -91,6 +92,63 @@ class EvolucionDelCasoControllerTest {
 	}
 
 	@Test
+	void conLaLecturaDelPacienteMandaLosCamposNuevos() throws Exception {
+		EvolucionDelCasoView base = vista();
+		LocalDate dia = LocalDate.of(2026, 11, 1);
+		LecturaDelCaso lectura = new LecturaDelCaso(
+				"Rodilla derecha",
+				List.of(new LecturaDelCaso.SesionLeida(101L, 1, dia, true, 7, "Rodilla derecha", "IGUAL", "BUENA",
+						List.of(9L), 5L, "Ana Perez", false)),
+				new LecturaDelCaso.CambioDelDolor(LecturaDelCaso.Estado.POCOS_DATOS, 2, new BigDecimal("6.5"), null,
+						7, 6, new BigDecimal("4.5"), "Pocos datos todavía (2 sesiones)"),
+				List.of(new LecturaDelCaso.Hueco(dia, dia.plusDays(20), 20, "Sin sesiones: 3 semanas")),
+				List.of(new LecturaDelCaso.EventoDelPlan(1, dia, 2, 8, "Plan v1: 2 por semana, 8 semanas")),
+				List.of(new LecturaDelCaso.LecturaDeMedida(50L, "DERECHA", "ROM de rodilla", BigDecimal.ZERO,
+						new BigDecimal("150"), dia, dia, 2, LecturaDelCaso.Estado.POCOS_DATOS, "Una sola toma")),
+				List.of(new LecturaDelCaso.ItemParaHoy("SESION_DEL_PLAN", "Sesión 4 de 10 del plan", false),
+						new LecturaDelCaso.ItemParaHoy("REEVALUAR", "Reevaluar hoy", true)),
+				new LecturaDelCaso.DesdeLaUltimaSesion(102L, dia.plusWeeks(1), "Ana Perez", false, null,
+						List.of("Próxima conducta: continúa"), List.of("Sin inasistencias desde la última sesión"),
+						List.of(new LecturaDelCaso.MedidaAtrasada("ROM de rodilla derecha", dia, 2)), 0));
+		given(evolucion.analizar(any(), eq(7L), eq(41L), eq(null))).willReturn(new EvolucionDelCasoView(
+				base.casoId(), base.numeroCaso(), base.estadoCaso(), base.diagnosticoPresuntivo(),
+				base.objetivoTerapeutico(), base.analisis(), List.of(), base.plan(), List.of(), false, lectura));
+
+		mockMvc.perform(get(RUTA).with(miembro()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.alertasDisponibles").value(false))
+				.andExpect(jsonPath("$.hallazgos").isEmpty())
+				.andExpect(jsonPath("$.problema").value("Rodilla derecha"))
+				.andExpect(jsonPath("$.sesiones[0].numero").value(1))
+				.andExpect(jsonPath("$.sesiones[0].practicas[0]").value(9))
+				.andExpect(jsonPath("$.sesiones[0].profesionalNombre").value("Ana Perez"))
+				.andExpect(jsonPath("$.cambioDelDolor.estado").value("POCOS_DATOS"))
+				.andExpect(jsonPath("$.cambioDelDolor.referencia").value(4.5))
+				.andExpect(jsonPath("$.huecos[0].texto").value("Sin sesiones: 3 semanas"))
+				.andExpect(jsonPath("$.eventosDelPlan[0].texto").value("Plan v1: 2 por semana, 8 semanas"))
+				.andExpect(jsonPath("$.indicadores.tratamientos[0].primera").value("2026-11-01"))
+				.andExpect(jsonPath("$.indicadores.mediciones[0].maximo").value(150))
+				.andExpect(jsonPath("$.indicadores.mediciones[0].sesionesDesdeUltima").value(2))
+				.andExpect(jsonPath("$.indicadores.mediciones[0].lectura.estado").value("POCOS_DATOS"))
+				.andExpect(jsonPath("$.indicadores.mediciones[0].meta").doesNotExist())
+				.andExpect(jsonPath("$.paraHoy.items[1].clave").value("REEVALUAR"))
+				.andExpect(jsonPath("$.paraHoy.items[1].requiereAccion").value(true))
+				.andExpect(jsonPath("$.desdeLaUltimaSesion.quedoDicho[0]").value("Próxima conducta: continúa"))
+				.andExpect(jsonPath("$.desdeLaUltimaSesion.medidasAtrasadas[0].sesionesDesde").value(2));
+	}
+
+	@Test
+	void sinLecturaLosCamposNuevosVanVaciosYLasAlertasDisponibles() throws Exception {
+		given(evolucion.analizar(any(), eq(7L), eq(41L), eq(null))).willReturn(vista());
+
+		mockMvc.perform(get(RUTA).with(miembro()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.alertasDisponibles").value(true))
+				.andExpect(jsonPath("$.sesiones").isEmpty())
+				.andExpect(jsonPath("$.paraHoy").doesNotExist());
+	}
+
+	@Test
 	void conLaFuncionApagadaResponde404() throws Exception {
 		given(evolucion.analizar(any(), eq(7L), eq(41L), eq(null)))
 				.willThrow(new EvolucionDeshabilitadaException());
@@ -117,7 +175,7 @@ class EvolucionDelCasoControllerTest {
 						List.of(rom),
 						new AnalisisDeEvolucion.Adherencia(4, 1, 1, 0, 0, 25),
 						new AnalisisDeEvolucion.Frecuencia(4, new BigDecimal("1.0"), 3),
-						List.of(new AnalisisDeEvolucion.TratamientoResumido(9L, "Fisioterapia", 4, dia))),
+						List.of(new AnalisisDeEvolucion.TratamientoResumido(9L, "Fisioterapia", 4, dia.plusWeeks(3), dia))),
 				List.of());
 		PlanVigenteSnapshot plan = new PlanVigenteSnapshot(90L, "ACTIVO", Instant.parse("2026-10-01T12:00:00Z"),
 				2, Instant.parse("2026-10-10T12:00:00Z"), "Recuperar la flexion", 3, 8,

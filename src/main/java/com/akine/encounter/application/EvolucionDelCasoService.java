@@ -8,6 +8,7 @@ import com.akine.encounter.domain.Sesion;
 import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
 import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
 import com.akine.encounter.domain.evolucion.Hallazgo;
+import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.encounter.domain.port.SesionRepositoryPort;
 import com.akine.organization.spi.FuncionIa;
@@ -34,7 +35,8 @@ import java.util.stream.Collectors;
  * <h2>Orden, y por que</h2>
  *
  * <ol>
- *   <li>Interruptor apagado → 404 (RN-M31-010).</li>
+ *   <li>Interruptor apagado → 404 (RN-M31-010). Con la pestana Evolucion del paciente prendida
+ *       (D1) responde igual, sin alertas si M31 o la funcion de IA del centro estan apagadas.</li>
  *   <li>Caso de la organizacion del actor, o 404: un 403 confirmaria que existe.</li>
  *   <li>La puerta de la Historia Clinica: {@code hc:read} y relacion asistencial o justificacion
  *       (RN-M31-003). El analisis muestra sesiones de todos los profesionales del caso, asi que no
@@ -64,19 +66,24 @@ public class EvolucionDelCasoService {
 	private final SesionRepositoryPort sesiones;
 	private final AuditTrail auditTrail;
 	private final FuncionesIaDelCentro funcionesIa;
+	private final LectorDelCaso lector;
 	private final Clock clock;
 
 	@Autowired
+	@SuppressWarnings("checkstyle:ParameterNumber")
 	public EvolucionDelCasoService(
 			ConfiguracionDeEvolucion configuracion,
 			AccesoClinicoDirectory accesoClinico,
 			AnalizadorDelCaso analizador,
 			SesionRepositoryPort sesiones,
 			AuditTrail auditTrail,
-			FuncionesIaDelCentro funcionesIa) {
-		this(configuracion, accesoClinico, analizador, sesiones, auditTrail, funcionesIa, Clock.systemUTC());
+			FuncionesIaDelCentro funcionesIa,
+			LectorDelCaso lector) {
+		this(configuracion, accesoClinico, analizador, sesiones, auditTrail, funcionesIa, lector,
+				Clock.systemUTC());
 	}
 
+	/** Sin la lectura del paciente: la usan los tests de M31 que no la miran. */
 	EvolucionDelCasoService(
 			ConfiguracionDeEvolucion configuracion,
 			AccesoClinicoDirectory accesoClinico,
@@ -85,6 +92,20 @@ public class EvolucionDelCasoService {
 			AuditTrail auditTrail,
 			FuncionesIaDelCentro funcionesIa,
 			Clock clock) {
+		this(configuracion, accesoClinico, analizador, sesiones, auditTrail, funcionesIa, null, clock);
+	}
+
+	@SuppressWarnings("checkstyle:ParameterNumber")
+	EvolucionDelCasoService(
+			ConfiguracionDeEvolucion configuracion,
+			AccesoClinicoDirectory accesoClinico,
+			AnalizadorDelCaso analizador,
+			SesionRepositoryPort sesiones,
+			AuditTrail auditTrail,
+			FuncionesIaDelCentro funcionesIa,
+			LectorDelCaso lector,
+			Clock clock) {
+		this.lector = lector;
 		this.funcionesIa = funcionesIa;
 		this.configuracion = configuracion;
 		this.accesoClinico = accesoClinico;
@@ -98,14 +119,18 @@ public class EvolucionDelCasoService {
 	public EvolucionDelCasoView analizar(
 			OperatingActor actor, long consultorioId, long casoId, String justificacion) {
 
-		if (!configuracion.habilitada()) {
+		boolean paciente = configuracion.pacienteHabilitada();
+		if (!configuracion.habilitada() && !paciente) {
 			throw new EvolucionDeshabilitadaException();
 		}
 		if (actor == null || actor.contextOrganizationId() == null) {
 			throw new AccessDeniedException("La evolucion del caso requiere un contexto de trabajo activo");
 		}
 		long organizationId = actor.contextOrganizationId();
-		if (!funcionesIa.prendida(organizationId, FuncionIa.EVOLUCION)) {
+		// D1: con la pestana del paciente prendida responde igual, sin alertas.
+		boolean alertasDisponibles = configuracion.habilitada()
+				&& funcionesIa.prendida(organizationId, FuncionIa.EVOLUCION);
+		if (!alertasDisponibles && !paciente) {
 			throw new EvolucionDeshabilitadaException();
 		}
 
@@ -119,18 +144,21 @@ public class EvolucionDelCasoService {
 				calculo.historia().personaId(), justificacion, OPERACION);
 
 		List<String> advertencias = advertencias(sesiones, organizationId, calculo);
-		List<EvolucionDelCasoView.HallazgoView> hallazgos = analisis.hallazgos().stream()
+		List<Hallazgo> mostrados = alertasDisponibles ? analisis.hallazgos() : List.of();
+		List<EvolucionDelCasoView.HallazgoView> hallazgos = mostrados.stream()
 				.map(h -> new EvolucionDelCasoView.HallazgoView(
 						h.codigo(), h.severidad(), TextosDeHallazgo.de(h), h.sesiones(), h.turnos()))
 				.toList();
+		LecturaDelCaso lectura = lector == null ? null : lector.leer(calculo, actor.accountId(), Instant.now(clock));
 
-		auditar(actor, organizationId, consultorioId, casoId, acceso, analisis);
+		auditar(actor, organizationId, consultorioId, casoId, acceso, analisis.sesionesAnalizadas(), mostrados);
 		log.info("Evolucion del caso analizada: casoId={} sesiones={} hallazgos={}",
 				casoId, analisis.sesionesAnalizadas(), hallazgos.size());
 
 		return new EvolucionDelCasoView(
 				caso.id(), caso.numeroCaso(), caso.estado(), caso.diagnosticoPresuntivo(),
-				caso.objetivoTerapeutico(), analisis, hallazgos, calculo.plan().orElse(null), advertencias);
+				caso.objetivoTerapeutico(), analisis, hallazgos, calculo.plan().orElse(null), advertencias,
+				alertasDisponibles, lectura);
 	}
 
 	/** Lo que el analisis dejo afuera: el recorte por tope y las sesiones del periodo sin caso. Tambien la fase 2. */
@@ -161,7 +189,8 @@ public class EvolucionDelCasoService {
 			long consultorioId,
 			long casoId,
 			AccesoClinicoConcedido acceso,
-			AnalisisDeEvolucion analisis) {
+			int sesionesAnalizadas,
+			List<Hallazgo> hallazgos) {
 
 		auditTrail.record(new AuditEntry(
 				organizationId,
@@ -172,8 +201,8 @@ public class EvolucionDelCasoService {
 				casoId,
 				null,
 				null,
-				Map.of("sesiones", String.valueOf(analisis.sesionesAnalizadas()),
-						"hallazgos", analisis.hallazgos().stream()
+				Map.of("sesiones", String.valueOf(sesionesAnalizadas),
+						"hallazgos", hallazgos.stream()
 								.map(Hallazgo::codigo).map(Enum::name).collect(Collectors.joining(",")),
 						"via", acceso.via()),
 				acceso.justificacion(),

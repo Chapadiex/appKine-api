@@ -104,7 +104,11 @@ public record AnalisisDeEvolucion(
 	public record Frecuencia(int semanas, BigDecimal realPorSemana, Integer planificadaPorSemana) {
 	}
 
-	/** Una practica realizada en el caso. */
-	public record TratamientoResumido(Long practicaId, String practica, int sesiones, LocalDate ultima) {
+	/**
+	 * Una practica realizada en el caso. La lista viene ordenada por {@code primera}: la sesion en
+	 * que aparece por primera vez.
+	 */
+	public record TratamientoResumido(
+			Long practicaId, String practica, int sesiones, LocalDate ultima, LocalDate primera) {
 	}
 }
