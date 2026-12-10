@@ -15,6 +15,7 @@ import com.akine.encounter.domain.exception.TratamientoNoAccesibleException;
 import com.akine.encounter.domain.exception.EvaluacionIncoherenteException;
 import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.encounter.domain.exception.HistoriaNoAccesibleException;
+import com.akine.encounter.domain.exception.ActividadNoEsDelCasoDeLaSesionException;
 import com.akine.encounter.domain.exception.MedicionDefinicionInactivaException;
 import com.akine.encounter.domain.exception.MedicionDefinicionNoAccesibleException;
 import com.akine.encounter.domain.exception.MedicionFueraDeRangoException;
@@ -328,6 +329,18 @@ public class EncounterProblemHandler {
 	 * es de este modulo: {@code resource.spi.MedicionDirectory} responde y no autoriza, igual que
 	 * {@code CasoDirectory}.
 	 */
+	@ExceptionHandler(ActividadNoEsDelCasoDeLaSesionException.class)
+	public ProblemDetail handleActividadNoEsDelCaso(ActividadNoEsDelCasoDeLaSesionException exception) {
+		log.debug("Actividad que no es del caso de la sesion: actividadId={}",
+				exception.getActividadId());
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
+				"La actividad no existe o no es del caso de la sesion.");
+		problem.setType(ProblemType.ACTIVIDAD_DEL_CASO_NO_ACCESIBLE.uri());
+		problem.setTitle("Actividad no encontrada");
+		problem.setProperty("actividadId", exception.getActividadId());
+		return problem;
+	}
+
 	@ExceptionHandler(MedicionDefinicionNoAccesibleException.class)
 	public ProblemDetail handleMedicionDefinicionNoAccesible(
 			MedicionDefinicionNoAccesibleException exception) {

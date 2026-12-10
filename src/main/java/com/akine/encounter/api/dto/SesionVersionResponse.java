@@ -68,7 +68,30 @@ public record SesionVersionResponse(
 		List<TratamientoEnVersionResponse> tratamientos,
 
 		@Schema(description = "Las mediciones **de esta version**. Foto inmutable (C-6)")
-		List<MedicionEnVersionResponse> mediciones) {
+		List<MedicionEnVersionResponse> mediciones,
+
+		@Schema(description = "Los valores de las actividades del caso **de esta version** "
+				+ "(0.239.0). Foto inmutable, con el nombre de la actividad de ese momento")
+		List<ActividadEnVersionResponse> actividades) {
+
+	@Schema(
+			name = "ActividadEnVersion",
+			description = "El valor de una actividad del caso tal como estaba en una version de la "
+					+ "sesion (0.239.0)")
+	public record ActividadEnVersionResponse(
+			@Schema(example = "3") long actividadId,
+			@Schema(example = "Subir escaleras") String nombre,
+			@Schema(description = "De 0 (no puede) a 10 (como antes)", example = "6") int valor,
+			Instant registradaEn,
+			@Schema(description = "Quien lo cargo o lo corrigio por ultima vez antes de esta "
+					+ "version", example = "8")
+			long registradaPor) {
+
+		static ActividadEnVersionResponse de(SesionVersionView.ActividadEnVersion vista) {
+			return new ActividadEnVersionResponse(vista.actividadId(), vista.nombre(),
+					vista.valor(), vista.registradaEn(), vista.registradaPor());
+		}
+	}
 
 	@Schema(
 			name = "TratamientoEnVersion",
@@ -168,6 +191,7 @@ public record SesionVersionResponse(
 				vista.registradaPor(),
 				vista.registradaPorNombre(),
 				vista.tratamientos().stream().map(TratamientoEnVersionResponse::de).toList(),
-				vista.mediciones().stream().map(MedicionEnVersionResponse::de).toList());
+				vista.mediciones().stream().map(MedicionEnVersionResponse::de).toList(),
+				vista.actividades().stream().map(ActividadEnVersionResponse::de).toList());
 	}
 }

@@ -9,6 +9,7 @@ import com.akine.resource.domain.exception.CatalogoNameTakenException;
 import com.akine.resource.domain.exception.MedicionDefinicionInactivaException;
 import com.akine.resource.domain.exception.MedicionDefinicionNoAccesibleException;
 import com.akine.resource.domain.port.MedicionDefinicionRepositoryPort;
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.SentidoDeMejora;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
@@ -147,6 +149,7 @@ public class MedicionDefinicionService {
 				duenio, codigo, nombre, command.descripcion(),
 				command.tipo(), command.unidad(), command.minimo(), command.maximo());
 		definicion.declararSentidoDeMejora(command.mejoraCuando());
+		definicion.clasificar(command.grupo(), command.cambioImportante());
 
 		MedicionDefinicion creada;
 		try {
@@ -204,6 +207,9 @@ public class MedicionDefinicionService {
 				nombre, command.descripcion(), command.unidad(),
 				command.minimo(), command.maximo(), command.clearRango());
 		definicion.declararSentidoDeMejora(sentidoResultante(command, definicion.getMejoraCuando()));
+		definicion.clasificar(
+				command.grupo() != null ? command.grupo() : definicion.getGrupo(),
+				cambioImportanteResultante(command, definicion.getCambioImportante()));
 
 		MedicionDefinicion guardada;
 		try {
@@ -320,7 +326,32 @@ public class MedicionDefinicionService {
 			detalles.put("mejoraCuando", definicion.getMejoraCuando() + " -> "
 					+ (sentido == null ? "(sin definir)" : sentido));
 		}
+		GrupoDeMedida grupo = command.grupo();
+		if (grupo != null && grupo != definicion.getGrupo()) {
+			detalles.put("grupo", definicion.getGrupo() + " -> " + grupo);
+		}
+		BigDecimal referencia = cambioImportanteResultante(command, definicion.getCambioImportante());
+		if (!mismoNumero(referencia, definicion.getCambioImportante())) {
+			detalles.put("cambioImportante", definicion.getCambioImportante() + " -> "
+					+ (referencia == null ? "(sin referencia)" : referencia));
+		}
 		return detalles;
+	}
+
+	/**
+	 * La referencia de cambio despues de la edicion (V94): {@code clearCambioImportante} la quita,
+	 * un valor la reemplaza y su ausencia la deja como estaba.
+	 */
+	private static BigDecimal cambioImportanteResultante(
+			MedicionDefinicionEdicionCommand command, BigDecimal actual) {
+		if (command.clearCambioImportante()) {
+			return null;
+		}
+		return command.cambioImportante() != null ? command.cambioImportante() : actual;
+	}
+
+	private static boolean mismoNumero(BigDecimal a, BigDecimal b) {
+		return a == null ? b == null : b != null && a.compareTo(b) == 0;
 	}
 
 	/**

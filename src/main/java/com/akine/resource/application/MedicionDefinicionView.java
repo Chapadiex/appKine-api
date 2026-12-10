@@ -2,6 +2,7 @@ package com.akine.resource.application;
 
 import com.akine.resource.domain.CatalogoAlcance;
 import com.akine.resource.domain.MedicionDefinicion;
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.MedicionDefinicionSnapshot;
 import com.akine.resource.spi.MedicionTipo;
 import com.akine.resource.spi.SentidoDeMejora;
@@ -52,7 +53,11 @@ public record MedicionDefinicionView(
 
 		String deactivationReason,
 
-		long version) {
+		long version,
+
+		GrupoDeMedida grupo,
+
+		BigDecimal cambioImportante) {
 
 	public static MedicionDefinicionView de(MedicionDefinicion definicion) {
 		return new MedicionDefinicionView(
@@ -70,7 +75,9 @@ public record MedicionDefinicionView(
 				definicion.isActive() ? "ACTIVO" : "INACTIVO",
 				definicion.getDeletedAt(),
 				definicion.getDeactivationReason(),
-				definicion.getVersion());
+				definicion.getVersion(),
+				definicion.getGrupo(),
+				definicion.getCambioImportante());
 	}
 
 	/**
@@ -94,6 +101,8 @@ public record MedicionDefinicionView(
 				definicion.getMaximo(),
 				definicion.isOperable(),
 				definicion.getVersion(),
-				definicion.getMejoraCuando());
+				definicion.getMejoraCuando(),
+				definicion.getGrupo(),
+				definicion.getCambioImportante());
 	}
 }

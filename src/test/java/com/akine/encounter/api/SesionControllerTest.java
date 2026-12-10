@@ -212,7 +212,7 @@ class SesionControllerTest {
 	@Test
 	@DisplayName("La enmienda lleva el contenido y el motivo por separado: el motivo no es contenido")
 	void la_enmienda_se_traduce() throws Exception {
-		given(sesionService.enmendar(any(), anyLong(), anyLong(), any(), any(), any(), anyString(), anyLong()))
+		given(sesionService.enmendar(any(), anyLong(), anyLong(), any(), any(), any(), any(), anyString(), anyLong()))
 				.willReturn(SesionView.de(cerrada()));
 
 		mockMvc.perform(post(RUTA + "/501/enmiendas")
@@ -226,7 +226,7 @@ class SesionControllerTest {
 
 		ArgumentCaptor<ContenidoDeSesion> contenido = ArgumentCaptor.forClass(ContenidoDeSesion.class);
 		verify(sesionService).enmendar(any(), eq(7L), eq(501L), contenido.capture(), isNull(), isNull(),
-				eq("Era del lado izquierdo"), eq(5L));
+				isNull(), eq("Era del lado izquierdo"), eq(5L));
 		assertThat(contenido.getValue().notaDeCierre()).isEqualTo("Nota corregida");
 		assertThat(contenido.getValue().dolorLateralidad()).isEqualTo(Lateralidad.IZQUIERDA);
 	}
@@ -235,7 +235,7 @@ class SesionControllerTest {
 	@DisplayName("C-6: la enmienda traduce tratamientos y mediciones; ausentes viajan como null")
 	@SuppressWarnings("unchecked")
 	void la_enmienda_clinica_se_traduce() throws Exception {
-		given(sesionService.enmendar(any(), anyLong(), anyLong(), any(), any(), any(), anyString(), anyLong()))
+		given(sesionService.enmendar(any(), anyLong(), anyLong(), any(), any(), any(), any(), anyString(), anyLong()))
 				.willReturn(SesionView.de(cerrada()));
 
 		mockMvc.perform(post(RUTA + "/501/enmiendas")
@@ -250,7 +250,7 @@ class SesionControllerTest {
 
 		ArgumentCaptor<List<TratamientoEnmendado>> tratamientos = ArgumentCaptor.forClass(List.class);
 		verify(sesionService).enmendar(any(), eq(7L), eq(501L), any(), tratamientos.capture(),
-				isNull(), eq("Era hombro"), eq(5L));
+				isNull(), isNull(), eq("Era hombro"), eq(5L));
 		assertThat(tratamientos.getValue()).hasSize(2);
 		assertThat(tratamientos.getValue().get(0).tratamientoId()).isEqualTo(300L);
 		assertThat(tratamientos.getValue().get(0).aplicado().parametros()).hasSize(1);
@@ -267,7 +267,7 @@ class SesionControllerTest {
 				.andExpect(status().isBadRequest());
 
 		verify(sesionService, never())
-				.enmendar(any(), anyLong(), anyLong(), any(), any(), any(), any(), anyLong());
+				.enmendar(any(), anyLong(), anyLong(), any(), any(), any(), any(), any(), anyLong());
 	}
 
 	@Test

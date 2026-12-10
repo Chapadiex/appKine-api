@@ -118,6 +118,8 @@ public class CasoClinicoController {
 					409 oferta-no-vigente. Es 409 y no 404 porque la oferta existe y quien la \
 					eligio la esta viendo en una lista.
 
+					LA ZONA ES OBLIGATORIA (0.239.0): sin ella, 400. El lado es opcional.
+
 					Exige hc:write mas relacion asistencial o motivo declarado, y queda auditada \
 					como CASO_CLINICO_OPENED.""")
 	@ApiResponses({
@@ -161,7 +163,9 @@ public class CasoClinicoController {
 						request.diagnosticoPresuntivo(),
 						request.objetivoTerapeutico(),
 						equipoDe(request.equipo()),
-						Boolean.TRUE.equals(request.confirmaPosibleDuplicado())),
+						Boolean.TRUE.equals(request.confirmaPosibleDuplicado()),
+						request.zona(),
+						request.lateralidad()),
 				justificacion));
 
 		log.debug("Caso clinico creado por API: casoClinicoId={}", cuerpo.id());
@@ -284,7 +288,10 @@ public class CasoClinicoController {
 					prohibe.
 
 					expectedVersion NO ES UN CHEQUEO DE RUTINA: dos profesionales del equipo \
-					editando el objetivo del mismo caso son el caso normal.""")
+					editando el objetivo del mismo caso son el caso normal.
+
+					ZONA Y LADO (0.239.0): si zona viene, reemplaza zona y lado juntos y el \
+					historial del caso lo dice; si no viene, quedan como estaban.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Caso editado",
 					content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -319,6 +326,8 @@ public class CasoClinicoController {
 				casoClinicoId,
 				request.diagnosticoPresuntivo(),
 				request.objetivoTerapeutico(),
+				request.zona(),
+				request.lateralidad(),
 				request.expectedVersion(),
 				justificacion));
 	}

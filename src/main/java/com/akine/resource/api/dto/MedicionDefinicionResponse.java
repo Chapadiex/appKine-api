@@ -1,6 +1,7 @@
 package com.akine.resource.api.dto;
 
 import com.akine.resource.application.MedicionDefinicionView;
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.MedicionTipo;
 import com.akine.resource.spi.SentidoDeMejora;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -73,7 +74,15 @@ public record MedicionDefinicionResponse(
 		@Schema(
 				description = "Version que hay que reenviar para editarla. Si quedo vieja, 409",
 				example = "0")
-		long version) {
+		long version,
+
+		@Schema(description = "Grupo de la medida en la evolucion del paciente (0.239.0)",
+				example = "MOVILIDAD")
+		GrupoDeMedida grupo,
+
+		@Schema(description = "Referencia de cambio importante, en la unidad de la medida "
+				+ "(0.239.0). null si no tiene", example = "9")
+		BigDecimal cambioImportante) {
 
 	public static MedicionDefinicionResponse from(MedicionDefinicionView vista) {
 		return new MedicionDefinicionResponse(
@@ -91,6 +100,8 @@ public record MedicionDefinicionResponse(
 				vista.estado(),
 				vista.deletedAt(),
 				vista.deactivationReason(),
-				vista.version());
+				vista.version(),
+				vista.grupo(),
+				vista.cambioImportante());
 	}
 }

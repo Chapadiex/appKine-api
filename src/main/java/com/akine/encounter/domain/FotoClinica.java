@@ -13,11 +13,22 @@ import java.util.List;
  * @param tratamientos los tratamientos VIGENTES, en orden cronologico
  * @param mediciones   las mediciones de la sesion
  */
-public record FotoClinica(List<Tratamiento> tratamientos, List<SesionMedicion> mediciones) {
+public record FotoClinica(
+		List<Tratamiento> tratamientos, List<SesionMedicion> mediciones, List<Actividad> actividades) {
 
 	public FotoClinica {
 		tratamientos = tratamientos == null ? List.of() : List.copyOf(tratamientos);
 		mediciones = mediciones == null ? List.of() : List.copyOf(mediciones);
+		actividades = actividades == null ? List.of() : List.copyOf(actividades);
+	}
+
+	/** Sin actividades: los caminos anteriores a V96. */
+	public FotoClinica(List<Tratamiento> tratamientos, List<SesionMedicion> mediciones) {
+		this(tratamientos, mediciones, null);
+	}
+
+	/** El valor de una actividad con el nombre que la actividad tiene al tomar la foto (V96). */
+	public record Actividad(SesionActividad valor, String nombre) {
 	}
 
 	/** Un tratamiento vivo con sus parametros. */

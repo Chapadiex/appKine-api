@@ -1,7 +1,9 @@
 package com.akine.resource.api.dto;
 
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.SentidoDeMejora;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -70,5 +72,23 @@ public record UpdateMedicionDefinicionRequest(
 				example = "0",
 				requiredMode = Schema.RequiredMode.REQUIRED)
 		@NotNull(message = "La version es obligatoria para editar una definicion de medida")
-		Long version) {
+		Long version,
+
+		@Schema(description = "Nuevo grupo de la medida (0.239.0). Si se omite, queda el que estaba",
+				example = "MOVILIDAD",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+		GrupoDeMedida grupo,
+
+		@Schema(description = "Nueva referencia de cambio importante (0.239.0). Se ignora si "
+				+ "clearCambioImportante es true",
+				example = "9",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+		@DecimalMin(value = "0", inclusive = false,
+				message = "La referencia de cambio importante tiene que ser mayor que cero")
+		BigDecimal cambioImportante,
+
+		@Schema(description = "Deja la medida sin referencia de cambio importante (0.239.0)",
+				example = "false",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+		Boolean clearCambioImportante) {
 }

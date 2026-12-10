@@ -1,6 +1,8 @@
 package com.akine.clinical.application;
 
 import com.akine.clinical.domain.CasoClinico;
+import com.akine.clinical.spi.LadoDelCaso;
+import com.akine.clinical.spi.ZonaCorporal;
 
 import java.time.Instant;
 import java.util.List;
@@ -34,7 +36,9 @@ public record CasoClinicoView(
 		Long cerradoPor,
 		String motivoCierre,
 		List<CasoProfesionalView> equipo,
-		long version) {
+		long version,
+		ZonaCorporal zona,
+		LadoDelCaso lateralidad) {
 
 	public static CasoClinicoView de(CasoClinico caso, List<CasoProfesionalView> equipo) {
 		return de(caso, equipo, null);
@@ -59,7 +63,9 @@ public record CasoClinicoView(
 				caso.getCerradoPor(),
 				caso.getMotivoCierre(),
 				List.copyOf(equipo),
-				caso.getVersion());
+				caso.getVersion(),
+				caso.getZona(),
+				caso.getLateralidad());
 	}
 
 	/**
@@ -69,6 +75,7 @@ public record CasoClinicoView(
 	public CasoClinicoView conVersion(long nuevaVersion) {
 		return new CasoClinicoView(id, historiaClinicaId, numeroCaso, ofertaId, ofertaConsultorioId,
 				ofertaNombre, diagnosticoPresuntivo, objetivoTerapeutico, estado, abiertoEn,
-				abiertoPor, cerradoEn, cerradoPor, motivoCierre, equipo, nuevaVersion);
+				abiertoPor, cerradoEn, cerradoPor, motivoCierre, equipo, nuevaVersion, zona,
+				lateralidad);
 	}
 }

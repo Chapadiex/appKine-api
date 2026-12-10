@@ -1,5 +1,6 @@
 package com.akine.resource.application;
 
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.SentidoDeMejora;
 
 import java.math.BigDecimal;
@@ -37,5 +38,17 @@ public record MedicionDefinicionEdicionCommand(
 		SentidoDeMejora mejoraCuando,
 		boolean clearMejoraCuando,
 
-		long expectedVersion) {
+		long expectedVersion,
+		GrupoDeMedida grupo,
+		BigDecimal cambioImportante,
+		boolean clearCambioImportante) {
+
+	/** Sin grupo ni referencia: los caminos anteriores a V94. */
+	@SuppressWarnings("checkstyle:ParameterNumber")
+	public MedicionDefinicionEdicionCommand(String name, String descripcion, String unidad,
+			BigDecimal minimo, BigDecimal maximo, boolean clearRango, SentidoDeMejora mejoraCuando,
+			boolean clearMejoraCuando, long expectedVersion) {
+		this(name, descripcion, unidad, minimo, maximo, clearRango, mejoraCuando,
+				clearMejoraCuando, expectedVersion, null, null, false);
+	}
 }

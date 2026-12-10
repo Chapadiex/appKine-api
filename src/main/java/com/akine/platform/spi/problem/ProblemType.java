@@ -1597,7 +1597,24 @@ public enum ProblemType {
 	/** 409: el plan de tratamiento no tiene sesiones disponibles para ese servicio. */
 	PORTAL_PLAN_SIN_SESIONES("portal-plan-sin-sesiones"),
 	/** 400: se pidieron a la vez la IA integrada y la IA con key propia; son niveles excluyentes. */
-	IA_NIVELES_EXCLUYENTES("ia-niveles-excluyentes");
+	IA_NIVELES_EXCLUYENTES("ia-niveles-excluyentes"),
+	/** 404: la meta del caso no existe, se saco, o es de otro caso u organizacion (V95). */
+	META_DEL_CASO_NO_ACCESIBLE("meta-del-caso-no-accesible"),
+	/**
+	 * 409: el caso ya tiene una meta viva para esa medida y ese lado (V95). Lleva
+	 * {@code metaExistenteId}: lo que corresponde es editar esa.
+	 */
+	META_DEL_CASO_DUPLICADA("meta-del-caso-duplicada"),
+	/**
+	 * 404: la actividad no existe, se saco, o es de otro caso u organizacion (V96). Tambien la
+	 * emite {@code encounter} cuando se carga el valor de una actividad que no es del caso de la
+	 * sesion.
+	 */
+	ACTIVIDAD_DEL_CASO_NO_ACCESIBLE("actividad-del-caso-no-accesible"),
+	/** 409: el caso ya tiene 3 actividades vivas (V96). Lleva {@code maximo}. */
+	ACTIVIDADES_DEL_CASO_COMPLETAS("actividades-del-caso-completas"),
+	/** 409: el caso ya tiene una actividad viva con ese nombre (V96). */
+	ACTIVIDAD_DEL_CASO_DUPLICADA("actividad-del-caso-duplicada");
 
 	/** Prefijo unico de los {@code type} del proyecto (ADR-0005). */
 	public static final String BASE = "https://akine.app/problems/";
