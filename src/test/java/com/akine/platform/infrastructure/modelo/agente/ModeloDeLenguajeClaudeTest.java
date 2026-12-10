@@ -74,6 +74,39 @@ class ModeloDeLenguajeClaudeTest {
 	}
 
 	@Test
+	void el_bloque_de_sistema_va_con_cache_control_ephemeral_en_completar_y_completar_json() throws Exception {
+		when(mensajes.create(any(MessageCreateParams.class), any(RequestOptions.class)))
+				.thenReturn(respuesta(null, "{\"sugerencias\":[]}"));
+
+		modelo.completar(CONVERSACION, new OpcionesGeneracion(BigDecimal.ZERO, 100), PLAZO);
+		assertThat(cuerpoEnviado().path("system").get(0).path("cache_control").path("type").asText())
+				.isEqualTo("ephemeral");
+
+		modelo.completarJson(CONVERSACION, ESQUEMA, OPCIONES, PLAZO);
+		JsonNode sistemaConEsquema = cuerpoEnviado().path("system").get(0);
+		assertThat(sistemaConEsquema.path("cache_control").path("type").asText()).isEqualTo("ephemeral");
+
+		// Sin esquema el sistema suma la instruccion de JSON, y sigue en un unico bloque cacheado.
+		modelo.completarJson(CONVERSACION, null, OPCIONES, PLAZO);
+		JsonNode sistemaSinEsquema = cuerpoEnviado().path("system");
+		assertThat(sistemaSinEsquema).hasSize(1);
+		assertThat(sistemaSinEsquema.get(0).path("cache_control").path("type").asText()).isEqualTo("ephemeral");
+		// Sin ttl: rige el de 5 minutos por defecto.
+		assertThat(sistemaSinEsquema.get(0).path("cache_control").has("ttl")).isFalse();
+	}
+
+	@Test
+	void sin_mensaje_de_sistema_no_manda_bloque_system() throws Exception {
+		when(mensajes.create(any(MessageCreateParams.class), any(RequestOptions.class)))
+				.thenReturn(respuesta(null, "ok"));
+
+		modelo.completar(List.of(new MensajeChat(Rol.USUARIO, "hola")), new OpcionesGeneracion(BigDecimal.ZERO, 100),
+				PLAZO);
+
+		assertThat(cuerpoEnviado().has("system")).isFalse();
+	}
+
+	@Test
 	void nunca_manda_temperature_top_p_ni_top_k_y_deja_margen_para_el_pensamiento() throws Exception {
 		when(mensajes.create(any(MessageCreateParams.class), any(RequestOptions.class)))
 				.thenReturn(respuesta(null, "ok"));
@@ -255,6 +288,20 @@ class ModeloDeLenguajeClaudeTest {
 		assertThat(fragmentos).containsExactly("La ", "sesión ", "dura 45.");
 		assertThat(estadisticas.tokensEntrada()).isEqualTo(12);
 		assertThat(estadisticas.tokensSalida()).isEqualTo(7);
+	}
+
+	@Test
+	void generar_tambien_manda_el_sistema_con_cache_control() throws Exception {
+		StreamResponse<BetaRawMessageStreamEvent> flujo = flujo(inicio(1), texto("ok"), fin(1));
+		when(mensajes.createStreaming(any(MessageCreateParams.class), any(RequestOptions.class))).thenReturn(flujo);
+
+		modelo.generar(CONVERSACION, OPCIONES, PLAZO, f -> { }, () -> false);
+
+		ArgumentCaptor<MessageCreateParams> params = ArgumentCaptor.forClass(MessageCreateParams.class);
+		verify(mensajes).createStreaming(params.capture(), any(RequestOptions.class));
+		JsonNode cuerpo = ObjectMappers.jsonMapper().readTree(
+				ObjectMappers.jsonMapper().writeValueAsString(params.getValue()._body()));
+		assertThat(cuerpo.path("system").get(0).path("cache_control").path("type").asText()).isEqualTo("ephemeral");
 	}
 
 	@Test

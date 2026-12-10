@@ -122,6 +122,16 @@ final class ControlDelDictado {
 		if (propuesta.evolucion() != null) {
 			cubiertas.addAll(DE_EVOLUCION);
 		}
+		return sinUbicar(dictado, cubiertas);
+	}
+
+	/**
+	 * Las frases del dictado, tal como se dijeron, cuyas palabras con contenido no estan (la mitad o
+	 * mas) en {@code cubiertas}. Lo comparten la evaluacion y la ficha.
+	 *
+	 * @param cubiertas palabras normalizadas ({@link #palabras}) que algun campo o cita ya cubrio
+	 */
+	static List<String> sinUbicar(String dictado, Set<String> cubiertas) {
 		List<String> perdidas = new ArrayList<>();
 		for (String frase : SEPARADOR.split(dictado)) {
 			List<String> conContenido = conContenido(frase);
@@ -140,11 +150,21 @@ final class ControlDelDictado {
 		return palabras(dictado).stream().anyMatch(palabras::contains);
 	}
 
+	/** Si el modelo puso un relleno ("NO_APLICA", "ninguno") donde no tenia nada que poner. */
+	static boolean esRelleno(String valor) {
+		return valor == null || RELLENOS.contains(valor.strip().toLowerCase(Locale.ROOT));
+	}
+
+	/** Si una palabra ya normalizada dice algo por si sola: cuatro letras o mas y que no sea de relleno. */
+	static boolean esPalabraConContenido(String palabra) {
+		return palabra.length() >= 4 && !VACIAS.contains(palabra);
+	}
+
 	private static List<String> conContenido(String texto) {
 		return palabras(texto).stream().filter(p -> p.length() >= 4 && !VACIAS.contains(p)).toList();
 	}
 
-	private static boolean cubierta(String palabra, Set<String> cubiertas) {
+	static boolean cubierta(String palabra, Set<String> cubiertas) {
 		if (cubiertas.contains(palabra)) {
 			return true;
 		}

@@ -1,6 +1,8 @@
 package com.akine.billing.infrastructure;
 
 import com.akine.billing.domain.PermissionCodes;
+import com.akine.contracting.spi.CoberturaCatalogoDirectory;
+import com.akine.contracting.spi.FinanciadorSnapshot;
 import com.akine.reporting.spi.AdvertenciaDeReporte;
 import com.akine.reporting.spi.AporteDeReporte;
 import com.akine.reporting.spi.ConsultaDeReporte;
@@ -60,15 +62,18 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 	private final ObligacionRepository obligaciones;
 	private final PresentacionRepository presentaciones;
 	private final FinanciadorPagoRepository pagos;
+	private final CoberturaCatalogoDirectory financiadores;
 
 	public FinanciadoresEnElReporte(
 			ObligacionRepository obligaciones,
 			PresentacionRepository presentaciones,
-			FinanciadorPagoRepository pagos) {
+			FinanciadorPagoRepository pagos,
+			CoberturaCatalogoDirectory financiadores) {
 
 		this.obligaciones = obligaciones;
 		this.presentaciones = presentaciones;
 		this.pagos = pagos;
+		this.financiadores = financiadores;
 	}
 
 	@Override
@@ -136,7 +141,7 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 			pendiente = pendiente.add(filaPendiente);
 
 			filas.add(FilaDeReporte.de(
-					String.valueOf(financiador),
+					nombreDe(org, financiador),
 					cero(prestadoPorFinanciador.get(financiador)).toPlainString(),
 					filaPresentado.toPlainString(),
 					filaFacturado.toPlainString(),
@@ -154,7 +159,7 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 				break;
 			}
 			filas.add(FilaDeReporte.de(
-					String.valueOf(sinLote.getKey()),
+					nombreDe(org, sinLote.getKey()),
 					sinLote.getValue().toPlainString(),
 					"0", "0", "0", "0", "0"));
 		}
@@ -201,6 +206,16 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 				List.of("Financiador", "Prestado", "Presentado", "Facturado", "Debitado",
 						"Cobrado", "Pendiente"),
 				filas, advertencias);
+	}
+
+	/**
+	 * El nombre de la obra social para la primera columna, que antes mostraba su id interno. Si el
+	 * financiador ya no se encuentra queda el id, para que la fila no pierda su dueno.
+	 */
+	private String nombreDe(long organizationId, long financiadorId) {
+		return financiadores.findFinanciador(organizationId, financiadorId)
+				.map(FinanciadorSnapshot::nombre)
+				.orElse(String.valueOf(financiadorId));
 	}
 
 	/** Un {@code SUM} sin filas devuelve {@code null}, y un {@code null} se lee como "sin dato". */

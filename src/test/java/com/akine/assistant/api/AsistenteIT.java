@@ -191,6 +191,51 @@ class AsistenteIT {
 	}
 
 	@Test
+	void la_propuesta_de_ficha_devuelve_items_con_cita_y_lo_que_no_se_cubre_como_sin_ubicar() throws Exception {
+		modelo.responderJson("{\"items\":[{\"campo\":\"CONDICION\",\"valor\":\"DIABETES\",\"cita\":\"Tiene diabetes\"},"
+				+ "{\"campo\":\"PESO\",\"valor\":\"90\",\"cita\":\"pesa 90 kilos\"},"
+				+ "{\"campo\":\"ANTECEDENTE\",\"tipo\":\"ALERGIA\",\"valor\":\"penicilina\","
+				+ "\"cita\":\"alergico a la penicilina\"}]}");
+
+		HttpResponse<String> r = post("/api/v1/consultorios/" + centroA.consultorioId() + "/dictado/fichas",
+				centroA.token(), "{\"texto\":\"Tiene diabetes, alérgico a la penicilina. Le duele la espalda.\"}");
+
+		assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+		JsonNode items = JSON.readTree(r.body()).get("items");
+		assertThat(items).hasSize(3);
+		assertThat(items.get(0).get("campo").asString()).isEqualTo("CONDICION");
+		assertThat(items.get(0).get("valor").asString()).isEqualTo("DIABETES");
+		assertThat(items.get(0).get("cita").asString()).isEqualTo("Tiene diabetes");
+		assertThat(items.get(0).get("origen").asString()).isEqualTo("MODELO");
+		// El peso no esta en el dictado: se descarta. La cita sin tilde se acepta.
+		assertThat(items.get(1).get("tipo").asString()).isEqualTo("ALERGIA");
+		assertThat(items.get(2).get("campo").asString()).isEqualTo("OBSERVACION");
+		assertThat(items.get(2).get("valor").asString()).isEqualTo("Le duele la espalda");
+		assertThat(items.get(2).get("origen").asString()).isEqualTo("SIN_UBICAR");
+	}
+
+	@Test
+	void la_propuesta_de_ficha_rechaza_un_texto_vacio_o_de_mas_de_4000_caracteres() throws Exception {
+		String ruta = "/api/v1/consultorios/" + centroA.consultorioId() + "/dictado/fichas";
+
+		HttpResponse<String> vacio = post(ruta, centroA.token(), "{\"texto\":\"  \"}");
+		HttpResponse<String> largo = post(ruta, centroA.token(), "{\"texto\":\"" + "a".repeat(4001) + "\"}");
+
+		assertThat(vacio.statusCode()).as(vacio.body()).isEqualTo(400);
+		assertThat(largo.statusCode()).as(largo.body()).isEqualTo(400);
+	}
+
+	@Test
+	void un_paciente_no_puede_proponer_una_ficha() throws Exception {
+		Sesion paciente = conRolEn(centroA, "dictado-ficha-paciente", "PACIENTE");
+
+		HttpResponse<String> r = post("/api/v1/consultorios/" + centroA.consultorioId() + "/dictado/fichas",
+				paciente.token(), "{\"texto\":\"Tiene diabetes\"}");
+
+		assertThat(r.statusCode()).as(r.body()).isEqualTo(403);
+	}
+
+	@Test
 	void un_paciente_no_puede_dictar() throws Exception {
 		Sesion paciente = conRolEn(centroA, "dictado-paciente", "PACIENTE");
 

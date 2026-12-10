@@ -1,5 +1,7 @@
 package com.akine.billing.infrastructure;
 
+import com.akine.contracting.spi.CoberturaCatalogoDirectory;
+import com.akine.contracting.spi.FinanciadorSnapshot;
 import com.akine.reporting.spi.AdvertenciaDeReporte;
 import com.akine.reporting.spi.AporteDeReporte;
 import com.akine.reporting.spi.ConsultaDeReporte;
@@ -19,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -65,12 +68,13 @@ class FinanciadoresEnElReporteTest {
 	@Mock private ObligacionRepository obligaciones;
 	@Mock private PresentacionRepository presentaciones;
 	@Mock private FinanciadorPagoRepository pagos;
+	@Mock private CoberturaCatalogoDirectory financiadores;
 
 	private FinanciadoresEnElReporte contributor;
 
 	@BeforeEach
 	void setUp() {
-		contributor = new FinanciadoresEnElReporte(obligaciones, presentaciones, pagos);
+		contributor = new FinanciadoresEnElReporte(obligaciones, presentaciones, pagos, financiadores);
 	}
 
 	@Test
@@ -368,10 +372,14 @@ class FinanciadoresEnElReporteTest {
 				.willReturn(List.<Object[]>of(
 						new Object[] {OSDE, bd("50000"), bd("0"), bd("0"), bd("0"), bd("50000")}));
 
+		// La primera columna es el nombre de la obra social; si ya no se encuentra, queda el id.
+		given(financiadores.findFinanciador(ORG_ID, OSDE)).willReturn(Optional.of(
+				new FinanciadorSnapshot(OSDE, ORG_ID, "OSDE", "OSDE", "PREPAGA", null, true)));
+
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
 		assertThat(aporte.filas()).extracting(FilaDeReporte::celdas).containsExactly(
-				List.of("11", "100000", "50000", "0", "0", "0", "50000"),
+				List.of("OSDE", "100000", "50000", "0", "0", "0", "50000"),
 				List.of("22", "30000", "0", "0", "0", "0", "0"));
 		BigDecimal prestadoDelDetalle = aporte.filas().stream()
 				.map(fila -> new BigDecimal(fila.celdas().get(1)))

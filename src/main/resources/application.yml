@@ -180,7 +180,7 @@ akine:
   # Version SemVer del contrato OpenAPI publicado. Debe coincidir con la propiedad
   # akine.contract.version del pom.xml.
   contract:
-    version: 0.234.0
+    version: 0.238.0
   security:
     cors:
       # Nunca comodin: allowCredentials(true) lo prohibe y el frontend necesita credentials
@@ -337,6 +337,10 @@ akine:
       idioma: ${AKINE_DICTADO_IDIOMA:es}
       timeout-segundos: ${AKINE_DICTADO_TIMEOUT_SEGUNDOS:180}
       concurrencia: ${AKINE_DICTADO_CONCURRENCIA:2}
+      # vocabulario-ficha: lista de palabras que se le suman a Whisper al dictar la ficha de ingreso
+      # (contexto=FICHA). Sin definir, rige la lista por defecto de DictadoProperties (condiciones del catalogo,
+      # medicamentos y antecedentes). Con el vocabulario base tiene que entrar en ~224 tokens: si no entra, se
+      # recorta el base, nunca este.
 
   notification:
     email:

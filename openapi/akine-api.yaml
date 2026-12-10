@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.234.0
+  version: 0.238.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -7397,6 +7397,87 @@ paths:
       summary: Repartir un texto dictado entre los campos de la evaluacion
       tags:
       - Dictado
+  /api/v1/consultorios/{consultorioId}/dictado/fichas:
+    post:
+      description: |-
+        Propone ocupacion, peso, altura, actividad, condiciones, antecedentes y observaciones a partir de un texto dictado. Cada dato vuelve con la `cita` del dictado de donde sale. Lo decide el servicio de IA del plan del centro (Claude con su credencial; sin IA o sin credencial, 503 `asistente-sin-servicio`), y el servidor descarta lo que la cita no respalda: una cita que no esta en el dictado, un valor que la cita no dice, un numero fuera de rango. Lo negado ("sin alergias conocidas") vuelve como observacion con `origen = NEGADO`; una condicion de la lista negada ("no es hipertenso"), como `CONDICION` con su codigo y `origen = NEGADO`, para sacarla de la ficha. Lo dicho que ningun dato cubre vuelve como observacion con `origen = SIN_UBICAR`: nada se pierde. **No escribe en la ficha**: la pantalla muestra la propuesta y aplica lo que corresponde.
+
+        Requiere `dictado:use` y el interruptor `akine.dictado.enabled`. No guarda nada: el texto se guarda cuando el profesional guarda la pantalla.
+      operationId: proponerFichaDictada
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProponerFichaDictada"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropuestaDeFichaDictada"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/PropuestaDeFichaDictada"
+          description: La propuesta
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`validation-error`: texto vacio o de mas de 4000 caracteres"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `dictado:use` o sin contexto de trabajo activo
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`not-found`: la sede no existe o es de otro tenant"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`dictado-deshabilitado`: el interruptor esta apagado o el\
+            \ centro no dio el consentimiento de IA"
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`dictado-no-disponible`: el modelo no responde o vencio el\
+            \ plazo; `asistente-sin-servicio`: el centro no tiene IA o su credencial\
+            \ no sirve"
+      summary: Repartir un texto dictado entre los campos de la ficha de ingreso
+      tags:
+      - Dictado
   /api/v1/consultorios/{consultorioId}/dictado/transcripciones:
     post:
       description: |-
@@ -7411,6 +7492,14 @@ paths:
         schema:
           type: integer
           format: int64
+      - description: "Para que se dicta. `FICHA` le suma a Whisper el vocabulario\
+          \ de la ficha de ingreso (condiciones, medicamentos, antecedentes); otro\
+          \ valor o ausente, el de siempre"
+        in: query
+        name: contexto
+        required: false
+        schema:
+          type: string
       requestBody:
         content:
           multipart/form-data:
@@ -8686,6 +8775,55 @@ paths:
       summary: "Turnos que dejaria afuera la baja de una excepcion, sin aplicarla"
       tags:
       - Excepciones de disponibilidad
+  /api/v1/consultorios/{consultorioId}/financiadores/estados-de-cuenta:
+    get:
+      description: |-
+        Una fila por obra social con liquidaciones presentadas o con prestaciones sin presentar: presentado, debitado, retenido, cobrado, saldo y lo que falta presentar. Las que deben primero, de mayor a menor saldo; saldo cero es al dia. El detalle de cada una es `verEstadoDeCuentaDeFinanciador`.
+
+        **De toda la organizacion**, igual que el estado de cuenta. La sede de la ruta solo decide el acceso.
+      operationId: listarEstadosDeCuentaDeFinanciadores
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResumenDeFinanciador"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResumenDeFinanciador"
+          description: "Las obras sociales, las que deben primero"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `cobro:register` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe
+      summary: Que obra social esta al dia y cual debe
+      tags:
+      - Liquidaciones
   /api/v1/consultorios/{consultorioId}/financiadores/{financiadorId}/cuenta-corriente:
     get:
       description: |-
@@ -9312,6 +9450,55 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "La sede, el turno o la oferta no existen, o son de otro tenant"
       summary: Quienes esperan un lugar como ese
+      tags:
+      - Lista de espera
+  /api/v1/consultorios/{consultorioId}/lista-de-espera/huecos-liberados:
+    get:
+      description: "Los turnos cancelados de los proximos 30 dias cuyo horario sigue\
+        \ libre y que al menos una entrada activa acepta, del mas cercano al mas lejano.\
+        \ Cuenta toda cancelacion: desde el panel, el portal del paciente, una serie\
+        \ o un lote. Se calcula al leer. Exige `turno:read`."
+      operationId: huecosLiberadosDeListaDeEspera
+      parameters:
+      - in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HuecoLiberado"
+            application/problem+json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HuecoLiberado"
+          description: Horarios liberados
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Sin `turno:read` en esa sede
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede no existe o es de otro tenant
+      summary: Horarios que libero una cancelacion y le sirven a alguien que espera
       tags:
       - Lista de espera
   /api/v1/consultorios/{consultorioId}/lista-de-espera/{entradaId}/asignacion:
@@ -47561,6 +47748,51 @@ components:
           description: "Hora local de cierre, EXCLUSIVA. La medianoche viaja como\
             \ 24:00"
           example: 13:00
+    HuecoLiberado:
+      type: object
+      description: "Un horario que libero una cancelacion, sigue libre y le sirve\
+        \ a alguien de la lista de espera."
+      properties:
+        canceladoEn:
+          type: string
+          format: date-time
+        enEspera:
+          type: integer
+          format: int32
+          description: Cuantas entradas activas de la lista aceptan este horario
+          example: 2
+        fin:
+          type: string
+          format: date-time
+        inicio:
+          type: string
+          format: date-time
+        ofertaId:
+          type: integer
+          format: int64
+          example: 42
+        ofertaNombre:
+          type: string
+          example: Kinesiologia
+        origenCancelacion:
+          type: string
+          description: Quien cancelo; nulo si no se declaro
+          enum:
+          - PACIENTE
+          - PROFESIONAL
+          - INSTITUCION
+        profesionalId:
+          type: integer
+          format: int64
+          example: 31
+        profesionalNombre:
+          type: string
+          example: "Gomez, Laura"
+        turnoId:
+          type: integer
+          format: int64
+          description: El turno cancelado; con el se piden las coincidencias
+          example: 77
     IaDePlataforma:
       type: object
       properties:
@@ -48537,6 +48769,77 @@ components:
           type: string
           description: "URI del tipo de problema, la misma del Problem Detail individual"
           example: https://akine.app/problems/participacion-sin-derivacion
+    ItemDeFichaDictada:
+      type: object
+      properties:
+        anio:
+          type: integer
+          format: int32
+          description: "Anio del antecedente, entre 1900 y el actual"
+          example: 2019
+        campo:
+          type: string
+          description: Campo de la ficha al que va el dato
+          enum:
+          - OCUPACION
+          - PESO
+          - ALTURA
+          - ACTIVIDAD
+          - DETALLE_ACTIVIDAD
+          - CONDICION
+          - OTRA_CONDICION
+          - ANTECEDENTE
+          - OBSERVACION
+        cita:
+          type: string
+          description: Las palabras del dictado de donde sale el dato
+          example: alérgico a la penicilina
+        origen:
+          type: string
+          description: "`MODELO`: lo propuso el modelo y paso el control. `SIN_UBICAR`:\
+            \ frase dictada que ninguna cita cubrio, va a observaciones. `NEGADO`:\
+            \ dato que el paciente nego; en `OBSERVACION` (\"sin alergias conocidas\"\
+            ) va a observaciones y no se carga como dato, y en `CONDICION` (\"no es\
+            \ hipertenso\", con el codigo en `valor`) la condicion se saca de la ficha"
+          enum:
+          - MODELO
+          - SIN_UBICAR
+          - NEGADO
+        tipo:
+          type: string
+          description: Clase de antecedente; solo con `campo = ANTECEDENTE`
+          enum:
+          - MEDICO
+          - QUIRURGICO
+          - ALERGIA
+          - MEDICACION
+          - FAMILIAR
+          - HABITO
+          - OTRO
+        valor:
+          type: string
+          description: "El dato: descripcion o texto; peso en kg o altura en cm como\
+            \ numero; codigo de la condicion (`DIABETES`, `Artrosis`...); o nivel\
+            \ de actividad (`SEDENTARIO`, `OCASIONAL`, `REGULAR`, `DEPORTISTA`)"
+          example: penicilina
+        vecesPorSemana:
+          type: integer
+          format: int32
+          description: "Cuantas veces por semana hace la actividad, como se dijo (\"\
+            tres veces por semana\" es 3, \"todos los dias\" es 7); solo con `campo\
+            \ = DETALLE_ACTIVIDAD` y solo si la cita dice la frecuencia"
+          example: 3
+          maximum: 7
+          minimum: 1
+        zona:
+          type: string
+          description: Zona del cuerpo del antecedente
+          example: rodilla
+          maxLength: 120
+      required:
+      - campo
+      - origen
+      - valor
     ItemDeLoteDeAsistencia:
       type: object
       description: "Resultado individual. Un fallo aca no revierte los items anteriores:\
@@ -54563,6 +54866,18 @@ components:
           minLength: 0
       required:
       - texto
+    ProponerFichaDictada:
+      type: object
+      properties:
+        texto:
+          type: string
+          description: "El texto dictado, normalmente el que devolvio la transcripcion"
+          example: "Pesa setenta y dos kilos, es docente. Tiene diabetes, sedentario.\
+            \ Alérgico a la penicilina."
+          maxLength: 4000
+          minLength: 0
+      required:
+      - texto
     PropuestaDeEvaluacionDictada:
       type: object
       properties:
@@ -54608,6 +54923,17 @@ components:
           type: string
           description: Lo dicho que no entro en ningun campo; la pantalla ofrece llevarlo
             a las notas
+    PropuestaDeFichaDictada:
+      type: object
+      properties:
+        items:
+          type: array
+          description: "Los datos que el dictado cargaria. Primero los del modelo,\
+            \ despues lo negado y al final lo que ninguna cita cubrio"
+          items:
+            $ref: "#/components/schemas/ItemDeFichaDictada"
+      required:
+      - items
     PruebaArca:
       type: object
       description: "Resultado de probar la conexion con ARCA. Una falla viaja aca,\
@@ -57212,6 +57538,44 @@ components:
           description: Una fila por moneda. Vacio si no hubo egresos en el periodo
           items:
             $ref: "#/components/schemas/TotalesDeEgresos"
+    ResumenDeFinanciador:
+      type: object
+      description: Una obra social en el resumen de quien esta al dia y quien debe.
+        De toda la organizacion.
+      properties:
+        financiadorId:
+          type: integer
+          format: int64
+          example: 31
+        financiadorNombre:
+          type: string
+          example: OSDE
+        prestacionesSinPresentar:
+          type: integer
+          format: int32
+          example: 14
+        saldo:
+          type: number
+          description: "Lo presentado que todavia no se explico: presentado - debitado\
+            \ - retenido - cobrado. Cero es al dia."
+          example: 99000.0
+        sinPresentar:
+          type: number
+          description: Lo atendido que todavia no esta en ninguna liquidacion
+          example: 42000.0
+        totalCobrado:
+          type: number
+          example: 380000.0
+        totalDebitado:
+          type: number
+          example: 12000.0
+        totalPresentado:
+          type: number
+          example: 500000.0
+        totalRetenido:
+          type: number
+          description: Retenciones y descuentos
+          example: 9000.0
     ResumenDeHonorarios:
       type: object
       description: "Los numeros de la tira de honorarios (DP-45). Es honorario y su\

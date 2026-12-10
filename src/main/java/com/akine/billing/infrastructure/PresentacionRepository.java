@@ -151,6 +151,20 @@ public interface PresentacionRepository
 
 	@Override
 	@Query("""
+			SELECT new com.akine.billing.domain.port.TotalesPorFinanciador(
+			           p.financiadorId, SUM(p.totalPresentado), SUM(p.totalDebitado), SUM(p.totalRetenido),
+			           SUM(p.totalCobrado), SUM(p.saldo))
+			  FROM Presentacion p
+			 WHERE p.organizationId = :organizationId
+			   AND p.estado <> com.akine.billing.domain.EstadoPresentacion.ANULADA
+			   AND p.deletedAt IS NULL
+			 GROUP BY p.financiadorId
+			""")
+	List<com.akine.billing.domain.port.TotalesPorFinanciador> sumarCuentasPorFinanciador(
+			@Param("organizationId") long organizationId);
+
+	@Override
+	@Query("""
 			SELECT p FROM Presentacion p
 			 WHERE p.organizationId = :organizationId
 			   AND p.financiadorId = :financiadorId

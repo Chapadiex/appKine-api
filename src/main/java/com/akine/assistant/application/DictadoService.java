@@ -1,5 +1,6 @@
 package com.akine.assistant.application;
 
+import com.akine.assistant.domain.ContextoDeDictado;
 import com.akine.assistant.domain.DictadoAjustes;
 import com.akine.assistant.domain.PermissionCodes;
 import com.akine.assistant.domain.exception.DictadoDeshabilitadoException;
@@ -46,16 +47,19 @@ public class DictadoService {
 	private final Transcriptor transcriptor;
 	private final RepartidorDeEvaluacion repartidor;
 	private final FuncionesIaDelCentro funcionesIa;
+	private final RepartidorDeFicha repartidorDeFicha;
 	private final Clock clock = Clock.systemUTC();
 
 	public DictadoService(DictadoAjustes ajustes, PermissionGuard permissionGuard, ConsultorioDirectory sedes,
-			Transcriptor transcriptor, RepartidorDeEvaluacion repartidor, FuncionesIaDelCentro funcionesIa) {
+			Transcriptor transcriptor, RepartidorDeEvaluacion repartidor, FuncionesIaDelCentro funcionesIa,
+			RepartidorDeFicha repartidorDeFicha) {
 		this.ajustes = ajustes;
 		this.permissionGuard = permissionGuard;
 		this.sedes = sedes;
 		this.transcriptor = transcriptor;
 		this.repartidor = repartidor;
 		this.funcionesIa = funcionesIa;
+		this.repartidorDeFicha = repartidorDeFicha;
 	}
 
 	/**
@@ -66,6 +70,12 @@ public class DictadoService {
 	 * @throws com.akine.assistant.domain.exception.DictadoNoDisponibleException si Whisper no responde (503)
 	 */
 	public String transcribir(ActorDelAsistente actor, long consultorioId, byte[] audio, String tipoContenido) {
+		return transcribir(actor, consultorioId, audio, tipoContenido, ContextoDeDictado.GENERAL);
+	}
+
+	/** Igual, con el contexto del dictado: {@code FICHA} le da a Whisper el vocabulario de la ficha de ingreso. */
+	public String transcribir(ActorDelAsistente actor, long consultorioId, byte[] audio, String tipoContenido,
+			ContextoDeDictado contexto) {
 		autorizar(actor, consultorioId);
 		if (audio == null || audio.length == 0) {
 			throw new DictadoInvalidoException("No llego audio para transcribir.");
@@ -78,7 +88,7 @@ public class DictadoService {
 			throw new DictadoInvalidoException("El archivo no es una grabacion de audio.");
 		}
 		long inicio = System.nanoTime();
-		String texto = transcriptor.transcribir(audio, tipo, ajustes.plazo());
+		String texto = transcriptor.transcribir(audio, tipo, ajustes.plazo(), contexto);
 		log.info("Dictado transcripto: bytes={} ms={} vacio={}", audio.length,
 				(System.nanoTime() - inicio) / 1_000_000, texto.isEmpty());
 		return texto;
@@ -98,6 +108,22 @@ public class DictadoService {
 					+ RepartidorDeEvaluacion.MAX_LARGO_TEXTO + " caracteres.");
 		}
 		return repartidor.repartir(actor.organizationId(), texto.strip());
+	}
+
+	/**
+	 * Propone como repartir un texto dictado entre los campos de la ficha de ingreso, cada dato con su
+	 * cita del dictado. Mismas excepciones que {@link #proponerEvaluacion}.
+	 */
+	public PropuestaDeFicha proponerFicha(ActorDelAsistente actor, long consultorioId, String texto) {
+		autorizar(actor, consultorioId);
+		if (texto == null || texto.isBlank()) {
+			throw new DictadoInvalidoException("No hay texto dictado para repartir.");
+		}
+		if (texto.length() > RepartidorDeEvaluacion.MAX_LARGO_TEXTO) {
+			throw new DictadoInvalidoException("El texto dictado supera los "
+					+ RepartidorDeEvaluacion.MAX_LARGO_TEXTO + " caracteres.");
+		}
+		return repartidorDeFicha.repartir(actor.organizationId(), texto.strip());
 	}
 
 	private void autorizar(ActorDelAsistente actor, long consultorioId) {

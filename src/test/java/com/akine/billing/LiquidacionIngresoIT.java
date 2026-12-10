@@ -147,6 +147,16 @@ class LiquidacionIngresoIT {
 		assertThat(cuenta.antiguedad()).hasSize(4);
 		assertThat(cuenta.antiguedad().getFirst().saldo()).isEqualByComparingTo("10000.00");
 		assertThat(cuenta.antiguedad().getFirst().liquidaciones()).isEqualTo(2);
+
+		// El resumen de todas las obras sociales suma lo mismo, agrupado en la base.
+		assertThat(liquidaciones.resumenDeFinanciadores(tenant.actor(), tenant.consultorioId()))
+				.singleElement().satisfies(fila -> {
+					assertThat(fila.financiadorId()).isEqualTo(tenant.financiadorId());
+					assertThat(fila.totalPresentado()).isEqualByComparingTo(cuenta.totalPresentado());
+					assertThat(fila.saldo()).isEqualByComparingTo(cuenta.saldo());
+					assertThat(fila.sinPresentar()).isEqualByComparingTo(cuenta.sinPresentar());
+					assertThat(fila.prestacionesSinPresentar()).isEqualTo(cuenta.prestacionesSinPresentar());
+				});
 	}
 
 	@Test
