@@ -13,11 +13,13 @@ import java.time.Instant;
  *                          si el turno no se cancelo
  * @param practicaId        la practica de la sede del turno (AKINE-turno-por-practica); {@code null}
  *                          en un turno de clase grupal
+ * @param profesionalMembershipId quien atiende el turno; {@code null} si no tiene profesional
  */
 public record TurnoDelCasoSnapshot(
 		long turnoId,
 		Instant inicio,
 		String estado,
 		String origenCancelacion,
-		Long practicaId) {
+		Long practicaId,
+		Long profesionalMembershipId) {
 }

@@ -36,6 +36,19 @@ public class ClinicalAutorizacionesDelCaso implements AutorizacionesDelCaso {
 				.orElse(Set.of());
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public Set<Long> delCaso(long organizationId, long casoId) {
+		return casos.findByIdAndOrganizationId(casoId, organizationId)
+				.map(caso -> items.autorizacionesConCasoDeLaHistoria(organizationId, caso.getHistoriaClinicaId())
+						.stream()
+						.filter(vinculo -> vinculo.casoId() == casoId)
+						.map(AutorizacionVinculadaACaso::autorizacionId)
+						.collect(Collectors.toCollection(java.util.TreeSet::new)))
+				.<Set<Long>>map(java.util.Collections::unmodifiableSet)
+				.orElse(Set.of());
+	}
+
 	private static Set<Long> excluidas(List<AutorizacionVinculadaACaso> vinculos, long casoId) {
 		Set<Long> deEsteCaso = vinculos.stream()
 				.filter(vinculo -> vinculo.casoId() == casoId)

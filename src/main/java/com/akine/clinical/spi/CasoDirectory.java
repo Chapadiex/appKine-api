@@ -42,6 +42,13 @@ public interface CasoDirectory {
 	Optional<CasoDetalleSnapshot> detalle(long organizationId, long casoId);
 
 	/**
+	 * Los casos de una historia, activos y cerrados, del mas reciente al mas viejo (pestana
+	 * Evolucion del paciente). Es contenido clinico: quien los pide ya paso por
+	 * {@link AccesoClinicoDirectory}. Vacio si la historia no existe o es de otro tenant.
+	 */
+	java.util.List<CasoDeLaHistoriaSnapshot> deLaHistoria(long organizationId, long historiaClinicaId);
+
+	/**
 	 * Reserva y devuelve el siguiente numero de sesion <b>dentro</b> de ese caso (regla maestra 3).
 	 *
 	 * <h2>Se llama DENTRO de la transaccion del llamador, y eso es parte del contrato</h2>
