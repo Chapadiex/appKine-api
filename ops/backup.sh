@@ -94,10 +94,12 @@ gzip -t "$parcial/db.sql.gz" || fail "db.sql.gz no es un gzip valido"
 # Una sola pasada por el dump. (No `gunzip | grep -q`: con pipefail, grep -q corta temprano,
 # gunzip muere por SIGPIPE y el pipeline "falla" justo cuando encontro lo que buscaba.)
 # pg_dump escribe cada CREATE al principio de la linea: se cuentan esos, que son exactos.
+# Las funciones se cuentan solo en public, como SQL_FUNCIONES: el esquema asistente_sql trae las
+# suyas y contarlas hacia fallar la verificacion de todo backup.
 read -r tablas_dump triggers_dump funciones_dump con_flyway completo < <(gunzip -c "$parcial/db.sql.gz" | awk '
 	/^CREATE (UNLOGGED )?TABLE / { t++ }
 	/^CREATE (CONSTRAINT )?TRIGGER / { g++ }
-	/^CREATE (OR REPLACE )?(FUNCTION|PROCEDURE|AGGREGATE) / { f++ }
+	/^CREATE (OR REPLACE )?(FUNCTION|PROCEDURE|AGGREGATE) public\./ { f++ }
 	/^CREATE TABLE public\.flyway_schema_history / { fl = 1 }
 	/^-- PostgreSQL database dump complete/ { c = 1 }
 	END { print t + 0, g + 0, f + 0, fl + 0, c + 0 }')
