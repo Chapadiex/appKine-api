@@ -206,6 +206,10 @@ class EvolucionDelPacienteIT {
 		ResumenDeLaPersona resumen = evolucionDelPaciente.resumen(deLaOtraSede.actor(), otraSede,
 				m.historiaClinicaId(), "Interconsulta");
 		assertThat(resumen.casos()).isEmpty();
+
+		long otroCaso = fixtures.crearCaso(m, 2);
+		assertThatThrownBy(() -> evolucionDelPaciente.comparar(deLaOtraSede.actor(), otraSede, caso, otroCaso,
+				"Interconsulta")).isInstanceOf(CasoNoAsignableException.class);
 	}
 
 	// =================================================================================
