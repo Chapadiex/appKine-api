@@ -185,7 +185,8 @@ public class EvolucionDelPacienteService {
 		casos.deLaHistoria(organizationId, historia.id()).forEach(c -> deLaHistoria.put(c.id(), c));
 		CasoDeLaHistoriaSnapshot este = deLaHistoria.get(casoId);
 		CasoDeLaHistoriaSnapshot otro = deLaHistoria.get(otroCasoId);
-		if (este == null || otro == null || casoId == otroCasoId) {
+		if (este == null || otro == null || casoId == otroCasoId
+				|| este.consultorioId() != consultorioId || otro.consultorioId() != consultorioId) {
 			throw new CasoNoAsignableException(otroCasoId, CasoNoAsignableException.Motivo.NO_ACCESIBLE);
 		}
 		AccesoClinicoConcedido acceso = exigirLectura(actor, organizationId, consultorioId, historia, justificacion);
