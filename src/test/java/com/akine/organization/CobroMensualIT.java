@@ -181,6 +181,29 @@ class CobroMensualIT {
 		assertThat(organizaciones(contextos.contextosSinAcceso(PLATAFORMA))).doesNotContain(org);
 	}
 
+	@Test
+	@DisplayName("A7: un centro cancelado aparece en el selector con su motivo y sigue sin poder elegirse")
+	void cancelado_se_muestra_y_no_se_elige() {
+		AltaDeCentroPlataformaService.Resultado centro = altaEnPrueba();
+		long org = centro.organizationId();
+		jdbc.update("""
+				INSERT INTO membership (organization_id, account_id, role_code, valid_from, created_at, updated_at)
+				VALUES (?, ?, 'ORG_ADMIN', now() - interval '1 day', now(), now())""", org, PLATAFORMA);
+		jdbc.update("UPDATE subscription SET status = 'CANCELADA', prueba_hasta = NULL WHERE organization_id = ?", org);
+
+		assertThat(organizaciones(contextos.authorizedContexts(PLATAFORMA))).doesNotContain(org);
+		assertThat(organizaciones(contextos.contextosSinAcceso(PLATAFORMA))).doesNotContain(org);
+		assertThat(contextos.contextosCancelados(PLATAFORMA))
+				.contains(new AuthorizedContext(org, "Centro Sintetico Cobro", centro.consultorioId(), "Sede Cobro"));
+		// La regla del 404 no cambia: ni el contexto comun ni el de solo pago.
+		assertThat(contextos.isContextAuthorized(PLATAFORMA, org, centro.consultorioId())).isFalse();
+		assertThat(contextos.admiteSoloPago(PLATAFORMA, org, centro.consultorioId())).isFalse();
+
+		// Dado de baja el centro (organizacion inactiva), ya no se muestra.
+		jdbc.update("UPDATE organization SET active = false, deleted_at = CURRENT_TIMESTAMP WHERE id = ?", org);
+		assertThat(organizaciones(contextos.contextosCancelados(PLATAFORMA))).doesNotContain(org);
+	}
+
 	private static List<Long> organizaciones(List<AuthorizedContext> lista) {
 		return lista.stream().map(AuthorizedContext::organizationId).toList();
 	}
