@@ -3,6 +3,7 @@ package com.akine.encounter.api.dto;
 import com.akine.clinical.spi.PlanVigenteSnapshot;
 import com.akine.encounter.application.EvolucionDelCasoView;
 import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
+import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -58,11 +59,39 @@ public record EvolucionDelCasoResponse(
 		EvolucionDelCasoPlanResponse plan,
 
 		@Schema(description = "Lo que el analisis dejo afuera: sesiones sin caso, recorte por tope")
-		List<String> advertencias) {
+		List<String> advertencias,
+
+		@Schema(description = "Las alertas estan prendidas (M31 y la funcion de IA del centro). Si no, "
+				+ "hallazgos viene vacio")
+		boolean alertasDisponibles,
+
+		@Schema(description = "Zona y lado mas frecuentes del dolor en las sesiones, p. ej. \"Rodilla "
+				+ "derecha\". Ausente si ninguna sesion tiene zona", example = "Rodilla derecha")
+		String problema,
+
+		@Schema(description = "Las sesiones cerradas analizadas, de la mas vieja a la mas nueva")
+		List<EvolucionDelCasoSesion> sesiones,
+
+		@Schema(description = "Cambio del dolor: promedio de las 2 primeras sesiones con EVA contra el "
+				+ "de las 3 ultimas")
+		EvolucionDelCasoCambioDelDolor cambioDelDolor,
+
+		@Schema(description = "Tramos de 14 dias o mas entre sesiones presentes consecutivas")
+		List<EvolucionDelCasoHueco> huecos,
+
+		@Schema(description = "Una marca por version del plan del caso")
+		List<EvolucionDelCasoEventoDelPlan> eventosDelPlan,
+
+		@Schema(description = "La linea \"Para hoy\". Sin items en un caso cerrado")
+		EvolucionDelCasoParaHoy paraHoy,
+
+		@Schema(description = "Lo que paso desde la ultima sesion. Ausente si el caso no tiene sesiones")
+		EvolucionDelCasoDesdeLaUltimaSesion desdeLaUltimaSesion) {
 
 	public static EvolucionDelCasoResponse de(EvolucionDelCasoView vista) {
 		AnalisisDeEvolucion analisis = vista.analisis();
 		AnalisisDeEvolucion.Indicadores ind = analisis.indicadores();
+		LecturaDelCaso lectura = vista.lectura();
 		return new EvolucionDelCasoResponse(
 				vista.casoId(),
 				vista.numeroCaso(),
@@ -81,16 +110,29 @@ public record EvolucionDelCasoResponse(
 						EvolucionDelCasoSerieResponse.de(ind.dolor()),
 						EvolucionDelCasoConteoResponse.de(ind.evolucion()),
 						EvolucionDelCasoConteoResponse.de(ind.tolerancia()),
-						ind.mediciones().stream().map(EvolucionDelCasoMedicionResponse::de).toList(),
+						ind.mediciones().stream().map(s -> EvolucionDelCasoMedicionResponse.de(s, lectura)).toList(),
 						EvolucionDelCasoAdherenciaResponse.de(ind.adherencia()),
 						new EvolucionDelCasoFrecuenciaResponse(ind.frecuencia().semanas(),
 								ind.frecuencia().realPorSemana(), ind.frecuencia().planificadaPorSemana()),
 						ind.tratamientos().stream()
 								.map(t -> new EvolucionDelCasoTratamientoResponse(t.practicaId(),
-										t.practica(), t.sesiones(), t.ultima()))
+										t.practica(), t.sesiones(), t.ultima(), t.primera()))
 								.toList()),
 				EvolucionDelCasoPlanResponse.de(vista.plan()),
-				vista.advertencias());
+				vista.advertencias(),
+				vista.alertasDisponibles(),
+				lectura == null ? null : lectura.problema(),
+				lectura == null ? List.of() : lectura.sesiones().stream().map(EvolucionDelCasoSesion::de).toList(),
+				lectura == null ? null : EvolucionDelCasoCambioDelDolor.de(lectura.cambioDelDolor()),
+				lectura == null ? List.of() : lectura.huecos().stream()
+						.map(h -> new EvolucionDelCasoHueco(h.desde(), h.hasta(), h.dias(), h.texto())).toList(),
+				lectura == null ? List.of() : lectura.eventosDelPlan().stream()
+						.map(e -> new EvolucionDelCasoEventoDelPlan(e.version(), e.fecha(), e.frecuenciaSemanal(),
+								e.duracionSemanas(), e.texto()))
+						.toList(),
+				lectura == null ? null : new EvolucionDelCasoParaHoy(lectura.paraHoy().stream()
+						.map(i -> new EvolucionDelCasoItemParaHoy(i.clave(), i.texto(), i.requiereAccion())).toList()),
+				lectura == null ? null : EvolucionDelCasoDesdeLaUltimaSesion.de(lectura.desdeLaUltimaSesion()));
 	}
 
 	@Schema(description = "Una alerta de evolucion con lo que la origina (RF-M31-002)")
@@ -164,13 +206,60 @@ public record EvolucionDelCasoResponse(
 			String mejoraCuando,
 			@Schema(description = "La unidad cambio entre sesiones: no se resta ni se evalua")
 			boolean unidadesDifieren,
-			EvolucionDelCasoSerieResponse serie) {
+			EvolucionDelCasoSerieResponse serie,
+			@Schema(description = "Minimo del rango de la definicion. Ausente si no lo declara")
+			BigDecimal minimo,
+			@Schema(description = "Maximo del rango de la definicion. Ausente si no lo declara")
+			BigDecimal maximo,
+			@Schema(description = "Grupo de la medida (funcion, movilidad, ...). Todavia ausente")
+			String grupo,
+			@Schema(description = "Cambio que la definicion considera importante. Todavia ausente")
+			BigDecimal cambioImportante,
+			@Schema(description = "Meta del caso para la medida. Todavia ausente")
+			EvolucionDelCasoMeta meta,
+			@Schema(description = "Fecha de la primera toma")
+			LocalDate primeraFecha,
+			@Schema(description = "Fecha de la ultima toma")
+			LocalDate ultimaFecha,
+			@Schema(description = "Sesiones presentes del caso despues de la ultima toma", example = "0")
+			int sesionesDesdeUltima,
+			@Schema(description = "Lectura de la serie: ultimo contra primero segun el sentido de mejora")
+			EvolucionDelCasoLecturaDeMedida lectura) {
 
-		static EvolucionDelCasoMedicionResponse de(AnalisisDeEvolucion.SerieDeMedicion s) {
+		static EvolucionDelCasoMedicionResponse de(AnalisisDeEvolucion.SerieDeMedicion s, LecturaDelCaso lectura) {
+			LecturaDelCaso.LecturaDeMedida medida = lectura == null ? null : lectura.medidas().stream()
+					.filter(m -> m.definicionId() == s.definicionId()
+							&& java.util.Objects.equals(m.lateralidad(), s.lateralidad()))
+					.findFirst().orElse(null);
 			return new EvolucionDelCasoMedicionResponse(s.definicionId(), s.codigo(), s.nombre(),
 					s.unidad(), s.lateralidad(), s.mejoraCuando(), s.unidadesDifieren(),
-					EvolucionDelCasoSerieResponse.de(s.serie()));
+					EvolucionDelCasoSerieResponse.de(s.serie()),
+					medida == null ? null : medida.minimo(),
+					medida == null ? null : medida.maximo(),
+					null,
+					null,
+					null,
+					medida == null ? null : medida.primeraFecha(),
+					medida == null ? null : medida.ultimaFecha(),
+					medida == null ? 0 : medida.sesionesDesdeUltima(),
+					medida == null ? null
+							: new EvolucionDelCasoLecturaDeMedida(medida.estado().name(), medida.texto()));
 		}
+	}
+
+	@Schema(description = "Meta del caso para una medida")
+	public record EvolucionDelCasoMeta(
+			@Schema(description = "Valor a alcanzar") BigDecimal valor,
+			@Schema(description = "Fecha objetivo. Ausente si no se fijo") LocalDate fechaObjetivo) {
+	}
+
+	@Schema(description = "Lectura de una serie de medicion. Describe, no indica conducta")
+	public record EvolucionDelCasoLecturaDeMedida(
+			@Schema(description = "Como cambio la serie", example = "MEJORA",
+					allowableValues = {"POCOS_DATOS", "MEJORA_IMPORTANTE", "MEJORA", "SIN_CAMBIO", "EMPEORA"})
+			String estado,
+			@Schema(description = "La lectura en palabras", example = "Mejora (95 → 118 grados)")
+			String texto) {
 	}
 
 	@Schema(description = "Cuantas veces aparece cada valor y los ultimos cinco en orden")
@@ -205,9 +294,125 @@ public record EvolucionDelCasoResponse(
 			Integer planificadaPorSemana) {
 	}
 
-	@Schema(description = "Una practica realizada en el caso")
+	@Schema(description = "Una practica realizada en el caso. La lista viene ordenada por la primera "
+			+ "sesion en que aparece")
 	public record EvolucionDelCasoTratamientoResponse(
-			Long practicaId, String practica, int sesiones, LocalDate ultima) {
+			Long practicaId, String practica, int sesiones, LocalDate ultima,
+			@Schema(description = "Fecha de la primera sesion en que aparece") LocalDate primera) {
+	}
+
+	@Schema(description = "Una sesion cerrada del caso")
+	public record EvolucionDelCasoSesion(
+			long sesionId,
+			@Schema(description = "Numero de la sesion dentro del caso", example = "7") Integer numero,
+			@Schema(description = "Fecha de cierre, en la zona de la sede") LocalDate fecha,
+			@Schema(description = "Asistencia PRESENTE") boolean presente,
+			@Schema(description = "Dolor EVA de 0 a 10", example = "4") Integer dolor,
+			@Schema(description = "Zona del dolor con su lado", example = "Rodilla derecha") String zona,
+			@Schema(description = "Lo que refiere el paciente", example = "MEJOR",
+					allowableValues = {"MEJOR", "IGUAL", "PEOR", "SIN_REFERENCIA"}) String refiere,
+			@Schema(description = "Tolerancia al tratamiento", example = "BUENA",
+					allowableValues = {"BUENA", "REGULAR", "MALA"}) String tolerancia,
+			@Schema(description = "Ids de las practicas aplicadas, sin repetir") List<Long> practicas,
+			@Schema(description = "Membership del profesional que la atendio") Long profesionalId,
+			@Schema(description = "Nombre del profesional") String profesionalNombre,
+			@Schema(description = "La atendio alguien que no es el profesional habitual del caso")
+			boolean reemplazo) {
+
+		static EvolucionDelCasoSesion de(LecturaDelCaso.SesionLeida s) {
+			return new EvolucionDelCasoSesion(s.sesionId(), s.numero(), s.fecha(), s.presente(), s.dolor(), s.zona(),
+					s.refiere(), s.tolerancia(), s.practicas(), s.profesionalId(), s.profesionalNombre(),
+					s.reemplazo());
+		}
+	}
+
+	@Schema(description = "Cambio del dolor del caso. Describe, no indica conducta")
+	public record EvolucionDelCasoCambioDelDolor(
+			@Schema(description = "Lectura del cambio", example = "MEJORA_IMPORTANTE",
+					allowableValues = {"POCOS_DATOS", "EMPEZO_BAJO", "MEJORA_IMPORTANTE", "MEJORA", "SIN_CAMBIO",
+							"EMPEORA"})
+			String estado,
+			@Schema(description = "Sesiones presentes con EVA", example = "13") int sesiones,
+			@Schema(description = "Promedio de las 2 primeras sesiones con EVA", example = "7")
+			BigDecimal promedioInicial,
+			@Schema(description = "Promedio de las 3 ultimas, sin solaparse con las 2 primeras", example = "3")
+			BigDecimal promedioFinal,
+			@Schema(description = "EVA de la primera sesion") Integer primero,
+			@Schema(description = "EVA de la ultima sesion") Integer ultimo,
+			@Schema(description = "Promedio inicial menos 2: la linea de referencia", example = "5")
+			BigDecimal referencia,
+			@Schema(description = "La lectura en palabras", example = "Mejora importante (de 7 a 3)")
+			String texto) {
+
+		static EvolucionDelCasoCambioDelDolor de(LecturaDelCaso.CambioDelDolor c) {
+			return new EvolucionDelCasoCambioDelDolor(c.estado().name(), c.sesiones(), c.promedioInicial(),
+					c.promedioFinal(), c.primero(), c.ultimo(), c.referencia(), c.texto());
+		}
+	}
+
+	@Schema(description = "Un tramo sin sesiones entre dos sesiones presentes")
+	public record EvolucionDelCasoHueco(
+			LocalDate desde,
+			LocalDate hasta,
+			@Schema(description = "Dias entre las dos sesiones", example = "20") int dias,
+			@Schema(example = "Sin sesiones: 3 semanas") String texto) {
+	}
+
+	@Schema(description = "Una version del plan del caso")
+	public record EvolucionDelCasoEventoDelPlan(
+			@Schema(example = "2") int version,
+			@Schema(description = "Cuando se registro la version") LocalDate fecha,
+			Integer frecuenciaSemanal,
+			Integer duracionSemanas,
+			@Schema(example = "Plan v1: 2 por semana, 8 semanas") String texto) {
+	}
+
+	@Schema(description = "La linea \"Para hoy\": dolor, sesion del plan, autorizaciones, reevaluacion "
+			+ "y turno de hoy, en ese orden y solo los que aplican")
+	public record EvolucionDelCasoParaHoy(List<EvolucionDelCasoItemParaHoy> items) {
+	}
+
+	@Schema(description = "Un item de \"Para hoy\"")
+	public record EvolucionDelCasoItemParaHoy(
+			@Schema(example = "SESION_DEL_PLAN",
+					allowableValues = {"DOLOR", "SESION_DEL_PLAN", "AUTORIZACIONES", "REEVALUAR", "TURNO_HOY"})
+			String clave,
+			@Schema(example = "Sesión 13 de 16 del plan") String texto,
+			@Schema(description = "Pide hacer algo: se resalta") boolean requiereAccion) {
+	}
+
+	@Schema(description = "Lo que paso desde la ultima sesion del caso")
+	public record EvolucionDelCasoDesdeLaUltimaSesion(
+			long sesionId,
+			LocalDate fecha,
+			@Schema(description = "Quien la atendio") String profesionalNombre,
+			@Schema(description = "No la atendio el profesional habitual") boolean fueReemplazo,
+			@Schema(description = "El profesional habitual, solo si fue reemplazo") String profesionalHabitual,
+			@Schema(description = "Proxima conducta, indicaciones y nota de cierre de esa sesion")
+			List<String> quedoDicho,
+			@Schema(description = "Adjuntos nuevos e inasistencias desde esa sesion") List<String> cambios,
+			@Schema(description = "Medidas que no se tomaron en la ultima sesion")
+			List<EvolucionDelCasoMedidaAtrasada> medidasAtrasadas,
+			@Schema(description = "Medidas tomadas en la ultima sesion") int medidasAlDia) {
+
+		static EvolucionDelCasoDesdeLaUltimaSesion de(LecturaDelCaso.DesdeLaUltimaSesion d) {
+			if (d == null) {
+				return null;
+			}
+			return new EvolucionDelCasoDesdeLaUltimaSesion(d.sesionId(), d.fecha(), d.profesionalNombre(),
+					d.fueReemplazo(), d.profesionalHabitual(), d.quedoDicho(), d.cambios(),
+					d.medidasAtrasadas().stream()
+							.map(m -> new EvolucionDelCasoMedidaAtrasada(m.nombre(), m.ultimaFecha(), m.sesionesDesde()))
+							.toList(),
+					d.medidasAlDia());
+		}
+	}
+
+	@Schema(description = "Una medida que no se tomo en la ultima sesion")
+	public record EvolucionDelCasoMedidaAtrasada(
+			@Schema(example = "Flexion de rodilla derecha") String nombre,
+			LocalDate ultimaFecha,
+			@Schema(description = "Sesiones presentes desde la ultima toma", example = "2") int sesionesDesde) {
 	}
 
 	@Schema(description = "Plan vigente del caso con su avance")
