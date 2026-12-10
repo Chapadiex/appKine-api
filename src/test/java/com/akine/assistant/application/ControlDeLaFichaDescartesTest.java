@@ -19,8 +19,10 @@ import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * Lo que el control descarta no se lleva lo dicho: un item que no sale (duplicado, correccion, detalle de
- * la actividad que no entra...) deja su cita sin cubrir y vuelve a observaciones. Y varias actividades se
- * unen en un solo detalle (corrida v8 con la API real, casos n-largo-01 y n-largo-03).
+ * la actividad que no entra...) deja su cita sin cubrir y vuelve a observaciones. La unica excepcion es el
+ * valor que el que dicta corrigio en el acto ("pesa 80, no, perdón, 82"), con el valor nuevo en la salida.
+ * Varias actividades se unen en un solo detalle (corrida v8 con la API real, casos n-largo-01 y n-largo-03)
+ * y el valor del detalle es todo lo dicho de la actividad salvo la frecuencia que paso a vecesPorSemana.
  */
 class ControlDeLaFichaDescartesTest {
 
@@ -58,7 +60,7 @@ class ControlDeLaFichaDescartesTest {
 				item(CONDICION, "OSTEOPOROSIS", "Tiene osteoporosis desde 2015"));
 
 		assertThat(detalles(items)).extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana, ItemDeFicha::cita)
-				.containsExactly(tuple("camina cuarenta minutos, gimnasia para adultos mayores en el club del barrio", 7,
+				.containsExactly(tuple("Camina cuarenta minutos, los martes y jueves va a gimnasia para adultos mayores en el club del barrio", 7,
 						"camina cuarenta minutos todos los días y los martes y jueves va a gimnasia para adultos mayores en "
 								+ "el club del barrio"));
 		assertThat(items).noneMatch(i -> i.origen() == SIN_UBICAR && i.valor().contains("gimnasia"));
@@ -76,7 +78,7 @@ class ControlDeLaFichaDescartesTest {
 				detalle("va a la pileta", null, "en el verano va a la pileta"));
 
 		assertThat(detalles(items)).extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
-				.containsExactly(tuple("camina con una amiga los domingos, va a la pileta", null));
+				.containsExactly(tuple("Camina de vez en cuando con una amiga los domingos a la mañana, en el verano va a la pileta", null));
 		assertThat(items).filteredOn(i -> i.origen() == MODELO).extracting(ItemDeFicha::campo)
 				.containsExactly(ACTIVIDAD, DETALLE_ACTIVIDAD);
 	}
@@ -89,7 +91,7 @@ class ControlDeLaFichaDescartesTest {
 				"Camina cuarenta minutos todos los días y los martes y jueves va a gimnasia para adultos mayores en el club"));
 
 		assertThat(detalles(items)).extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
-				.containsExactly(tuple("camina, gimnasia para adultos mayores en el club", 7));
+				.containsExactly(tuple("Camina cuarenta minutos y los martes y jueves va a gimnasia para adultos mayores en el club", 7));
 		assertThat(items).noneMatch(i -> i.origen() == SIN_UBICAR);
 	}
 
@@ -103,7 +105,7 @@ class ControlDeLaFichaDescartesTest {
 				detalle("va al gimnasio", 3, "va al gimnasio tres veces por semana"));
 
 		assertThat(detalles(items)).extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
-				.containsExactly(tuple("camina todos los días, va al gimnasio tres veces por semana", null));
+				.containsExactly(tuple("Camina todos los días, va al gimnasio tres veces por semana", null));
 		assertThat(items).noneMatch(i -> i.origen() == SIN_UBICAR);
 	}
 
@@ -115,7 +117,7 @@ class ControlDeLaFichaDescartesTest {
 				detalle("juega al tenis", 2, "juega al tenis dos veces por semana"));
 
 		assertThat(detalles(items)).extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
-				.containsExactly(tuple("nada, juega al tenis", 2));
+				.containsExactly(tuple("Nada, juega al tenis", 2));
 	}
 
 	@Test
@@ -125,7 +127,7 @@ class ControlDeLaFichaDescartesTest {
 		List<ItemDeFicha> items = controlar(dictado, detalle("nada en el club", null, "nada en el club"),
 				detalle("juega al fútbol", null, "Juega al fútbol"));
 
-		assertThat(detalles(items)).extracting(ItemDeFicha::valor).containsExactly("juega al fútbol, nada en el club");
+		assertThat(detalles(items)).extracting(ItemDeFicha::valor).containsExactly("Juega al fútbol, nada en el club");
 	}
 
 	@Test
@@ -136,7 +138,7 @@ class ControlDeLaFichaDescartesTest {
 
 		List<ItemDeFicha> items = controlar(dictado, detalle(larga, null, larga), detalle(otra, null, otra));
 
-		assertThat(detalles(items)).extracting(ItemDeFicha::valor).containsExactly(larga);
+		assertThat(detalles(items)).extracting(ItemDeFicha::valor).containsExactly("C" + larga.substring(1));
 		assertThat(items).filteredOn(i -> i.origen() == SIN_UBICAR).extracting(ItemDeFicha::valor)
 				.anyMatch(v -> v.contains("yoga con una profesora particular"));
 	}
@@ -168,6 +170,98 @@ class ControlDeLaFichaDescartesTest {
 
 		assertThat(items).filteredOn(i -> i.origen() == SIN_UBICAR).extracting(ItemDeFicha::valor)
 				.anyMatch(v -> v.contains("por la noche"));
+	}
+
+	// ------------------------------------------------------------------ correcciones del que dicta
+
+	@Test
+	void el_peso_corregido_con_no_perdon_no_va_a_observaciones() {
+		String dictado = "Pesa 80, no, perdón, 82 kilos.";
+
+		assertThat(controlar(dictado, item(PESO, "82", "82 kilos"))).extracting(ItemDeFicha::campo, ItemDeFicha::valor)
+				.containsExactly(tuple(PESO, "82"));
+		assertThat(controlar(dictado, item(PESO, "80", "Pesa 80"), item(PESO, "82", "no, perdón, 82 kilos")))
+				.extracting(ItemDeFicha::campo, ItemDeFicha::valor).containsExactly(tuple(PESO, "82"));
+	}
+
+	@Test
+	void la_altura_corregida_con_perdon_no_va_a_observaciones() {
+		assertThat(controlar("Mide 1,70, perdón, 1,75.", item(ALTURA, "175", "1,75")))
+				.extracting(ItemDeFicha::campo, ItemDeFicha::valor).containsExactly(tuple(ALTURA, "175"));
+	}
+
+	@Test
+	void la_ocupacion_corregida_con_mejor_dicho_no_va_a_observaciones() {
+		assertThat(controlar("Es albañil, mejor dicho, carpintero.", item(OCUPACION, "carpintero", "carpintero")))
+				.extracting(ItemDeFicha::campo, ItemDeFicha::valor).containsExactly(tuple(OCUPACION, "carpintero"));
+		assertThat(controlar("Es albañil, mejor dicho, carpintero.", item(OCUPACION, "albañil", "Es albañil"),
+				item(OCUPACION, "carpintero", "mejor dicho, carpintero")))
+				.extracting(ItemDeFicha::campo, ItemDeFicha::valor).containsExactly(tuple(OCUPACION, "carpintero"));
+	}
+
+	@Test
+	void con_corrijo_o_digo_tambien_es_una_correccion() {
+		assertThat(controlar("Pesa 90, corrijo, 92.", item(PESO, "92", "92"))).extracting(ItemDeFicha::valor)
+				.containsExactly("92");
+		assertThat(controlar("Mide 1,60, digo, 1,65.", item(ALTURA, "165", "1,65"))).extracting(ItemDeFicha::valor)
+				.containsExactly("165");
+	}
+
+	@Test
+	void sin_el_valor_nuevo_en_la_salida_lo_corregido_vuelve_a_observaciones() {
+		// 500 kilos esta fuera de rango: el valor nuevo no sale y lo corregido no se puede dar por corregido.
+		List<ItemDeFicha> items = controlar("Pesa 80, no, perdón, 500 kilos.", item(PESO, "500", "500 kilos"));
+
+		assertThat(items).filteredOn(i -> i.origen() == SIN_UBICAR).extracting(ItemDeFicha::valor)
+				.anyMatch(v -> v.contains("80"));
+	}
+
+	@Test
+	void si_lo_de_antes_de_la_marca_no_es_del_mismo_campo_vuelve_a_observaciones() {
+		List<ItemDeFicha> items = controlar("Le duele la rodilla, perdón, pesa 82.", item(PESO, "82", "pesa 82"));
+
+		assertThat(items).filteredOn(i -> i.origen() == SIN_UBICAR).extracting(ItemDeFicha::valor)
+				.anyMatch(v -> v.contains("rodilla"));
+	}
+
+	@Test
+	void una_marca_que_cambia_de_tema_no_corrige_nada() {
+		List<ItemDeFicha> items = controlar("Es docente, perdón, antes de eso: es carpintero.",
+				item(OCUPACION, "carpintero", "es carpintero"));
+
+		assertThat(items).filteredOn(i -> i.origen() == SIN_UBICAR).extracting(ItemDeFicha::valor)
+				.anyMatch(v -> v.contains("docente"));
+	}
+
+	// ------------------------------------------------------------------ el valor del detalle es lo dicho
+
+	@Test
+	void sin_veces_por_semana_el_valor_es_la_cita_y_no_se_pierde_cuando() {
+		List<ItemDeFicha> items = controlar("Es contador y juega al rugby los fines de semana.",
+				item(OCUPACION, "contador", "Es contador"), detalle("juega al rugby", null, "y juega al rugby los fines de semana"));
+
+		assertThat(detalles(items)).extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
+				.containsExactly(tuple("Juega al rugby los fines de semana", null));
+	}
+
+	@Test
+	void con_veces_por_semana_el_valor_es_la_cita_sin_la_frecuencia() {
+		assertThat(detalles(controlar("Camina cuarenta minutos todos los días.",
+				detalle("camina", 7, "Camina cuarenta minutos todos los días"))))
+				.extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
+				.containsExactly(tuple("Camina cuarenta minutos", 7));
+		assertThat(detalles(controlar("Eh, sale a caminar tres veces por semana.",
+				detalle("sale a caminar", 3, "Eh, sale a caminar tres veces por semana"))))
+				.extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
+				.containsExactly(tuple("Sale a caminar", 3));
+	}
+
+	@Test
+	void la_frecuencia_en_el_medio_se_saca_y_queda_lo_demas() {
+		assertThat(detalles(controlar("Va al gimnasio dos o tres veces por semana a la mañana.",
+				detalle("va al gimnasio", 2, "Va al gimnasio dos o tres veces por semana a la mañana"))))
+				.extracting(ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
+				.containsExactly(tuple("Va al gimnasio a la mañana", 2));
 	}
 
 	// ------------------------------------------------------------------ propiedad
@@ -238,6 +332,10 @@ class ControlDeLaFichaDescartesTest {
 				List<ItemDeFicha> salida = ControlDeLaFicha.controlar(dictado, propuestos, ANIO).items();
 
 				Set<String> enLaSalida = new HashSet<>();
+				// Lo unico que puede faltar: lo que el que dicta corrigio en el acto, con el valor nuevo en la salida.
+				for (String corregido : ControlDeLaFicha.corregidosEn(dictado, salida)) {
+					enLaSalida.addAll(TextoDeDictado.palabras(TextoDeDictado.unidades(corregido)));
+				}
 				for (ItemDeFicha i : salida) {
 					enLaSalida.addAll(TextoDeDictado.palabras(TextoDeDictado.unidades(i.cita())));
 					if (i.campo() == OBSERVACION) {

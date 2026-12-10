@@ -37,7 +37,8 @@ import java.util.regex.Pattern;
  * peso y la altura son un numero que la cita dice (la altura tambien en metros, "1,84" es 184 cm). Un
  * anio o una zona que la cita no dice se quitan, y el item queda sin ellos. Lo mismo las veces por
  * semana del detalle de la actividad ({@link #frecuenciasDe}): si la cita dice la frecuencia y el modelo
- * no la puso, se completa desde la cita.</li>
+ * no la puso, se completa desde la cita. El valor del detalle es su cita sin la frecuencia que paso a
+ * veces por semana ({@link #valorDelDetalle}): lo que el modelo deja afuera ("los fines de semana") no se pierde.</li>
  * <li><b>Rangos y catalogos</b>: los de la API ({@link CatalogoDeLaFicha}). Una condicion con un codigo
  * que no esta en la lista pasa a {@code OTRA_CONDICION} con el texto de la cita.</li>
  * <li><b>Negacion</b>: un negador antes del valor y en la misma frase de la cita ("no es sedentario",
@@ -55,7 +56,9 @@ import java.util.regex.Pattern;
  * actividad y su detalle pueden compartir cita.</li>
  * <li><b>Cobertura</b>: las frases cuyas palabras ninguna cita cubrio. Solo cubre la cita de lo que queda
  * en la salida: la de un item que se descarta en cualquier paso (duplicado, correccion, detalle que no
- * entra) vuelve a observaciones, salvo que sus palabras ya esten todas en la cita del que lo reemplazo.</li>
+ * entra) vuelve a observaciones, salvo que sus palabras ya esten todas en la cita del que lo reemplazo. La
+ * unica excepcion: el valor que el que dicta corrigio en el acto ("pesa 80, no, perdón, 82"), si el valor
+ * nuevo es del mismo campo y sale ({@link #corregidos}).</li>
  * </ol>
  *
  * <p>Una frase de mas en observaciones se borra con una tecla; un dato clinico perdido o inventado, no.
@@ -176,6 +179,9 @@ final class ControlDeLaFicha {
 		Set<Aceptado> salen = Collections.newSetFromMap(new IdentityHashMap<>());
 		List<Aceptado> firmes = unaCitaUnDato(sinRepetir, dictadoPalabras, sinUbicar, salen);
 		salen.forEach(a -> cubiertos.addAll(a.tramos()));
+		// Lo que el que dicta corrigio ("pesa 80, no, perdon, 82") no es informacion perdida: no vuelve.
+		List<int[]> corregidos = corregidos(dictado, unidades, firmes);
+		cubiertos.addAll(corregidos);
 		for (Perdido p : perdidos) {
 			// Solo si el ganador sale (solo o unido a otro detalle): si tambien se pierde, su cita y la del
 			// perdedor vuelven por cobertura.
@@ -183,6 +189,9 @@ final class ControlDeLaFicha {
 			if (ganador != null && salen.contains(ganador)
 					&& dichoEn(p.perdedor().item().cita(), p.ganador().item().cita())) {
 				cubiertos.addAll(p.perdedor().tramos());
+			}
+			else if (p.perdedor().tramos().stream().allMatch(t -> dentroDeAlguno(t, corregidos))) {
+				anotar(p.perdedor().item(), "valor corregido por el que dicta: se descarta sin observacion");
 			}
 			else {
 				anotar(p.perdedor().item(), "descartado: su cita vuelve por cobertura");
@@ -410,8 +419,9 @@ final class ControlDeLaFicha {
 				if (!valorSaleDeLaFrase(valor, frase)) {
 					return descartar(item, "palabras del valor que la frase no dice");
 				}
-				return new Valido(new ItemDeFicha(CampoDeFicha.DETALLE_ACTIVIDAD, null, valor, null, null,
-						citaPlana.strip(), OrigenDeItemDeFicha.MODELO, vecesPorSemana(item)), false);
+				Integer veces = vecesPorSemana(item);
+				return new Valido(new ItemDeFicha(CampoDeFicha.DETALLE_ACTIVIDAD, null, valorDelDetalle(valor, citaPlana, veces),
+						null, null, citaPlana.strip(), OrigenDeItemDeFicha.MODELO, veces), false);
 			}
 			case ANTECEDENTE -> {
 				String tipo = TextoDeDictado.sinTildes(item.tipo() == null ? "" : item.tipo().strip())
@@ -757,11 +767,15 @@ final class ControlDeLaFicha {
 		StringBuilder valor = new StringBuilder();
 		for (Aceptado d : detalles) {
 			String parte = d.item().valor().strip();
-			if (frecuenciasEnElValor && d.item().vecesPorSemana() != null && frecuenciasDe(parte).isEmpty()) {
-				String frecuencia = frecuenciaDicha(d.item().cita());
-				if (frecuencia != null) {
-					parte = parte + " " + frecuencia;
+			if (frecuenciasEnElValor && d.item().vecesPorSemana() != null) {
+				// Las veces por semana no van: cada actividad lleva su frecuencia como se dijo.
+				String conFrecuencia = valorDelDetalle(parte, d.item().cita(), null);
+				if (frecuenciasDe(conFrecuencia).contains(d.item().vecesPorSemana())) {
+					parte = conFrecuencia;
 				}
+			}
+			if (!valor.isEmpty()) {
+				parte = conMinusculaInicial(parte);
 			}
 			String junto = valor.isEmpty() ? parte : valor + ", " + parte;
 			if (junto.length() > CatalogoDeLaFicha.DETALLE_MAX) {
@@ -804,20 +818,256 @@ final class ControlDeLaFicha {
 	}
 
 	/**
-	 * El tramo mas corto de la cita, tal cual se dijo, que dice una frecuencia ({@link #frecuenciasDe}):
-	 * "todos los días" de "camina cuarenta minutos todos los días". {@code null} si no dice ninguna.
+	 * El tramo mas corto de la cita, tal cual se dijo, que dice esa frecuencia y ninguna otra
+	 * ({@link #frecuenciasDe}): "todos los días" de "camina cuarenta minutos todos los días", "dos o tres
+	 * veces por semana" (2) entero. {@code null} si no la dice.
 	 */
-	static String frecuenciaDicha(String cita) {
+	private static int[] frecuenciaDicha(String cita, int veces) {
 		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(cita);
 		for (int largo = 1; largo <= unidades.size(); largo++) {
 			for (int i = 0; i + largo <= unidades.size(); i++) {
-				String tramo = cita.substring(unidades.get(i).inicio(), unidades.get(i + largo - 1).fin());
-				if (!frecuenciasDe(tramo).isEmpty()) {
-					return tramo;
+				int desde = unidades.get(i).inicio();
+				int hasta = unidades.get(i + largo - 1).fin();
+				if (frecuenciasDe(cita.substring(desde, hasta)).equals(List.of(veces))) {
+					return new int[] {desde, hasta};
 				}
 			}
 		}
 		return null;
+	}
+
+	/** Muletillas que no van en un valor, esten donde esten. */
+	private static final Set<String> MULETILLAS = Set.of("eh", "ehh", "em", "mm", "mmm");
+	private static final Pattern COMAS_REPETIDAS = Pattern.compile("\\s*,(?:\\s*,)+\\s*");
+	private static final Pattern ESPACIO_ANTES_DE_COMA = Pattern.compile("\\s+,");
+
+	/**
+	 * El valor del detalle de la actividad: la cita entera, salvo la frecuencia que paso a
+	 * {@code vecesPorSemana}. Asi no se pierde nada de lo dicho que el modelo dejo afuera del valor ("los
+	 * fines de semana", "a la mañana", "cuarenta minutos"): "camina cuarenta minutos todos los días" con 7
+	 * es "Camina cuarenta minutos"; "juega al rugby los fines de semana", sin veces, es la cita. Sin
+	 * conectores ni muletillas en los bordes, sin muletillas en el medio y con mayuscula inicial. Si lo que
+	 * queda no tiene contenido o pasa el largo maximo, va el valor del modelo.
+	 */
+	static String valorDelDetalle(String valorDelModelo, String cita, Integer veces) {
+		String texto = cita.strip();
+		if (veces != null) {
+			int[] frecuencia = frecuenciaDicha(texto, veces);
+			if (frecuencia != null) {
+				texto = texto.substring(0, frecuencia[0]) + " " + texto.substring(frecuencia[1]);
+			}
+		}
+		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(texto);
+		int primera = 0;
+		int ultima = unidades.size() - 1;
+		while (primera <= ultima && (CoberturaDeLaFicha.CONECTORES.contains(unidades.get(primera).palabra())
+				|| CoberturaDeLaFicha.RELLENO.contains(unidades.get(primera).palabra()))) {
+			primera++;
+		}
+		while (ultima >= primera && (CoberturaDeLaFicha.CONECTORES.contains(unidades.get(ultima).palabra())
+				|| CoberturaDeLaFicha.RELLENO.contains(unidades.get(ultima).palabra()))) {
+			ultima--;
+		}
+		if (primera > ultima) {
+			return valorDelModelo;
+		}
+		StringBuilder limpio = new StringBuilder();
+		int desde = unidades.get(primera).inicio();
+		for (int i = primera; i <= ultima; i++) {
+			TextoDeDictado.Unidad u = unidades.get(i);
+			if (MULETILLAS.contains(u.palabra())) {
+				limpio.append(texto, desde, u.inicio());
+				desde = u.fin();
+			}
+		}
+		limpio.append(texto, desde, unidades.get(ultima).fin());
+		String resultado = ESPACIO_ANTES_DE_COMA.matcher(COMAS_REPETIDAS.matcher(limpio).replaceAll(", "))
+				.replaceAll(",").replaceAll("\\s+", " ").strip();
+		while (resultado.startsWith(",")) {
+			resultado = resultado.substring(1).strip();
+		}
+		if (resultado.isEmpty() || resultado.length() > CatalogoDeLaFicha.DETALLE_MAX
+				|| !NegacionDeCondiciones.tieneContenido(resultado)) {
+			return valorDelModelo;
+		}
+		return Character.toUpperCase(resultado.charAt(0)) + resultado.substring(1);
+	}
+
+	/** "Camina" pasa a "camina" para ir despues de una coma; una sigla ("ACV") queda como esta. */
+	private static String conMinusculaInicial(String texto) {
+		if (texto.length() > 1 && Character.isUpperCase(texto.charAt(1))) {
+			return texto;
+		}
+		return texto.isEmpty() ? texto : Character.toLowerCase(texto.charAt(0)) + texto.substring(1);
+	}
+
+	// ------------------------------------------------------------------ correcciones del que dicta
+
+	/** Campos donde un valor dicho y corregido en el acto ("pesa 80, no, perdon, 82") se descarta. */
+	private static final Set<CampoDeFicha> CORREGIBLES = EnumSet.of(CampoDeFicha.PESO, CampoDeFicha.ALTURA,
+			CampoDeFicha.OCUPACION, CampoDeFicha.ACTIVIDAD);
+	/** Las palabras con que el que dicta corrige lo que acaba de decir. "No" solo cuenta seguido de una coma. */
+	private static final Set<String> MARCAS_DE_CORRECCION = Set.of("perdon", "corrijo", "digo");
+	/** Lo que separa un tramo de otro en una frase: el corregido termina en la marca o en una coma. */
+	private static final Pattern SEPARADOR_DE_TRAMO = Pattern.compile("[,.;:!?\\n]");
+	/** Lo que no puede haber entre la marca y el valor que corrige: "perdon, antes de eso:" cambia de tema. */
+	private static final Pattern CAMBIO_DE_TEMA = Pattern.compile("[.;:!?\\n]");
+	/** Hasta cuantas palabras despues de la marca puede empezar la cita del valor nuevo ("el peso son 82"). */
+	private static final int HUECO_HASTA_EL_VALOR = 3;
+	/** El largo maximo del tramo corregido: un numero con su verbo y unidad, o una palabra o dos. */
+	private static final int LARGO_DE_NUMERO_CORREGIDO = 6;
+	private static final int LARGO_DE_TEXTO_CORREGIDO = 3;
+	private static final int CONTENIDO_DE_TEXTO_CORREGIDO = 2;
+
+	/** Una corrida de marcas de correccion ("no, perdon,"), {@code [inicio, fin)} en unidades del dictado. */
+	private record Marca(int inicio, int fin) {
+	}
+
+	/**
+	 * Los tramos del dictado ({@code [inicio, fin)} en palabras) que el que dicta corrigio en el acto: el
+	 * valor dicho antes de una marca de correccion ("no, perdón", "perdón", "mejor dicho", "corrijo",
+	 * "digo", o "no," seguido de otro valor), con la marca, cuando lo que sigue a la marca es la cita de un
+	 * item que sale, de un campo de un solo valor, y el tramo corregido dice un valor de ese mismo campo: un
+	 * peso o una altura en rango, o un texto corto (la ocupacion, el nivel). Lo que no cumple todo eso
+	 * vuelve por cobertura, como cualquier otro descarte.
+	 */
+	private static List<int[]> corregidos(String dictado, List<TextoDeDictado.Unidad> unidades, List<Aceptado> salen) {
+		List<int[]> corregidos = new ArrayList<>();
+		for (Marca marca : marcas(dictado, unidades)) {
+			for (Aceptado ganador : salen) {
+				if (!CORREGIBLES.contains(ganador.item().campo())) {
+					continue;
+				}
+				int[] tramo = ganador.tramos().get(0);
+				if (tramo[0] < marca.inicio() || tramo[0] > marca.fin() + HUECO_HASTA_EL_VALOR || tramo[1] <= marca.fin()
+						|| (tramo[0] > marca.fin() && CAMBIO_DE_TEMA.matcher(
+								dictado.substring(unidades.get(marca.fin() - 1).fin(), unidades.get(tramo[0]).inicio())).find())) {
+					continue;
+				}
+				// El corregido va de la marca hacia atras hasta el separador anterior; la coma que lo separa de la
+				// marca ("pesa 80, no") no cuenta, el punto si.
+				int desde = marca.inicio();
+				if (desde == 0 || CAMBIO_DE_TEMA.matcher(hueco(dictado, unidades, desde)).find()) {
+					continue;
+				}
+				desde--;
+				while (desde > 0 && !separaTramos(dictado, unidades, desde)) {
+					desde--;
+				}
+				int inicioDelCorregido = desde;
+				int[] corregido = {inicioDelCorregido, marca.fin()};
+				String texto = dictado.substring(unidades.get(inicioDelCorregido).inicio(),
+						unidades.get(marca.inicio() - 1).fin());
+				boolean deOtroCampo = salen.stream().anyMatch(a -> a.item().campo() != ganador.item().campo()
+						&& a.tramos().stream().anyMatch(t -> t[0] < marca.inicio() && inicioDelCorregido < t[1]));
+				if (!deOtroCampo && diceUnValorDe(ganador.item().campo(), texto)) {
+					corregidos.add(corregido);
+				}
+			}
+		}
+		return corregidos;
+	}
+
+	/** Si entre la unidad {@code i - 1} y la {@code i} hay un separador; la coma de "1,70" no lo es. */
+	private static boolean separaTramos(String dictado, List<TextoDeDictado.Unidad> unidades, int i) {
+		String hueco = hueco(dictado, unidades, i);
+		boolean decimal = (hueco.equals(",") || hueco.equals("."))
+				&& unidades.get(i - 1).palabra().chars().allMatch(Character::isDigit)
+				&& unidades.get(i).palabra().chars().allMatch(Character::isDigit);
+		return !decimal && SEPARADOR_DE_TRAMO.matcher(hueco).find();
+	}
+
+	/** El texto entre la unidad {@code i - 1} y la {@code i}: espacios y puntuacion. */
+	private static String hueco(String dictado, List<TextoDeDictado.Unidad> unidades, int i) {
+		return dictado.substring(unidades.get(i - 1).fin(), unidades.get(i).inicio());
+	}
+
+	/**
+	 * Las corridas de marcas de correccion del dictado: "perdón", "corrijo", "digo", "mejor dicho", y "no"
+	 * cuando lo sigue una coma u otra marca ("no, perdón"); "no tiene" no corrige nada.
+	 */
+	private static List<Marca> marcas(String dictado, List<TextoDeDictado.Unidad> unidades) {
+		List<Marca> marcas = new ArrayList<>();
+		int i = 0;
+		while (i < unidades.size()) {
+			int fin = i;
+			while (true) {
+				int largo = largoDeMarca(dictado, unidades, fin);
+				if (largo == 0) {
+					break;
+				}
+				fin += largo;
+			}
+			if (fin > i) {
+				marcas.add(new Marca(i, fin));
+				i = fin;
+			}
+			else {
+				i++;
+			}
+		}
+		return marcas;
+	}
+
+	/** Cuantas unidades ocupa la marca que empieza en {@code i}, o 0 si no hay. */
+	private static int largoDeMarca(String dictado, List<TextoDeDictado.Unidad> unidades, int i) {
+		if (i >= unidades.size()) {
+			return 0;
+		}
+		String palabra = unidades.get(i).palabra();
+		if (MARCAS_DE_CORRECCION.contains(palabra)) {
+			return 1;
+		}
+		if (palabra.equals("mejor") && i + 1 < unidades.size() && unidades.get(i + 1).palabra().equals("dicho")) {
+			return 2;
+		}
+		if (palabra.equals("no") && i + 1 < unidades.size() && (hueco(dictado, unidades, i + 1).contains(",")
+				|| largoDeMarca(dictado, unidades, i + 1) > 0)) {
+			return 1;
+		}
+		return 0;
+	}
+
+	/** Si el tramo corregido dice un valor del campo: un numero en rango, o un texto corto. */
+	private static boolean diceUnValorDe(CampoDeFicha campo, String texto) {
+		List<String> palabras = TextoDeDictado.palabras(TextoDeDictado.unidades(texto));
+		return switch (campo) {
+			case PESO -> palabras.size() <= LARGO_DE_NUMERO_CORREGIDO && numerosDe(texto).stream()
+					.map(BigDecimal::new)
+					.anyMatch(n -> n.compareTo(BigDecimal.valueOf(CatalogoDeLaFicha.PESO_MIN)) >= 0
+							&& n.compareTo(BigDecimal.valueOf(CatalogoDeLaFicha.PESO_MAX)) <= 0);
+			case ALTURA -> palabras.size() <= LARGO_DE_NUMERO_CORREGIDO && alturasDe(texto).stream()
+					.anyMatch(n -> n.compareTo(BigDecimal.valueOf(CatalogoDeLaFicha.ALTURA_MIN)) >= 0
+							&& n.compareTo(BigDecimal.valueOf(CatalogoDeLaFicha.ALTURA_MAX)) <= 0);
+			default -> palabras.size() <= LARGO_DE_TEXTO_CORREGIDO && palabras.stream()
+					.filter(ControlDelDictado::esPalabraConContenido).count() <= CONTENIDO_DE_TEXTO_CORREGIDO;
+		};
+	}
+
+	private static boolean dentroDeAlguno(int[] tramo, List<int[]> tramos) {
+		return tramos.stream().anyMatch(t -> t[0] <= tramo[0] && tramo[1] <= t[1]);
+	}
+
+	/**
+	 * Para el test de propiedad: los tramos que la salida da por corregidos, con el texto tal cual se
+	 * dijo. Ubica las citas de lo que salio del modelo y aplica la misma regla que {@link #controlar}.
+	 */
+	static List<String> corregidosEn(String dictado, List<ItemDeFicha> salida) {
+		List<TextoDeDictado.Unidad> unidades = TextoDeDictado.unidades(dictado);
+		List<String> palabras = TextoDeDictado.palabras(unidades);
+		List<int[]> usados = new ArrayList<>();
+		List<Aceptado> salen = new ArrayList<>();
+		for (ItemDeFicha item : salida) {
+			List<String> cita = TextoDeDictado.palabras(TextoDeDictado.unidades(item.cita()));
+			int[] rango = item.origen() != OrigenDeItemDeFicha.MODELO || cita.isEmpty() ? null : rango(palabras, cita, usados);
+			if (rango != null) {
+				usados.add(rango);
+				salen.add(new Aceptado(item, salen.size(), List.of(rango)));
+			}
+		}
+		return corregidos(dictado, unidades, salen).stream()
+				.map(t -> dictado.substring(unidades.get(t[0]).inicio(), unidades.get(t[1] - 1).fin()))
+				.toList();
 	}
 
 	/** En un campo de un solo valor queda el ultimo dicho: "peso 80, no, son 82" carga 82. */

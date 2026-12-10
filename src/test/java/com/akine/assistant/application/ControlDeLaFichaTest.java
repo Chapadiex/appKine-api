@@ -245,7 +245,8 @@ class ControlDeLaFichaTest {
 	void una_correccion_con_no_y_coma_se_carga() {
 		List<ItemDeFicha> items = controlar("Pesa 80, no, el peso son 82.", item(PESO, "82", "no, el peso son 82"));
 
-		assertThat(campos(items)).containsExactly("PESO:82:MODELO", "OBSERVACION:Pesa 80:SIN_UBICAR");
+		// "Pesa 80" lo corrigio el que dicta: no es informacion perdida y no va a observaciones.
+		assertThat(campos(items)).containsExactly("PESO:82:MODELO");
 	}
 
 	@Test
@@ -305,8 +306,8 @@ class ControlDeLaFichaTest {
 		List<ItemDeFicha> items = controlar("Pesa 80, no, el peso son 82.",
 				item(PESO, "80", "pesa 80"), item(PESO, "82", "el peso son 82"));
 
-		// Lo corregido no se pierde: vuelve a observaciones y se borra con una tecla.
-		assertThat(campos(items)).containsExactly("PESO:82:MODELO", "OBSERVACION:Pesa 80:SIN_UBICAR");
+		// Corregido en el acto ("no, el peso son 82"): se descarta sin observacion.
+		assertThat(campos(items)).containsExactly("PESO:82:MODELO");
 	}
 
 	// ------------------------------------------------------------------ una cita, un dato
@@ -369,7 +370,7 @@ class ControlDeLaFichaTest {
 				item(ACTIVIDAD, "REGULAR", "juega al fútbol dos veces por semana"),
 				item(DETALLE_ACTIVIDAD, "juega al fútbol", "juega al fútbol dos veces por semana"));
 
-		assertThat(campos(items)).containsExactly("ACTIVIDAD:REGULAR:MODELO", "DETALLE_ACTIVIDAD:juega al fútbol:MODELO");
+		assertThat(campos(items)).containsExactly("ACTIVIDAD:REGULAR:MODELO", "DETALLE_ACTIVIDAD:Juega al fútbol:MODELO");
 	}
 
 	@Test
@@ -1035,7 +1036,7 @@ class ControlDeLaFichaTest {
 	void tres_horas_no_es_una_frecuencia_y_se_quita_el_atributo_pero_no_el_item() {
 		List<ItemDeFicha> items = controlar("Camina tres horas.", detalle("camina tres horas", 3, "camina tres horas"));
 
-		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:camina tres horas:MODELO");
+		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:Camina tres horas:MODELO");
 		assertThat(items.get(0).vecesPorSemana()).isNull();
 	}
 
@@ -1044,7 +1045,7 @@ class ControlDeLaFichaTest {
 		List<ItemDeFicha> items = controlar("Entrena 8 veces por semana.",
 				detalle("entrena", 8, "entrena 8 veces por semana"));
 
-		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:entrena:MODELO");
+		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:Entrena 8 veces por semana:MODELO");
 		assertThat(items.get(0).vecesPorSemana()).isNull();
 	}
 
@@ -1060,7 +1061,7 @@ class ControlDeLaFichaTest {
 		List<ItemDeFicha> items = controlar("Sale a caminar tres veces por semana.",
 				detalle("sale a caminar tres veces por semana", null, "sale a caminar tres veces por semana"));
 
-		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:sale a caminar tres veces por semana:MODELO");
+		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:Sale a caminar:MODELO");
 		assertThat(items.get(0).vecesPorSemana()).isEqualTo(3);
 		assertThat(veces("Entrena de lunes a viernes.", detalle("entrena", null, "entrena de lunes a viernes")))
 				.isEqualTo(5);

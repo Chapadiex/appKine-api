@@ -53,7 +53,7 @@ class RepartidorDeFichaTest {
 
 		assertThat(p.items()).extracting(ItemDeFicha::campo, ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
 				.containsExactly(
-						org.assertj.core.groups.Tuple.tuple(CampoDeFicha.DETALLE_ACTIVIDAD, "sale a caminar", 3),
+						org.assertj.core.groups.Tuple.tuple(CampoDeFicha.DETALLE_ACTIVIDAD, "Sale a caminar", 3),
 						org.assertj.core.groups.Tuple.tuple(CampoDeFicha.OCUPACION, "natación", null));
 		assertThat(RepartidorDeFicha.ESQUEMA).contains("\"vecesPorSemana\":{\"type\":\"integer\"}");
 	}
