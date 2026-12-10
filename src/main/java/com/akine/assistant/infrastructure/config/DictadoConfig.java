@@ -1,6 +1,7 @@
 package com.akine.assistant.infrastructure.config;
 
 import com.akine.assistant.application.RepartidorDeEvaluacion;
+import com.akine.assistant.application.RepartidorDeFicha;
 import com.akine.assistant.domain.DictadoAjustes;
 import com.akine.platform.spi.modelo.ModelosPorCentro;
 import com.akine.assistant.domain.port.Transcriptor;
@@ -25,6 +26,7 @@ import java.util.Set;
 public class DictadoConfig {
 
 	static final String PROMPT_EVALUACION = "asistente/prompt-evaluacion-dictada.txt";
+	static final String PROMPT_FICHA = "asistente/prompt-ficha-dictada.txt";
 	static final Set<String> TIPOS_DE_TRANSCRIPTOR = Set.of("whisper", "prueba");
 
 	@Bean
@@ -44,7 +46,7 @@ public class DictadoConfig {
 		if ("prueba".equals(t.tipo())) {
 			return new TranscriptorDePrueba();
 		}
-		return new TranscriptorConCupo(new WhisperTranscriptor(t.url(), t.modelo(), t.idioma(), t.vocabulario()),
+		return new TranscriptorConCupo(new WhisperTranscriptor(t.url(), t.modelo(), t.idioma(), t.vocabulario(), t.vocabularioFicha()),
 				t.concurrencia());
 	}
 
@@ -53,6 +55,13 @@ public class DictadoConfig {
 	public RepartidorDeEvaluacion repartidorDeEvaluacionDictada(ModelosPorCentro modelos,
 			DictadoProperties properties) {
 		return new RepartidorDeEvaluacion(modelos, AsistenteConfig.leerPrompt(PROMPT_EVALUACION),
+				Duration.ofSeconds(properties.transcriptor().timeoutSegundos()));
+	}
+
+	/** Reparte la ficha de ingreso con el modelo del centro; mismo plazo que la evaluacion hasta medirlo (F2). */
+	@Bean
+	public RepartidorDeFicha repartidorDeFichaDictada(ModelosPorCentro modelos, DictadoProperties properties) {
+		return new RepartidorDeFicha(modelos, AsistenteConfig.leerPrompt(PROMPT_FICHA),
 				Duration.ofSeconds(properties.transcriptor().timeoutSegundos()));
 	}
 }

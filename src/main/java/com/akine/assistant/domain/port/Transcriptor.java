@@ -1,5 +1,7 @@
 package com.akine.assistant.domain.port;
 
+import com.akine.assistant.domain.ContextoDeDictado;
+
 import java.time.Duration;
 
 /**
@@ -15,5 +17,12 @@ public interface Transcriptor {
 	 * @return el texto transcripto, sin espacios sobrantes; vacio si no se entendio nada
 	 * @throws com.akine.assistant.domain.exception.DictadoNoDisponibleException si no responde
 	 */
-	String transcribir(byte[] audio, String tipoContenido, Duration plazo);
+	default String transcribir(byte[] audio, String tipoContenido, Duration plazo) {
+		return transcribir(audio, tipoContenido, plazo, ContextoDeDictado.GENERAL);
+	}
+
+	/**
+	 * @param contexto para qué se dicta; {@code FICHA} le suma a Whisper el vocabulario de la ficha de ingreso
+	 */
+	String transcribir(byte[] audio, String tipoContenido, Duration plazo, ContextoDeDictado contexto);
 }

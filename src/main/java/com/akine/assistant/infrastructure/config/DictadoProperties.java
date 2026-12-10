@@ -22,6 +22,8 @@ public record DictadoProperties(
 	/**
 	 * {@code tipo}: {@code whisper} o {@code prueba}. {@code timeoutSegundos}: la primera llamada
 	 * con el modelo descargado suma la carga en frio; el default cubre un minuto de audio en CPU.
+	 * {@code vocabularioFicha}: palabras que se le suman a Whisper como contexto cuando se dicta la ficha
+	 * de ingreso ({@code contexto=FICHA}): condiciones del catalogo, medicamentos comunes y antecedentes.
 	 */
 	public record Transcriptor(
 			@DefaultValue("whisper") String tipo,
@@ -33,6 +35,13 @@ public record DictadoProperties(
 			@DefaultValue("Sesión de kinesiología. Dolor EVA, lumbalgia, cervicalgia, dorsalgia, "
 					+ "isquiotibiales, cuádriceps, manguito rotador, esguince, tendinopatía, "
 					+ "movilidad articular, fortalecimiento, elongación, crioterapia, "
-					+ "electroestimulación, TENS, ultrasonido, magnetoterapia.") String vocabulario) {
+					+ "electroestimulación, TENS, ultrasonido, magnetoterapia.") String vocabulario,
+			@DefaultValue({"diabetes", "hipertensión", "cardiopatía", "marcapasos", "osteoporosis", "anticoagulado",
+					"embarazo", "cáncer", "epilepsia", "asma", "EPOC", "artrosis", "artritis", "hernia de disco",
+					"escoliosis", "fibromialgia", "prótesis", "celiaquía",
+					"enalapril", "losartán", "metformina", "levotiroxina", "ibuprofeno", "paracetamol", "omeprazol",
+					"atorvastatina", "sintrom", "insulina",
+					"alérgico", "penicilina", "operado", "fractura", "esguince", "tabaquismo", "sedentario"})
+			java.util.List<String> vocabularioFicha) {
 	}
 }
