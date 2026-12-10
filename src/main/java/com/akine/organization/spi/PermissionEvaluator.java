@@ -63,6 +63,16 @@ public interface PermissionEvaluator {
 	Set<String> ownScopedPermissions(long accountId, long organizationId, Long consultorioId);
 
 	/**
+	 * Los permisos de {@link #effectivePermissions} que el actor tiene sobre el centro ENTERO: los que
+	 * {@link #evaluate} concede cuando la decision es sobre la organizacion, sin sede
+	 * ({@code consultorioId = null}). Es lo que exigen las pantallas de todo el centro (suscripcion,
+	 * politica de enmienda, notificaciones), y no se puede deducir de la otra lista: un
+	 * {@code CONSULTORIO_ADMIN} tiene {@code colaborador:manage}, pero solo de su sede. Igual que las
+	 * otras dos listas, es insumo de UX: la autorizacion es server-side.
+	 */
+	Set<String> organizationScopedPermissions(long accountId, long organizationId, Long consultorioId);
+
+	/**
 	 * Indica si la cuenta tiene el rol de plataforma vigente en ese instante.
 	 *
 	 * <p>Sale de {@code platform_role}, revalidado contra la base. <b>No</b> del claim
