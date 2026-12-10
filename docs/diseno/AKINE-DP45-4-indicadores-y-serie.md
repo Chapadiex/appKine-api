@@ -33,8 +33,10 @@ jornada), extendida con dos `SUM(CASE ...)` y un `COUNT`. Campos: `ingresos`, `e
 - **Solo en el detalle.** En el listado de jornadas `resumen` es `null`: calcularlo por fila sería
   un N+1. La jornada abierta se encuentra con `estado=ABIERTA` y después se pide su detalle.
 - Diferencia con el reporte económico, declarada: `caja-ingresos-efectivo` del reporte suma el tipo
-  `INGRESO` **bruto** (no resta reversiones, para que la conciliación con M19 dé cero; ver
-  `MovimientoCajaRepository`). La tira de la caja es neta porque tiene que cuadrar con el arqueo.
+  `INGRESO` **bruto** (no resta reversiones; ver `MovimientoCajaRepository`). La tira de la caja es
+  neta porque tiene que cuadrar con el arqueo. La conciliación con M19
+  (`conciliacion-caja-de-cobros`) es otra cuenta: desde D4 excluye el ingreso de cada cobro anulado
+  (el que tiene su `REVERSION_DE_INGRESO`), igual que M19 excluye el cobro anulado.
 
 ### 1.2 Egresos
 

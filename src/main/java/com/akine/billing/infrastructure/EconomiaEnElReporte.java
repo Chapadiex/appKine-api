@@ -180,11 +180,12 @@ public class EconomiaEnElReporte implements ReporteContributor {
 				// --- La reconciliacion: dos numeros y su resta, nunca una suma ------------
 				IndicadorDeReporte.dinero("conciliacion-cobrado-efectivo",
 						"Cobrado en efectivo (M19)", cobradoEfectivo, moneda, "M19 cobro_medio",
-						"cobrado_en, " + CRITERIO_INSTANTE_SEDE + "; medio EFECTIVO"),
+						"cobrado_en, " + CRITERIO_INSTANTE_SEDE + "; medio EFECTIVO; excluye los anulados"),
 				IndicadorDeReporte.dinero("conciliacion-caja-de-cobros",
 						"Entrado al cajon por cobros (M20)", cajaDeCobros, moneda,
 						"M20 movimiento_caja",
-						CRITERIO_FECHA_NEGOCIO + "; tipo_origen COBRO, afecta el arqueo"),
+						CRITERIO_FECHA_NEGOCIO + "; tipo_origen COBRO, afecta el arqueo; "
+								+ "excluye los ingresos revertidos por anular el cobro"),
 				IndicadorDeReporte.dinero("conciliacion-diferencia",
 						"Diferencia de conciliacion (deberia ser cero)",
 						cobradoEfectivo.subtract(cajaDeCobros), moneda,

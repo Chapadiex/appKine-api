@@ -4,6 +4,7 @@ import com.akine.testsupport.InsertarConId;
 import com.akine.TestcontainersConfiguration;
 import com.akine.billing.application.CajaService;
 import com.akine.billing.application.CobroCommand;
+import com.akine.billing.application.CobroPosteriorService;
 import com.akine.billing.application.CobroService;
 import com.akine.billing.domain.MedioDePago;
 import com.akine.reporting.application.AgrupacionDeSerie;
@@ -62,6 +63,7 @@ class ReportesContraElMotorIT {
 	@Autowired private ReporteService reportes;
 	@Autowired private CajaService cajaService;
 	@Autowired private CobroService cobroService;
+	@Autowired private CobroPosteriorService cobroPosterior;
 	@Autowired private JdbcTemplate jdbc;
 
 	// =================================================================================
@@ -127,6 +129,63 @@ class ReportesContraElMotorIT {
 				.isEqualByComparingTo("13500.00");
 		assertThat(valor(vista, "economia", "conciliacion-diferencia"))
 				.isEqualByComparingTo(BigDecimal.ZERO);
+	}
+
+	@Test
+	@DisplayName("D4 · anular un cobro en efectivo lo saca de los dos lados de la conciliacion y la diferencia sigue en cero")
+	void anular_en_efectivo_deja_la_conciliacion_neta_y_en_cero() {
+		Centro centro = crearCentro(CORDOBA);
+		cobrarEfectivo(centro, "3000.00");
+		long anulado = cobrarEfectivo(centro, "1200.00");
+		cobroPosterior.anular(centro.actorDeCaja(), centro.consultorioId(), anulado, "Cobrado dos veces");
+
+		LocalDate hoy = LocalDate.now(ZoneId.of(CORDOBA));
+		ReporteView vista = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.ECONOMICO, hoy, hoy);
+
+		assertThat(valor(vista, "economia", "cobrado")).isEqualByComparingTo("3000.00");
+		assertThat(valor(vista, "economia", "conciliacion-cobrado-efectivo"))
+				.as("el cobro anulado no es efectivo cobrado, igual que no es cobrado")
+				.isEqualByComparingTo("3000.00");
+		assertThat(valor(vista, "economia", "conciliacion-caja-de-cobros"))
+				.as("el ingreso revertido por la anulacion no cuenta")
+				.isEqualByComparingTo("3000.00");
+		assertThat(valor(vista, "economia", "conciliacion-diferencia"))
+				.isEqualByComparingTo(BigDecimal.ZERO);
+		assertThat(valor(vista, "economia", "caja-ingresos-efectivo"))
+				.as("el ledger bruto no cambia: sigue mostrando los dos ingresos")
+				.isEqualByComparingTo("4200.00");
+	}
+
+	@Test
+	@DisplayName("D4 · con la anulacion en una jornada de otro periodo, los dos periodos conservan la diferencia en cero")
+	void la_anulacion_en_otro_periodo_no_descuadra_la_conciliacion() {
+		Centro centro = crearCentro(CORDOBA);
+		long anulado = cobrarEfectivo(centro, "1500.00");
+		cobroPosterior.anular(centro.actorDeCaja(), centro.consultorioId(), anulado, "Error de carga");
+		// La anulacion revierte en la jornada abierta el dia en que se anula. Se la corre al dia
+		// siguiente para simular que se anulo despues del periodo del reporte: restar reversiones
+		// por fecha_negocio dejaria +1500 en un periodo y -1500 en el otro.
+		LocalDate hoy = LocalDate.now(ZoneId.of(CORDOBA));
+		int corridas = jdbc.update("""
+				UPDATE movimiento_caja SET fecha_negocio = ?
+				 WHERE organization_id = ? AND tipo = 'REVERSION_DE_INGRESO'
+				""", hoy.plusDays(1), centro.organizationId());
+		assertThat(corridas).isEqualTo(1);
+
+		ReporteView delCobro = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.ECONOMICO, hoy, hoy);
+		ReporteView deLaAnulacion = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.ECONOMICO, hoy.plusDays(1), hoy.plusDays(1));
+
+		for (ReporteView vista : List.of(delCobro, deLaAnulacion)) {
+			assertThat(valor(vista, "economia", "conciliacion-cobrado-efectivo"))
+					.isEqualByComparingTo(BigDecimal.ZERO);
+			assertThat(valor(vista, "economia", "conciliacion-caja-de-cobros"))
+					.isEqualByComparingTo(BigDecimal.ZERO);
+			assertThat(valor(vista, "economia", "conciliacion-diferencia"))
+					.isEqualByComparingTo(BigDecimal.ZERO);
+		}
 	}
 
 	// =================================================================================
@@ -376,16 +435,16 @@ class ReportesContraElMotorIT {
 		return new CobroCommand.MedioPedido(medio, new BigDecimal(importe), null);
 	}
 
-	private void cobrarEfectivo(Centro centro, String importe) {
-		cobrar(centro, importe, List.of(medio(MedioDePago.EFECTIVO, importe)));
+	private long cobrarEfectivo(Centro centro, String importe) {
+		return cobrar(centro, importe, List.of(medio(MedioDePago.EFECTIVO, importe)));
 	}
 
-	private void cobrar(Centro centro, String importe, List<CobroCommand.MedioPedido> medios) {
+	private long cobrar(Centro centro, String importe, List<CobroCommand.MedioPedido> medios) {
 		BigDecimal total = new BigDecimal(importe);
 		long obligacionId = deuda(centro, total);
-		cobroService.registrar(centro.actorDeCaja(), centro.consultorioId(), new CobroCommand(
+		return cobroService.registrar(centro.actorDeCaja(), centro.consultorioId(), new CobroCommand(
 				centro.personaId(), total, medios,
-				List.of(new CobroCommand.ImputacionPedida(obligacionId, total)), null));
+				List.of(new CobroCommand.ImputacionPedida(obligacionId, total)), null)).id();
 	}
 
 	// =================================================================================
