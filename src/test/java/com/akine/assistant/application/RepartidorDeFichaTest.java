@@ -41,6 +41,24 @@ class RepartidorDeFichaTest {
 	}
 
 	@Test
+	void el_detalle_de_la_actividad_trae_las_veces_por_semana_y_el_control_las_valida() {
+		String dictado = "Sale a caminar tres veces por semana. Hace natación.";
+		String modelo = """
+				{"items":[
+				 {"campo":"DETALLE_ACTIVIDAD","valor":"sale a caminar","vecesPorSemana":3,
+				  "cita":"Sale a caminar tres veces por semana"},
+				 {"campo":"OCUPACION","valor":"natación","vecesPorSemana":2,"cita":"Hace natación"}]}""";
+
+		PropuestaDeFicha p = repartidor.leer(modelo, dictado);
+
+		assertThat(p.items()).extracting(ItemDeFicha::campo, ItemDeFicha::valor, ItemDeFicha::vecesPorSemana)
+				.containsExactly(
+						org.assertj.core.groups.Tuple.tuple(CampoDeFicha.DETALLE_ACTIVIDAD, "sale a caminar", 3),
+						org.assertj.core.groups.Tuple.tuple(CampoDeFicha.OCUPACION, "natación", null));
+		assertThat(RepartidorDeFicha.ESQUEMA).contains("\"vecesPorSemana\":{\"type\":\"integer\"}");
+	}
+
+	@Test
 	void un_json_roto_deja_el_dictado_entero_como_sin_ubicar() {
 		PropuestaDeFicha p = repartidor.leer("{\"items\":[{\"campo\":", "Tiene diabetes");
 

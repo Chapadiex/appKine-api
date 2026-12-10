@@ -976,4 +976,100 @@ class ControlDeLaFichaTest {
 				"CONDICION:MARCAPASOS:NEGADO:no tiene marcapasos",
 				"OBSERVACION:que lo aclaro porque se lo preguntó la médica:SIN_UBICAR:que lo aclaro porque se lo preguntó la médica");
 	}
+
+	// ------------------------------------------------------------------ veces por semana
+
+	private static ItemDeFicha detalle(String valor, Integer veces, String cita) {
+		return new ItemDeFicha(DETALLE_ACTIVIDAD, null, valor, null, null, cita, MODELO, veces);
+	}
+
+	private static Integer veces(String dictado, ItemDeFicha detalle) {
+		return controlar(dictado, detalle).stream().filter(i -> i.campo() == DETALLE_ACTIVIDAD)
+				.findFirst().orElseThrow().vecesPorSemana();
+	}
+
+	@Test
+	void las_veces_por_semana_salen_de_la_cita_en_cifras_en_letras_o_con_su_valor_fijo() {
+		assertThat(ControlDeLaFicha.frecuenciasDe("sale a caminar 3 veces por semana")).containsExactly(3);
+		assertThat(ControlDeLaFicha.frecuenciasDe("sale a caminar tres veces por semana")).containsExactly(3);
+		assertThat(ControlDeLaFicha.frecuenciasDe("nada dos veces a la semana")).containsExactly(2);
+		assertThat(ControlDeLaFicha.frecuenciasDe("va al gimnasio una vez por semana")).containsExactly(1);
+		assertThat(ControlDeLaFicha.frecuenciasDe("corre cuatro veces x semana")).containsExactly(4);
+		assertThat(ControlDeLaFicha.frecuenciasDe("hace yoga cinco veces en la semana")).containsExactly(5);
+		assertThat(ControlDeLaFicha.frecuenciasDe("pilates tres veces semanales")).containsExactly(3);
+		assertThat(ControlDeLaFicha.frecuenciasDe("camina todos los días")).containsExactly(7);
+		assertThat(ControlDeLaFicha.frecuenciasDe("entrena de lunes a viernes")).containsExactly(5);
+		assertThat(ControlDeLaFicha.frecuenciasDe("nada día por medio")).containsExactly(3);
+		assertThat(ControlDeLaFicha.frecuenciasDe("juega al fútbol dos o tres veces por semana")).containsExactly(2);
+		assertThat(ControlDeLaFicha.frecuenciasDe("anda en bici un par de veces por semana")).containsExactly(2);
+	}
+
+	@Test
+	void sin_frecuencia_dicha_no_hay_veces_por_semana() {
+		assertThat(ControlDeLaFicha.frecuenciasDe("sale a caminar")).isEmpty();
+		assertThat(ControlDeLaFicha.frecuenciasDe("camina tres horas")).isEmpty();
+		assertThat(ControlDeLaFicha.frecuenciasDe("se lo dijeron tres veces")).isEmpty();
+		assertThat(ControlDeLaFicha.frecuenciasDe("una vez por mes")).isEmpty();
+	}
+
+	@Test
+	void las_veces_por_semana_que_la_cita_dice_quedan_en_el_detalle() {
+		assertThat(veces("Sale a caminar tres veces por semana.",
+				detalle("sale a caminar", 3, "sale a caminar tres veces por semana"))).isEqualTo(3);
+		assertThat(veces("Camina todos los días.", detalle("camina", 7, "camina todos los días"))).isEqualTo(7);
+		assertThat(veces("Juega al fútbol dos o tres veces por semana.",
+				detalle("fútbol", 2, "juega al fútbol dos o tres veces por semana"))).isEqualTo(2);
+	}
+
+	@Test
+	void una_cita_sin_frecuencia_deja_el_detalle_sin_veces_por_semana() {
+		assertThat(veces("Hace natación.", detalle("natación", null, "hace natación"))).isNull();
+		assertThat(veces("Hace natación.", detalle("natación", 3, "hace natación"))).isNull();
+		// La frecuencia esta en el dictado pero fuera de la cita: no vale.
+		assertThat(veces("Sale a caminar, tres veces por semana.", detalle("sale a caminar", 3, "sale a caminar")))
+				.isNull();
+	}
+
+	@Test
+	void tres_horas_no_es_una_frecuencia_y_se_quita_el_atributo_pero_no_el_item() {
+		List<ItemDeFicha> items = controlar("Camina tres horas.", detalle("camina tres horas", 3, "camina tres horas"));
+
+		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:camina tres horas:MODELO");
+		assertThat(items.get(0).vecesPorSemana()).isNull();
+	}
+
+	@Test
+	void ocho_veces_por_semana_esta_fuera_de_rango_y_se_quita() {
+		List<ItemDeFicha> items = controlar("Entrena 8 veces por semana.",
+				detalle("entrena", 8, "entrena 8 veces por semana"));
+
+		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:entrena:MODELO");
+		assertThat(items.get(0).vecesPorSemana()).isNull();
+	}
+
+	@Test
+	void una_frecuencia_distinta_de_la_dicha_se_corrige_con_la_de_la_cita() {
+		assertThat(veces("Juega al fútbol dos o tres veces por semana.",
+				detalle("fútbol", 3, "juega al fútbol dos o tres veces por semana"))).isEqualTo(2);
+		assertThat(veces("Nada día por medio.", detalle("nada", 4, "nada día por medio"))).isEqualTo(3);
+	}
+
+	@Test
+	void si_el_modelo_dejo_la_frecuencia_en_el_valor_se_acepta_y_se_completa_desde_la_cita() {
+		List<ItemDeFicha> items = controlar("Sale a caminar tres veces por semana.",
+				detalle("sale a caminar tres veces por semana", null, "sale a caminar tres veces por semana"));
+
+		assertThat(campos(items)).containsExactly("DETALLE_ACTIVIDAD:sale a caminar tres veces por semana:MODELO");
+		assertThat(items.get(0).vecesPorSemana()).isEqualTo(3);
+		assertThat(veces("Entrena de lunes a viernes.", detalle("entrena", null, "entrena de lunes a viernes")))
+				.isEqualTo(5);
+	}
+
+	@Test
+	void las_veces_por_semana_solo_van_en_el_detalle_de_la_actividad() {
+		List<ItemDeFicha> items = controlar("Es docente tres veces por semana.",
+				new ItemDeFicha(OCUPACION, null, "docente", null, null, "es docente tres veces por semana", MODELO, 3));
+
+		assertThat(items.get(0).vecesPorSemana()).isNull();
+	}
 }

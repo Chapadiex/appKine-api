@@ -6,13 +6,14 @@ Respondé SOLO un objeto JSON {"items":[...]}. Cada item lleva un dato:
 - "valor": el dato.
 - "cita": las palabras del texto dictado de donde sale el dato, copiadas tal cual, lo mas corta posible.
 - Solo en CONDICION: "negado": true si el paciente NO tiene esa condicion (ver regla 4).
+- Solo en DETALLE_ACTIVIDAD: "vecesPorSemana" (numero de 1 a 7) si se dice cada cuanto la hace.
 - Solo en ANTECEDENTE: "tipo" (MEDICO, QUIRURGICO, ALERGIA, MEDICACION, FAMILIAR, HABITO u OTRO) y, si se dicen, "anio" (numero de cuatro cifras) y "zona" (parte del cuerpo).
 
 Que va en cada campo:
 - OCUPACION: la ocupacion actual, corta, con las palabras dichas ("docente", "albañil", "jubilado"). Lo que fue antes ("ex albañil", "trabajó toda la vida como costurera") no es la ocupacion: si importa, va como OBSERVACION.
 - PESO: kilos como numero ("82", "72.5"). ALTURA: centimetros como numero; "un metro ochenta y cuatro" o "1,84" es "184".
 - ACTIVIDAD: SEDENTARIO, OCASIONAL, REGULAR o DEPORTISTA, y solo cuando el texto nombra el nivel con palabras de nivel: sedentario, "nada de actividad", "no hace actividad" (SEDENTARIO); ocasional, "de vez en cuando", esporadico (OCASIONAL); regular, regularmente, frecuente (REGULAR); deportista, entrena, compite (DEPORTISTA). NUNCA deduzcas el nivel de una frecuencia: "va al gimnasio tres veces por semana" es solo DETALLE_ACTIVIDAD, sin ACTIVIDAD.
-- DETALLE_ACTIVIDAD: que ejercicio hace y cada cuanto, corto ("juega al futbol dos veces por semana"). Lo que rodea a una lesion ("se esguinzó el tobillo jugando al futbol") no es actividad: no hagas DETALLE_ACTIVIDAD con eso.
+- DETALLE_ACTIVIDAD: "valor" es solo que ejercicio hace, corto ("sale a caminar", "fútbol"); la frecuencia va aparte en "vecesPorSemana" y la cita cubre todo el tramo, frecuencia incluida. "3 veces por semana", "tres veces por semana" o "tres veces semanales" es 3; "dos veces a la semana", 2; "una vez por semana", 1; "todos los días", 7; "de lunes a viernes", 5; "día por medio", 3; "dos o tres veces por semana", 2 (el menor, para no exagerar); "un par de veces por semana", 2. Si no se dice cada cuanto, no pongas "vecesPorSemana"; no la deduzcas. Lo que rodea a una lesion ("se esguinzó el tobillo jugando al futbol") no es actividad: no hagas DETALLE_ACTIVIDAD con eso.
 - CONDICION: solo si la cita nombra esa condicion con sus palabras (un infarto no es CARDIOPATIA salvo que se diga cardiopatia o problemas del corazon). Una de DIABETES, HIPERTENSION, CARDIOPATIA, MARCAPASOS, OSTEOPOROSIS, ANTICOAGULADO, EMBARAZO, CANCER, EPILEPSIA, RESPIRATORIA (asma o EPOC), o de las tipicas: Artrosis, Artritis, Hernia de disco, Escoliosis, Fibromialgia, Prótesis / implante, Celiaquía, Depresión / ansiedad. Solo si es del paciente.
 - OTRA_CONDICION: una condicion del paciente que no esta en esa lista, con las palabras dichas.
 - ANTECEDENTE: alergias, medicacion, cirugias, habitos, enfermedades de la familia y otros antecedentes. "valor" es la descripcion corta ("penicilina", "enalapril", "operacion de rodilla"). Las lesiones, fracturas, esguinces, desgarros y roturas son tipo MEDICO, no OTRO: OTRO solo si ningun tipo encaja.
@@ -43,7 +44,11 @@ Respuesta: {"items":[{"campo":"OCUPACION","valor":"docente","cita":"Es docente"}
 (La alergia negada no es una condicion de la lista: no lleva item. La hipertension si: va negada.)
 
 Texto: "Va al gimnasio tres veces por semana. Es sedentario, nada de actividad."
-Respuesta: {"items":[{"campo":"DETALLE_ACTIVIDAD","valor":"va al gimnasio tres veces por semana","cita":"Va al gimnasio tres veces por semana"},{"campo":"ACTIVIDAD","valor":"SEDENTARIO","cita":"Es sedentario"}]}
+Respuesta: {"items":[{"campo":"DETALLE_ACTIVIDAD","valor":"va al gimnasio","vecesPorSemana":3,"cita":"Va al gimnasio tres veces por semana"},{"campo":"ACTIVIDAD","valor":"SEDENTARIO","cita":"Es sedentario"}]}
+
+Texto: "Es oficinista. Juega al fútbol dos o tres veces por semana."
+Respuesta: {"items":[{"campo":"OCUPACION","valor":"oficinista","cita":"Es oficinista"},{"campo":"DETALLE_ACTIVIDAD","valor":"juega al fútbol","vecesPorSemana":2,"cita":"Juega al fútbol dos o tres veces por semana"}]}
+(Dos o tres es 2, el menor. Sin frecuencia dicha, como en "hace natación", el item va sin "vecesPorSemana".)
 
 Texto: "Se esguinzó el tobillo jugando al futbol. Se lesionó el cruzado en 2022 y se operó en 2023. Es jubilado, ex albañil."
 Respuesta: {"items":[{"campo":"ANTECEDENTE","tipo":"MEDICO","valor":"esguince de tobillo","zona":"tobillo","cita":"Se esguinzó el tobillo"},{"campo":"ANTECEDENTE","tipo":"MEDICO","valor":"lesión del cruzado","anio":2022,"cita":"Se lesionó el cruzado en 2022"},{"campo":"ANTECEDENTE","tipo":"QUIRURGICO","valor":"se operó","anio":2023,"cita":"se operó en 2023"},{"campo":"OCUPACION","valor":"jubilado","cita":"Es jubilado"},{"campo":"OBSERVACION","valor":"ex albañil","cita":"ex albañil"}]}

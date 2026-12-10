@@ -26,9 +26,14 @@ public record ItemDeFichaDto(
 				+ "(\"sin alergias conocidas\") va a observaciones y no se carga como dato, y en `CONDICION` "
 				+ "(\"no es hipertenso\", con el codigo en `valor`) la condicion se saca de la ficha",
 				requiredMode = Schema.RequiredMode.REQUIRED)
-		OrigenDeItemDeFicha origen) {
+		OrigenDeItemDeFicha origen,
+		@Schema(description = "Cuantas veces por semana hace la actividad, como se dijo (\"tres veces por semana\" es 3, "
+				+ "\"todos los dias\" es 7); solo con `campo = DETALLE_ACTIVIDAD` y solo si la cita dice la frecuencia",
+				minimum = "1", maximum = "7", example = "3")
+		Integer vecesPorSemana) {
 
 	public static ItemDeFichaDto de(ItemDeFicha i) {
-		return new ItemDeFichaDto(i.campo(), i.tipo(), i.valor(), i.anio(), i.zona(), i.cita(), i.origen());
+		return new ItemDeFichaDto(i.campo(), i.tipo(), i.valor(), i.anio(), i.zona(), i.cita(), i.origen(),
+				i.vecesPorSemana());
 	}
 }

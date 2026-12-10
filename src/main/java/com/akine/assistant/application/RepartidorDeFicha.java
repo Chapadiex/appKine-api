@@ -47,8 +47,9 @@ public class RepartidorDeFicha {
 
 	/**
 	 * Esquema de la salida estructurada: {@code campo}, el {@code tipo} del antecedente y el valor de la
-	 * {@code ACTIVIDAD} son enumeraciones, asi que el modelo no puede salirse de ellas. Tres formas de item:
-	 * la de la actividad (valor del catalogo), la del antecedente (con tipo, anio y zona) y la del resto,
+	 * {@code ACTIVIDAD} son enumeraciones, asi que el modelo no puede salirse de ellas. Cuatro formas de item:
+	 * la de la actividad (valor del catalogo), la del antecedente (con tipo, anio y zona), la del detalle de
+	 * la actividad (con {@code vecesPorSemana}, que valida {@link ControlDeLaFicha}) y la del resto,
 	 * donde una {@code CONDICION} negada ("no es hipertenso") lleva {@code "negado": true}. Lo opcional se
 	 * omite en vez de ir en null. El adaptador completa el {@code additionalProperties}.
 	 */
@@ -61,8 +62,11 @@ public class RepartidorDeFicha {
 			"tipo":{"type":"string","enum":["MEDICO","QUIRURGICO","ALERGIA","MEDICACION","FAMILIAR","HABITO","OTRO"]},\
 			"valor":{"type":"string"},"anio":{"type":"integer"},"zona":{"type":"string"},\
 			"cita":{"type":"string"}},"required":["campo","tipo","valor","cita"]},\
+			{"type":"object","properties":{"campo":{"type":"string","enum":["DETALLE_ACTIVIDAD"]},\
+			"valor":{"type":"string"},"vecesPorSemana":{"type":"integer"},"cita":{"type":"string"}},\
+			"required":["campo","valor","cita"]},\
 			{"type":"object","properties":{"campo":{"type":"string","enum":["OCUPACION","PESO","ALTURA",\
-			"DETALLE_ACTIVIDAD","CONDICION","OTRA_CONDICION","OBSERVACION"]},\
+			"CONDICION","OTRA_CONDICION","OBSERVACION"]},\
 			"valor":{"type":"string"},"negado":{"type":"boolean"},"cita":{"type":"string"}},\
 			"required":["campo","valor","cita"]}\
 			]}}},"required":["items"]}""";
@@ -143,8 +147,9 @@ public class RepartidorDeFicha {
 		JsonNode negado = nodo.get("negado");
 		OrigenDeItemDeFicha origen = campoDeFicha == CampoDeFicha.CONDICION && negado != null && negado.isBoolean()
 				&& negado.asBoolean() ? OrigenDeItemDeFicha.NEGADO : OrigenDeItemDeFicha.MODELO;
-		return new ItemDeFicha(campoDeFicha, texto(nodo.get("tipo"), 40), valor, anio(nodo.get("anio")),
-				texto(nodo.get("zona"), MAX_ZONA), cita, origen);
+		Integer vecesPorSemana = campoDeFicha == CampoDeFicha.DETALLE_ACTIVIDAD ? entero(nodo.get("vecesPorSemana")) : null;
+		return new ItemDeFicha(campoDeFicha, texto(nodo.get("tipo"), 40), valor, entero(nodo.get("anio")),
+				texto(nodo.get("zona"), MAX_ZONA), cita, origen, vecesPorSemana);
 	}
 
 	/** El texto sin espacios de los bordes; {@code null} si no es texto, esta vacio o pasa de {@code maximo}. */
@@ -157,7 +162,7 @@ public class RepartidorDeFicha {
 	}
 
 	/** Un entero, como numero o como texto: los modelos chicos no siempre respetan el tipo. */
-	private static Integer anio(JsonNode nodo) {
+	private static Integer entero(JsonNode nodo) {
 		if (nodo == null) {
 			return null;
 		}

@@ -6,6 +6,8 @@ package com.akine.assistant.application;
  * <p>{@code valor} es el dato: la descripcion (antecedente, observacion), el texto (ocupacion, detalle,
  * otra condicion), el numero en kg o cm (peso, altura), el codigo de la condicion o el nivel de actividad.
  * {@code tipo} solo se usa en {@link CampoDeFicha#ANTECEDENTE}; {@code anio} y {@code zona}, tambien.
+ * {@code vecesPorSemana} solo se usa en {@link CampoDeFicha#DETALLE_ACTIVIDAD}: la frecuencia dicha
+ * ("tres veces por semana" es 3), de 1 a 7.
  */
 public record ItemDeFicha(
 		CampoDeFicha campo,
@@ -14,18 +16,25 @@ public record ItemDeFicha(
 		Integer anio,
 		String zona,
 		String cita,
-		OrigenDeItemDeFicha origen) {
+		OrigenDeItemDeFicha origen,
+		Integer vecesPorSemana) {
+
+	/** Un item sin frecuencia: todos los campos salvo el detalle de la actividad. */
+	public ItemDeFicha(CampoDeFicha campo, String tipo, String valor, Integer anio, String zona, String cita,
+			OrigenDeItemDeFicha origen) {
+		this(campo, tipo, valor, anio, zona, cita, origen, null);
+	}
 
 	ItemDeFicha conValor(String nuevoValor) {
-		return new ItemDeFicha(campo, tipo, nuevoValor, anio, zona, cita, origen);
+		return new ItemDeFicha(campo, tipo, nuevoValor, anio, zona, cita, origen, vecesPorSemana);
 	}
 
 	ItemDeFicha sinAnio() {
-		return new ItemDeFicha(campo, tipo, valor, null, zona, cita, origen);
+		return new ItemDeFicha(campo, tipo, valor, null, zona, cita, origen, vecesPorSemana);
 	}
 
 	ItemDeFicha sinZona() {
-		return new ItemDeFicha(campo, tipo, valor, anio, null, cita, origen);
+		return new ItemDeFicha(campo, tipo, valor, anio, null, cita, origen, vecesPorSemana);
 	}
 
 	/** Una observacion sin campo propio: el texto tal cual, con su origen. */

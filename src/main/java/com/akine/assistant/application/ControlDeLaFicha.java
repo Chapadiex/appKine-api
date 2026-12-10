@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,7 +33,9 @@ import java.util.regex.Pattern;
  * dictado normalizado. Si no, se descarta.</li>
  * <li><b>Valor dentro de la cita</b>: el texto sale de la cita ({@link ControlDelDictado#estaDicho}); el
  * peso y la altura son un numero que la cita dice (la altura tambien en metros, "1,84" es 184 cm). Un
- * anio o una zona que la cita no dice se quitan, y el item queda sin ellos.</li>
+ * anio o una zona que la cita no dice se quitan, y el item queda sin ellos. Lo mismo las veces por
+ * semana del detalle de la actividad ({@link #frecuenciasDe}): si la cita dice la frecuencia y el modelo
+ * no la puso, se completa desde la cita.</li>
  * <li><b>Rangos y catalogos</b>: los de la API ({@link CatalogoDeLaFicha}). Una condicion con un codigo
  * que no esta en la lista pasa a {@code OTRA_CONDICION} con el texto de la cita.</li>
  * <li><b>Negacion</b>: un negador antes del valor y en la misma frase de la cita ("no es sedentario",
@@ -89,6 +92,18 @@ final class ControlDeLaFicha {
 	private static final int LARGO_DE_PALABRA_CON_CONTENIDO = 4;
 	private static final int RAIZ = 5;
 	private static final Logger log = LoggerFactory.getLogger(ControlDeLaFicha.class);
+	/** "3 veces por semana", "dos o tres veces a la semana", "1 vez x semana", "tres veces semanales". */
+	private static final String SEMANA = "\\s+(?:(?:por|a|en)\\s+(?:la\\s+)?semana|x\\s+semana|semanal(?:es)?)(?!\\p{L})";
+	private static final Pattern VECES_POR_SEMANA = Pattern.compile(
+			"(?<![\\d.,])(\\d+)(?:\\s+(?:o|u|a)\\s+(\\d+))?\\s+(?:vez|veces)" + SEMANA);
+	/** Las frecuencias que se dicen sin un numero, con su valor fijo. */
+	private static final Map<Pattern, Integer> FRECUENCIAS_FIJAS = Map.of(
+			Pattern.compile("(?<!\\p{L})un par de veces" + SEMANA), 2,
+			Pattern.compile("(?<!\\p{L})todos los dias(?!\\p{L})"), 7,
+			Pattern.compile("(?<!\\p{L})de lunes a viernes(?!\\p{L})"), 5,
+			Pattern.compile("(?<!\\p{L})dias? por medio(?!\\p{L})"), 3);
+	static final int VECES_POR_SEMANA_MIN = 1;
+	static final int VECES_POR_SEMANA_MAX = 7;
 	/** El fin de una frase: la coma no lo es ("dos cesareas, en 1976 y en 1980"). */
 	private static final Pattern FIN_DE_FRASE = Pattern.compile("[.;!?\\n]");
 
@@ -364,8 +379,11 @@ final class ControlDeLaFicha {
 				if (valor.length() > CatalogoDeLaFicha.DETALLE_MAX) {
 					return descartar(item, "detalle de mas de 120 caracteres");
 				}
-				return valorSaleDeLaFrase(valor, frase) ? solo(item, CampoDeFicha.DETALLE_ACTIVIDAD, valor)
-						: descartar(item, "palabras del valor que la frase no dice");
+				if (!valorSaleDeLaFrase(valor, frase)) {
+					return descartar(item, "palabras del valor que la frase no dice");
+				}
+				return new Valido(new ItemDeFicha(CampoDeFicha.DETALLE_ACTIVIDAD, null, valor, null, null,
+						citaPlana.strip(), OrigenDeItemDeFicha.MODELO, vecesPorSemana(item)), false);
 			}
 			case ANTECEDENTE -> {
 				String tipo = TextoDeDictado.sinTildes(item.tipo() == null ? "" : item.tipo().strip())
@@ -457,6 +475,65 @@ final class ControlDeLaFicha {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * La frecuencia del detalle de la actividad, solo si la cita la dice ({@link #frecuenciasDe}) y esta
+	 * entre 1 y 7. Si el modelo la puso y la cita no la dice, se quita (el item queda). Si el modelo no la
+	 * puso, o puso otra, y la cita dice una sola, va la de la cita. Con dos frecuencias distintas en la
+	 * cita, solo vale la que eligio el modelo de entre ellas.
+	 */
+	private static Integer vecesPorSemana(ItemDeFicha item) {
+		Set<Integer> dichas = new LinkedHashSet<>();
+		for (int veces : frecuenciasDe(item.cita())) {
+			if (veces >= VECES_POR_SEMANA_MIN && veces <= VECES_POR_SEMANA_MAX) {
+				dichas.add(veces);
+			}
+			else {
+				anotar(item, "frecuencia dicha fuera de 1 a 7: " + veces + " (se quita)");
+			}
+		}
+		Integer propuesta = item.vecesPorSemana();
+		if (propuesta != null && dichas.contains(propuesta)) {
+			return propuesta;
+		}
+		if (propuesta != null) {
+			anotar(item, "vecesPorSemana " + propuesta + " que la cita no dice (se quita)");
+		}
+		if (dichas.size() == 1) {
+			return dichas.iterator().next();
+		}
+		return null;
+	}
+
+	/**
+	 * Las veces por semana que dice un texto, en el orden en que aparecen y sin filtrar el rango: un numero
+	 * (en cifras o en letras) seguido de "vez" o "veces" y "por semana", "a la semana", "x semana", "en la
+	 * semana" o "semanal"; de un rango ("dos o tres veces") el menor, para no exagerar. Y las frases de valor
+	 * fijo: "un par de veces por semana" (2), "dia por medio" (3), "de lunes a viernes" (5) y "todos los
+	 * dias" (7). "Tres horas" no es una frecuencia.
+	 */
+	static List<Integer> frecuenciasDe(String texto) {
+		if (texto == null || texto.isBlank()) {
+			return List.of();
+		}
+		String plano = TextoDeDictado.sinTildes(TextoDeDictado.conNumerosEnCifras(texto)).replaceAll("\\s+", " ");
+		Map<Integer, Integer> porPosicion = new TreeMap<>();
+		Matcher m = VECES_POR_SEMANA.matcher(plano);
+		while (m.find()) {
+			int veces = Integer.parseInt(m.group(1));
+			if (m.group(2) != null) {
+				veces = Math.min(veces, Integer.parseInt(m.group(2)));
+			}
+			porPosicion.put(m.start(), veces);
+		}
+		FRECUENCIAS_FIJAS.forEach((patron, veces) -> {
+			Matcher fija = patron.matcher(plano);
+			while (fija.find()) {
+				porPosicion.put(fija.start(), veces);
+			}
+		});
+		return List.copyOf(porPosicion.values());
 	}
 
 	/** Un item sin tipo, anio ni zona, que solo el antecedente usa. */

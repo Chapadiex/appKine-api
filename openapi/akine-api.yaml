@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.236.0
+  version: 0.237.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -48741,6 +48741,15 @@ components:
             \ numero; codigo de la condicion (`DIABETES`, `Artrosis`...); o nivel\
             \ de actividad (`SEDENTARIO`, `OCASIONAL`, `REGULAR`, `DEPORTISTA`)"
           example: penicilina
+        vecesPorSemana:
+          type: integer
+          format: int32
+          description: "Cuantas veces por semana hace la actividad, como se dijo (\"\
+            tres veces por semana\" es 3, \"todos los dias\" es 7); solo con `campo\
+            \ = DETALLE_ACTIVIDAD` y solo si la cita dice la frecuencia"
+          example: 3
+          maximum: 7
+          minimum: 1
         zona:
           type: string
           description: Zona del cuerpo del antecedente
