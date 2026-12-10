@@ -27,13 +27,20 @@ public record EvolucionProperties(
 		@DefaultValue("6") int adherenciaVentanaCitas,
 		@DefaultValue("30") int adherenciaInasistenciasPorcentaje,
 		@DefaultValue("4") int frecuenciaVentanaSemanas,
-		@DefaultValue("4") int sinMedicionesVentana) {
+		@DefaultValue("4") int sinMedicionesVentana,
+		@DefaultValue("30") int dolorCambioRelevantePorcentaje,
+		@DefaultValue Paciente paciente) {
+
+	/** {@code akine.evolucion.paciente.*}: la pestana Evolucion del paciente (D1). */
+	public record Paciente(@DefaultValue("false") boolean enabled) {
+	}
 
 	ConfiguracionDeEvolucion aConfiguracion() {
 		return new ConfiguracionDeEvolucion(enabled, new UmbralesDeEvolucion(
 				minimoSesiones, dolorVentana, dolorCambioRelevante, dolorPiso, dolorVentanaAumento,
 				evolucionPeorSeguidas, evolucionIgualSeguidas, toleranciaMalaSeguidas,
 				medicionMinimoPuntos, medicionVariacionMinimaPorcentaje, adherenciaVentanaCitas,
-				adherenciaInasistenciasPorcentaje, frecuenciaVentanaSemanas, sinMedicionesVentana));
+				adherenciaInasistenciasPorcentaje, frecuenciaVentanaSemanas, sinMedicionesVentana,
+				dolorCambioRelevantePorcentaje), paciente != null && paciente.enabled());
 	}
 }
