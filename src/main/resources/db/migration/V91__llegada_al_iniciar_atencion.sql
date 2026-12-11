@@ -5,7 +5,8 @@
 -- la registra en ese momento (llegada implicita, origen AL_INICIAR_ATENCION), y si la persona
 -- estaba en la sala la recepcion pasa a PASO_A_ATENCION en vez de quedar abierta para siempre.
 --
--- V91 y V92 las tiene reservadas otra rama (subdominios multitenant); por eso este es V93.
+-- Toma V91: la rama de subdominios multitenant (PR #306, sin mergear) usaba V91 y V92 y tendra que
+-- renumerar al integrarse. Mejor que el choque aparezca en su build que en el Flyway de produccion.
 -- No hay backfill: las recepciones viejas quedan como estaban y todas valen MOSTRADOR.
 -- =====================================================================================
 
