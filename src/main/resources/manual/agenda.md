@@ -83,7 +83,7 @@ Hace falta el permiso para dar sobreturnos.
 
 1. Tocá el turno en la grilla. Se abre su panel con el cuándo, la práctica, quién atiende y dónde.
 2. En **Seguimiento** están las acciones del momento: **Confirmar** (solo si el turno está
-   reservado), **Paciente presente**, **Iniciar atención** (dice **Abrir la atención** si ya está en
+   reservado), **Registrar la llegada**, **Iniciar atención** (dice **Abrir la atención** si ya está en
    curso) o **Marcar ausente**. En un turno atendido aparecen **Ver la atención** y **Programar
    próxima sesión**.
 3. En **Gestión** podés **Reprogramar**, **Cambiar de sede**, **Ver historial**, **Ver paciente** y,

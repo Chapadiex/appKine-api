@@ -555,9 +555,12 @@ public class CicloDeTurnoService {
 		if (vigente.filter(recepcion -> recepcion.estaAbierta()).isPresent()) {
 			throw new TransicionDeTurnoNoPermitidaException(turno.getId(), motivo);
 		}
-		if (vigente.filter(recepcion -> recepcion.getEstado() == EstadoRecepcion.RETIRADO).isPresent()) {
+		// RETIRADO o PASO_A_ATENCION; una CERRADA solo existe sobre un turno ya cancelado.
+		if (vigente.isPresent()) {
 			throw new TransicionDeTurnoNoPermitidaException(turno.getId(),
-					"el paciente llego y se retiro sin ser atendido: la llegada consta");
+					vigente.get().getEstado() == EstadoRecepcion.RETIRADO
+							? "el paciente llego y se retiro sin ser atendido: la llegada consta"
+							: "el paciente llego y paso a la atencion: la llegada consta");
 		}
 	}
 

@@ -105,6 +105,20 @@ class PrepagoDeRecepcionTest {
 	}
 
 	@Test
+	@DisplayName("0.240.0: PASO_A_ATENCION cierra la recepcion pero no la cuenta: sigue PENDIENTE")
+	void paso_a_atencion_sigue_pendiente() {
+		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.AVISO);
+		Turno turno = turno(301L);
+		var recepcion = particular(turno);
+		recepcion.pasarAAtencion(9L, java.time.Instant.now());
+
+		PrepagoView vista = prepago.de(ORG, SEDE, turno, recepcion);
+
+		assertThat(vista.estado()).isEqualTo(PrepagoView.PENDIENTE);
+		assertThat(vista.importeSugerido()).isEqualByComparingTo("8500.00");
+	}
+
+	@Test
 	@DisplayName("Particular de un turno de practica: el arancel de la practica, no el precio de la oferta (V83)")
 	void particular_de_un_turno_de_practica_cobra_el_arancel() {
 		given(cobroPrevio.modo(ORG)).willReturn(ModoCobroPrevio.AVISO);

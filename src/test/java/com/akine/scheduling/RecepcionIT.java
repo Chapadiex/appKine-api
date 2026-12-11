@@ -45,6 +45,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -657,8 +658,8 @@ class RecepcionIT {
 	}
 
 	@Test
-	@DisplayName("la Sesion arranca desde el turno con la recepcion llamada, y no la mueve (DP-05)")
-	void la_sesion_arranca_con_la_recepcion_llamada() {
+	@DisplayName("0.240.0: con la recepcion llamada, iniciar la atencion la cierra en PASO_A_ATENCION")
+	void la_sesion_cierra_la_recepcion_llamada() {
 		Fixture fixture = fixtures.crear(1);
 		TurnoView turno = reservar(fixture, fixture.personaA(), hora(9));
 		RecepcionView abierta = llegar(fixture, turno);
@@ -666,21 +667,128 @@ class RecepcionIT {
 				fixture.consultorioId(), turno.id(), "Paga en el mostrador", abierta.version());
 		RecepcionView enEspera = recepcion.pasarAEspera(
 				fixture.actor(), fixture.consultorioId(), turno.id(), particular.version());
-		RecepcionView llamada = recepcion.llamar(
-				fixture.actor(), fixture.consultorioId(), turno.id(), enEspera.version());
+		recepcion.llamar(fixture.actor(), fixture.consultorioId(), turno.id(), enEspera.version());
 
-		long cuentaProfesional = jdbc.queryForObject(
-				"SELECT account_id FROM membership WHERE id = ?", Long.class,
-				fixture.profesionalMembershipId());
-		SesionView sesion = sesiones.iniciar(
-				new com.akine.encounter.application.OperatingActor(
-						cuentaProfesional, false, fixture.organizationId(), fixture.consultorioId()),
-				fixture.consultorioId(), turno.id(), null);
+		SesionView sesion = iniciarAtencion(fixture, turno);
 
 		assertThat(sesion.id()).isPositive();
-		assertThat(recepcion.ver(fixture.actor(), fixture.consultorioId(), turno.id()).version())
-				.as("abrir la Sesion no toca la recepcion: son dos maquinas")
-				.isEqualTo(llamada.version());
+		RecepcionView cerrada = recepcion.ver(fixture.actor(), fixture.consultorioId(), turno.id());
+		assertThat(cerrada.estado()).isEqualTo("PASO_A_ATENCION");
+		assertThat(cerrada.cerradaEn()).isNotNull();
+		assertThat(cerrada.origenLlegada()).isEqualTo("MOSTRADOR");
+		assertThat(cerrada.llegadaEn()).as("la llegada del mostrador no se toca")
+				.isCloseTo(abierta.llegadaEn(), within(1, java.time.temporal.ChronoUnit.MILLIS));
+		assertThat(historial(fixture, turno.id())).extracting(EventoDeRecepcionView::tipo)
+				.containsExactly("LLEGADA", "PARTICULAR", "ESPERA", "LLAMADO", "INICIO_DE_ATENCION");
+		assertThat(jdbc.queryForObject(
+				"SELECT actor_cuenta_id FROM recepcion_evento WHERE turno_id = ? AND tipo = 'INICIO_DE_ATENCION'",
+				Long.class, turno.id()))
+				.as("el actor es quien inicia la atencion")
+				.isEqualTo(cuentaDelProfesional(fixture));
+		assertThat(jdbc.queryForObject(
+				"SELECT count(*) FROM audit_event WHERE event_type = 'RECEPCION_INICIO_DE_ATENCION' AND entity_id = ?",
+				Integer.class, cerrada.id())).isEqualTo(1);
+		assertThat(agendaDelDia.ver(fixture.actor(), fixture.consultorioId(), turno.id()).llegadaEn())
+				.isEqualTo(cerrada.llegadaEn());
+	}
+
+	@Test
+	@DisplayName("0.240.0: sin recepcion, iniciar registra la llegada implicita con la cobertura vigente VALIDADA")
+	void la_sesion_registra_la_llegada_implicita() {
+		Fixture fixture = fixtures.crear(1);
+		TurnoView turno = reservar(fixture, fixture.personaA(), hora(9));
+		jdbc.update("UPDATE turno SET cobertura_id = 412 WHERE id = ?", turno.id());
+		conPractica(fixture);
+		conCobertura(fixture, 412L);
+		given(elegibilidad.evaluar(eq(fixture.organizationId()), eq(fixture.consultorioId()),
+				eq(fixture.personaA()), eq(412L), eq(practica), eq(LUNES)))
+				.willReturn(new VeredictoDeElegibilidad(true, null, 9L, List.of()));
+
+		Instant antes = Instant.now();
+		iniciarAtencion(fixture, turno);
+		// Doble inicio: idempotente, no registra otra llegada.
+		iniciarAtencion(fixture, turno);
+
+		Map<String, Object> fila = jdbc.queryForMap("""
+				SELECT estado, origen_llegada, modalidad, cobertura_id, llegada_en, llegada_por_cuenta_id, cerrada_en
+				  FROM recepcion WHERE turno_id = ?""", turno.id());
+		assertThat(fila)
+				.containsEntry("estado", "PASO_A_ATENCION")
+				.containsEntry("origen_llegada", "AL_INICIAR_ATENCION")
+				.containsEntry("modalidad", "COBERTURA")
+				.containsEntry("cobertura_id", 412L)
+				.containsEntry("llegada_por_cuenta_id", cuentaDelProfesional(fixture));
+		assertThat(((java.sql.Timestamp) fila.get("llegada_en")).toInstant()).isAfterOrEqualTo(antes.minusSeconds(1));
+		assertThat(fila.get("cerrada_en")).isNotNull();
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM recepcion WHERE turno_id = ?", Integer.class, turno.id()))
+				.isEqualTo(1);
+		assertThat(historial(fixture, turno.id())).extracting(EventoDeRecepcionView::tipo)
+				.containsExactly("LLEGADA_AL_INICIAR", "VALIDACION", "INICIO_DE_ATENCION");
+		assertThat(agendaDelDia.ver(fixture.actor(), fixture.consultorioId(), turno.id()).llegadaEn())
+				.as("la recepcion del dia ya no dice \"todavia no llego\"")
+				.isNotNull();
+
+		// Marcar la llegada en el mostrador despues no crea otra.
+		ResultadoDeLlegada tarde = recepcion.registrarLlegada(fixture.actor(), fixture.consultorioId(), turno.id());
+		assertThat(tarde.creada()).isFalse();
+		assertThat(tarde.recepcion().estado()).isEqualTo("PASO_A_ATENCION");
+	}
+
+	@Test
+	@DisplayName("0.240.0: con la cobertura del turno vencida la llegada implicita queda pendiente de validar, y el mostrador la valida despues")
+	void la_llegada_implicita_con_cobertura_vencida() {
+		Fixture fixture = fixtures.crear(1);
+		TurnoView turno = reservar(fixture, fixture.personaA(), hora(9));
+		jdbc.update("UPDATE turno SET cobertura_id = 412 WHERE id = ?", turno.id());
+		conPractica(fixture);
+		// Sin coberturas aplicables el dia del turno: la 412 vencio.
+
+		iniciarAtencion(fixture, turno);
+
+		RecepcionView pendiente = recepcion.ver(fixture.actor(), fixture.consultorioId(), turno.id());
+		assertThat(pendiente.estado()).isEqualTo("PASO_A_ATENCION");
+		assertThat(pendiente.modalidad()).as("falta validar").isNull();
+		assertThat(pendiente.observacion()).startsWith("SIN_COBERTURA_APLICABLE");
+
+		// Renovo la credencial: el mostrador revalida y la recepcion sigue en PASO_A_ATENCION.
+		conCobertura(fixture, 412L);
+		given(elegibilidad.evaluar(eq(fixture.organizationId()), eq(fixture.consultorioId()),
+				eq(fixture.personaA()), eq(412L), eq(practica), eq(LUNES)))
+				.willReturn(new VeredictoDeElegibilidad(true, null, 9L, List.of()));
+		RecepcionView validada = recepcion.validar(
+				fixture.actor(), fixture.consultorioId(), turno.id(), null, pendiente.version());
+		assertThat(validada.estado()).isEqualTo("PASO_A_ATENCION");
+		assertThat(validada.modalidad()).isEqualTo("COBERTURA");
+	}
+
+	@Test
+	@DisplayName("0.240.0: con el cobro previo en AVISO y sin anticipo, atiende igual y devuelve FALTA_COBRAR_PREPAGO")
+	void prepago_sin_cobrar_avisa_y_no_bloquea() {
+		Fixture fixture = fixtures.crear(1);
+		jdbc.update("""
+				INSERT INTO organization_recepcion (organization_id, cobro_previo, version, created_at, updated_at)
+				VALUES (?, 'OBLIGATORIO', 0, now(), now())""", fixture.organizationId());
+		TurnoView turno = reservar(fixture, fixture.personaA(), hora(9));
+		conPractica(fixture);
+
+		SesionView sesion = iniciarAtencion(fixture, turno);
+
+		assertThat(sesion.id()).as("un cobro pendiente nunca bloquea la atencion").isPositive();
+		assertThat(sesion.avisos()).singleElement().satisfies(aviso -> {
+			assertThat(aviso.codigo()).isEqualTo("FALTA_COBRAR_PREPAGO");
+			assertThat(aviso.concepto()).isEqualTo("PARTICULAR");
+		});
+		assertThat(iniciarAtencion(fixture, turno).avisos())
+				.as("el inicio idempotente repite el aviso").hasSize(1);
+	}
+
+	@Test
+	@DisplayName("0.240.0: las llegadas implicitas se distinguen en la vista del asistente para excluirlas de espera y puntualidad")
+	void la_vista_del_asistente_expone_el_origen() {
+		assertThat(jdbc.queryForList("""
+				SELECT column_name FROM information_schema.columns
+				 WHERE table_schema = 'asistente_sql' AND table_name = 'recepciones'""", String.class))
+				.contains("origen_llegada", "llegada_en", "en_espera_desde");
 	}
 
 	/**
@@ -717,6 +825,18 @@ class RecepcionIT {
 	// =================================================================================
 	// Utilidades
 	// =================================================================================
+
+	private SesionView iniciarAtencion(Fixture fixture, TurnoView turno) {
+		return sesiones.iniciar(
+				new com.akine.encounter.application.OperatingActor(
+						cuentaDelProfesional(fixture), false, fixture.organizationId(), fixture.consultorioId()),
+				fixture.consultorioId(), turno.id(), null);
+	}
+
+	private long cuentaDelProfesional(Fixture fixture) {
+		return jdbc.queryForObject("SELECT account_id FROM membership WHERE id = ?", Long.class,
+				fixture.profesionalMembershipId());
+	}
 
 	private RecepcionView llegar(Fixture fixture, TurnoView turno) {
 		return recepcion.registrarLlegada(fixture.actor(), fixture.consultorioId(), turno.id()).recepcion();
