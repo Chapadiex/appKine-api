@@ -383,6 +383,54 @@ class ConsultoriosIT extends BaseEscenarioDiferido {
 				.toString();
 	}
 
+	@Test
+	@DisplayName("A3: la recepcion lee la ubicacion de su sede sin consultorio:manage, y la de otra sede es 403")
+	void la_recepcion_lee_la_ubicacion_de_su_sede() {
+		Sesion fundador = altaCompleta("sede-recepcion");
+		habilitarMasDeUnaSede(fundador);
+		String base = "/api/v1/organizations/" + fundador.organizationId() + "/consultorios";
+		Respuesta alta = post(base, fundador.token(), """
+				{"name":"Sede Recepcion","timezone":"America/Argentina/Cordoba",
+				 "calle":"Av. Colon","numero":"1234","ciudad":"Cordoba","referencias":"Frente a la plaza",
+				 "ubicacion":{"latitud":-31.420083,"longitud":-64.188776,"origen":"MANUAL"},
+				 "direccionPublica":true,"phone":"+54 351 555-0000"}""",
+				Map.of("Idempotency-Key", UUID.randomUUID().toString()));
+		assertThat(alta.status()).as("alta: %s", alta.body()).isEqualTo(201);
+		long suSede = alta.json().get("id").asLong();
+		long otraSede = fundador.consultorioId();
+
+		// Una recepcionista (ADMINISTRATIVO) de la sede nueva, sin ningun permiso de administrar sedes.
+		Sesion propia = altaCompleta("recepcionista");
+		jdbc.update("""
+				INSERT INTO membership (organization_id, consultorio_id, account_id, role_code,
+				                        is_founder, valid_from, active, version, created_at, updated_at)
+				VALUES (?, ?, ?, 'ADMINISTRATIVO', false, (CURRENT_TIMESTAMP - INTERVAL '1 minutes'), true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
+				fundador.organizationId(), suSede, propia.cuentaId());
+		String recepcion = seleccionarContexto(login(propia.email()), fundador.organizationId(), suSede);
+
+		Respuesta ubicacion = get(base + "/" + suSede + "/ubicacion", recepcion);
+		assertThat(ubicacion.status()).as("ubicacion: %s", ubicacion.body()).isEqualTo(200);
+		assertThat(ubicacion.json().get("name").asString()).isEqualTo("Sede Recepcion");
+		assertThat(ubicacion.json().get("direccionFormateada").asString()).contains("Av. Colon 1234");
+		assertThat(ubicacion.json().get("ubicacion").get("latitud").decimalValue()).isEqualByComparingTo("-31.420083");
+		assertThat(ubicacion.json().get("direccionPublica").asBoolean()).isTrue();
+		assertThat(ubicacion.json().get("phone").asString()).isEqualTo("+54 351 555-0000");
+		assertThat(ubicacion.json().has("taxId")).as("nada fiscal ni de configuracion").isFalse();
+		assertThat(ubicacion.json().has("version")).isFalse();
+
+		assertThat(get(base + "/" + suSede, recepcion).status())
+				.as("la ficha completa sigue exigiendo consultorio:manage").isEqualTo(403);
+		Respuesta ajena = get(base + "/" + otraSede + "/ubicacion", recepcion);
+		assertThat(ajena.status()).as("otra sede del mismo centro: %s", ajena.body()).isEqualTo(403);
+		assertProblemaLimpio(ajena);
+
+		Sesion otroCentro = altaCompleta("otro-centro");
+		assertThat(get("/api/v1/organizations/" + otroCentro.organizationId() + "/consultorios/"
+				+ otroCentro.consultorioId() + "/ubicacion", recepcion).status())
+				.as("otro centro: no existe para ella").isEqualTo(404);
+	}
+
 	/**
 	 * Deja al tenant en un plan sin tope de sedes.
 	 *

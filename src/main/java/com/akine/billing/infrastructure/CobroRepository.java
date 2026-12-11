@@ -244,12 +244,11 @@ public interface CobroRepository extends JpaRepository<Cobro, Long>, CobroReposi
 	 * <p>Nativa porque {@code cobro_medio} es una coleccion mapeada con {@code JoinColumn} y no
 	 * tiene entidad propia navegable desde JPQL para agregarla.
 	 *
-	 * <p><b>Incluye los cobros anulados (F-3), a diferencia de {@link #sumarCobradoEnElReporte}.</b>
-	 * La mitad derecha suma los {@code INGRESO} de origen {@code COBRO} y no resta reversiones —es
-	 * deliberado, ver {@code MovimientoCajaRepository}—, asi que es una cifra bruta. Si esta excluyera
-	 * los anulados, la diferencia dejaria de dar cero el primer dia que alguien anulara un cobro en
-	 * efectivo, y la conciliacion denunciaria un faltante que no existe. La anulacion queda a la vista
-	 * en la caja como {@code REVERSION_DE_INGRESO}.
+	 * <p><b>Excluye los cobros anulados (F-3), igual que {@link #sumarCobradoEnElReporte}.</b> La
+	 * mitad derecha excluye por el mismo hecho los {@code INGRESO} que la anulacion revirtio, asi
+	 * que las dos son netas de anulaciones y la diferencia sigue en cero. Hasta D4 las dos eran
+	 * brutas: la diferencia tambien daba cero, pero "Cobrado en efectivo" quedaba por encima de la
+	 * parte en efectivo de "Cobrado", que si es neto.
 	 */
 	@Query(value = """
 			SELECT SUM(m.importe)
@@ -257,6 +256,7 @@ public interface CobroRepository extends JpaRepository<Cobro, Long>, CobroReposi
 			  JOIN cobro c ON c.id = m.cobro_id
 			 WHERE c.organization_id = :organizationId
 			   AND c.consultorio_id = :consultorioId
+			   AND c.deleted_at IS NULL
 			   AND c.cobrado_en >= :desde
 			   AND c.cobrado_en < :hasta
 			   AND m.medio = :medio

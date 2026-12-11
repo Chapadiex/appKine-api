@@ -48,6 +48,15 @@ public interface AccountContextDirectory {
 	 */
 	List<AuthorizedContext> contextosSinAcceso(long accountId);
 
+	/**
+	 * Los contextos que la cuenta tendria si la suscripcion de su organizacion no estuviera
+	 * CANCELADA (10/12/2026). Igual que {@link #contextosSinAcceso}, no habilitan nada: existen para
+	 * que el selector diga "el centro esta cancelado" en vez de "tu cuenta no tiene donde trabajar".
+	 * A diferencia de aquellos, ninguno se puede elegir, ni para pagar. Una organizacion dada de baja
+	 * (inactiva) no aparece.
+	 */
+	List<AuthorizedContext> contextosCancelados(long accountId);
+
 	/** Indica si la cuenta tiene una membership vigente en la organizacion. */
 	boolean hasActiveMembership(long accountId, long organizationId);
 

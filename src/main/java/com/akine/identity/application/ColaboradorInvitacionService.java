@@ -28,6 +28,7 @@ import com.akine.organization.spi.OrganizationDirectory;
 import com.akine.organization.spi.ServiciosDelCentro;
 import com.akine.organization.spi.OrganizationSnapshot;
 import com.akine.organization.spi.PermissionGuard;
+import com.akine.organization.spi.PermissionEvaluator;
 import com.akine.organization.spi.PermissionQuery;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.platform.spi.audit.AuditTrail;
@@ -124,6 +125,7 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 	private final OrganizationDirectory organizationDirectory;
 	private final ConsultorioDirectory consultorioDirectory;
 	private final PermissionGuard permissionGuard;
+	private final PermissionEvaluator permissionEvaluator;
 	private final TokenGenerator tokenGenerator;
 	private final VerificationLinkBuilder linkBuilder;
 	private final NotificationOutboxPort notificationOutbox;
@@ -147,6 +149,7 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 			OrganizationDirectory organizationDirectory,
 			ConsultorioDirectory consultorioDirectory,
 			PermissionGuard permissionGuard,
+			PermissionEvaluator permissionEvaluator,
 			TokenGenerator tokenGenerator,
 			VerificationLinkBuilder linkBuilder,
 			NotificationOutboxPort notificationOutbox,
@@ -173,6 +176,7 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 		this.organizationDirectory = organizationDirectory;
 		this.consultorioDirectory = consultorioDirectory;
 		this.permissionGuard = permissionGuard;
+		this.permissionEvaluator = permissionEvaluator;
 		this.tokenGenerator = tokenGenerator;
 		this.linkBuilder = linkBuilder;
 		this.notificationOutbox = notificationOutbox;
@@ -509,6 +513,25 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 	 */
 	@Transactional(readOnly = true)
 	public List<InvitacionView> listar(DirectMembershipService.Actor actor, EstadoInvitacion estado) {
+		return listar(actor, null, estado);
+	}
+
+	/**
+	 * Las invitaciones que el actor puede gestionar (10/12/2026).
+	 *
+	 * <p>Con {@code colaborador:manage} de todo el centro, todas. Con {@code colaborador:manage}
+	 * solo de una sede (un {@code CONSULTORIO_ADMIN}), las de las sedes que administra: es quien
+	 * puede emitirlas, reenviarlas y cancelarlas ({@link #emitir}, {@link #reenviar} y
+	 * {@link #cancelar} ya deciden sobre la sede de la invitacion), y sin verlas no tenia como
+	 * hacerlo. Las de alcance organizacion (un {@code ORG_ADMIN} invitado) no le aparecen.
+	 *
+	 * @param consultorioDelContexto sede del contexto del actor; sin ella solo vale el permiso de
+	 *                               todo el centro
+	 * @throws AccessDeniedException si el actor opera sin contexto de organizacion (403)
+	 */
+	@Transactional(readOnly = true)
+	public List<InvitacionView> listar(
+			DirectMembershipService.Actor actor, Long consultorioDelContexto, EstadoInvitacion estado) {
 		long organizationId = exigirContexto(actor);
 		Instant ahora = clock.now();
 
@@ -516,15 +539,36 @@ public class ColaboradorInvitacionService implements InvitacionAlPortal {
 		// que se ve aca son direcciones de correo de personas que todavia no aceptaron nada.
 		// No es la lista de colaboradores —esa tiene su propio `colaborador:read`—, es la lista
 		// de a quien se le escribio.
-		permissionGuard.requirePermission(PermissionQuery.of(
-				actor.accountId(), PERMISO_GESTION_DE_COLABORADORES, organizationId, ahora));
+		PermissionQuery deTodoElCentro = PermissionQuery.of(
+				actor.accountId(), PERMISO_GESTION_DE_COLABORADORES, organizationId, ahora);
+		java.util.function.Predicate<ColaboradorInvitacion> visible;
+		if (permissionEvaluator.evaluate(deTodoElCentro).granted()) {
+			visible = invitacion -> true;
+		} else {
+			// Sin el de todo el centro, el 403 (auditado) lo da la sede del contexto: quien no
+			// gestiona colaboradores ni ahi no ve nada.
+			permissionGuard.requirePermission(consultorioDelContexto == null
+					? deTodoElCentro
+					: new PermissionQuery(actor.accountId(), PERMISO_GESTION_DE_COLABORADORES,
+							organizationId, consultorioDelContexto, null, ahora));
+			java.util.Map<Long, Boolean> gestionaLaSede = new java.util.HashMap<>();
+			visible = invitacion -> invitacion.getConsultorioId() != null
+					&& gestionaLaSede.computeIfAbsent(invitacion.getConsultorioId(),
+							sede -> permissionEvaluator.evaluate(new PermissionQuery(
+									actor.accountId(), PERMISO_GESTION_DE_COLABORADORES,
+									organizationId, sede, null, ahora)).granted());
+		}
 
 		List<ColaboradorInvitacion> invitaciones = estado == null
 				? invitacionRepository.findByOrganizationIdOrderByCreatedAtDesc(organizationId)
 				: invitacionRepository.findByOrganizationIdAndEstadoOrderByCreatedAtDesc(
 						organizationId, estado);
 
-		return invitaciones.stream().filter(i -> !ROL_PACIENTE.equals(i.getRoleCode())).map(invitacion -> InvitacionView.de(invitacion, ahora)).toList();
+		return invitaciones.stream()
+				.filter(i -> !ROL_PACIENTE.equals(i.getRoleCode()))
+				.filter(visible)
+				.map(invitacion -> InvitacionView.de(invitacion, ahora))
+				.toList();
 	}
 
 	/**

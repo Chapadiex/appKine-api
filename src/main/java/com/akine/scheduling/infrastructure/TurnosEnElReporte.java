@@ -98,22 +98,30 @@ public class TurnosEnElReporte implements ReporteContributor {
 		long total = 0;
 		List<FilaDeReporte> filas = new ArrayList<>();
 
+		// Los indicadores salen del total sin tope; el detalle, de las filas con tope (RNF-M23-004).
+		// Si los totales se sumaran desde el detalle, un periodo con mas grupos dia por estado que
+		// el tope contaria de menos (D3).
+		for (Object[] fila : turnos.contarPorEstadoEnElReporte(
+				consulta.organizationId(), consulta.consultorioId(),
+				consulta.desdeInstante(), consulta.hastaInstante(),
+				consulta.recortadaAActividadPropia(), consulta.membershipsDelRecorte())) {
+
+			long cantidad = ((Number) fila[1]).longValue();
+			total += cantidad;
+			EstadoTurnoClave clave = EstadoTurnoClave.desde(String.valueOf(fila[0]));
+			if (clave != null) {
+				porEstado.merge(clave, cantidad, Long::sum);
+			}
+		}
+
 		for (Object[] fila : turnos.contarPorDiaYEstadoEnElReporte(
 				consulta.organizationId(), consulta.consultorioId(),
 				consulta.desdeInstante(), consulta.hastaInstante(),
 				consulta.zona().getId(), consulta.limiteFilas(),
 				consulta.recortadaAActividadPropia(), consulta.membershipsDelRecorte())) {
 
-			String dia = String.valueOf(fila[0]);
-			String estado = String.valueOf(fila[1]);
-			long cantidad = ((Number) fila[2]).longValue();
-
-			total += cantidad;
-			EstadoTurnoClave clave = EstadoTurnoClave.desde(estado);
-			if (clave != null) {
-				porEstado.merge(clave, cantidad, Long::sum);
-			}
-			filas.add(FilaDeReporte.de(dia, estado, String.valueOf(cantidad)));
+			filas.add(FilaDeReporte.de(String.valueOf(fila[0]), String.valueOf(fila[1]),
+					String.valueOf(((Number) fila[2]).longValue())));
 		}
 
 		long reprogramados = turnos.contarReprogramadosEnElReporte(

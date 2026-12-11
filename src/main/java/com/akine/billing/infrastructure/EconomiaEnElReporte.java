@@ -190,11 +190,11 @@ public class EconomiaEnElReporte implements ReporteContributor {
 				IndicadorDeReporte.dinero("conciliacion-cobrado-efectivo",
 						"Cobrado en efectivo", cobradoEfectivo, moneda, FUENTE_COBROS,
 						"Por el día del cobro, en el horario de la sede. Solo la parte pagada en "
-								+ "efectivo."),
+								+ "efectivo, sin los cobros anulados."),
 				IndicadorDeReporte.dinero("conciliacion-caja-de-cobros",
 						"Entrado a la caja por cobros", cajaDeCobros, moneda, FUENTE_CAJA,
 						"Por el día de la jornada de caja. Solo lo que entró por cobros en "
-								+ "efectivo."),
+								+ "efectivo, sin lo que se devolvió al anular un cobro."),
 				IndicadorDeReporte.dinero("conciliacion-diferencia",
 						"Diferencia entre cobros y caja (debería ser cero)",
 						cobradoEfectivo.subtract(cajaDeCobros), moneda,

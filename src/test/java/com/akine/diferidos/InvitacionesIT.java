@@ -389,6 +389,65 @@ class InvitacionesIT extends BaseEscenarioDiferido {
 	// Helpers
 	// =================================================================================
 
+	@Test
+	@DisplayName("A2: el admin de una sede lista solo las invitaciones de su sede y el ORG_ADMIN todas")
+	void el_admin_de_sede_lista_las_de_su_sede() {
+		Sesion centro = altaCompleta("inv-sedes");
+		Sesion plataforma = altaCompleta("inv-plataforma");
+		sembrarRolDePlataforma(plataforma.cuentaId());
+		assertThat(post("/api/v1/organizations/" + centro.organizationId() + "/subscription/plan-changes",
+				plataforma.token(), "{\"planCode\":\"RED\",\"expectedVersion\":0}").status())
+				.as("plan sin tope de sedes").isEqualTo(200);
+		Respuesta alta = post("/api/v1/organizations/" + centro.organizationId() + "/consultorios",
+				centro.token(), "{\"name\":\"Sede B\",\"timezone\":\"America/Argentina/Cordoba\"}",
+				java.util.Map.of("Idempotency-Key", UUID.randomUUID().toString()));
+		assertThat(alta.status()).as("alta: %s", alta.body()).isEqualTo(201);
+		long sedeA = centro.consultorioId();
+		long sedeB = alta.json().get("id").asLong();
+
+		long deA = invitar(centro, "a-" + UUID.randomUUID() + "@ejemplo.test", "PROFESIONAL", sedeA)
+				.json().get("id").asLong();
+		long deB = invitar(centro, "b-" + UUID.randomUUID() + "@ejemplo.test", "PROFESIONAL", sedeB)
+				.json().get("id").asLong();
+		long delCentro = invitar(centro, "c-" + UUID.randomUUID() + "@ejemplo.test", "ORG_ADMIN", null)
+				.json().get("id").asLong();
+
+		Sesion adminDeB = altaCompleta("inv-admin-b");
+		jdbc.update("""
+				INSERT INTO membership (organization_id, consultorio_id, account_id, role_code,
+				                        is_founder, valid_from, active, version, created_at, updated_at)
+				VALUES (?, ?, ?, 'CONSULTORIO_ADMIN', false, (CURRENT_TIMESTAMP - INTERVAL '1 minutes'), true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
+				centro.organizationId(), sedeB, adminDeB.cuentaId());
+		String tokenDeB = seleccionarContexto(login(adminDeB.email()), centro.organizationId(), sedeB);
+
+		Respuesta suyas = get(invitaciones(centro), tokenDeB);
+		assertThat(suyas.status()).as("listado del admin de sede: %s", suyas.body()).isEqualTo(200);
+		assertThat(ids(suyas)).containsExactly(deB);
+		assertThat(ids(get(invitaciones(centro), centro.token()))).contains(deA, deB, delCentro);
+
+		// Lo que lista lo puede reenviar; lo de otra sede, no.
+		assertThat(post(invitaciones(centro) + "/" + deB + "/resend", tokenDeB, "").status()).isEqualTo(200);
+		assertThat(post(invitaciones(centro) + "/" + deA + "/resend", tokenDeB, "").status()).isEqualTo(403);
+
+		// Un profesional de la sede, sin colaborador:manage, sigue sin verlas.
+		Sesion profesional = altaCompleta("inv-profesional");
+		jdbc.update("""
+				INSERT INTO membership (organization_id, consultorio_id, account_id, role_code,
+				                        is_founder, valid_from, active, version, created_at, updated_at)
+				VALUES (?, ?, ?, 'PROFESIONAL', false, (CURRENT_TIMESTAMP - INTERVAL '1 minutes'), true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)""",
+				centro.organizationId(), sedeB, profesional.cuentaId());
+		String tokenProfesional = seleccionarContexto(login(profesional.email()), centro.organizationId(), sedeB);
+		assertThat(get(invitaciones(centro), tokenProfesional).status()).isEqualTo(403);
+	}
+
+	private static java.util.List<Long> ids(Respuesta listado) {
+		java.util.List<Long> ids = new java.util.ArrayList<>();
+		listado.json().forEach(nodo -> ids.add(nodo.get("id").asLong()));
+		return ids;
+	}
+
 	private String invitaciones(Sesion sesion) {
 		return "/api/v1/organizations/" + sesion.organizationId() + "/colaborador-invitaciones";
 	}

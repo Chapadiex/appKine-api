@@ -98,6 +98,7 @@ class ColaboradorInvitacionServiceTest {
 	private OrganizationDirectory organizationDirectory;
 	private ConsultorioDirectory consultorioDirectory;
 	private PermissionGuard permissionGuard;
+	private com.akine.organization.spi.PermissionEvaluator permissionEvaluator;
 	private NotificationOutboxPort notificationOutbox;
 	private AuditTrail auditTrail;
 	private ColaboradorInvitacionService servicio;
@@ -120,6 +121,9 @@ class ColaboradorInvitacionServiceTest {
 		organizationDirectory = mock(OrganizationDirectory.class);
 		consultorioDirectory = mock(ConsultorioDirectory.class);
 		permissionGuard = mock(PermissionGuard.class);
+		permissionEvaluator = mock(com.akine.organization.spi.PermissionEvaluator.class);
+		given(permissionEvaluator.evaluate(any())).willReturn(
+				com.akine.organization.spi.PermissionDecision.concedida("ORGANIZACION", false));
 		notificationOutbox = mock(NotificationOutboxPort.class);
 		auditTrail = mock(AuditTrail.class);
 
@@ -141,7 +145,7 @@ class ColaboradorInvitacionServiceTest {
 
 		servicio = new ColaboradorInvitacionService(
 				invitacionRepository, cuentaRepository, membershipProvisioning, contextDirectory,
-				organizationDirectory, consultorioDirectory, permissionGuard, tokenGenerator,
+				organizationDirectory, consultorioDirectory, permissionGuard, permissionEvaluator, tokenGenerator,
 				linkBuilder, notificationOutbox, passwordHasher, new PasswordPolicy(), auditTrail,
 				clock, new TerminosService(
 						com.akine.identity.domain.TerminosSettings.sinTerminos(),
@@ -585,6 +589,40 @@ class ColaboradorInvitacionServiceTest {
 		return conId(new ColaboradorInvitacion(
 				ORG_ID, CONSULTORIO_ID, EMAIL_NORMALIZADO, ROL,
 				TokenDigest.of(TOKEN_PLANO), AHORA.plus(Duration.ofDays(14)), ADMIN_ID));
+	}
+
+	@Test
+	@DisplayName("A2: el admin de sede lista solo las de su sede y el de todo el centro lista todas")
+	void el_listado_se_recorta_a_las_sedes_que_administra() {
+		long otraSede = 4L;
+		ColaboradorInvitacion suya = invitacionEn(CONSULTORIO_ID, 1L);
+		ColaboradorInvitacion deOtraSede = invitacionEn(otraSede, 2L);
+		ColaboradorInvitacion deTodoElCentro = invitacionEn(null, 3L);
+		given(invitacionRepository.findByOrganizationIdOrderByCreatedAtDesc(ORG_ID))
+				.willReturn(List.of(suya, deOtraSede, deTodoElCentro));
+
+		// Con colaborador:manage de todo el centro: todas.
+		assertThat(servicio.listar(actor, CONSULTORIO_ID, null)).hasSize(3);
+
+		// Con colaborador:manage solo de su sede: las de su sede, ni las de otra ni las del centro.
+		given(permissionEvaluator.evaluate(any())).willAnswer(llamada -> {
+			com.akine.organization.spi.PermissionQuery consulta = llamada.getArgument(0);
+			return Long.valueOf(CONSULTORIO_ID).equals(consulta.consultorioId())
+					? com.akine.organization.spi.PermissionDecision.concedida("CONSULTORIO", false)
+					: com.akine.organization.spi.PermissionDecision.rechazada(
+							com.akine.organization.spi.DenialKind.NO_PERMISSION);
+		});
+		assertThat(servicio.listar(actor, CONSULTORIO_ID, null))
+				.extracting(InvitacionView::id).containsExactly(1L);
+		// El 403 lo decide la sede del contexto, por el guard (que audita el rechazo).
+		verify(permissionGuard).requirePermission(org.mockito.ArgumentMatchers.argThat(
+				consulta -> Long.valueOf(CONSULTORIO_ID).equals(consulta.consultorioId())));
+	}
+
+	private static ColaboradorInvitacion invitacionEn(Long sede, long id) {
+		return IdentityFixtures.conId(new ColaboradorInvitacion(
+				ORG_ID, sede, id + "@centro.test", ROL,
+				TokenDigest.of(TOKEN_PLANO + id), AHORA.plus(Duration.ofDays(7)), ADMIN_ID), id);
 	}
 
 	private static ColaboradorInvitacion conId(ColaboradorInvitacion invitacion) {

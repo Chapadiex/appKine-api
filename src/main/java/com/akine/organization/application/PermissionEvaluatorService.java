@@ -199,6 +199,26 @@ public class PermissionEvaluatorService implements PermissionEvaluator, Permissi
 		return Set.copyOf(propios);
 	}
 
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>Se decide cada permiso con el mismo algoritmo que autoriza ({@link #evaluar}) y no con una
+	 * regla aparte: asi la lista no puede contradecir al 403 de la pantalla. Las lecturas son las del
+	 * pedido ({@link LecturasDeAcceso}), asi que cada permiso no vuelve a leer la base.
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public Set<String> organizationScopedPermissions(long accountId, long organizationId, Long consultorioId) {
+		Instant ahora = Instant.now();
+		Set<String> deTodoElCentro = new LinkedHashSet<>();
+		for (String codigo : effectivePermissions(accountId, organizationId, consultorioId)) {
+			if (evaluate(new PermissionQuery(accountId, codigo, organizationId, null, null, ahora)).granted()) {
+				deTodoElCentro.add(codigo);
+			}
+		}
+		return Set.copyOf(deTodoElCentro);
+	}
+
 	@Override
 	@Transactional(readOnly = true)
 	public boolean isPlatformAdmin(long accountId, Instant at) {

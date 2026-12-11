@@ -4,6 +4,7 @@ import com.akine.organization.api.dto.AltaSedeFranjaHorariaRequest;
 import com.akine.organization.api.dto.ConsultorioResponse;
 import com.akine.organization.api.dto.CreateConsultorioRequest;
 import com.akine.organization.api.dto.DeactivateConsultorioRequest;
+import com.akine.organization.api.dto.UbicacionDeConsultorioResponse;
 import com.akine.organization.api.dto.UbicacionRequest;
 import com.akine.organization.api.dto.UpdateConsultorioRequest;
 import com.akine.organization.application.AuthorizationGuard;
@@ -275,6 +276,50 @@ public class ConsultorioController {
 
 		return ResponseEntity.ok(ConsultorioResponse.from(
 				consultorioService.find(actor(orgId), orgId, consultorioId)));
+	}
+
+	@GetMapping("/{consultorioId}/ubicacion")
+	@Operation(
+			operationId = "getUbicacionDeConsultorio",
+			summary = "Direccion, ubicacion y contacto de una sede",
+			description = """
+					Devuelve solo el nombre, la direccion fisica, el punto en el mapa y el contacto \
+					de la sede, con los mismos nombres de campo que getConsultorio. Es lo que \
+					necesita quien trabaja en la sede sin administrarla para ofrecer "Como llegar" \
+					en un turno.
+
+					Exige turno:read sobre ESA sede, no consultorio:manage: la recepcion y los \
+					profesionales leen la de su sede y no las demas (403). Una sede de otro tenant \
+					responde 404, igual que una inexistente. Una sede INACTIVA se lee con 200, \
+					igual que en getConsultorio.""")
+	@ApiResponses({
+			@ApiResponse(
+					responseCode = "200",
+					description = "Nombre, direccion, ubicacion y contacto de la sede",
+					content = @Content(
+							mediaType = MediaType.APPLICATION_JSON_VALUE,
+							schema = @Schema(implementation = UbicacionDeConsultorioResponse.class))),
+			@ApiResponse(
+					responseCode = "403",
+					description = "Falta turno:read sobre esa sede, o no hay contexto",
+					content = @Content(
+							mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+							schema = @Schema(implementation = ProblemDetail.class))),
+			@ApiResponse(
+					responseCode = "404",
+					description = "No existe o pertenece a otro tenant",
+					content = @Content(
+							mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+							schema = @Schema(implementation = ProblemDetail.class)))})
+	public ResponseEntity<UbicacionDeConsultorioResponse> ubicacion(
+			@Parameter(description = "Identificador de la organizacion", example = "1")
+			@PathVariable long orgId,
+
+			@Parameter(description = "Identificador de la sede", example = "1")
+			@PathVariable long consultorioId) {
+
+		return ResponseEntity.ok(UbicacionDeConsultorioResponse.from(
+				consultorioService.ubicacion(actor(orgId), orgId, consultorioId)));
 	}
 
 	@PatchMapping(path = "/{consultorioId}", consumes = MediaType.APPLICATION_JSON_VALUE)
