@@ -77,6 +77,30 @@ class MeContextControllerTest {
 	}
 
 	@Test
+	@DisplayName("A7: un centro cancelado viaja al final con su motivo, despues de la falta de pago")
+	void el_centro_cancelado_dice_su_motivo() throws Exception {
+		given(tenantContextHolder.current()).willReturn(Optional.empty());
+		given(accountContextDirectory.authorizedContexts(7L)).willReturn(List.of(
+				new AuthorizedContext(1L, "Centro A", 10L, "Sede A")));
+		given(accountContextDirectory.contextosSinAcceso(7L)).willReturn(List.of(
+				new AuthorizedContext(2L, "Centro B", 20L, "Sede B")));
+		given(accountContextDirectory.contextosCancelados(7L)).willReturn(List.of(
+				new AuthorizedContext(3L, "Centro C", 30L, "Sede C")));
+
+		mockMvc.perform(get("/api/v1/me/contexts").with(ApiActors.miembro(7L)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(3))
+				.andExpect(jsonPath("$[0].sinAcceso").value(false))
+				.andExpect(jsonPath("$[0].motivoSinAcceso").doesNotExist())
+				.andExpect(jsonPath("$[1].sinAcceso").value(true))
+				.andExpect(jsonPath("$[1].motivoSinAcceso").value("FALTA_DE_PAGO"))
+				.andExpect(jsonPath("$[2].organizationId").value(3))
+				.andExpect(jsonPath("$[2].sinAcceso").value(true))
+				.andExpect(jsonPath("$[2].lastSelected").value(false))
+				.andExpect(jsonPath("$[2].motivoSinAcceso").value("CANCELADA"));
+	}
+
+	@Test
 	@DisplayName("Una cuenta sin contextos recibe una lista vacia, no un error")
 	void sin_contextos_responde_lista_vacia() throws Exception {
 		given(tenantContextHolder.current()).willReturn(Optional.empty());
@@ -134,6 +158,22 @@ class MeContextControllerTest {
 				.andExpect(jsonPath("$.permissions[0]").value("auditoria:read"))
 				.andExpect(jsonPath("$.permissions[1]").value("colaborador:manage"))
 				.andExpect(jsonPath("$.permissions[2]").value("colaborador:read"));
+	}
+
+	@Test
+	@DisplayName("A1: dice cuales valen para todo el centro, ordenados y dentro de permissions")
+	void permisos_de_todo_el_centro() throws Exception {
+		conContexto(1L, 10L);
+		given(permissionEvaluator.effectivePermissions(7L, 1L, 10L)).willReturn(
+				Set.of("colaborador:read", "auditoria:read", "colaborador:manage"));
+		given(permissionEvaluator.organizationScopedPermissions(7L, 1L, 10L)).willReturn(
+				new LinkedHashSet<>(List.of("colaborador:read", "auditoria:read", "tenant:read")));
+
+		mockMvc.perform(get("/api/v1/me/permissions").with(ApiActors.miembro(7L)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.organizationScopedPermissions.length()").value(2))
+				.andExpect(jsonPath("$.organizationScopedPermissions[0]").value("auditoria:read"))
+				.andExpect(jsonPath("$.organizationScopedPermissions[1]").value("colaborador:read"));
 	}
 
 	@Test

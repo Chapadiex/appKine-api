@@ -284,7 +284,8 @@ public interface MovimientoCajaRepository
 	// NO excluyen las reversiones, y es deliberado: `movimiento_caja` es un ledger
 	// append-only que se compensa, no se edita. Una reversion es un movimiento de su
 	// propio tipo y se cuenta como tal; sacarla del conteo rompería el arqueo, que es su
-	// razon de ser.
+	// razon de ser. La unica excepcion es la conciliacion de cobros, al final, que explica
+	// por que.
 
 	/** Efectivo movido en el periodo, por tipo de movimiento ({@code INGRESO}, {@code EGRESO}). */
 	@Query(value = """
@@ -338,6 +339,15 @@ public interface MovimientoCajaRepository
 	 *
 	 * <p>Esta consulta es la unica del reporte que existe <b>para ser comparada con otra</b>, no
 	 * para sumarse a ninguna.
+	 *
+	 * <p><b>Neta de anulaciones (D4), por el mismo hecho que la mitad izquierda.</b> Es la unica
+	 * excepcion a la regla de arriba de no excluir reversiones: el ingreso de un cobro anulado no
+	 * cuenta, igual que el cobro del otro lado (cobro anulado &lt;=&gt; ingreso revertido). Se excluye
+	 * el ingreso por tener su reversion, y no restando reversiones por {@code fecha_negocio}: la
+	 * anulacion revierte en la jornada abierta el dia en que se anula, que puede ser de otro
+	 * periodo, y restarla ahi descuadraria los dos periodos. Si un ingreso de cobro se revirtiera
+	 * sin anular el cobro, la diferencia lo mostraria, que es lo que la conciliacion tiene que hacer.
+	 * El ledger bruto y el arqueo siguen sin excluir nada.
 	 */
 	@Query(value = """
 			SELECT SUM(m.importe)
@@ -349,6 +359,11 @@ public interface MovimientoCajaRepository
 			   AND m.afecta_arqueo = 1
 			   AND m.tipo = 'INGRESO'
 			   AND m.tipo_origen = 'COBRO'
+			   AND NOT EXISTS (SELECT 1
+			                     FROM movimiento_caja r
+			                    WHERE r.movimiento_origen_id = m.id
+			                      AND r.organization_id = m.organization_id
+			                      AND r.tipo = 'REVERSION_DE_INGRESO')
 			""", nativeQuery = true)
 	BigDecimal sumarEfectivoDeCobrosEnElReporte(
 			@Param("organizationId") long organizationId,

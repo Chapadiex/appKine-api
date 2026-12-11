@@ -117,10 +117,8 @@ class FinanciadoresEnElReporteTest {
 		// Un lote PRESENTADA sin debito y sin cobro deja esas columnas en null. Si no se
 		// normalizaran, el toPlainString() de la fila de detalle tiraria NullPointerException y el
 		// reporte entero —no solo esa celda— devolveria 500.
-		given(presentaciones.resumirPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, new BigDecimal("90000.00"), null, null, null, null}));
+		dadosLosLotes(
+				new Object[] {OSDE, new BigDecimal("90000.00"), null, null, null, null});
 
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
@@ -139,11 +137,9 @@ class FinanciadoresEnElReporteTest {
 		// Es el unico indicador que sale de M18: la deuda devengada a nombre del financiador. El
 		// total tiene que ser la suma de las filas y no el primer valor que llegue, porque un
 		// centro con dos obras sociales tendria la mitad del numero sin que nada avise.
-		given(obligaciones.sumarPrestadoPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, new BigDecimal("120000.00")},
-						new Object[] {SWISS, new BigDecimal("30000.50")}));
+		dadoElPrestado(
+				new Object[] {OSDE, new BigDecimal("120000.00")},
+				new Object[] {SWISS, new BigDecimal("30000.50")});
 
 		assertThat(valorDe(contributor.aportar(consulta()), "prestado"))
 				.isEqualByComparingTo(new BigDecimal("150000.50"));
@@ -155,12 +151,10 @@ class FinanciadoresEnElReporteTest {
 		// La columna financiador_id es nullable: las obligaciones a nombre del paciente —que hoy
 		// son TODAS— la tienen en null. Sumarlas aca le atribuiria a los financiadores la deuda de
 		// los pacientes, que es el error mas caro posible en este tablero.
-		given(obligaciones.sumarPrestadoPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {null, new BigDecimal("999999.00")},
-						new Object[] {SWISS, null},
-						new Object[] {OSDE, new BigDecimal("1000.00")}));
+		dadoElPrestado(
+				new Object[] {null, new BigDecimal("999999.00")},
+				new Object[] {SWISS, null},
+				new Object[] {OSDE, new BigDecimal("1000.00")});
 
 		assertThat(valorDe(contributor.aportar(consulta()), "prestado"))
 				.isEqualByComparingTo(new BigDecimal("1000.00"));
@@ -172,13 +166,11 @@ class FinanciadoresEnElReporteTest {
 		// Presentado, facturado, debitado, cobrado y pendiente son cinco columnas distintas del
 		// mismo lote y ninguna se deduce de las otras: un debito del financiador no es un cobro
 		// menos, y el pendiente es el saldo que la tabla ya lleva, no una resta que el reporte haga.
-		given(presentaciones.resumirPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, bd("100000"), bd("80000"), bd("5000"), bd("60000"),
-								bd("15000")},
-						new Object[] {SWISS, bd("40000"), bd("40000"), bd("1000"), bd("20000"),
-								bd("19000")}));
+		dadosLosLotes(
+				new Object[] {OSDE, bd("100000"), bd("80000"), bd("5000"), bd("60000"),
+						bd("15000")},
+				new Object[] {SWISS, bd("40000"), bd("40000"), bd("1000"), bd("20000"),
+						bd("19000")});
 
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
@@ -195,13 +187,9 @@ class FinanciadoresEnElReporteTest {
 		// Lo prestado que todavia no se presento es legitimo —el lote se arma despues del mes— y no
 		// un error a corregir. Si el backend restara uno del otro, el centro perderia la unica
 		// forma de ver cuanta prestacion quedo sin reclamar al financiador.
-		given(obligaciones.sumarPrestadoPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(new Object[] {OSDE, bd("200000")}));
-		given(presentaciones.resumirPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, bd("50000"), bd("0"), bd("0"), bd("0"), bd("50000")}));
+		dadoElPrestado(new Object[] {OSDE, bd("200000")});
+		dadosLosLotes(
+				new Object[] {OSDE, bd("50000"), bd("0"), bd("0"), bd("0"), bd("50000")});
 
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
@@ -219,10 +207,8 @@ class FinanciadoresEnElReporteTest {
 		// Es el caso real de hoy: el lote existe pero el devengado nunca se recableo, asi que el
 		// mapa de prestado no tiene esa clave. Una celda vacia en el CSV se interpreta como dato
 		// faltante; un cero dice "no hubo deuda devengada a este financiador".
-		given(presentaciones.resumirPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {SWISS, bd("10000"), bd("0"), bd("0"), bd("0"), bd("10000")}));
+		dadosLosLotes(
+				new Object[] {SWISS, bd("10000"), bd("0"), bd("0"), bd("0"), bd("10000")});
 
 		assertThat(contributor.aportar(consulta()).filas()).singleElement()
 				.extracting(celdas -> celdas.celdas().get(1))
@@ -235,10 +221,8 @@ class FinanciadoresEnElReporteTest {
 		// El CSV de RF-M23-006 escribe las celdas en el orden de las columnas. Una fila con una
 		// celda de mas o de menos no falla: corre los importes una posicion y el export publica
 		// facturado donde dice debitado.
-		given(presentaciones.resumirPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, bd("1"), bd("2"), bd("3"), bd("4"), bd("5")}));
+		dadosLosLotes(
+				new Object[] {OSDE, bd("1"), bd("2"), bd("3"), bd("4"), bd("5")});
 
 		AporteDeReporte aporte = contributor.aportar(consulta());
 
@@ -255,11 +239,9 @@ class FinanciadoresEnElReporteTest {
 		// Uno dice cuanto se cobro de los lotes que TOCAN el periodo; el otro cuanto entro DENTRO
 		// del periodo, por fecha_pago. Fundirlos haria que el reporte cambiara de significado segun
 		// que lote estuviera abierto, y que nadie pudiera conciliar contra el extracto del banco.
-		given(presentaciones.resumirPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, bd("100000"), bd("100000"), bd("0"), bd("70000"),
-								bd("30000")}));
+		dadosLosLotes(
+				new Object[] {OSDE, bd("100000"), bd("100000"), bd("0"), bd("70000"),
+						bd("30000")});
 		given(pagos.sumarPagadoEnElReporte(anyLong(), anyLong(), any(), any()))
 				.willReturn(bd("45000"));
 
@@ -293,9 +275,7 @@ class FinanciadoresEnElReporteTest {
 	void con_prestado_no_hay_advertencia() {
 		// El dia que el devengado se recablee la advertencia tiene que apagarse sola, sin que nadie
 		// toque esta clase: si quedara pegada, el tablero desacreditaria numeros que ya son ciertos.
-		given(obligaciones.sumarPrestadoPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(new Object[] {OSDE, bd("1")}));
+		dadoElPrestado(new Object[] {OSDE, bd("1")});
 
 		assertThat(contributor.aportar(consulta()).advertencias()).isEmpty();
 	}
@@ -306,10 +286,8 @@ class FinanciadoresEnElReporteTest {
 		// Alcanza con que UNA de las dos puntas tenga actividad: si hay lotes presentados, la
 		// cadena esta viva y el cero del prestado ya no es el cero de construccion que la
 		// advertencia describe.
-		given(presentaciones.resumirPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, bd("1"), bd("0"), bd("0"), bd("0"), bd("1")}));
+		dadosLosLotes(
+				new Object[] {OSDE, bd("1"), bd("0"), bd("0"), bd("0"), bd("1")});
 
 		assertThat(contributor.aportar(consulta()).advertencias())
 				.extracting(AdvertenciaDeReporte::codigo)
@@ -362,15 +340,11 @@ class FinanciadoresEnElReporteTest {
 		// SWISS tiene deuda devengada pero ningun lote que toque el periodo. Si las filas salieran
 		// solo del resumen de lotes, su prestado quedaria en el indicador y no en el detalle: el
 		// CSV no sumaria y el operador no podria ver de quien es la brecha.
-		given(obligaciones.sumarPrestadoPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, bd("100000")},
-						new Object[] {SWISS, bd("30000")}));
-		given(presentaciones.resumirPorFinanciadorEnElReporte(
-				anyLong(), anyLong(), any(), any(), anyInt()))
-				.willReturn(List.<Object[]>of(
-						new Object[] {OSDE, bd("50000"), bd("0"), bd("0"), bd("0"), bd("50000")}));
+		dadoElPrestado(
+				new Object[] {OSDE, bd("100000")},
+				new Object[] {SWISS, bd("30000")});
+		dadosLosLotes(
+				new Object[] {OSDE, bd("50000"), bd("0"), bd("0"), bd("0"), bd("50000")});
 
 		// La primera columna es el nombre de la obra social; si ya no se encuentra, queda el id.
 		given(financiadores.findFinanciador(ORG_ID, OSDE)).willReturn(Optional.of(
@@ -387,9 +361,76 @@ class FinanciadoresEnElReporteTest {
 		assertThat(prestadoDelDetalle).isEqualByComparingTo(valorDe(aporte, "prestado"));
 	}
 
+	@Test
+	@DisplayName("Los indicadores no dependen del tope del detalle: salen de los totales sin tope (A4b)")
+	void los_indicadores_no_dependen_del_tope_del_detalle() {
+		// Las filas de detalle llegan cortadas en el tope (RNF-M23-004): aca, un solo financiador.
+		// Los totales del periodo incluyen a los que quedaron afuera del detalle, y el indicador
+		// tiene que decir el total, no la suma de las filas que entraron.
+		given(obligaciones.sumarPrestadoPorFinanciadorEnElReporte(
+				anyLong(), anyLong(), any(), any(), anyInt()))
+				.willReturn(List.<Object[]>of(new Object[] {OSDE, bd("100")}));
+		given(obligaciones.sumarPrestadoEnElReporte(anyLong(), anyLong(), any(), any()))
+				.willReturn(bd("700"));
+		given(presentaciones.resumirPorFinanciadorEnElReporte(
+				anyLong(), anyLong(), any(), any(), anyInt()))
+				.willReturn(List.<Object[]>of(
+						new Object[] {OSDE, bd("100"), bd("50"), bd("5"), bd("20"), bd("75")}));
+		given(presentaciones.resumirEnElReporte(anyLong(), anyLong(), any(), any()))
+				.willReturn(List.<Object[]>of(
+						new Object[] {bd("600"), bd("300"), bd("30"), bd("120"), bd("450")}));
+
+		AporteDeReporte aporte = contributor.aportar(consulta());
+
+		assertThat(aporte.filas()).hasSize(1);
+		assertThat(valorDe(aporte, "prestado")).isEqualByComparingTo(bd("700"));
+		assertThat(valorDe(aporte, "presentado")).isEqualByComparingTo(bd("600"));
+		assertThat(valorDe(aporte, "facturado")).isEqualByComparingTo(bd("300"));
+		assertThat(valorDe(aporte, "debitado")).isEqualByComparingTo(bd("30"));
+		assertThat(valorDe(aporte, "cobrado-de-lotes-del-periodo")).isEqualByComparingTo(bd("120"));
+		assertThat(valorDe(aporte, "pendiente")).isEqualByComparingTo(bd("450"));
+	}
+
 	// =================================================================================
 	// Fixtures
 	// =================================================================================
+
+	/**
+	 * Lo prestado por las dos consultas: abierto por financiador para el detalle y sumado para el
+	 * indicador, como lo devuelve la base cuando el detalle no llega al tope. La suma, como el SQL,
+	 * deja afuera las obligaciones sin financiador (las del paciente).
+	 */
+	private void dadoElPrestado(Object[]... porFinanciador) {
+		given(obligaciones.sumarPrestadoPorFinanciadorEnElReporte(
+				anyLong(), anyLong(), any(), any(), anyInt()))
+				.willReturn(List.of(porFinanciador));
+		BigDecimal total = null;
+		for (Object[] fila : porFinanciador) {
+			if (fila[0] != null && fila[1] != null) {
+				total = (total == null ? BigDecimal.ZERO : total).add((BigDecimal) fila[1]);
+			}
+		}
+		given(obligaciones.sumarPrestadoEnElReporte(anyLong(), anyLong(), any(), any()))
+				.willReturn(total);
+	}
+
+	/** Los lotes por las dos consultas: por financiador para el detalle y sumados en una fila. */
+	private void dadosLosLotes(Object[]... porFinanciador) {
+		given(presentaciones.resumirPorFinanciadorEnElReporte(
+				anyLong(), anyLong(), any(), any(), anyInt()))
+				.willReturn(List.of(porFinanciador));
+		Object[] totales = new Object[5];
+		for (Object[] fila : porFinanciador) {
+			for (int i = 0; i < 5; i++) {
+				if (fila[i + 1] != null) {
+					BigDecimal previo = totales[i] == null ? BigDecimal.ZERO : (BigDecimal) totales[i];
+					totales[i] = previo.add((BigDecimal) fila[i + 1]);
+				}
+			}
+		}
+		given(presentaciones.resumirEnElReporte(anyLong(), anyLong(), any(), any()))
+				.willReturn(List.<Object[]>of(totales));
+	}
 
 	private static ConsultaDeReporte consulta() {
 		LocalDate desde = LocalDate.of(2026, 9, 1);

@@ -95,7 +95,10 @@ public class MeContextController {
 					Al final van, con sinAcceso=true, los contextos de los centros cerrados por falta \
 					de pago: solo quien tiene tenant:update en el centro puede elegirlos, y ese contexto solo \
 					alcanza las operaciones de pago (para el resto responde 404). Estan para que la \
-					pantalla muestre el motivo en vez de hacer desaparecer el centro.
+					pantalla muestre el motivo en vez de hacer desaparecer el centro. Despues van, \
+					tambien con sinAcceso=true, los de centros con la suscripcion CANCELADA: esos no \
+					se eligen nunca (POST /api/v1/auth/context responde 404). motivoSinAcceso \
+					distingue los dos casos: FALTA_DE_PAGO o CANCELADA.
 
 					Este endpoint no cambia el contexto activo. Seleccionarlo renueva el token, y \
 					eso lo publica el modulo de identidad en 01.02 como POST /api/v1/auth/context.""")
@@ -118,11 +121,14 @@ public class MeContextController {
 		ApiActor actor = ApiActor.current(tenantContextHolder);
 
 		Optional<ActiveContext> ultimo = accountContextDirectory.activeContext(actor.accountId());
-		List<AuthorizedContextResponse> contextos = java.util.stream.Stream.concat(
+		List<AuthorizedContextResponse> contextos = java.util.stream.Stream.of(
 				accountContextDirectory.authorizedContexts(actor.accountId()).stream()
 						.map(contexto -> AuthorizedContextResponse.from(contexto, ultimo)),
 				accountContextDirectory.contextosSinAcceso(actor.accountId()).stream()
-						.map(AuthorizedContextResponse::sinAcceso))
+						.map(AuthorizedContextResponse::sinAcceso),
+				accountContextDirectory.contextosCancelados(actor.accountId()).stream()
+						.map(AuthorizedContextResponse::cancelada))
+				.flatMap(java.util.function.Function.identity())
 				.toList();
 
 		return ResponseEntity.ok(contextos);
@@ -142,6 +148,10 @@ public class MeContextController {
 					Un permiso revocado hace un minuto ya no aparece aca, aunque el access token \
 					siga siendo valido: leer del token daria una respuesta correcta al momento del \
 					login y falsa despues.
+
+					organizationScopedPermissions dice cuales de esos permisos valen para el centro \
+					entero y no solo para la sede del contexto: es lo que exigen las pantallas de \
+					todo el centro.
 
 					Es insumo de UX, no un mecanismo de seguridad. Cada pantalla que el frontend \
 					oculte con esto esta igualmente protegida en el backend; si esta lista \
@@ -180,7 +190,8 @@ public class MeContextController {
 		Long consultorioId = authorizationGuard.consultorioDelContexto();
 		return ResponseEntity.ok(EffectivePermissionsResponse.of(
 				permissionEvaluator.effectivePermissions(actor.accountId(), organizationId, consultorioId),
-				permissionEvaluator.ownScopedPermissions(actor.accountId(), organizationId, consultorioId)));
+				permissionEvaluator.ownScopedPermissions(actor.accountId(), organizationId, consultorioId),
+				permissionEvaluator.organizationScopedPermissions(actor.accountId(), organizationId, consultorioId)));
 	}
 
 	@GetMapping("/platform-role")

@@ -611,6 +611,32 @@ public interface TurnoRepository extends JpaRepository<Turno, Long>, TurnoReposi
 			@Param("memberships") Collection<Long> memberships);
 
 	/**
+	 * Los totales por estado del periodo, <b>sin tope</b>: el mismo universo y el mismo recorte que
+	 * {@link #contarPorDiaYEstadoEnElReporte}, sin abrir por dia. El {@code LIMIT} de aquella es
+	 * solo para las filas de detalle (RNF-M23-004); los indicadores no pueden depender de el, o un
+	 * periodo con mas de 500 grupos dia por estado cuenta de menos (D3).
+	 */
+	@Query(value = """
+			SELECT t.estado AS estado,
+			       COUNT(*) AS cantidad
+			  FROM turno t
+			 WHERE t.organization_id = :organizationId
+			   AND t.consultorio_id = :consultorioId
+			   AND (t.deleted_at IS NULL OR t.estado = 'CANCELADO')
+			   AND t.inicio >= :desde
+			   AND t.inicio < :hasta
+			   AND (:recortar = FALSE OR t.profesional_membership_id IN (:memberships))
+			 GROUP BY t.estado
+			""", nativeQuery = true)
+	List<Object[]> contarPorEstadoEnElReporte(
+			@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId,
+			@Param("desde") Instant desde,
+			@Param("hasta") Instant hasta,
+			@Param("recortar") boolean recortar,
+			@Param("memberships") Collection<Long> memberships);
+
+	/**
 	 * Turnos del periodo que fueron reprogramados alguna vez (RF-M23-002).
 	 *
 	 * <p>Se cuenta por {@code reprogramado_en} y <b>no por {@code turno_evento}</b>: es una columna

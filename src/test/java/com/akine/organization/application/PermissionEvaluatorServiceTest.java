@@ -742,6 +742,46 @@ class PermissionEvaluatorServiceTest {
 		}
 
 		@Test
+		@DisplayName("A1: el ORG_ADMIN tiene sus permisos de centro sobre el centro entero")
+		void los_de_todo_el_centro_de_un_org_admin() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipVigenteCon(RoleCode.ORG_ADMIN));
+			given(grantRepository.findAllByMembershipIdAndActiveTrue(MEMBERSHIP_ID)).willReturn(List.of());
+
+			assertThat(evaluator.organizationScopedPermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID))
+					.contains("tenant:read", "consultorio:manage", "colaborador:manage", "turno:read")
+					.isSubsetOf(evaluator.effectivePermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID));
+		}
+
+		@Test
+		@DisplayName("A1: el CONSULTORIO_ADMIN administra su sede y nada del centro entero")
+		void el_admin_de_sede_no_tiene_nada_de_todo_el_centro() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipDeSede(CONSULTORIO_ID, RoleCode.CONSULTORIO_ADMIN));
+			given(grantRepository.findAllByMembershipIdAndActiveTrue(MEMBERSHIP_ID)).willReturn(List.of());
+
+			assertThat(evaluator.effectivePermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID))
+					.contains("colaborador:manage", "consultorio:manage");
+			assertThat(evaluator.organizationScopedPermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID)).isEmpty();
+		}
+
+		@Test
+		@DisplayName("A1: de una sede, solo lo que el centro marco para todas las sedes en Permisos por rol")
+		void de_una_sede_solo_lo_marcado_de_todo_el_centro() {
+			sinRolDePlataforma();
+			memberships(Fixtures.membershipDeSede(CONSULTORIO_ID, RoleCode.PROFESIONAL));
+			given(grantRepository.findAllByMembershipIdAndActiveTrue(MEMBERSHIP_ID)).willReturn(List.of());
+			given(plantillaRepository.findByOrganizationIdAndRoleCode(ORG_ID, RoleCode.PROFESIONAL))
+					.willReturn(Optional.of(new RolPlantilla(ORG_ID, RoleCode.PROFESIONAL, Set.of(
+							PermissionCode.TURNO_READ, PermissionCode.TENANT_READ), ACCOUNT_ID)));
+
+			assertThat(evaluator.effectivePermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID))
+					.contains("turno:read", "tenant:read");
+			assertThat(evaluator.organizationScopedPermissions(ACCOUNT_ID, ORG_ID, CONSULTORIO_ID))
+					.containsExactly("tenant:read");
+		}
+
+		@Test
 		@DisplayName("Sin membership vigente la lista es vacia, no un error")
 		void sin_membership_la_lista_es_vacia() {
 			// El selector del frontend lo interpreta como "elegi otro contexto".

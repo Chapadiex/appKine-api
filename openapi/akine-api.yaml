@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.240.0
+  version: 0.241.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -20961,7 +20961,7 @@ paths:
 
         lastSelected marca el ultimo contexto elegido, revalidado: si dejo de estar habilitado no lo trae ninguno.
 
-        Al final van, con sinAcceso=true, los contextos de los centros cerrados por falta de pago: solo quien tiene tenant:update en el centro puede elegirlos, y ese contexto solo alcanza las operaciones de pago (para el resto responde 404). Estan para que la pantalla muestre el motivo en vez de hacer desaparecer el centro.
+        Al final van, con sinAcceso=true, los contextos de los centros cerrados por falta de pago: solo quien tiene tenant:update en el centro puede elegirlos, y ese contexto solo alcanza las operaciones de pago (para el resto responde 404). Estan para que la pantalla muestre el motivo en vez de hacer desaparecer el centro. Despues van, tambien con sinAcceso=true, los de centros con la suscripcion CANCELADA: esos no se eligen nunca (POST /api/v1/auth/context responde 404). motivoSinAcceso distingue los dos casos: FALTA_DE_PAGO o CANCELADA.
 
         Este endpoint no cambia el contexto activo. Seleccionarlo renueva el token, y eso lo publica el modulo de identidad en 01.02 como POST /api/v1/auth/context.
       operationId: listMyContexts
@@ -20990,6 +20990,8 @@ paths:
         Devuelve los codigos del catalogo que la cuenta tiene vigentes en la organizacion y la sede de su contexto activo, ya resueltos: rol base, permisos adicionales vigentes y acceso de soporte, todo aplanado en un array. El cliente no compone nada.
 
         Se resuelve CONTRA LA BASE en cada llamada, no contra lo que porta el token. Un permiso revocado hace un minuto ya no aparece aca, aunque el access token siga siendo valido: leer del token daria una respuesta correcta al momento del login y falsa despues.
+
+        organizationScopedPermissions dice cuales de esos permisos valen para el centro entero y no solo para la sede del contexto: es lo que exigen las pantallas de todo el centro.
 
         Es insumo de UX, no un mecanismo de seguridad. Cada pantalla que el frontend oculte con esto esta igualmente protegida en el backend; si esta lista mintiera, lo unico que pasaria es que se veria un boton que despues responde 403.
 
@@ -23036,6 +23038,8 @@ paths:
       description: |-
         Requiere colaborador:manage, y no colaborador:read: lo que se ve aca son direcciones de correo de personas que todavia no aceptaron nada. No es la lista de colaboradores, es la lista de a quien se le escribio.
 
+        Con colaborador:manage de todo el centro devuelve todas. Con colaborador:manage solo de sedes (el administrador de una sede), las de las sedes que administra: las mismas que puede reenviar y cancelar. Sin colaborador:manage en la sede del contexto, 403.
+
         Sin paginar a proposito: una organizacion tiene decenas de invitaciones en toda su vida, no miles, y el filtro por estado es lo que hace util al listado.
 
         Una invitacion vencida figura PENDIENTE con vencida=true. Expirar no es una decision de nadie y por eso no se materializa como estado: se deriva del reloj en cada lectura.
@@ -24141,6 +24145,52 @@ paths:
       summary: Baja logica de un espacio
       tags:
       - Espacios
+  /api/v1/organizations/{orgId}/consultorios/{consultorioId}/ubicacion:
+    get:
+      description: |-
+        Devuelve solo el nombre, la direccion fisica, el punto en el mapa y el contacto de la sede, con los mismos nombres de campo que getConsultorio. Es lo que necesita quien trabaja en la sede sin administrarla para ofrecer "Como llegar" en un turno.
+
+        Exige turno:read sobre ESA sede, no consultorio:manage: la recepcion y los profesionales leen la de su sede y no las demas (403). Una sede de otro tenant responde 404, igual que una inexistente. Una sede INACTIVA se lee con 200, igual que en getConsultorio.
+      operationId: getUbicacionDeConsultorio
+      parameters:
+      - description: Identificador de la organizacion
+        example: 1
+        in: path
+        name: orgId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Identificador de la sede
+        example: 1
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UbicacionDeConsultorioResponse"
+          description: "Nombre, direccion, ubicacion y contacto de la sede"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Falta turno:read sobre esa sede, o no hay contexto"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: No existe o pertenece a otro tenant
+      summary: "Direccion, ubicacion y contacto de una sede"
+      tags:
+      - Consultorios
   /api/v1/organizations/{orgId}/contratacion:
     get:
       description: "Plan, servicios, adicionales y estado de la prueba gratis. Requiere\
@@ -36844,6 +36894,19 @@ components:
             \ A lo sumo un elemento lo trae en true; ninguno si la cuenta nunca eligio\
             \ o si el elegido dejo de estar habilitado"
           example: true
+        motivoSinAcceso:
+          type:
+          - string
+          - "null"
+          description: "Por que el centro no se puede usar; solo viene con sinAcceso=true.\
+            \ FALTA_DE_PAGO: cerrado por falta de pago, quien tiene tenant:update\
+            \ lo puede elegir para pagar. CANCELADA: la suscripcion del centro esta\
+            \ cancelada; no se elige (POST /api/v1/auth/context responde 404) y va\
+            \ despues de los de falta de pago. Ausente cuando sinAcceso=false"
+          enum:
+          - FALTA_DE_PAGO
+          - CANCELADA
+          example: CANCELADA
         organizationId:
           type: integer
           format: int64
@@ -36856,10 +36919,11 @@ components:
         sinAcceso:
           type: boolean
           description: "true si el centro esta cerrado por falta de pago (suscripcion\
-            \ sin acceso): el contexto se muestra para explicar el motivo. Solo quien\
-            \ tiene tenant:update en el centro puede elegirlo, y ese contexto solo\
-            \ alcanza las operaciones de pago; para el resto responde 404. Estos elementos\
-            \ van al final y nunca traen lastSelected en true"
+            \ sin acceso) o cancelado; motivoSinAcceso dice cual. El contexto se muestra\
+            \ para explicar el motivo. Con falta de pago, solo quien tiene tenant:update\
+            \ en el centro puede elegirlo, y ese contexto solo alcanza las operaciones\
+            \ de pago; para el resto responde 404; uno cancelado no se elige nunca.\
+            \ Estos elementos van al final y nunca traen lastSelected en true"
           example: false
     AutorizacionElegibleResponse:
       type: object
@@ -44722,6 +44786,19 @@ components:
       type: object
       description: Permisos efectivos de la cuenta en su contexto de trabajo activo
       properties:
+        organizationScopedPermissions:
+          type: array
+          description: "Subconjunto de permissions que la cuenta tiene sobre el centro\
+            \ ENTERO, todas sus sedes: los que la API concede cuando la operacion\
+            \ es de todo el centro y no de una sede (suscripcion, politica de enmienda,\
+            \ notificaciones). Un permiso que esta en permissions y no aca vale solo\
+            \ en la sede del contexto: la pantalla de todo el centro respondera 403.\
+            \ Vacio si ninguno. Orden alfabetico estable"
+          example:
+          - colaborador:read
+          - turno:read
+          items:
+            type: string
         ownScopedPermissions:
           type: array
           description: "Subconjunto de permissions que la cuenta tiene SOLO sobre\
@@ -60606,6 +60683,82 @@ components:
             \ por id"
           items:
             $ref: "#/components/schemas/TurnoDeCalendario"
+    UbicacionDeConsultorioResponse:
+      type: object
+      description: "Nombre, direccion, ubicacion y contacto de una sede. Lectura liviana\
+        \ para quien trabaja en ella: los mismos campos que ConsultorioResponse, solo\
+        \ esos"
+      properties:
+        alias:
+          type: string
+          description: "Nombre corto para la agenda y los listados, si se cargo"
+          example: Norte
+        calle:
+          type: string
+          description: Calle
+          example: Av. Colon
+        ciudad:
+          type: string
+          description: Ciudad o localidad
+          example: Cordoba
+        codigoPostal:
+          type: string
+          description: Codigo postal
+          example: X5000
+        contactEmail:
+          type: string
+          description: "Email de contacto, si se cargo"
+          example: sede@ejemplo.test
+        direccionFormateada:
+          type: string
+          description: "La direccion fisica en una linea, armada con las partes cargadas.\
+            \ null si no hay ninguna"
+          example: "Av. Colon 1234, Cordoba"
+        direccionPublica:
+          type: boolean
+          description: Si la direccion fisica viaja en los avisos de turno al paciente
+          example: true
+        id:
+          type: integer
+          format: int64
+          description: Identificador del consultorio
+          example: 1
+        name:
+          type: string
+          description: Nombre de la sede
+          example: Sede Central
+        numero:
+          type: string
+          description: Altura
+          example: "1234"
+        organizationId:
+          type: integer
+          format: int64
+          description: Organizacion a la que pertenece
+          example: 1
+        pais:
+          type: string
+          description: "Pais de la direccion fisica, ISO 3166-1 alpha-2"
+          example: AR
+        phone:
+          type: string
+          description: "Telefono de contacto, si se cargo"
+          example: +54 351 555-0000
+        piso:
+          type: string
+          description: "Piso, oficina o departamento"
+          example: "Piso 2, Of. B"
+        provincia:
+          type: string
+          description: Provincia o estado
+          example: Cordoba
+        referencias:
+          type: string
+          description: Indicaciones para llegar
+          example: Frente a la plaza
+        ubicacion:
+          $ref: "#/components/schemas/UbicacionResponse"
+          description: Coordenadas de la sede. null si todavia no se ubico
     UbicacionRequest:
       type: object
       description: "Coordenadas WGS84 de la sede. Las dos juntas: con ambas en null\

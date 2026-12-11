@@ -365,6 +365,7 @@ public interface ObligacionRepository
 			   AND o.devengada_en >= :desde
 			   AND o.devengada_en < :hasta
 			 GROUP BY o.financiador_id
+			 ORDER BY total DESC, financiador
 			 LIMIT :limite
 			""", nativeQuery = true)
 	List<Object[]> sumarPrestadoPorFinanciadorEnElReporte(
@@ -373,6 +374,29 @@ public interface ObligacionRepository
 			@Param("desde") Instant desde,
 			@Param("hasta") Instant hasta,
 			@Param("limite") int limite);
+
+	/**
+	 * Lo prestado a financiadores en el periodo, <b>sin tope</b>: el mismo universo que
+	 * {@link #sumarPrestadoPorFinanciadorEnElReporte} sin abrir por financiador. El {@code LIMIT}
+	 * de aquella es solo para las filas de detalle (RNF-M23-004); el indicador no puede depender de
+	 * el, o un periodo con mas financiadores que el tope cuenta de menos (A4b, mismo defecto que D3).
+	 */
+	@Query(value = """
+			SELECT SUM(o.importe_original)
+			  FROM obligacion o
+			 WHERE o.organization_id = :organizationId
+			   AND o.consultorio_id = :consultorioId
+			   AND o.responsable = 'FINANCIADOR'
+			   AND o.estado <> 'ANULADA'
+			   AND o.deleted_at IS NULL
+			   AND o.devengada_en >= :desde
+			   AND o.devengada_en < :hasta
+			""", nativeQuery = true)
+	BigDecimal sumarPrestadoEnElReporte(
+			@Param("organizationId") long organizationId,
+			@Param("consultorioId") long consultorioId,
+			@Param("desde") Instant desde,
+			@Param("hasta") Instant hasta);
 
 	// =================================================================================
 	// M23 — ingresos por servicio (AKINE-09.01b, RF-M23-009)

@@ -160,6 +160,25 @@ public class ConsultorioService {
 		return vistaDe(cargar(organizationId, consultorioId));
 	}
 
+	/**
+	 * La sede para ubicarla: nombre, direccion, punto en el mapa y contacto (10/12/2026). Exige
+	 * {@code turno:read} sobre ESA sede y no {@code consultorio:manage}: la recepcion y los
+	 * profesionales necesitan la direccion para el "Como llegar" de un turno, y darles el permiso de
+	 * abrir, editar y cerrar sedes para eso seria un permiso de mas. Quien arma la respuesta se queda
+	 * solo con esos datos: los fiscales y la configuracion siguen detras de {@link #find}.
+	 */
+	@Transactional(readOnly = true)
+	public ConsultorioView ubicacion(OperatingActor actor, long organizationId, long consultorioId) {
+		permissionGuard.requirePermission(new PermissionQuery(
+				actor.accountId(),
+				PermissionCode.TURNO_READ.code(),
+				organizationId,
+				consultorioId,
+				null,
+				Instant.now()));
+		return ConsultorioView.de(cargar(organizationId, consultorioId));
+	}
+
 	// =================================================================================
 	// Alta (RF-M03-001)
 	// =================================================================================

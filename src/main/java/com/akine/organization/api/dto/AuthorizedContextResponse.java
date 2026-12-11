@@ -46,12 +46,28 @@ public record AuthorizedContextResponse(
 		boolean lastSelected,
 
 		@Schema(
-				description = "true si el centro esta cerrado por falta de pago (suscripcion sin acceso): "
-						+ "el contexto se muestra para explicar el motivo. Solo quien tiene tenant:update en el centro puede elegirlo, "
-						+ "y ese contexto solo alcanza las operaciones de pago; para el resto responde 404. "
+				description = "true si el centro esta cerrado por falta de pago (suscripcion sin acceso) o "
+						+ "cancelado; motivoSinAcceso dice cual. El contexto se muestra para explicar el motivo. "
+						+ "Con falta de pago, solo quien tiene tenant:update en el centro puede elegirlo, "
+						+ "y ese contexto solo alcanza las operaciones de pago; para el resto responde 404; uno "
+						+ "cancelado no se elige nunca. "
 						+ "Estos elementos van al final y nunca traen lastSelected en true",
 				example = "false")
-		boolean sinAcceso) {
+		boolean sinAcceso,
+
+		@Schema(
+				description = "Por que el centro no se puede usar; solo viene con sinAcceso=true. "
+						+ "FALTA_DE_PAGO: cerrado por falta de pago, quien tiene tenant:update lo puede "
+						+ "elegir para pagar. CANCELADA: la suscripcion del centro esta cancelada; no se "
+						+ "elige (POST /api/v1/auth/context responde 404) y va despues de los de falta de "
+						+ "pago. Ausente cuando sinAcceso=false",
+				allowableValues = {MOTIVO_FALTA_DE_PAGO, MOTIVO_CANCELADA},
+				nullable = true,
+				example = "CANCELADA")
+		String motivoSinAcceso) {
+
+	public static final String MOTIVO_FALTA_DE_PAGO = "FALTA_DE_PAGO";
+	public static final String MOTIVO_CANCELADA = "CANCELADA";
 
 	public static AuthorizedContextResponse from(
 			AuthorizedContext context, Optional<ActiveContext> ultimo) {
@@ -65,7 +81,8 @@ public record AuthorizedContextResponse(
 				context.consultorioId(),
 				context.consultorioName(),
 				esElUltimo,
-				false);
+				false,
+				null);
 	}
 
 	/** Un contexto de un centro cerrado por falta de pago: visible, no elegible. */
@@ -76,6 +93,19 @@ public record AuthorizedContextResponse(
 				context.consultorioId(),
 				context.consultorioName(),
 				false,
-				true);
+				true,
+				MOTIVO_FALTA_DE_PAGO);
+	}
+
+	/** Un contexto de un centro con la suscripcion cancelada: se muestra con su motivo, nunca se elige. */
+	public static AuthorizedContextResponse cancelada(AuthorizedContext context) {
+		return new AuthorizedContextResponse(
+				context.organizationId(),
+				context.organizationName(),
+				context.consultorioId(),
+				context.consultorioName(),
+				false,
+				true,
+				MOTIVO_CANCELADA);
 	}
 }
