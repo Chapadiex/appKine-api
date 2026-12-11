@@ -58,6 +58,8 @@ class MensajesDeTelegramConfirmacionTest {
 	private static final long OTRO_USUARIO = 6L;
 	private static final long CHAT = 10L;
 	private static final long MENSAJE_DEL_BOT = 50L;
+	/** El «Leyendo tu mensaje…» que se convierte en la respuesta. */
+	private static final long PROGRESO = 60L;
 	private static final BotDeTelegram BOT = new BotDeTelegram(ORG, "t", 4L, "kine_bot", true, 0L, null, null);
 
 	private final ClienteDeTelegram telegram = mock(ClienteDeTelegram.class);
@@ -75,6 +77,7 @@ class MensajesDeTelegramConfirmacionTest {
 				new VinculoDeTelegram(ORG, 99L, SEDE, null, null, OTRO_USUARIO, "Beto", Instant.now())));
 		when(memberships.resolveMembership(anyLong(), eq(ORG), eq(SEDE), any())).thenReturn(Optional.of(
 				new TenantMembership(9L, "PROFESIONAL", TenantOperationalStatus.ACTIVA)));
+		when(telegram.enviar(anyString(), anyLong(), any(), anyString(), any())).thenReturn(PROGRESO);
 		mensajes = new MensajesDeTelegram(new TelegramAjustes(true, "https://akine.test", 1000), telegram, vinculos,
 				memberships, mock(TenantContextHolder.class), asistente, acciones, mock(DictadoService.class),
 				mock(AccountIdentityDirectory.class), mock(ConsultorioDirectory.class),
@@ -91,7 +94,7 @@ class MensajesDeTelegramConfirmacionTest {
 	private void elAsistentePropone(Tarjeta tarjeta, List<String> bloqueos) {
 		AccionParaConfirmar accion = new AccionParaConfirmar(40L, TipoDeAccion.PAGO, "Pago de Juan Strudel",
 				Instant.now().plus(15, ChronoUnit.MINUTES), tarjeta, List.of(), bloqueos);
-		when(asistente.consultar(any(), eq(SEDE), any(), any(), any(), any())).thenReturn(new RespuestaDelAsistente(
+		when(asistente.consultar(any(), eq(SEDE), any(), any(), any(), any(), any())).thenReturn(new RespuestaDelAsistente(
 				"Entendí esto", null, null, null, null, null, Resultado.PROPUESTA, null, accion));
 	}
 
@@ -109,7 +112,7 @@ class MensajesDeTelegramConfirmacionTest {
 	private List<Boton> propuesta() {
 		escribe("Juan Strudel pagó 4500 en efectivo");
 		ArgumentCaptor<List<Boton>> botones = ArgumentCaptor.forClass(List.class);
-		verify(telegram).enviar(eq("t"), eq(CHAT), eq(11L), anyString(), botones.capture());
+		verify(telegram).editar(eq("t"), eq(CHAT), eq(PROGRESO), anyString(), botones.capture());
 		return botones.getValue();
 	}
 
@@ -120,7 +123,7 @@ class MensajesDeTelegramConfirmacionTest {
 		escribe("Juan Strudel pagó 4500 en efectivo");
 
 		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
-		verify(telegram).enviar(eq("t"), eq(CHAT), eq(11L), texto.capture(), any());
+		verify(telegram).editar(eq("t"), eq(CHAT), eq(PROGRESO), texto.capture(), any());
 		assertThat(texto.getValue()).contains("Pago de Juan Strudel", "Monto: $ 4.500", "Medio: Efectivo",
 				"¿Lo cargo?");
 		verify(acciones, never()).confirmar(any(), anyLong(), anyLong(), any());
@@ -225,7 +228,7 @@ class MensajesDeTelegramConfirmacionTest {
 		escribe("Juan Strudel pagó 4500");
 
 		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
-		verify(telegram).enviar(eq("t"), eq(CHAT), eq(11L), texto.capture(), eq(List.of()));
+		verify(telegram).editar(eq("t"), eq(CHAT), eq(PROGRESO), texto.capture(), eq(List.of()));
 		assertThat(texto.getValue()).contains("medio de pago");
 	}
 
@@ -235,7 +238,7 @@ class MensajesDeTelegramConfirmacionTest {
 
 		escribe("Juan Strudel pagó 4500 en efectivo");
 
-		verify(telegram).enviar(eq("t"), eq(CHAT), eq(11L), eq("No lo puedo cargar: No tenés permiso para cobrar."),
+		verify(telegram).editar(eq("t"), eq(CHAT), eq(PROGRESO), eq("No lo puedo cargar: No tenés permiso para cobrar."),
 				eq(List.of()));
 	}
 

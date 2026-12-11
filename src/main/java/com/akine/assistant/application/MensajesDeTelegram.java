@@ -71,6 +71,15 @@ import java.util.function.Consumer;
  * recuerda en memoria hasta que vence (la tabla guarda solo ids, y confirmar pide la tarjeta). Nada
  * del mensaje se guarda en la base ni va al log.
  *
+ * <p><b>Señal de vida.</b> Apenas llega un mensaje el bot contesta «Leyendo tu mensaje…» (o «Escuchando el
+ * audio…») y muestra «escribiendo…»; ese mismo mensaje se edita con cada paso real del asistente
+ * ({@link PasosDeLaConsulta}) y termina convertido en la respuesta. En el chat queda una pregunta y una
+ * respuesta.
+ *
+ * <p><b>Memoria.</b> Como la pantalla, el asistente recibe las ultimas preguntas de la charla con lo que
+ * se respondio ({@link MemoriaDeTelegram}): en memoria, por cuenta y chat, 30 minutos, {@code /nueva}
+ * la borra. Los mensajes de progreso no entran.
+ *
  * <p>Sin transaccion: las acciones del asistente exigen no tener una activa.
  */
 @Service
@@ -94,7 +103,16 @@ public class MensajesDeTelegram {
 			Mandame un audio o un mensaje contando lo que hiciste, por ejemplo:
 			«Juan Strudel: movilidad de hombro y electro, dolor 4 de 10, mejoró el rango».
 			Te muestro lo que entendí y, cuando lo confirmás, lo cargo en AKINE con tu cuenta.
-			Si hay dudas sobre el paciente, te pregunto.""";
+			Si hay dudas sobre el paciente, te pregunto.
+			Recuerdo tus últimos 5 mensajes durante 30 minutos: podés seguir con «¿y cuánto debe?».
+			Para empezar de cero, mandá /nueva.""";
+	static final String DE_CERO = "Listo, empezamos de cero: no recuerdo nada de lo anterior.";
+	static final String LEYENDO = "⏳ Leyendo tu mensaje…";
+	static final String ESCUCHANDO = "🎙️ Escuchando el audio…";
+	/** Telegram limita las ediciones por chat: menos de una por segundo y medio no se nota y no se pierde. */
+	static final Duration ENTRE_EDICIONES = Duration.ofMillis(1500);
+	/** Un acuse que nadie uso (el proceso cayo) se olvida a los 10 minutos. */
+	static final Duration VIDA_DEL_ACUSE = Duration.ofMinutes(10);
 	static final String SIN_VINCULO = """
 			No conozco tu cuenta. En AKINE entrá a «Asistente de datos» → «Telegram», generá un código \
 			y mandámelo así: /vincular 123456""";
@@ -114,6 +132,10 @@ public class MensajesDeTelegram {
 	private final SecureRandom azar = new SecureRandom();
 	private final Map<String, Aclaracion> aclaraciones = new ConcurrentHashMap<>();
 	private final Map<String, Pendiente> pendientes = new ConcurrentHashMap<>();
+	private final Map<String, Acuse> acuses = new ConcurrentHashMap<>();
+	private final MemoriaDeTelegram memoria = new MemoriaDeTelegram();
+	/** El mensaje «Leyendo…» del mensaje que se esta atendiendo en este hilo, o ninguno. */
+	private final ThreadLocal<Provisorio> provisorio = new ThreadLocal<>();
 
 	@SuppressWarnings("java:S107")
 	public MensajesDeTelegram(TelegramAjustes ajustes, ClienteDeTelegram telegram, VinculosDeTelegram vinculos,
@@ -131,6 +153,34 @@ public class MensajesDeTelegram {
 		this.identidades = identidades;
 		this.sedes = sedes;
 		this.auditoria = auditoria;
+	}
+
+	/**
+	 * Contesta «Leyendo tu mensaje…» a un mensaje que el asistente va a atender, antes de atender a
+	 * ninguno: el sondeo lo llama para toda la tanda, asi el segundo mensaje no espera callado a que
+	 * termine el primero. {@link #procesar} edita ese mismo mensaje con el progreso y la respuesta.
+	 * Un fallo aca no impide procesar el mensaje: solo se pierde la senal.
+	 */
+	public void acusar(BotDeTelegram bot, Novedad novedad) {
+		if (novedad.esBoton() || novedad.mensajeId() == null) {
+			return;
+		}
+		String texto = novedad.texto() == null ? "" : novedad.texto().strip();
+		if (comando(texto, bot.usuario()) != null || (texto.isEmpty() && novedad.vozFileId() == null)
+				|| vinculos.delUsuario(bot.organizationId(), novedad.usuarioId()).isEmpty()) {
+			return;
+		}
+		try {
+			Long id = telegram.enviar(bot.token(), novedad.chatId(), novedad.mensajeId(),
+					novedad.vozFileId() != null ? ESCUCHANDO : LEYENDO, List.of());
+			telegram.escribiendo(bot.token(), novedad.chatId());
+			if (id != null) {
+				acuses.put(claveDeAcuse(bot, novedad), new Acuse(id, Instant.now(clock)));
+			}
+		}
+		catch (ClienteDeTelegram.FalloDeTelegram e) {
+			// Sin acuse, la respuesta llega igual como mensaje nuevo.
+		}
 	}
 
 	/**
@@ -180,6 +230,11 @@ public class MensajesDeTelegram {
 				vincular(bot, novedad, argumento);
 			}
 			case "ayuda", "help" -> responder(bot, novedad, AYUDA, List.of());
+			case "nueva" -> {
+				vinculos.delUsuario(bot.organizationId(), novedad.usuarioId())
+						.ifPresent(v -> memoria.olvidar(v.organizationId(), v.cuentaId(), novedad.chatId()));
+				responder(bot, novedad, DE_CERO, List.of());
+			}
 			default -> { /* Comandos de otros bots del grupo: no son para este. */ }
 		}
 	}
@@ -241,18 +296,79 @@ public class MensajesDeTelegram {
 	}
 
 	private void atender(BotDeTelegram bot, Novedad novedad, VinculoDeTelegram vinculo, String texto, Long personaId) {
-		enContexto(bot, novedad, vinculo, actor -> {
-			String pregunta = novedad.vozFileId() != null && personaId == null
-					? transcribir(bot, novedad, actor)
-					: texto;
-			if (pregunta == null || pregunta.isBlank()) {
-				responder(bot, novedad, "No entendí el audio. Probá de nuevo o escribilo.", List.of());
-				return;
+		Provisorio progreso = provisorioPara(bot, novedad);
+		provisorio.set(progreso);
+		try {
+			enContexto(bot, novedad, vinculo, actor -> {
+				String pregunta = novedad.vozFileId() != null && personaId == null
+						? transcribir(bot, novedad, actor)
+						: texto;
+				if (pregunta == null || pregunta.isBlank()) {
+					responder(bot, novedad, "No entendí el audio. Probá de nuevo o escribilo.", List.of());
+					return;
+				}
+				List<TurnoPrevio> historial = memoria.de(vinculo.organizationId(), vinculo.cuentaId(), novedad.chatId(),
+						Instant.now(clock));
+				RespuestaDelAsistente respuesta = asistente.consultar(actor, vinculo.consultorioId(),
+						recortar(pregunta, 600), historial, personaId, AgenteDelAsistente.RUTA_TELEGRAM,
+						paso -> avanzar(bot, progreso, paso));
+				memoria.recordar(vinculo.organizationId(), vinculo.cuentaId(), novedad.chatId(), pregunta, respuesta,
+						Instant.now(clock));
+				contestar(bot, novedad, actor, pregunta, respuesta);
+			});
+		}
+		finally {
+			provisorio.remove();
+		}
+	}
+
+	/**
+	 * El mensaje de progreso de este mensaje: el acuse que dejo el sondeo o, si no hay (un boton de
+	 * aclaracion, un acuse que fallo), uno nuevo ahora.
+	 */
+	private Provisorio provisorioPara(BotDeTelegram bot, Novedad novedad) {
+		Acuse acuse = novedad.esBoton() ? null : acuses.remove(claveDeAcuse(bot, novedad));
+		if (acuse != null) {
+			return new Provisorio(novedad.chatId(), acuse.mensajeId(), novedad.vozFileId() != null ? ESCUCHANDO : LEYENDO);
+		}
+		try {
+			String texto = novedad.vozFileId() != null && !novedad.esBoton() ? ESCUCHANDO : LEYENDO;
+			Long id = telegram.enviar(bot.token(), novedad.chatId(), novedad.esBoton() ? null : novedad.mensajeId(),
+					texto, List.of());
+			telegram.escribiendo(bot.token(), novedad.chatId());
+			return id == null ? null : new Provisorio(novedad.chatId(), id, texto);
+		}
+		catch (ClienteDeTelegram.FalloDeTelegram e) {
+			if (e.tokenRechazado()) {
+				throw e;
 			}
-			RespuestaDelAsistente respuesta = asistente.consultar(actor, vinculo.consultorioId(), recortar(pregunta, 600),
-					List.of(), personaId, AgenteDelAsistente.RUTA_TELEGRAM);
-			contestar(bot, novedad, actor, pregunta, respuesta);
-		});
+			return null;
+		}
+	}
+
+	/**
+	 * Un paso real del asistente ("Buscando a Juan Strudel entre las personas de la sede") en el mensaje
+	 * de progreso. Se saltean los que llegan antes de {@link #ENTRE_EDICIONES}: el que importa es el
+	 * siguiente, y la respuesta final siempre llega.
+	 */
+	private void avanzar(BotDeTelegram bot, Provisorio p, String paso) {
+		if (p == null || paso == null || paso.isBlank()) {
+			return;
+		}
+		String texto = "⏳ " + paso.strip() + "…";
+		Instant ahora = Instant.now(clock);
+		if (texto.equals(p.texto) || (p.editado != null && ahora.isBefore(p.editado.plus(ENTRE_EDICIONES)))) {
+			return;
+		}
+		try {
+			telegram.editar(bot.token(), p.chatId, p.mensajeId, texto, List.of());
+			telegram.escribiendo(bot.token(), p.chatId);
+			p.texto = texto;
+			p.editado = ahora;
+		}
+		catch (ClienteDeTelegram.FalloDeTelegram e) {
+			// Solo progreso: la respuesta final se manda igual.
+		}
 	}
 
 	/**
@@ -562,9 +678,30 @@ public class MensajesDeTelegram {
 	// Apoyo
 	// =================================================================================
 
+	/**
+	 * La respuesta. Si hay un mensaje de progreso, se convierte en ella (una sola vez); si no, o si
+	 * Telegram no deja editarlo, va como mensaje nuevo.
+	 */
 	private void responder(BotDeTelegram bot, Novedad novedad, String texto, List<Boton> botones) {
 		String cuerpo = texto == null || texto.isBlank() ? "…" : recortar(texto, 4000);
+		Provisorio p = provisorio.get();
+		if (p != null && p.chatId == novedad.chatId()) {
+			provisorio.remove();
+			try {
+				telegram.editar(bot.token(), p.chatId, p.mensajeId, cuerpo, botones);
+				return;
+			}
+			catch (ClienteDeTelegram.FalloDeTelegram e) {
+				if (e.tokenRechazado()) {
+					throw e;
+				}
+			}
+		}
 		telegram.enviar(bot.token(), novedad.chatId(), novedad.esBoton() ? null : novedad.mensajeId(), cuerpo, botones);
+	}
+
+	private static String claveDeAcuse(BotDeTelegram bot, Novedad novedad) {
+		return bot.organizationId() + ":" + novedad.chatId() + ":" + novedad.mensajeId();
 	}
 
 	/** {@code /comando} o {@code /comando@bot}; {@code null} si no es un comando para este bot. */
@@ -605,6 +742,9 @@ public class MensajesDeTelegram {
 		aclaraciones.values().removeIf(a -> a.creada().isBefore(limite));
 		Instant olvido = ahora.minus(RECUERDO_DE_LO_VENCIDO);
 		pendientes.values().removeIf(p -> p.venceEn().isBefore(olvido));
+		Instant acuseViejo = ahora.minus(VIDA_DEL_ACUSE);
+		acuses.values().removeIf(a -> a.creado().isBefore(acuseViejo));
+		memoria.purgar(ahora);
 	}
 
 	private String claveNueva() {
@@ -618,6 +758,24 @@ public class MensajesDeTelegram {
 	}
 
 	private record Aclaracion(long organizationId, long cuentaId, String texto, Instant creada) {
+	}
+
+	/** El «Leyendo tu mensaje…» que el sondeo mando antes de atender. */
+	private record Acuse(long mensajeId, Instant creado) {
+	}
+
+	/** El mensaje de progreso del mensaje que se esta atendiendo. */
+	private static final class Provisorio {
+		private final long chatId;
+		private final long mensajeId;
+		private String texto;
+		private Instant editado;
+
+		Provisorio(long chatId, long mensajeId, String texto) {
+			this.chatId = chatId;
+			this.mensajeId = mensajeId;
+			this.texto = texto;
+		}
 	}
 
 	/** Una propuesta mostrada con sus botones: lo que hace falta para confirmarla sin volver a la base. */
