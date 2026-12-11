@@ -4,7 +4,10 @@ import com.akine.encounter.domain.CierreDeSesion;
 import com.akine.encounter.domain.EvaluacionBase;
 import com.akine.encounter.domain.Sesion;
 
+import com.akine.scheduling.spi.RecepcionAlIniciarAtencion.AvisoDeAtencion;
+
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Una sesion abierta.
@@ -32,6 +35,9 @@ import java.time.Instant;
  * @param motivoSinTurno por que se atendio sin turno (DP-43); {@code null} en las demas
  * @param enmendableHasta hasta cuando se puede enmendar la sesion cerrada (U-25); {@code null}
  *                     mientras esta abierta
+ * @param avisos       lo que el profesional tiene que saber al iniciar (contrato 0.240.0), p. ej.
+ *                     {@code FALTA_COBRAR_PREPAGO}. Solo lo llena {@code SesionService.iniciar};
+ *                     vacio en todas las demas lecturas. Nunca bloquea
  */
 public record SesionView(
 		long id,
@@ -59,7 +65,12 @@ public record SesionView(
 		Long claseId,
 		String claseTitulo,
 		String motivoSinTurno,
-		Instant enmendableHasta) {
+		Instant enmendableHasta,
+		List<AvisoDeAtencion> avisos) {
+
+	public SesionView {
+		avisos = avisos == null ? List.of() : List.copyOf(avisos);
+	}
 
 	/**
 	 * La misma vista con hasta cuando se puede enmendar (U-25). Lo calcula el servicio, que es quien
@@ -70,7 +81,16 @@ public record SesionView(
 				profesionalId, estado, iniciadaEn, borrador, borradorGuardadoEn, evaluacion,
 				evaluadaEn, previa, numeroSesion, numeroEnCaso, cierre, cerradaEn, version,
 				ultimoNumeroVersion, fueEnmendada, derivacionId, claseId, claseTitulo,
-				motivoSinTurno, hasta);
+				motivoSinTurno, hasta, avisos);
+	}
+
+	/** La misma vista con los avisos del inicio de la atencion (contrato 0.240.0). */
+	public SesionView conAvisos(List<AvisoDeAtencion> nuevos) {
+		return new SesionView(id, consultorioId, historiaClinicaId, casoId, turnoId, ofertaId,
+				profesionalId, estado, iniciadaEn, borrador, borradorGuardadoEn, evaluacion,
+				evaluadaEn, previa, numeroSesion, numeroEnCaso, cierre, cerradaEn, version,
+				ultimoNumeroVersion, fueEnmendada, derivacionId, claseId, claseTitulo,
+				motivoSinTurno, enmendableHasta, nuevos);
 	}
 
 	/**
@@ -136,6 +156,7 @@ public record SesionView(
 				sesion.getClaseId(),
 				claseTitulo,
 				sesion.getMotivoSinTurno(),
-				null);
+				null,
+				List.of());
 	}
 }

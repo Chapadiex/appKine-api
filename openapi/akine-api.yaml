@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.239.0
+  version: 0.240.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -14779,6 +14779,10 @@ paths:
         EL CASO CLINICO ES OPCIONAL SALVO QUE LA OFERTA LO EXIJA (RF-M10-007, DP-43). Si la oferta del turno tiene `requiereCasoClinico`, iniciar sin casoId responde 409 `caso-clinico-requerido` y no abre historia ni sesion; en las demas ofertas la atencion se registra igual sin caso. Las sesiones ya existentes sin caso no se tocan. Cuando viene, tiene que ser un caso ACTIVO de la MISMA historia clinica: uno de otro paciente responde 404 —indistinguible de "no existe", para no poder censar casos ajenos probando ids— y uno cerrado responde 409, porque lleva a otra accion, que es reabrirlo.
 
         LA IDEMPOTENCIA MANDA SOBRE EL CASO: si la sesion del turno ya existe se devuelve tal cual, con el caso que tenga, aunque esta llamada traiga otro. Reasignar el caso de una atencion ya empezada no es "iniciar": es `PUT .../sesiones/{sesionId}/caso`.
+
+        INICIAR REGISTRA LA LLEGADA (0.240.0), en la misma transaccion. Si nadie marco la llegada en el mostrador, se registra en ese momento con `origenLlegada = AL_INICIAR_ATENCION` (evento `LLEGADA_AL_INICIAR`) y la cobertura se resuelve como lo haria "Validar": la del turno vigente y elegible queda `COBERTURA`; vencida, no aplicable o con documentacion incompleta queda **pendiente de validar** en el mostrador; un turno sin cobertura para alguien sin ninguna que aplique queda `PARTICULAR`. Si la persona ya estaba en la recepcion (`LLEGO`, `VALIDADA`, `OBSERVADA`, `EN_ESPERA` o `LLAMADA`), la recepcion pasa a `PASO_A_ATENCION` (evento `INICIO_DE_ATENCION`). El actor de los eventos y de la auditoria es quien inicia. El doble inicio no registra otra llegada. Las llegadas implicitas no cuentan para tiempos de espera ni puntualidad.
+
+        UN COBRO PREVIO PENDIENTE NO BLOQUEA: si el centro cobra antes de atender y no hay anticipo, la atencion se abre igual y `avisos` trae `FALTA_COBRAR_PREPAGO` con el importe, la moneda y el concepto si se conocen.
       operationId: iniciarSesion
       parameters:
       - in: path
@@ -37218,6 +37222,38 @@ components:
           description: "Solo en SIN_CORREO: el telefono de la ficha. Ausente si tampoco\
             \ tiene"
           example: "3515550101"
+    AvisoDeAtencion:
+      type: object
+      description: Aviso al iniciar la atencion. No bloquea.
+      properties:
+        codigo:
+          type: string
+          description: "`FALTA_COBRAR_PREPAGO`: el centro cobra antes de atender (cobro\
+            \ previo en AVISO u OBLIGATORIO) y para este turno no hay anticipo. Con\
+            \ el cobro previo apagado no se avisa."
+          enum:
+          - FALTA_COBRAR_PREPAGO
+          example: FALTA_COBRAR_PREPAGO
+        concepto:
+          type: string
+          description: "Que se cobra, si se conoce."
+          enum:
+          - PARTICULAR
+          - COSEGURO
+          example: COSEGURO
+        importe:
+          type: number
+          description: "Lo que falta cobrar, si se pudo cotizar. Ausente si no."
+          example: 1500.0
+        mensaje:
+          type: string
+          description: Texto listo para mostrar.
+          example: "Falta cobrar el coseguro (1500.00 ARS): el centro cobra antes\
+            \ de atender. La atencion sigue; el cobro se registra en recepcion."
+        moneda:
+          type: string
+          description: Moneda del importe (ISO 4217).
+          example: ARS
     BajaDeAdjuntoClinicoRequest:
       type: object
       description: Baja logica de un adjunto clinico. El contenido se sigue descargando
@@ -45986,7 +46022,7 @@ components:
           example: Ana Recepcion
         estadoAnterior:
           type: string
-          description: Ausente solo en la LLEGADA.
+          description: Ausente solo en la LLEGADA y en la LLEGADA_AL_INICIAR.
           example: VALIDADA
         estadoNuevo:
           type: string
@@ -46010,8 +46046,11 @@ components:
           example: 77
         tipo:
           type: string
-          description: '`VALIDACION` la calcula el servidor; `PARTICULAR` la decide
-            el operador. Las dos pueden terminar en VALIDADA.'
+          description: "`VALIDACION` la calcula el servidor; `PARTICULAR` la decide\
+            \ el operador. Las dos pueden terminar en VALIDADA. Desde 0.240.0: `LLEGADA_AL_INICIAR`\
+            \ es la llegada implicita que registra el inicio de la atencion cuando\
+            \ nadie la marco en el mostrador, e `INICIO_DE_ATENCION` cierra la recepcion\
+            \ en `PASO_A_ATENCION`; su actor es quien inicio la atencion."
           enum:
           - LLEGADA
           - VALIDACION
@@ -46021,6 +46060,8 @@ components:
           - ANULACION
           - CIERRE_POR_CANCELACION
           - RETIRO
+          - LLEGADA_AL_INICIAR
+          - INICIO_DE_ATENCION
           example: LLEGADA
     EventoDeTurno:
       type: object
@@ -55016,7 +55057,8 @@ components:
         cerradaEn:
           type: string
           format: date-time
-          description: "Cuando se anulo, se cerro o la persona se retiro."
+          description: "Cuando se anulo, se cerro, la persona se retiro o paso a la\
+            \ atencion."
           example: 2026-09-15T12:30:00Z
         coberturaId:
           type: integer
@@ -55037,8 +55079,13 @@ components:
           description: "`LLEGO` (sin validar), `VALIDADA` (se sabe como se atiende),\
             \ `OBSERVADA` (la validacion encontro algo: advierte, no bloquea), `EN_ESPERA`,\
             \ `LLAMADA`, `ANULADA` (check-in por error), `RETIRADO` (se retiro sin\
-            \ ser atendido; la llegada consta) o `CERRADA` (el turno se cancelo con\
-            \ la persona presente; la llegada consta)."
+            \ ser atendido; la llegada consta), `CERRADA` (el turno se cancelo con\
+            \ la persona presente; la llegada consta) o `PASO_A_ATENCION` (desde 0.240.0:\
+            \ el profesional inicio la atencion del turno; terminal, la llegada consta.\
+            \ No prueba que la prestacion ocurrio: eso lo dice la Sesion cerrada).\
+            \ Una `PASO_A_ATENCION` sin `modalidad` quedo **pendiente de validar**:\
+            \ el mostrador todavia puede validarla o resolverla como Particular, y\
+            \ el estado no cambia."
           enum:
           - LLEGO
           - VALIDADA
@@ -55048,6 +55095,7 @@ components:
           - ANULADA
           - CERRADA
           - RETIRADO
+          - PASO_A_ATENCION
           example: EN_ESPERA
         id:
           type: integer
@@ -55089,6 +55137,16 @@ components:
           description: "Lo que observo la validacion, con un codigo adelante (`OFERTA_SIN_PRACTICA`,\
             \ `SIN_COBERTURA_APLICABLE`, `COBERTURA_NO_APLICABLE`, `DOCUMENTACION_INCOMPLETA`)."
           example: "DOCUMENTACION_INCOMPLETA: ORDEN: El convenio exige orden medica"
+        origenLlegada:
+          type: string
+          description: "Desde 0.240.0. `MOSTRADOR`: check-in. `AL_INICIAR_ATENCION`:\
+            \ nadie marco la llegada y la registro el inicio de la atencion; `llegadaEn`\
+            \ es la hora del inicio y `llegadaPorCuentaId` quien inicio. **Las implicitas\
+            \ no cuentan para tiempos de espera ni puntualidad.**"
+          enum:
+          - MOSTRADOR
+          - AL_INICIAR_ATENCION
+          example: MOSTRADOR
         practicaId:
           type: integer
           format: int64
@@ -58337,6 +58395,14 @@ components:
       type: object
       description: "Atencion real, con su borrador y su version de autosave"
       properties:
+        avisos:
+          type: array
+          description: "Contrato 0.240.0. Lo que el profesional tiene que saber al\
+            \ iniciar la atencion. **Solo lo llena `iniciarSesion`** (tambien en el\
+            \ inicio idempotente); en las demas respuestas viaja vacio. **Nunca bloquea**:\
+            \ la atencion ya esta abierta."
+          items:
+            $ref: "#/components/schemas/AvisoDeAtencion"
         borrador:
           type: string
           description: Contenido opaco tal como se guardo. Ausente si todavia no se

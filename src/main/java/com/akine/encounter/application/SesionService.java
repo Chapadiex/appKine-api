@@ -56,6 +56,7 @@ import com.akine.organization.spi.ConsultorioMembershipSnapshot;
 import com.akine.organization.spi.PermissionGuard;
 import com.akine.organization.spi.PermissionQuery;
 import com.akine.platform.spi.transaccion.FilaLockPrevia;
+import com.akine.scheduling.spi.RecepcionAlIniciarAtencion;
 import com.akine.scheduling.spi.TurnoDirectory;
 import com.akine.scheduling.spi.TurnoSnapshot;
 import org.slf4j.Logger;
@@ -84,8 +85,14 @@ import java.util.Optional;
  *
  * <p>El plan escribe esta etapa contra el check-in (05.04) y el consumo de autorizaciones (04.05),
  * y hace que la Sesion pertenezca a un Caso (04.03). Las tres etapas quedaron fuera del Paquete B.
- * En consecuencia: la sesion arranca <b>directamente desde el Turno</b>, sin paso de recepcion, y
- * cuelga de la <b>Historia Clinica</b>, que existe desde 04.01.
+ * En consecuencia: la sesion arranca <b>directamente desde el Turno</b>, sin exigir paso de
+ * recepcion, y cuelga de la <b>Historia Clinica</b>, que existe desde 04.01.
+ *
+ * <p><b>Desde el contrato 0.240.0 la recepcion se entera.</b> Iniciar no exige recepcion, pero
+ * avisa por {@link RecepcionAlIniciarAtencion} en la misma transaccion: si nadie marco la llegada
+ * se registra en ese momento (llegada implicita, que no cuenta para espera ni puntualidad), y si
+ * la persona estaba en la sala la recepcion pasa a {@code PASO_A_ATENCION}. Antes el paciente
+ * atendido seguia "todavia no llego" en la recepcion del dia.
  *
  * <h2>El doble inicio es idempotente, y no es una concesion</h2>
  *
@@ -176,6 +183,12 @@ public class SesionService {
 	 */
 	private final PermissionEvaluator permissionEvaluator;
 
+	/**
+	 * Contrato 0.240.0: al iniciar la atencion de un turno, la recepcion registra la llegada que
+	 * faltaba o cierra la que estaba abierta, y devuelve los avisos de cobro previo.
+	 */
+	private final RecepcionAlIniciarAtencion recepcion;
+
 	@SuppressWarnings("java:S107")
 	public SesionService(
 			SesionRepositoryPort sesiones,
@@ -202,7 +215,8 @@ public class SesionService {
 			PlatformTransactionManager transactionManager,
 			PoliticaDeEnmiendaService politicaDeEnmienda,
 			SesionReemplazoProfesionalRepositoryPort reemplazos,
-			PermissionEvaluator permissionEvaluator) {
+			PermissionEvaluator permissionEvaluator,
+			RecepcionAlIniciarAtencion recepcion) {
 
 		this.sesiones = sesiones;
 		this.versiones = versiones;
@@ -228,6 +242,7 @@ public class SesionService {
 		this.politicaDeEnmienda = politicaDeEnmienda;
 		this.reemplazos = reemplazos;
 		this.permissionEvaluator = permissionEvaluator;
+		this.recepcion = recepcion;
 		this.transaccionReadCommitted = FilaLockPrevia.transaccionDeNegocio(
 				transactionManager, Isolation.READ_COMMITTED);
 	}
@@ -269,8 +284,10 @@ public class SesionService {
 		// ahora perderia el borrador que el profesional venia escribiendo.
 		var yaAbierta = sesiones.findVivaPorTurno(organizationId, turnoId);
 		if (yaAbierta.isPresent()) {
-			// Con la evaluacion previa: la pantalla la necesita apenas abre, no despues.
-			return conPrevia(yaAbierta.get(), organizationId);
+			// Con la evaluacion previa: la pantalla la necesita apenas abre, no despues. Y con los
+			// avisos, que se leen sin escribir: la llegada ya se registro en el primer inicio.
+			return conPrevia(yaAbierta.get(), organizationId)
+					.conAvisos(recepcion.avisos(organizationId, consultorioId, turnoId));
 		}
 
 		TurnoSnapshot turno = turnos.find(organizationId, consultorioId, turnoId)
@@ -325,11 +342,16 @@ public class SesionService {
 						"casoId", String.valueOf(casoId)),
 				sesion.getIniciadaEn());
 
+		// La recepcion se entera en esta misma transaccion (contrato 0.240.0): registra la llegada
+		// si nadie la marco, o cierra la que estaba abierta. Un prepago sin cobrar no bloquea:
+		// vuelve como aviso para el profesional.
+		var avisos = recepcion.alIniciar(organizationId, consultorioId, turnoId, actor.accountId());
+
 		log.info("Sesion iniciada: sesionId={} turnoId={} historiaClinicaId={} casoId={} "
 						+ "profesional={}",
 				sesion.getId(), turnoId, historia.id(), casoId, profesionalMembershipId);
 
-		return conPrevia(sesion, organizationId);
+		return conPrevia(sesion, organizationId).conAvisos(avisos);
 	}
 
 	// =================================================================================

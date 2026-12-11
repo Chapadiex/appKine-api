@@ -69,6 +69,10 @@ public class Recepcion {
 	private Long llegadaPorCuentaId;
 
 	@Enumerated(EnumType.STRING)
+	@Column(name = "origen_llegada", nullable = false, length = 24, updatable = false)
+	private OrigenLlegada origenLlegada;
+
+	@Enumerated(EnumType.STRING)
 	@Column(name = "modalidad", length = 16)
 	private ModalidadRecepcion modalidad;
 
@@ -120,13 +124,14 @@ public class Recepcion {
 	}
 
 	private Recepcion(long organizationId, long consultorioId, long turnoId,
-			Instant llegadaEn, long cuentaId) {
+			Instant llegadaEn, long cuentaId, OrigenLlegada origen) {
 		this.organizationId = organizationId;
 		this.consultorioId = consultorioId;
 		this.turnoId = turnoId;
 		this.estado = EstadoRecepcion.LLEGO;
 		this.llegadaEn = llegadaEn;
 		this.llegadaPorCuentaId = cuentaId;
+		this.origenLlegada = origen;
 	}
 
 	/**
@@ -135,18 +140,33 @@ public class Recepcion {
 	 */
 	public static Recepcion llegada(Turno turno, Instant ahora, long cuentaId) {
 		return new Recepcion(turno.getOrganizationId(), turno.getConsultorioId(), turno.getId(),
-				ahora, cuentaId);
+				ahora, cuentaId, OrigenLlegada.MOSTRADOR);
+	}
+
+	/**
+	 * La llegada que nadie marco en el mostrador: la registra el inicio de la atencion
+	 * ({@link OrigenLlegada#AL_INICIAR_ATENCION}). La hora es la del inicio y {@code cuentaId} es
+	 * quien inicio. No cuenta para espera ni puntualidad.
+	 */
+	public static Recepcion llegadaAlIniciarAtencion(Turno turno, Instant ahora, long cuentaId) {
+		return new Recepcion(turno.getOrganizationId(), turno.getConsultorioId(), turno.getId(),
+				ahora, cuentaId, OrigenLlegada.AL_INICIAR_ATENCION);
 	}
 
 	// =================================================================================
 	// Transiciones
 	// =================================================================================
 
-	/** El servidor encontro cobertura elegible. Guarda el snapshot administrativo preliminar. */
+	/**
+	 * El servidor encontro cobertura elegible. Guarda el snapshot administrativo preliminar.
+	 *
+	 * <p>Sobre una recepcion {@link #pendienteDeValidar} el estado queda {@code PASO_A_ATENCION}: la
+	 * persona ya esta en la atencion y lo unico que se resuelve es la cobertura.
+	 */
 	public void validarConCobertura(
 			long practicaId, long coberturaId, Long convenioId, long cuentaId, Instant ahora) {
-		exigir(VALIDABLES, "validar");
-		this.estado = EstadoRecepcion.VALIDADA;
+		exigirResoluble(VALIDABLES, "validar");
+		moverA(EstadoRecepcion.VALIDADA);
 		this.modalidad = ModalidadRecepcion.COBERTURA;
 		this.practicaId = practicaId;
 		this.coberturaId = coberturaId;
@@ -157,16 +177,17 @@ public class Recepcion {
 
 	/**
 	 * La validacion encontro algo. <b>No bloquea</b> (RN-M13-003): la recepcion sigue y puede
-	 * pasar a espera; la observacion queda a la vista.
+	 * pasar a espera; la observacion queda a la vista. Sobre una recepcion
+	 * {@link #pendienteDeValidar} el estado queda {@code PASO_A_ATENCION}.
 	 */
 	public void observar(
 			String observacion, Long practicaId, Long coberturaId, Long convenioId,
 			long cuentaId, Instant ahora) {
-		exigir(VALIDABLES, "validar");
+		exigirResoluble(VALIDABLES, "validar");
 		if (observacion == null || observacion.isBlank()) {
 			throw new IllegalArgumentException("Una recepcion observada dice que se observo");
 		}
-		this.estado = EstadoRecepcion.OBSERVADA;
+		moverA(EstadoRecepcion.OBSERVADA);
 		this.modalidad = null;
 		this.practicaId = practicaId;
 		this.coberturaId = coberturaId;
@@ -185,9 +206,12 @@ public class Recepcion {
 	 * el estado queda {@code EN_ESPERA}, con su hora de espera intacta. Volverla a
 	 * {@code VALIDADA} la sacaria de la sala por una decision administrativa. Si ya se atiende
 	 * como Particular es 409: repetirla pisaria el motivo que ya consta.
+	 *
+	 * <p><b>Desde {@code PASO_A_ATENCION}</b> solo si quedo {@link #pendienteDeValidar}, y el estado
+	 * no cambia.
 	 */
 	public void atenderComoParticular(String motivo, long cuentaId, Instant ahora) {
-		exigir(ADMITEN_PARTICULAR, "atender como Particular");
+		exigirResoluble(ADMITEN_PARTICULAR, "atender como Particular");
 		if (motivo == null || motivo.isBlank()) {
 			throw new IllegalArgumentException(
 					"Atender como Particular exige un motivo (RF-M13-005)");
@@ -197,7 +221,7 @@ public class Recepcion {
 					"ya se atiende como Particular");
 		}
 		if (estado != EstadoRecepcion.EN_ESPERA) {
-			this.estado = EstadoRecepcion.VALIDADA;
+			moverA(EstadoRecepcion.VALIDADA);
 		}
 		this.modalidad = ModalidadRecepcion.PARTICULAR;
 		this.motivoParticular = motivo.strip();
@@ -249,8 +273,26 @@ public class Recepcion {
 		cerrar(EstadoRecepcion.CERRADA, motivo, cuentaId, ahora);
 	}
 
+	/**
+	 * El profesional abrio la Sesion del turno: la recepcion termina en {@code PASO_A_ATENCION}
+	 * desde cualquier estado abierto. Conserva la modalidad y la observacion: si la cobertura no se
+	 * resolvio, el mostrador la revisa despues ({@link #pendienteDeValidar}).
+	 */
+	public void pasarAAtencion(long cuentaId, Instant ahora) {
+		exigirAbierta("pasar a la atencion");
+		cerrar(EstadoRecepcion.PASO_A_ATENCION, null, cuentaId, ahora);
+	}
+
 	public boolean estaAbierta() {
 		return estado.estaAbierta();
+	}
+
+	/**
+	 * {@code true} si la persona ya paso a la atencion sin que la cobertura quedara resuelta —ni
+	 * con cobertura ni como Particular—: el mostrador todavia la puede validar.
+	 */
+	public boolean pendienteDeValidar() {
+		return estado == EstadoRecepcion.PASO_A_ATENCION && modalidad == null;
 	}
 
 	private void cerrar(EstadoRecepcion destino, String motivo, long cuentaId, Instant ahora) {
@@ -269,6 +311,20 @@ public class Recepcion {
 		if (!admitidos.contains(estado)) {
 			throw new TransicionDeRecepcionNoPermitidaException(turnoId,
 					"esta " + estado.name() + " y no admite " + operacion);
+		}
+	}
+
+	/** Los estados admitidos, o una recepcion que paso a la atencion sin resolver la cobertura. */
+	private void exigirResoluble(Set<EstadoRecepcion> admitidos, String operacion) {
+		if (!pendienteDeValidar()) {
+			exigir(admitidos, operacion);
+		}
+	}
+
+	/** Resolver la cobertura no saca a nadie de la atencion: en PASO_A_ATENCION el estado queda. */
+	private void moverA(EstadoRecepcion destino) {
+		if (estado != EstadoRecepcion.PASO_A_ATENCION) {
+			this.estado = destino;
 		}
 	}
 
@@ -313,6 +369,10 @@ public class Recepcion {
 
 	public Long getLlegadaPorCuentaId() {
 		return llegadaPorCuentaId;
+	}
+
+	public OrigenLlegada getOrigenLlegada() {
+		return origenLlegada;
 	}
 
 	public ModalidadRecepcion getModalidad() {
