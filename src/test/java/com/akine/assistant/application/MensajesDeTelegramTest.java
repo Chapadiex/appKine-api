@@ -34,7 +34,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Lo que decide si una propuesta del asistente se confirma sola desde Telegram. */
+/** Lo que decide si una propuesta del asistente se puede ofrecer para confirmar desde Telegram. */
 class MensajesDeTelegramTest {
 
 	private static TarjetaDeAtencion atencion(Long turnoId, List<OpcionDeTarjeta> turnos, Long ofertaId,
@@ -44,7 +44,7 @@ class MensajesDeTelegramTest {
 	}
 
 	@Test
-	void una_atencion_con_turno_unico_se_confirma_sola() {
+	void una_atencion_con_turno_unico_no_deja_nada_para_elegir() {
 		assertThat(MensajesDeTelegram.eleccionPendiente(atencion(10L, List.of(), null, null, List.of(), List.of())))
 				.isNull();
 	}
