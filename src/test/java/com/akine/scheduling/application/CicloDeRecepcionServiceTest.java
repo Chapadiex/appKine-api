@@ -420,6 +420,141 @@ class CicloDeRecepcionServiceTest {
 	}
 
 	// =================================================================================
+	// Inicio de la atencion (contrato 0.240.0)
+	// =================================================================================
+
+	/** La recepcion que quedo registrada, tal como la dejo la ultima llamada a {@code registrar}. */
+	private Recepcion registrada() {
+		org.mockito.ArgumentCaptor<Recepcion> captor = org.mockito.ArgumentCaptor.forClass(Recepcion.class);
+		verify(registro, org.mockito.Mockito.atLeastOnce())
+				.registrar(captor.capture(), any(), any(), any(), anyLong(), any());
+		return captor.getValue();
+	}
+
+	@Test
+	@DisplayName("0.240.0: sin recepcion, iniciar registra la llegada implicita, valida la cobertura vigente y la cierra")
+	void al_iniciar_sin_recepcion_con_cobertura_vigente() {
+		ReflectionTestUtils.setField(turno, "coberturaId", 413L);
+		conPractica();
+		conCoberturas(412L, 413L);
+		given(elegibilidad.evaluar(ORG, SEDE, PERSONA, 413L, PRACTICA, diaDelTurno))
+				.willReturn(new VeredictoDeElegibilidad(true, null, 9L, List.of()));
+
+		service.alIniciarAtencion(ORG, SEDE, TURNO, 55L);
+
+		Recepcion recepcion = registrada();
+		assertThat(recepcion.getOrigenLlegada()).isEqualTo(com.akine.scheduling.domain.OrigenLlegada.AL_INICIAR_ATENCION);
+		assertThat(recepcion.getEstado()).isEqualTo(EstadoRecepcion.PASO_A_ATENCION);
+		assertThat(recepcion.getModalidad()).isEqualTo(com.akine.scheduling.domain.ModalidadRecepcion.COBERTURA);
+		assertThat(recepcion.getCoberturaId()).isEqualTo(413L);
+		assertThat(recepcion.pendienteDeValidar()).isFalse();
+		verify(bloqueos).forzarVersion(turno);
+		var orden = org.mockito.Mockito.inOrder(registro);
+		orden.verify(registro).registrar(any(), eq(TipoEventoRecepcion.LLEGADA_AL_INICIAR), isNull(), isNull(),
+				eq(55L), any());
+		orden.verify(registro).registrar(any(), eq(TipoEventoRecepcion.VALIDACION), eq(EstadoRecepcion.LLEGO),
+				isNull(), eq(55L), any());
+		orden.verify(registro).registrar(any(), eq(TipoEventoRecepcion.INICIO_DE_ATENCION),
+				eq(EstadoRecepcion.VALIDADA), isNull(), eq(55L), any());
+	}
+
+	@Test
+	@DisplayName("0.240.0: con la cobertura del turno vencida la llegada implicita queda pendiente de validar")
+	void al_iniciar_con_cobertura_vencida() {
+		ReflectionTestUtils.setField(turno, "coberturaId", 413L);
+		conPractica();
+		given(coberturas.aplicables(ORG, SEDE, PERSONA, PRACTICA, OFERTA, diaDelTurno)).willReturn(List.of());
+
+		service.alIniciarAtencion(ORG, SEDE, TURNO, 55L);
+
+		Recepcion recepcion = registrada();
+		assertThat(recepcion.getEstado()).isEqualTo(EstadoRecepcion.PASO_A_ATENCION);
+		assertThat(recepcion.getModalidad()).isNull();
+		assertThat(recepcion.getObservacion()).startsWith(CicloDeRecepcionService.SIN_COBERTURA_APLICABLE);
+		assertThat(recepcion.pendienteDeValidar()).isTrue();
+	}
+
+	@Test
+	@DisplayName("0.240.0: turno sin cobertura y nadie que aplique: la llegada implicita queda Particular")
+	void al_iniciar_particular() {
+		conPractica();
+		given(coberturas.aplicables(ORG, SEDE, PERSONA, PRACTICA, OFERTA, diaDelTurno)).willReturn(List.of());
+
+		service.alIniciarAtencion(ORG, SEDE, TURNO, 55L);
+
+		Recepcion recepcion = registrada();
+		assertThat(recepcion.getModalidad()).isEqualTo(com.akine.scheduling.domain.ModalidadRecepcion.PARTICULAR);
+		assertThat(recepcion.getEstado()).isEqualTo(EstadoRecepcion.PASO_A_ATENCION);
+		verify(registro).registrar(any(), eq(TipoEventoRecepcion.PARTICULAR), eq(EstadoRecepcion.LLEGO),
+				eq(CicloDeRecepcionService.MOTIVO_PARTICULAR_AL_INICIAR), eq(55L), any());
+	}
+
+	@Test
+	@DisplayName("0.240.0: con la persona en la sala, la recepcion pasa a PASO_A_ATENCION sin otra llegada")
+	void al_iniciar_con_recepcion_en_espera() {
+		Recepcion recepcion = conAbierta();
+		recepcion.atenderComoParticular("Abona", 9L, Instant.now());
+		recepcion.pasarAEspera(Instant.now());
+
+		service.alIniciarAtencion(ORG, SEDE, TURNO, 55L);
+
+		assertThat(recepcion.getEstado()).isEqualTo(EstadoRecepcion.PASO_A_ATENCION);
+		assertThat(recepcion.getCerradaEn()).isNotNull();
+		verify(registro).registrar(any(), eq(TipoEventoRecepcion.INICIO_DE_ATENCION),
+				eq(EstadoRecepcion.EN_ESPERA), isNull(), eq(55L), any());
+		verify(registro, never()).registrar(any(), eq(TipoEventoRecepcion.LLEGADA_AL_INICIAR), any(), any(),
+				anyLong(), any());
+		verify(bloqueos, never()).forzarVersion(any());
+	}
+
+	@Test
+	@DisplayName("0.240.0: con la recepcion ya en PASO_A_ATENCION (o un turno ausente sin recepcion) no escribe nada")
+	void al_iniciar_es_idempotente() {
+		Recepcion recepcion = conAbierta();
+		recepcion.pasarAAtencion(9L, Instant.now());
+
+		service.alIniciarAtencion(ORG, SEDE, TURNO, 55L);
+		verify(registro, never()).registrar(any(), any(), any(), any(), anyLong(), any());
+
+		given(registro.vigente(ORG, TURNO)).willReturn(Optional.empty());
+		ReflectionTestUtils.setField(turno, "estado", com.akine.scheduling.domain.EstadoTurno.AUSENTE);
+		service.alIniciarAtencion(ORG, SEDE, TURNO, 55L);
+		verify(registro, never()).registrar(any(), any(), any(), any(), anyLong(), any());
+	}
+
+	@Test
+	@DisplayName("0.240.0: el mostrador valida despues una recepcion que paso a la atencion sin resolver la cobertura")
+	void validar_pendiente_despues_de_la_atencion() {
+		Recepcion recepcion = conAbierta();
+		recepcion.pasarAAtencion(9L, Instant.now());
+		conPractica();
+		conCoberturas(412L);
+		given(elegibilidad.evaluar(ORG, SEDE, PERSONA, 412L, PRACTICA, diaDelTurno))
+				.willReturn(new VeredictoDeElegibilidad(true, null, 9L, List.of()));
+
+		RecepcionView vista = service.validar(actor, SEDE, TURNO, null, recepcion.getVersion());
+
+		assertThat(vista.estado()).isEqualTo("PASO_A_ATENCION");
+		assertThat(vista.modalidad()).isEqualTo("COBERTURA");
+		// Ya resuelta, no se puede volver a validar ni pasar a Particular.
+		assertThatThrownBy(() -> service.atenderComoParticular(actor, SEDE, TURNO, "x", recepcion.getVersion()))
+				.isInstanceOf(TransicionDeRecepcionNoPermitidaException.class);
+	}
+
+	@Test
+	@DisplayName("0.240.0: el check-in en el mostrador despues de iniciar la atencion no crea otra llegada")
+	void check_in_despues_de_la_atencion() {
+		Recepcion recepcion = conAbierta();
+		recepcion.pasarAAtencion(9L, Instant.now());
+
+		CicloDeRecepcionService.ResultadoDeLlegada resultado = service.registrarLlegada(actor, SEDE, TURNO);
+
+		assertThat(resultado.creada()).isFalse();
+		assertThat(resultado.recepcion().estado()).isEqualTo("PASO_A_ATENCION");
+		verify(registro, never()).registrar(any(), any(), any(), any(), anyLong(), any());
+	}
+
+	// =================================================================================
 	// Utilidades
 	// =================================================================================
 

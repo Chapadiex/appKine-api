@@ -39,12 +39,24 @@ public record EffectivePermissionsResponse(
 						+ "(los ajenos responden 403). Vacio si ninguno esta recortado. Orden "
 						+ "alfabetico estable",
 				example = "[\"agenda:excepciones\", \"agenda:horario\", \"turno:manage\"]")
-		List<String> ownScopedPermissions) {
+		List<String> ownScopedPermissions,
+
+		@Schema(
+				description = "Subconjunto de permissions que la cuenta tiene sobre el centro ENTERO, "
+						+ "todas sus sedes: los que la API concede cuando la operacion es de todo el "
+						+ "centro y no de una sede (suscripcion, politica de enmienda, notificaciones). "
+						+ "Un permiso que esta en permissions y no aca vale solo en la sede del "
+						+ "contexto: la pantalla de todo el centro respondera 403. Vacio si ninguno. "
+						+ "Orden alfabetico estable",
+				example = "[\"colaborador:read\", \"turno:read\"]")
+		List<String> organizationScopedPermissions) {
 
 	/** Ordena para que dos respuestas iguales se serialicen igual: un {@code Set} no lo garantiza. */
-	public static EffectivePermissionsResponse of(Set<String> permisos, Set<String> propios) {
+	public static EffectivePermissionsResponse of(
+			Set<String> permisos, Set<String> propios, Set<String> deTodoElCentro) {
 		return new EffectivePermissionsResponse(
 				permisos.stream().sorted().toList(),
-				propios.stream().filter(permisos::contains).sorted().toList());
+				propios.stream().filter(permisos::contains).sorted().toList(),
+				deTodoElCentro.stream().filter(permisos::contains).sorted().toList());
 	}
 }

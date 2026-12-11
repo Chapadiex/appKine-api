@@ -4,6 +4,7 @@ import com.akine.testsupport.InsertarConId;
 import com.akine.TestcontainersConfiguration;
 import com.akine.billing.application.CajaService;
 import com.akine.billing.application.CobroCommand;
+import com.akine.billing.application.CobroPosteriorService;
 import com.akine.billing.application.CobroService;
 import com.akine.billing.domain.MedioDePago;
 import com.akine.reporting.application.AgrupacionDeSerie;
@@ -62,6 +63,7 @@ class ReportesContraElMotorIT {
 	@Autowired private ReporteService reportes;
 	@Autowired private CajaService cajaService;
 	@Autowired private CobroService cobroService;
+	@Autowired private CobroPosteriorService cobroPosterior;
 	@Autowired private JdbcTemplate jdbc;
 
 	// =================================================================================
@@ -127,6 +129,108 @@ class ReportesContraElMotorIT {
 				.isEqualByComparingTo("13500.00");
 		assertThat(valor(vista, "economia", "conciliacion-diferencia"))
 				.isEqualByComparingTo(BigDecimal.ZERO);
+	}
+
+	@Test
+	@DisplayName("D4 · anular un cobro en efectivo lo saca de los dos lados de la conciliacion y la diferencia sigue en cero")
+	void anular_en_efectivo_deja_la_conciliacion_neta_y_en_cero() {
+		Centro centro = crearCentro(CORDOBA);
+		cobrarEfectivo(centro, "3000.00");
+		long anulado = cobrarEfectivo(centro, "1200.00");
+		cobroPosterior.anular(centro.actorDeCaja(), centro.consultorioId(), anulado, "Cobrado dos veces");
+
+		LocalDate hoy = LocalDate.now(ZoneId.of(CORDOBA));
+		ReporteView vista = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.ECONOMICO, hoy, hoy);
+
+		assertThat(valor(vista, "economia", "cobrado")).isEqualByComparingTo("3000.00");
+		assertThat(valor(vista, "economia", "conciliacion-cobrado-efectivo"))
+				.as("el cobro anulado no es efectivo cobrado, igual que no es cobrado")
+				.isEqualByComparingTo("3000.00");
+		assertThat(valor(vista, "economia", "conciliacion-caja-de-cobros"))
+				.as("el ingreso revertido por la anulacion no cuenta")
+				.isEqualByComparingTo("3000.00");
+		assertThat(valor(vista, "economia", "conciliacion-diferencia"))
+				.isEqualByComparingTo(BigDecimal.ZERO);
+		assertThat(valor(vista, "economia", "caja-ingresos-efectivo"))
+				.as("el ledger bruto no cambia: sigue mostrando los dos ingresos")
+				.isEqualByComparingTo("4200.00");
+	}
+
+	@Test
+	@DisplayName("D4 · con la anulacion en una jornada de otro periodo, los dos periodos conservan la diferencia en cero")
+	void la_anulacion_en_otro_periodo_no_descuadra_la_conciliacion() {
+		Centro centro = crearCentro(CORDOBA);
+		long anulado = cobrarEfectivo(centro, "1500.00");
+		cobroPosterior.anular(centro.actorDeCaja(), centro.consultorioId(), anulado, "Error de carga");
+		// La anulacion revierte en la jornada abierta el dia en que se anula. Se la corre al dia
+		// siguiente para simular que se anulo despues del periodo del reporte: restar reversiones
+		// por fecha_negocio dejaria +1500 en un periodo y -1500 en el otro.
+		LocalDate hoy = LocalDate.now(ZoneId.of(CORDOBA));
+		int corridas = jdbc.update("""
+				UPDATE movimiento_caja SET fecha_negocio = ?
+				 WHERE organization_id = ? AND tipo = 'REVERSION_DE_INGRESO'
+				""", hoy.plusDays(1), centro.organizationId());
+		assertThat(corridas).isEqualTo(1);
+
+		ReporteView delCobro = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.ECONOMICO, hoy, hoy);
+		ReporteView deLaAnulacion = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.ECONOMICO, hoy.plusDays(1), hoy.plusDays(1));
+
+		for (ReporteView vista : List.of(delCobro, deLaAnulacion)) {
+			assertThat(valor(vista, "economia", "conciliacion-cobrado-efectivo"))
+					.isEqualByComparingTo(BigDecimal.ZERO);
+			assertThat(valor(vista, "economia", "conciliacion-caja-de-cobros"))
+					.isEqualByComparingTo(BigDecimal.ZERO);
+			assertThat(valor(vista, "economia", "conciliacion-diferencia"))
+					.isEqualByComparingTo(BigDecimal.ZERO);
+		}
+	}
+
+	@Test
+	@DisplayName("A4b · con mas financiadores que el tope del detalle, los indicadores suman a todos y el detalle sigue con su tope")
+	void los_totales_de_financiadores_no_dependen_del_tope_del_detalle() {
+		// 501 financiadores, cada uno con $100 prestados y un lote de $100 presentado: uno mas que
+		// el tope del detalle (RNF-M23-004). Si los indicadores se sumaran desde las filas cortadas,
+		// faltarian los $100 de un financiador en prestado, presentado y pendiente.
+		Centro centro = crearCentro(CORDOBA);
+		LocalDate hoy = LocalDate.now(ZoneId.of(CORDOBA));
+		int cuantos = 501;
+		jdbc.update("""
+				INSERT INTO financiador (organization_id, codigo, nombre, tipo, version,
+				                         created_at, updated_at)
+				SELECT ?, 'A4B-' || g, 'Financiador ' || g, 'OBRA_SOCIAL', 0,
+				       CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+				  FROM generate_series(1, ?) AS g
+				""", centro.organizationId(), cuantos);
+		List<Long> financiadores = jdbc.queryForList(
+				"SELECT id FROM financiador WHERE organization_id = ? ORDER BY id",
+				Long.class, centro.organizationId());
+		assertThat(financiadores).hasSize(cuantos);
+		int numero = 0;
+		for (long financiadorId : financiadores) {
+			prestadoAFinanciador(centro, financiadorId, new BigDecimal("100.00"));
+			jdbc.update("""
+					INSERT INTO presentacion (organization_id, consultorio_id, financiador_id, numero,
+					                          periodo_desde, periodo_hasta, moneda, estado,
+					                          total_presentado, saldo, confirmada_en,
+					                          confirmada_por_cuenta_id, creada_en, creada_por_cuenta_id)
+					VALUES (?, ?, ?, ?, ?, ?, 'ARS', 'PRESENTADA', 100.00, 100.00, CURRENT_TIMESTAMP, ?,
+					        CURRENT_TIMESTAMP, ?)
+					""", centro.organizationId(), centro.consultorioId(), financiadorId, ++numero,
+					hoy, hoy, centro.cuentaId(), centro.cuentaId());
+		}
+
+		ReporteView vista = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.FINANCIADORES, hoy, hoy);
+
+		assertThat(seccion(vista, "financiadores").filas())
+				.as("el detalle conserva su tope")
+				.hasSize(500);
+		assertThat(valor(vista, "financiadores", "prestado")).isEqualByComparingTo("50100.00");
+		assertThat(valor(vista, "financiadores", "presentado")).isEqualByComparingTo("50100.00");
+		assertThat(valor(vista, "financiadores", "pendiente")).isEqualByComparingTo("50100.00");
 	}
 
 	// =================================================================================
@@ -237,6 +341,49 @@ class ReportesContraElMotorIT {
 	}
 
 	@Test
+	@DisplayName("D3 · con mas de 500 grupos dia por estado los totales cuentan el periodo entero y el detalle sigue con su tope")
+	void los_totales_de_turnos_no_dependen_del_tope_del_detalle() {
+		// 251 dias con un RESERVADO y un AUSENTE cada uno: 502 grupos dia por estado, dos mas que el
+		// tope del detalle (RNF-M23-004). Antes los totales se sumaban desde el detalle cortado y el
+		// ultimo dia se perdia del indicador; la serie, con su propio tope, lo contaba entero.
+		Centro centro = crearCentro(CORDOBA);
+		LocalDate hoy = LocalDate.now(ZoneId.of(CORDOBA));
+		LocalDate desde = hoy.minusDays(250);
+		Instant mediodiaDelPrimerDia = desde.atTime(LocalTime.NOON).atZone(ZoneId.of(CORDOBA)).toInstant();
+		jdbc.update("""
+				INSERT INTO turno (organization_id, consultorio_id, oferta_id, persona_id,
+				                   profesional_membership_id, inicio, fin, estado,
+				                   reservado_por_cuenta_id, reservado_en, version,
+				                   created_at, updated_at)
+				SELECT ?, ?, ?, ?, ?,
+				       CAST(? AS timestamptz) + d * INTERVAL '1 day' + e * INTERVAL '1 hour',
+				       CAST(? AS timestamptz) + d * INTERVAL '1 day' + e * INTERVAL '1 hour'
+				                              + INTERVAL '15 minutes',
+				       CASE WHEN e = 0 THEN 'RESERVADO' ELSE 'AUSENTE' END,
+				       ?, CURRENT_TIMESTAMP, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+				  FROM generate_series(0, 250) AS d, generate_series(0, 1) AS e
+				""", centro.organizationId(), centro.consultorioId(), centro.ofertaId(),
+				centro.personaId(), centro.membershipProfesional(), utc(mediodiaDelPrimerDia),
+				utc(mediodiaDelPrimerDia), centro.cuentaId());
+
+		ReporteView vista = reportes.generar(centro.actor(), centro.consultorioId(),
+				ReporteCode.TURNOS, desde, hoy);
+		SerieDeReporteView serie = reportes.generarSerie(centro.actor(), centro.consultorioId(),
+				ReporteCode.TURNOS, desde, hoy, AgrupacionDeSerie.SEMANA);
+
+		assertThat(seccion(vista, "turnos").filas())
+				.as("el detalle conserva su tope")
+				.hasSize(500);
+		assertThat(valor(vista, "turnos", "turnos-totales")).isEqualByComparingTo("502");
+		assertThat(valor(vista, "turnos", "turnos-reservados")).isEqualByComparingTo("251");
+		assertThat(valor(vista, "turnos", "turnos-ausentes")).isEqualByComparingTo("251");
+		assertThat(valor(vista, "turnos", "tasa-ausentismo")).isEqualByComparingTo("50.00");
+		assertThat(serieDe(serie, "turnos-totales").total())
+				.as("la serie y el indicador son la misma cuenta")
+				.isEqualByComparingTo(valor(vista, "turnos", "turnos-totales"));
+	}
+
+	@Test
 	@DisplayName("DP-45 · en la serie, el turno de las 21:30 de Cordoba cae el 10 y el mismo instante en Tokio el 11")
 	void la_serie_agrupa_por_el_dia_de_la_sede() {
 		LocalDate dia = LocalDate.of(2026, 3, 10);
@@ -333,16 +480,16 @@ class ReportesContraElMotorIT {
 		return new CobroCommand.MedioPedido(medio, new BigDecimal(importe), null);
 	}
 
-	private void cobrarEfectivo(Centro centro, String importe) {
-		cobrar(centro, importe, List.of(medio(MedioDePago.EFECTIVO, importe)));
+	private long cobrarEfectivo(Centro centro, String importe) {
+		return cobrar(centro, importe, List.of(medio(MedioDePago.EFECTIVO, importe)));
 	}
 
-	private void cobrar(Centro centro, String importe, List<CobroCommand.MedioPedido> medios) {
+	private long cobrar(Centro centro, String importe, List<CobroCommand.MedioPedido> medios) {
 		BigDecimal total = new BigDecimal(importe);
 		long obligacionId = deuda(centro, total);
-		cobroService.registrar(centro.actorDeCaja(), centro.consultorioId(), new CobroCommand(
+		return cobroService.registrar(centro.actorDeCaja(), centro.consultorioId(), new CobroCommand(
 				centro.personaId(), total, medios,
-				List.of(new CobroCommand.ImputacionPedida(obligacionId, total)), null));
+				List.of(new CobroCommand.ImputacionPedida(obligacionId, total)), null)).id();
 	}
 
 	// =================================================================================
@@ -439,6 +586,44 @@ class ReportesContraElMotorIT {
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", centro.organizationId(), centro.consultorioId(), sesionId, centro.personaId(),
 				importe, importe, centro.ofertaId(), importe);
+	}
+
+	/**
+	 * Una sesion y la parte del financiador que devenga, con el snapshot de cobertura completo que
+	 * exige {@code ck_obligacion_snapshot_convenio_coherente}. Los ids del snapshot son copias sin
+	 * FK: el reporte no los sigue.
+	 */
+	private void prestadoAFinanciador(Centro centro, long financiadorId, BigDecimal importe) {
+		long sesionId = insertar("""
+				INSERT INTO sesion (organization_id, consultorio_id, historia_clinica_id, oferta_id,
+				                    profesional_membership_id, estado, iniciada_en,
+				                    iniciada_por_cuenta_id, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, 'BORRADOR', CURRENT_TIMESTAMP, ?, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", centro.organizationId(), centro.consultorioId(), centro.historiaId(),
+				centro.ofertaId(), centro.membershipProfesional(), centro.cuentaId());
+		jdbc.update("""
+				INSERT INTO obligacion (organization_id, consultorio_id, sesion_id, persona_id,
+				                        responsable, financiador_id, concepto, practica_id, cobertura_id,
+				                        importe_original, saldo, moneda, estado, oferta_id,
+				                        snapshot_nombre, snapshot_precio, snapshot_arancel_id,
+				                        snapshot_plan_id, snapshot_importe_total,
+				                        snapshot_importe_financiador, snapshot_coseguro,
+				                        snapshot_requeria_orden, snapshot_requeria_autorizacion,
+				                        snapshot_requeria_credencial, snapshot_credencial_vencida,
+				                        snapshot_vigente_el, snapshot_capturado_en, devengada_en,
+				                        version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, 'FINANCIADOR', ?, 'FINANCIADOR', 1, 1,
+				        CAST(? AS numeric), CAST(? AS numeric), 'ARS', 'PENDIENTE', ?,
+				        'Sesion sintetica', CAST(? AS numeric), 1,
+				        1, CAST(? AS numeric),
+				        CAST(? AS numeric), 0,
+				        false, false,
+				        false, false,
+				        CURRENT_DATE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP,
+				        0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", centro.organizationId(), centro.consultorioId(), sesionId, centro.personaId(),
+				financiadorId, importe, importe, centro.ofertaId(), importe, importe, importe);
 	}
 
 	/** Un turno RESERVADO de 15 minutos que empieza en {@code inicio}, escrito con microsegundos. */

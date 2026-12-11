@@ -22,13 +22,17 @@ public record EventoDeRecepcionResponse(
 		// de TipoEventoRecepcion.
 		@Schema(
 				description = "`VALIDACION` la calcula el servidor; `PARTICULAR` la decide el operador. "
-						+ "Las dos pueden terminar en VALIDADA.",
+						+ "Las dos pueden terminar en VALIDADA. Desde 0.240.0: `LLEGADA_AL_INICIAR` es "
+						+ "la llegada implicita que registra el inicio de la atencion cuando nadie la "
+						+ "marco en el mostrador, e `INICIO_DE_ATENCION` cierra la recepcion en "
+						+ "`PASO_A_ATENCION`; su actor es quien inicio la atencion.",
 				allowableValues = {"LLEGADA", "VALIDACION", "PARTICULAR", "ESPERA", "LLAMADO",
-						"ANULACION", "CIERRE_POR_CANCELACION", "RETIRO"},
+						"ANULACION", "CIERRE_POR_CANCELACION", "RETIRO", "LLEGADA_AL_INICIAR",
+						"INICIO_DE_ATENCION"},
 				example = "LLEGADA")
 		String tipo,
 
-		@Schema(description = "Ausente solo en la LLEGADA.", example = "VALIDADA")
+		@Schema(description = "Ausente solo en la LLEGADA y en la LLEGADA_AL_INICIAR.", example = "VALIDADA")
 		String estadoAnterior,
 
 		@Schema(example = "EN_ESPERA")

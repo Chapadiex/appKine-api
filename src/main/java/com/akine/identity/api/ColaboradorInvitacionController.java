@@ -9,6 +9,7 @@ import com.akine.identity.application.DirectMembershipService;
 import com.akine.identity.application.InvitacionAltaCommand;
 import com.akine.identity.domain.EstadoInvitacion;
 import com.akine.identity.domain.exception.InvitacionNotAccessibleException;
+import com.akine.platform.spi.tenant.RequestTenantContext;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -181,6 +182,11 @@ public class ColaboradorInvitacionController {
 					direcciones de correo de personas que todavia no aceptaron nada. No es la \
 					lista de colaboradores, es la lista de a quien se le escribio.
 
+					Con colaborador:manage de todo el centro devuelve todas. Con colaborador:manage \
+					solo de sedes (el administrador de una sede), las de las sedes que administra: \
+					las mismas que puede reenviar y cancelar. Sin colaborador:manage en la sede del \
+					contexto, 403.
+
 					Sin paginar a proposito: una organizacion tiene decenas de invitaciones en \
 					toda su vida, no miles, y el filtro por estado es lo que hace util al listado.
 
@@ -212,7 +218,10 @@ public class ColaboradorInvitacionController {
 			@Parameter(description = "Filtra por estado. Ausente devuelve todas")
 			@RequestParam(required = false) EstadoInvitacion estado) {
 
-		return ResponseEntity.ok(invitacionService.listar(actor(orgId), estado).stream()
+		Long sedeDelContexto = tenantContextHolder.current()
+				.map(RequestTenantContext::consultorioId)
+				.orElse(null);
+		return ResponseEntity.ok(invitacionService.listar(actor(orgId), sedeDelContexto, estado).stream()
 				.map(InvitacionResponse::de)
 				.toList());
 	}

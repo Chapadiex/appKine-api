@@ -1,9 +1,12 @@
 package com.akine.encounter.api.dto;
 
 import com.akine.encounter.application.SesionView;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 /** Una atencion abierta. <b>No es un turno</b>: DP-05 los separa en maquinas de estado distintas. */
 @Schema(name = "Sesion", description = "Atencion real, con su borrador y su version de autosave")
@@ -144,7 +147,38 @@ public record SesionResponse(
 						+ "Despues, la enmienda responde 409 `enmienda-fuera-de-ventana`. Ausente "
 						+ "mientras la sesion esta abierta.",
 				example = "2026-10-15T12:48:00Z")
-		Instant enmendableHasta) {
+		Instant enmendableHasta,
+
+		@ArraySchema(
+				arraySchema = @Schema(
+						description = "Contrato 0.240.0. Lo que el profesional tiene que saber al "
+								+ "iniciar la atencion. **Solo lo llena `iniciarSesion`** (tambien en "
+								+ "el inicio idempotente); en las demas respuestas viaja vacio. "
+								+ "**Nunca bloquea**: la atencion ya esta abierta."),
+				schema = @Schema(implementation = AvisoDeAtencionResponse.class))
+		List<AvisoDeAtencionResponse> avisos) {
+
+	@Schema(name = "AvisoDeAtencion", description = "Aviso al iniciar la atencion. No bloquea.")
+	public record AvisoDeAtencionResponse(
+			@Schema(
+					description = "`FALTA_COBRAR_PREPAGO`: el centro cobra antes de atender (cobro "
+							+ "previo en AVISO u OBLIGATORIO) y para este turno no hay anticipo. "
+							+ "Con el cobro previo apagado no se avisa.",
+					allowableValues = {"FALTA_COBRAR_PREPAGO"},
+					example = "FALTA_COBRAR_PREPAGO")
+			String codigo,
+			@Schema(description = "Texto listo para mostrar.",
+					example = "Falta cobrar el coseguro (1500.00 ARS): el centro cobra antes de atender. "
+							+ "La atencion sigue; el cobro se registra en recepcion.")
+			String mensaje,
+			@Schema(description = "Lo que falta cobrar, si se pudo cotizar. Ausente si no.", example = "1500.00")
+			BigDecimal importe,
+			@Schema(description = "Moneda del importe (ISO 4217).", example = "ARS")
+			String moneda,
+			@Schema(description = "Que se cobra, si se conoce.", allowableValues = {"PARTICULAR", "COSEGURO"},
+					example = "COSEGURO")
+			String concepto) {
+	}
 
 	@Schema(name = "CierreDeSesion", description = "Resultado y proxima conducta")
 	public record CierreResponse(
@@ -209,7 +243,11 @@ public record SesionResponse(
 				vista.claseId(),
 				vista.claseTitulo(),
 				vista.motivoSinTurno(),
-				vista.enmendableHasta());
+				vista.enmendableHasta(),
+				vista.avisos().stream()
+						.map(a -> new AvisoDeAtencionResponse(
+								a.codigo(), a.mensaje(), a.importe(), a.moneda(), a.concepto()))
+						.toList());
 	}
 
 	/** Los enums viajan como texto para que el cliente no dependa del enum de este modulo. */

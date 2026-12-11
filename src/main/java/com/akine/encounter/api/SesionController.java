@@ -87,7 +87,24 @@ public class SesionController {
 					LA IDEMPOTENCIA MANDA SOBRE EL CASO: si la sesion del turno ya existe se \
 					devuelve tal cual, con el caso que tenga, aunque esta llamada traiga otro. \
 					Reasignar el caso de una atencion ya empezada no es "iniciar": es \
-					`PUT .../sesiones/{sesionId}/caso`.""")
+					`PUT .../sesiones/{sesionId}/caso`.
+
+					INICIAR REGISTRA LA LLEGADA (0.240.0), en la misma transaccion. Si nadie \
+					marco la llegada en el mostrador, se registra en ese momento con \
+					`origenLlegada = AL_INICIAR_ATENCION` (evento `LLEGADA_AL_INICIAR`) y la \
+					cobertura se resuelve como lo haria "Validar": la del turno vigente y elegible \
+					queda `COBERTURA`; vencida, no aplicable o con documentacion incompleta queda \
+					**pendiente de validar** en el mostrador; un turno sin cobertura para alguien \
+					sin ninguna que aplique queda `PARTICULAR`. Si la persona ya estaba en la \
+					recepcion (`LLEGO`, `VALIDADA`, `OBSERVADA`, `EN_ESPERA` o `LLAMADA`), la \
+					recepcion pasa a `PASO_A_ATENCION` (evento `INICIO_DE_ATENCION`). El actor de \
+					los eventos y de la auditoria es quien inicia. El doble inicio no registra otra \
+					llegada. Las llegadas implicitas no cuentan para tiempos de espera ni \
+					puntualidad.
+
+					UN COBRO PREVIO PENDIENTE NO BLOQUEA: si el centro cobra antes de atender y \
+					no hay anticipo, la atencion se abre igual y `avisos` trae \
+					`FALTA_COBRAR_PREPAGO` con el importe, la moneda y el concepto si se conocen.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "201", description = "Atencion iniciada"),
 			@ApiResponse(

@@ -102,9 +102,21 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 		long org = consulta.organizationId();
 		long sede = consulta.consultorioId();
 
+		// Los indicadores salen de los totales sin tope; el detalle, de las filas con tope
+		// (RNF-M23-004). Sumados desde el detalle, un periodo con mas financiadores que el tope
+		// contaria de menos (A4b, mismo defecto que D3 en turnos).
+		BigDecimal prestado = cero(obligaciones.sumarPrestadoEnElReporte(
+				org, sede, consulta.desdeInstante(), consulta.hastaInstante()));
+		Object[] lotes = primeraFila(presentaciones.resumirEnElReporte(
+				org, sede, consulta.desde(), consulta.hasta()));
+		BigDecimal presentado = cero((BigDecimal) lotes[0]);
+		BigDecimal facturado = cero((BigDecimal) lotes[1]);
+		BigDecimal debitado = cero((BigDecimal) lotes[2]);
+		BigDecimal cobradoDeLotes = cero((BigDecimal) lotes[3]);
+		BigDecimal pendiente = cero((BigDecimal) lotes[4]);
+
 		// Linked: conserva el orden del SQL para las filas de financiadores sin lote.
 		Map<Long, BigDecimal> prestadoPorFinanciador = new LinkedHashMap<>();
-		BigDecimal prestado = BigDecimal.ZERO;
 		for (Object[] fila : obligaciones.sumarPrestadoPorFinanciadorEnElReporte(
 				org, sede, consulta.desdeInstante(), consulta.hastaInstante(),
 				consulta.limiteFilas())) {
@@ -113,15 +125,9 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 			BigDecimal total = (BigDecimal) fila[1];
 			if (financiador != null && total != null) {
 				prestadoPorFinanciador.put(financiador, total);
-				prestado = prestado.add(total);
 			}
 		}
 
-		BigDecimal presentado = BigDecimal.ZERO;
-		BigDecimal facturado = BigDecimal.ZERO;
-		BigDecimal debitado = BigDecimal.ZERO;
-		BigDecimal cobradoDeLotes = BigDecimal.ZERO;
-		BigDecimal pendiente = BigDecimal.ZERO;
 		List<FilaDeReporte> filas = new ArrayList<>();
 
 		for (Object[] fila : presentaciones.resumirPorFinanciadorEnElReporte(
@@ -133,12 +139,6 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 			BigDecimal filaDebitado = cero((BigDecimal) fila[3]);
 			BigDecimal filaCobrado = cero((BigDecimal) fila[4]);
 			BigDecimal filaPendiente = cero((BigDecimal) fila[5]);
-
-			presentado = presentado.add(filaPresentado);
-			facturado = facturado.add(filaFacturado);
-			debitado = debitado.add(filaDebitado);
-			cobradoDeLotes = cobradoDeLotes.add(filaCobrado);
-			pendiente = pendiente.add(filaPendiente);
 
 			filas.add(FilaDeReporte.de(
 					nombreDe(org, financiador),
@@ -216,6 +216,15 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 		return financiadores.findFinanciador(organizationId, financiadorId)
 				.map(FinanciadorSnapshot::nombre)
 				.orElse(String.valueOf(financiadorId));
+	}
+
+	/**
+	 * La unica fila de un agregado sin {@code GROUP BY}. Postgres siempre la devuelve, con
+	 * {@code null} en cada {@code SUM} si no hubo filas; el arreglo vacio cubre a un doble de
+	 * prueba que devuelva la lista vacia.
+	 */
+	private static Object[] primeraFila(List<Object[]> filas) {
+		return filas.isEmpty() ? new Object[5] : filas.get(0);
 	}
 
 	/** Un {@code SUM} sin filas devuelve {@code null}, y un {@code null} se lee como "sin dato". */

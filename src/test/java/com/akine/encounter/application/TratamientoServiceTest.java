@@ -600,7 +600,12 @@ class TratamientoServiceTest {
 		List<TratamientoView> vistas = service.listar(actor, CONSULTORIO_ID, SESION_ID);
 
 		assertThat(vistas).hasSize(1);
-		verify(auditTrail).record(any(AuditEntry.class));
+		// D5: lo leido es el listado de la sesion, y la fila apunta a la sesion, no a un
+		// tratamiento que tenga por casualidad el mismo id.
+		verify(auditTrail).record(org.mockito.ArgumentMatchers.<AuditEntry>argThat(entrada ->
+				"TRATAMIENTO_CONSULTADO".equals(entrada.eventType())
+						&& "Sesion".equals(entrada.entityType())
+						&& Long.valueOf(SESION_ID).equals(entrada.entityId())));
 	}
 
 	@Test

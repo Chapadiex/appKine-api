@@ -195,7 +195,7 @@ class RecepcionControllerTest {
 	}
 
 	private static RecepcionView vista(String estado) {
-		return new RecepcionView(77L, 301L, estado, Instant.now(), 12L, null, null, null, null,
+		return new RecepcionView(77L, 301L, estado, Instant.now(), 12L, "MOSTRADOR", null, null, null, null,
 				null, null, null, null, null, null, null, 0L,
 				new PrepagoView(PrepagoView.PENDIENTE, new java.math.BigDecimal("8500.00"), "ARS",
 						null, null, null));

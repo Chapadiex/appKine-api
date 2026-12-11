@@ -105,6 +105,21 @@ public class AccountContextService implements AccountContextDirectory {
 				.isPresent());
 	}
 
+	/**
+	 * {@inheritDoc}
+	 *
+	 * <p>Mismo recorrido que {@link #authorizedContexts}, quedandose con las organizaciones cuya
+	 * suscripcion esta {@link OperationalStatus#CANCELADA}. La regla de seleccion no cambia:
+	 * {@link #isContextAuthorized} y {@link #admiteSoloPago} siguen sin admitirlas.
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public List<AuthorizedContext> contextosCancelados(long accountId) {
+		return contextosDonde(accountId, organizationId -> estadoOperativo(organizationId)
+				.filter(estado -> estado == OperationalStatus.CANCELADA)
+				.isPresent());
+	}
+
 	private List<AuthorizedContext> contextosDonde(long accountId, LongPredicate organizacionAdmitida) {
 		Instant ahora = Instant.now();
 		List<AuthorizedContext> contextos = new ArrayList<>();

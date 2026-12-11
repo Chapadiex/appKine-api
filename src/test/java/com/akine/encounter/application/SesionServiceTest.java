@@ -46,6 +46,8 @@ import com.akine.organization.spi.ConsultorioMembershipDirectory;
 import com.akine.organization.spi.ConsultorioMembershipSnapshot;
 import com.akine.organization.spi.ConsultorioSnapshot;
 import com.akine.organization.spi.PermissionGuard;
+import com.akine.scheduling.spi.RecepcionAlIniciarAtencion;
+import com.akine.scheduling.spi.RecepcionAlIniciarAtencion.AvisoDeAtencion;
 import com.akine.scheduling.spi.TurnoDirectory;
 import com.akine.scheduling.spi.TurnoSnapshot;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,6 +103,7 @@ class SesionServiceTest {
 	private static final long MEMBERSHIP_AJENA = 32L;
 
 	@Mock private SesionRepositoryPort sesiones;
+	@Mock private RecepcionAlIniciarAtencion recepcionAlIniciar;
 	@Mock private SesionVersionRepositoryPort versiones;
 	@Mock private AuditTrail auditTrail;
 	@Mock private TurnoDirectory turnos;
@@ -158,7 +161,8 @@ class SesionServiceTest {
 				memberships, permissionGuard, numerador, numeradorIniciador, ofertas,
 				tratamientos, parametros, mediciones, tratamientoService, medicionService,
 				List.of(observador), List.of(requisitoDePrecio), List.of(tituloDeClase), identidades,
-				mock(PlatformTransactionManager.class), politicaDeEnmienda, reemplazos, permissionEvaluator);
+				mock(PlatformTransactionManager.class), politicaDeEnmienda, reemplazos, permissionEvaluator,
+				recepcionAlIniciar);
 		org.mockito.Mockito.lenient().when(politicaDeEnmienda.ventanaDe(anyLong())).thenReturn(30);
 
 		given(consultorios.find(ORG_ID, CONSULTORIO_ID)).willReturn(Optional.of(
@@ -252,6 +256,38 @@ class SesionServiceTest {
 		// Y no toca la Historia Clinica: `asegurar` es idempotente pero llamarla igual dejaria un
 		// evento de acceso clinico por cada doble click.
 		verify(historias, never()).asegurar(anyLong(), anyLong(), anyLong());
+	}
+
+	@Test
+	@DisplayName("0.240.0: iniciar avisa a la recepcion en la misma transaccion, con quien inicia, y devuelve sus avisos")
+	void iniciar_registra_la_llegada_y_devuelve_los_avisos() {
+		given(sesiones.findVivaPorTurno(ORG_ID, TURNO_ID)).willReturn(Optional.empty());
+		given(turnos.find(ORG_ID, CONSULTORIO_ID, TURNO_ID))
+				.willReturn(Optional.of(turno(null, true)));
+		var aviso = new AvisoDeAtencion(RecepcionAlIniciarAtencion.FALTA_COBRAR_PREPAGO, "Falta cobrar",
+				new java.math.BigDecimal("1500.00"), "ARS", "COSEGURO");
+		given(recepcionAlIniciar.alIniciar(ORG_ID, CONSULTORIO_ID, TURNO_ID, CUENTA_PROPIA))
+				.willReturn(List.of(aviso));
+
+		SesionView vista = service.iniciar(actor, CONSULTORIO_ID, TURNO_ID, null);
+
+		assertThat(vista.avisos()).containsExactly(aviso);
+		verify(recepcionAlIniciar).alIniciar(ORG_ID, CONSULTORIO_ID, TURNO_ID, CUENTA_PROPIA);
+	}
+
+	@Test
+	@DisplayName("0.240.0: el doble inicio no registra otra llegada, pero repite los avisos")
+	void doble_inicio_no_registra_otra_llegada() {
+		given(sesiones.findVivaPorTurno(ORG_ID, TURNO_ID))
+				.willReturn(Optional.of(sesionExistente(MEMBERSHIP_PROPIA)));
+		var aviso = new AvisoDeAtencion(RecepcionAlIniciarAtencion.FALTA_COBRAR_PREPAGO, "Falta cobrar",
+				null, null, "PARTICULAR");
+		given(recepcionAlIniciar.avisos(ORG_ID, CONSULTORIO_ID, TURNO_ID)).willReturn(List.of(aviso));
+
+		SesionView vista = service.iniciar(actor, CONSULTORIO_ID, TURNO_ID, null);
+
+		assertThat(vista.avisos()).containsExactly(aviso);
+		verify(recepcionAlIniciar, never()).alIniciar(anyLong(), anyLong(), anyLong(), anyLong());
 	}
 
 	@Test
