@@ -64,7 +64,6 @@ public class IngresosPorServicioEnElReporte implements ReporteContributor {
 	static final String SECCION = "ingresos-por-servicio";
 
 	private static final String MONEDA_POR_DEFECTO = "ARS";
-	private static final String CRITERIO_INSTANTE_SEDE = "instante proyectado a la zona de la sede";
 
 	/** Los cuatro conceptos que pide distinguir RF-M23-009. */
 	enum Concepto {
@@ -143,22 +142,22 @@ public class IngresosPorServicioEnElReporte implements ReporteContributor {
 		for (Concepto concepto : Concepto.values()) {
 			indicadores.add(IndicadorDeReporte.dinero(
 					"servicios-devengado-" + concepto.clave, "Devengado: " + concepto.etiqueta,
-					devengadoPorConcepto.get(concepto), moneda, "M18 obligacion + M27 oferta",
-					"devengada_en, " + CRITERIO_INSTANTE_SEDE + "; excluye ANULADA y la baja logica; "
-							+ origenDe(concepto)));
+					devengadoPorConcepto.get(concepto), moneda, "Deudas generadas, por servicio",
+					"Por el día en que se generó la deuda, en el horario de la sede. No "
+							+ "cuenta las anuladas ni las dadas de baja. " + origenDe(concepto)));
 		}
 		for (Concepto concepto : Concepto.values()) {
 			indicadores.add(IndicadorDeReporte.dinero(
 					"servicios-cobrado-" + concepto.clave, "Cobrado imputado: " + concepto.etiqueta,
 					cobradoPorConcepto.get(concepto), moneda,
-					"M19 cobro_imputacion + M18 obligacion + M27 oferta",
-					"imputada_en, " + CRITERIO_INSTANTE_SEDE + "; excluye cobros anulados; sede de "
-							+ "la deuda; " + origenDe(concepto)));
+					"Cobros aplicados a deudas, por servicio",
+					"Por el día en que el cobro se aplicó a la deuda, en el horario de "
+							+ "la sede de la deuda. No cuenta cobros anulados. " + origenDe(concepto)));
 		}
 		indicadores.add(IndicadorDeReporte.dinero("servicios-anticipos-sin-imputar",
-				"Anticipos sin imputar (de ningun servicio)", anticipos, moneda, "M19 cobro",
-				"cobrado_en, " + CRITERIO_INSTANTE_SEDE + "; saldo a favor ACTUAL, no reconstruido "
-						+ "a la fecha de corte; excluye cobros anulados"));
+				"Anticipos sin imputar (de ningún servicio)", anticipos, moneda, "Cobros registrados",
+				"Saldo a favor de hoy, no a la fecha de cierre del período. No cuenta "
+						+ "cobros anulados."));
 
 		List<FilaDeReporte> filas = new ArrayList<>();
 		porFila.entrySet().stream()
@@ -214,10 +213,10 @@ public class IngresosPorServicioEnElReporte implements ReporteContributor {
 
 	private static String origenDe(Concepto concepto) {
 		return switch (concepto) {
-			case PRESTACION -> "origen SESION, oferta individual";
-			case CLASE -> "origen SESION o ASISTENCIA_CLASE (POR_CLASE), oferta grupal";
-			case PACK -> "origen VENTA_PASE: ingreso anticipado, el consumo de creditos no suma";
-			case ABONO -> "origen VENTA_ABONO: ingreso anticipado, el consumo de creditos no suma";
+			case PRESTACION -> "Atenciones individuales.";
+			case CLASE -> "Atenciones y clases grupales.";
+			case PACK -> "Venta de packs: se cobra por adelantado; usar los créditos no suma.";
+			case ABONO -> "Venta de abonos: se cobra por adelantado; usar los créditos no suma.";
 		};
 	}
 

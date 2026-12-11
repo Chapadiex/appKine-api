@@ -69,9 +69,9 @@ public class PasesEnElReporte implements ReporteContributor {
 	static final String SECCION = "pases";
 	static final String ADVERTENCIA_SALDO_NO_RECONCILIA = "saldo-de-pase-no-reconcilia";
 
-	private static final String FUENTE_PASE = "M29 pase_servicio";
-	private static final String FUENTE_LEDGER = "M29 movimiento_pase";
-	private static final String SEDE_DE_VENTA = "sede donde se vendio el pase";
+	private static final String FUENTE_PASE = "Packs y abonos vendidos";
+	private static final String FUENTE_LEDGER = "Movimientos de créditos de packs y abonos";
+	private static final String SEDE_DE_VENTA = "en el horario de la sede donde se vendió.";
 
 	private final ActividadEnElReporteRepository consultas;
 	private final Clock clock;
@@ -158,57 +158,56 @@ public class PasesEnElReporte implements ReporteContributor {
 			}
 		}
 
-		String delPeriodoVenta = "vendido_en, instante proyectado a la zona de la sede; " + SEDE_DE_VENTA;
-		String delPeriodoAnulacion = "anulado_en, instante proyectado a la zona de la sede; " + SEDE_DE_VENTA;
-		String delPeriodoLedger = "ocurrido_en del movimiento, instante proyectado a la zona de la "
-				+ "sede; " + SEDE_DE_VENTA;
-		String corteDeHoy = "foto al " + hoy + " (hoy en la zona de la sede), no depende del "
-				+ "periodo; ACTIVO y vigente ese dia";
-		String delPeriodoVencimiento = "vigencia_hasta dentro del periodo y anterior al " + hoy
-				+ " (hoy en la zona de la sede)";
+		String delPeriodoVenta = "Por el día de la venta, " + SEDE_DE_VENTA;
+		String delPeriodoAnulacion = "Por el día de la anulación, " + SEDE_DE_VENTA;
+		String delPeriodoLedger = "Por el día del movimiento, " + SEDE_DE_VENTA;
+		String corteDeHoy = "Cómo están hoy (" + hoy + "), sin importar el período. "
+				+ "Activos y vigentes.";
+		String delPeriodoVencimiento = "Los que vencieron dentro del período y antes de hoy ("
+				+ hoy + ").";
 
 		List<IndicadorDeReporte> indicadores = List.of(
 				IndicadorDeReporte.contando("pases-packs-vendidos", "Packs vendidos",
 						vendidos.get(TipoProducto.PACK), FUENTE_PASE, delPeriodoVenta),
 				IndicadorDeReporte.contando("pases-abonos-vendidos", "Abonos vendidos",
 						vendidos.get(TipoProducto.ABONO), FUENTE_PASE,
-						delPeriodoVenta + "; incluye las renovaciones"),
+						delPeriodoVenta + " Incluye las renovaciones."),
 				IndicadorDeReporte.contando("pases-abonos-renovados", "Abonos renovados",
 						renovados, FUENTE_PASE,
-						delPeriodoVenta + "; periodos vendidos por la renovacion automatica"),
+						delPeriodoVenta + " Períodos vendidos por la renovación automática."),
 				IndicadorDeReporte.contando("pases-packs-anulados", "Packs anulados",
 						anulados.get(TipoProducto.PACK), FUENTE_PASE, delPeriodoAnulacion),
 				IndicadorDeReporte.contando("pases-abonos-anulados", "Abonos anulados",
 						anulados.get(TipoProducto.ABONO), FUENTE_PASE, delPeriodoAnulacion),
 				IndicadorDeReporte.contando("pases-packs-vencidos", "Packs vencidos",
 						vencidos.get(TipoProducto.PACK), FUENTE_PASE,
-						delPeriodoVencimiento + "; estado VENCIDO (vencio con saldo sin usar)"),
+						delPeriodoVencimiento + " Vencieron con créditos sin usar."),
 				IndicadorDeReporte.contando("pases-abonos-vencidos", "Abonos vencidos",
 						vencidos.get(TipoProducto.ABONO), FUENTE_PASE,
-						delPeriodoVencimiento + "; periodo terminado, sin contar los anulados"),
-				IndicadorDeReporte.contando("pases-creditos-vendidos", "Creditos vendidos",
+						delPeriodoVencimiento + " Período terminado, sin contar los anulados."),
+				IndicadorDeReporte.contando("pases-creditos-vendidos", "Créditos vendidos",
 						creditos(creditosPorMovimiento, TipoMovimientoPase.COMPRA), FUENTE_LEDGER,
-						delPeriodoLedger + "; movimientos COMPRA"),
-				IndicadorDeReporte.contando("pases-creditos-consumidos", "Creditos consumidos",
+						delPeriodoLedger + " Solo compras."),
+				IndicadorDeReporte.contando("pases-creditos-consumidos", "Créditos consumidos",
 						-creditos(creditosPorMovimiento, TipoMovimientoPase.CONSUMO), FUENTE_LEDGER,
-						delPeriodoLedger + "; movimientos CONSUMO por asistencia"),
-				IndicadorDeReporte.contando("pases-creditos-devueltos", "Creditos devueltos",
+						delPeriodoLedger + " Solo consumos por asistencia."),
+				IndicadorDeReporte.contando("pases-creditos-devueltos", "Créditos devueltos",
 						creditos(creditosPorMovimiento, TipoMovimientoPase.DEVOLUCION), FUENTE_LEDGER,
-						delPeriodoLedger + "; movimientos DEVOLUCION"),
-				IndicadorDeReporte.contando("pases-creditos-ajustados", "Ajuste neto de creditos",
+						delPeriodoLedger + " Solo devoluciones."),
+				IndicadorDeReporte.contando("pases-creditos-ajustados", "Ajuste neto de créditos",
 						creditos(creditosPorMovimiento, TipoMovimientoPase.AJUSTE), FUENTE_LEDGER,
-						delPeriodoLedger + "; movimientos AJUSTE con signo, incluye lo descartado "
-								+ "al anular"),
-				IndicadorDeReporte.contando("pases-creditos-vencidos", "Creditos vencidos",
+						delPeriodoLedger + " Ajustes a favor y en contra; incluye lo "
+								+ "descartado al anular."),
+				IndicadorDeReporte.contando("pases-creditos-vencidos", "Créditos vencidos",
 						-creditos(creditosPorMovimiento, TipoMovimientoPase.VENCIMIENTO), FUENTE_LEDGER,
-						delPeriodoLedger + "; movimientos VENCIMIENTO"),
+						delPeriodoLedger + " Solo vencimientos."),
 				IndicadorDeReporte.contando("pases-packs-vigentes", "Packs vigentes",
 						vigentes.get(TipoProducto.PACK), FUENTE_PASE, corteDeHoy),
 				IndicadorDeReporte.contando("pases-abonos-vigentes", "Abonos vigentes",
 						vigentes.get(TipoProducto.ABONO), FUENTE_PASE, corteDeHoy),
-				IndicadorDeReporte.contando("pases-creditos-disponibles", "Creditos disponibles",
+				IndicadorDeReporte.contando("pases-creditos-disponibles", "Créditos disponibles",
 						creditosDisponibles, FUENTE_PASE,
-						corteDeHoy + "; suma de creditos_disponibles (CA-M23-010-06)"));
+						corteDeHoy + " Suma de los créditos que quedan por usar."));
 
 		List<AdvertenciaDeReporte> advertencias = new ArrayList<>();
 		long divergentes = consultas.pasesConSaldoDivergente(org, sede);
@@ -223,7 +222,7 @@ public class PasesEnElReporte implements ReporteContributor {
 
 		return new AporteDeReporte(
 				SECCION, titulo(), indicadores,
-				List.of("Producto", "Tipo", "Movimiento", "Movimientos", "Creditos"),
+				List.of("Producto", "Tipo", "Movimiento", "Movimientos", "Créditos"),
 				filas, advertencias);
 	}
 

@@ -163,7 +163,7 @@ class ContinuidadYServiciosEnElReporteIT {
 						List.of("TERAPEUTICO", servicioDe(readaptacion), "1"),
 						List.of("PREVENTIVO", pilates, "2"));
 		assertThat(indicador(vista, "continuidad", "continuidad-a-preventivo").fuente())
-				.contains("M27 servicio.naturaleza");
+				.contains("inscripciones a clases");
 
 		// Es una lectura clinica: el acceso queda auditado.
 		assertThat(jdbc.queryForObject("""
@@ -352,7 +352,7 @@ class ContinuidadYServiciosEnElReporteIT {
 								"400.00", "33.33", "366.67", "0", "0", "0"),
 						List.of(sinImputar, "", "(anticipos y saldo a favor)",
 								"200.00", "16.67", "183.33", "0", "0", "0"));
-		assertThat(indicador(vista, c, "servicios-caja-cobrado").criterioDeFecha()).contains("generadoEn");
+		assertThat(indicador(vista, c, "servicios-caja-cobrado").criterioDeFecha()).contains("momento de generar el reporte");
 
 		// Las dos secciones cierran contra el reporte economico: la caja suma lo cobrado y la columna
 		// de egresos (imputados + sin imputar) suma los egresos confirmados.

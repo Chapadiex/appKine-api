@@ -171,31 +171,31 @@ public class FinanciadoresEnElReporte implements ReporteContributor {
 
 		List<IndicadorDeReporte> indicadores = List.of(
 				IndicadorDeReporte.dinero("prestado", "Prestado", prestado, moneda,
-						"M18 obligacion con responsable FINANCIADOR",
-						"devengada_en, instante proyectado a la zona de la sede"),
+						"Deudas a cargo de obras sociales y prepagas",
+						"Por el día en que se generó la deuda, en el horario de la sede."),
 				IndicadorDeReporte.dinero("presentado", "Presentado", presentado, moneda,
-						"M21 presentacion",
-						"periodo del lote que SOLAPA con el pedido; estados PRESENTADA, "
-								+ "FACTURADA y CONCILIADA"),
+						"Presentaciones a financiadores",
+						"Lotes cuyo período toca el del reporte. Presentados, "
+								+ "facturados y conciliados."),
 				IndicadorDeReporte.dinero("facturado", "Facturado", facturado, moneda,
-						"M21 presentacion",
-						"periodo del lote que solapa; solo FACTURADA y CONCILIADA"),
+						"Presentaciones a financiadores",
+						"Lotes cuyo período toca el del reporte. Solo facturados y conciliados."),
 				IndicadorDeReporte.dinero("debitado", "Debitado por el financiador", debitado,
-						moneda, "M21 presentacion", "periodo del lote que solapa"),
+						moneda, "Presentaciones a financiadores", "Lotes cuyo período toca el del reporte."),
 				// Dos numeros de cobro con dos cortes distintos, y por eso dos indicadores: uno
 				// dice cuanto se cobro de los lotes que tocan el periodo, el otro cuanto entro
 				// DENTRO del periodo. Fundirlos en uno haria que el reporte cambiara de
 				// significado segun que lote estuviera abierto.
 				IndicadorDeReporte.dinero("cobrado-de-lotes-del-periodo",
-						"Cobrado de los lotes del periodo", cobradoDeLotes, moneda,
-						"M21 presentacion", "periodo del lote que solapa"),
+						"Cobrado de los lotes del período", cobradoDeLotes, moneda,
+						"Presentaciones a financiadores", "Lotes cuyo período toca el del reporte."),
 				IndicadorDeReporte.dinero("cobrado-de-financiadores",
-						"Cobrado de financiadores en el periodo", cobradoEnElPeriodo, moneda,
-						"M21 financiador_pago",
-						"fecha_pago, que es cuando pago el financiador y no cuando se cargo"),
+						"Cobrado de financiadores en el período", cobradoEnElPeriodo, moneda,
+						"Pagos de financiadores",
+						"Por el día en que pagó el financiador, no el día en que se cargó el pago."),
 				IndicadorDeReporte.dinero("pendiente", "Pendiente de cobro", pendiente, moneda,
-						"M21 presentacion",
-						"saldo actual del lote, NO reconstruido a la fecha de corte"));
+						"Presentaciones a financiadores",
+						"Lo que falta cobrar hoy de cada lote, no a la fecha de cierre del período."));
 
 		List<AdvertenciaDeReporte> advertencias = prestado.signum() == 0 && presentado.signum() == 0
 				? List.of(new AdvertenciaDeReporte(SECCION, CODIGO_SIN_DEVENGADO, DETALLE_SIN_DEVENGADO))

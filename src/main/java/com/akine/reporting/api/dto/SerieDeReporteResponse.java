@@ -41,7 +41,7 @@ public record SerieDeReporteResponse(
 			@Schema(example = "Cobrado") String etiqueta,
 			@Schema(allowableValues = {"DINERO", "CONTEO"}, example = "DINERO") String tipo,
 			@Schema(description = "ISO-4217 cuando el tipo es DINERO", example = "ARS") String moneda,
-			@Schema(example = "M19 cobro") String fuente,
+			@Schema(example = "Cobros registrados") String fuente,
 			@Schema(example = "cobrado_en, instante proyectado a la zona de la sede") String criterioDeFecha,
 			@Schema(description = "Suma de los puntos. Decimal exacto", example = "125000.00") BigDecimal total,
 			List<PuntoResponse> puntos) {

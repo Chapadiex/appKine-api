@@ -39,9 +39,9 @@ public class CreditosPorServicioEnElReporte implements ReporteContributor {
 
 	static final String SECCION = "creditos-por-servicio";
 
-	private static final String FUENTE = "M29 movimiento_pase + M27 servicio";
-	private static final String CRITERIO = "ocurrido_en del movimiento, instante proyectado a la "
-			+ "zona de la sede; sede donde se vendio el pase; creditos, no dinero";
+	private static final String FUENTE = "Movimientos de packs y abonos, por servicio";
+	private static final String CRITERIO = "Por el día del movimiento, en el horario de la "
+			+ "sede donde se vendió el pack o abono. Son créditos, no plata.";
 
 	private final ActividadEnElReporteRepository consultas;
 	private final OfertaDirectory ofertas;
@@ -118,16 +118,16 @@ public class CreditosPorServicioEnElReporte implements ReporteContributor {
 						String.valueOf(e.getValue()[2]))));
 
 		List<IndicadorDeReporte> indicadores = List.of(
-				IndicadorDeReporte.contando("servicios-creditos-vendidos", "Creditos vendidos",
-						vendidos, FUENTE, CRITERIO + "; movimientos COMPRA"),
-				IndicadorDeReporte.contando("servicios-creditos-consumidos", "Creditos consumidos",
-						consumidos, FUENTE, CRITERIO + "; movimientos CONSUMO; no es ingreso"),
-				IndicadorDeReporte.contando("servicios-creditos-devueltos", "Creditos devueltos",
-						devueltos, FUENTE, CRITERIO + "; movimientos DEVOLUCION"));
+				IndicadorDeReporte.contando("servicios-creditos-vendidos", "Créditos vendidos",
+						vendidos, FUENTE, CRITERIO + " Solo compras."),
+				IndicadorDeReporte.contando("servicios-creditos-consumidos", "Créditos consumidos",
+						consumidos, FUENTE, CRITERIO + " Solo consumos; no es un ingreso."),
+				IndicadorDeReporte.contando("servicios-creditos-devueltos", "Créditos devueltos",
+						devueltos, FUENTE, CRITERIO + " Solo devoluciones."));
 
 		return new AporteDeReporte(SECCION, titulo(), indicadores,
-				List.of("Servicio", "Oferta", "Producto", "Creditos vendidos", "Creditos consumidos",
-						"Creditos devueltos"),
+				List.of("Servicio", "Oferta", "Producto", "Créditos vendidos", "Créditos consumidos",
+						"Créditos devueltos"),
 				filas, List.of());
 	}
 }

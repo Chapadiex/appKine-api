@@ -45,9 +45,10 @@ import java.util.Set;
 public class SesionesEnElReporte implements ReporteContributor {
 
 	private static final String SECCION = "sesiones";
-	private static final String FUENTE = "M14 sesion";
+	private static final String FUENTE = "Sesiones de atención";
 	private static final String CRITERIO_CIERRE =
-			"cerrada_en, instante proyectado a la zona de la sede; excluye las dadas de baja";
+			"Por el día en que se cerró la sesión, en el horario de la sede. No cuenta las dadas "
+					+ "de baja.";
 
 	private final SesionRepository sesiones;
 
@@ -118,9 +119,9 @@ public class SesionesEnElReporte implements ReporteContributor {
 		List<IndicadorDeReporte> indicadores = List.of(
 				IndicadorDeReporte.contando(
 						"sesiones-cerradas", "Sesiones cerradas", cerradas, FUENTE, CRITERIO_CIERRE),
-				IndicadorDeReporte.contando("sesiones-con-caso", "Con caso clinico", conCaso,
+				IndicadorDeReporte.contando("sesiones-con-caso", "Con caso clínico", conCaso,
 						FUENTE, CRITERIO_CIERRE),
-				IndicadorDeReporte.contando("sesiones-sin-caso", "Sin caso clinico",
+				IndicadorDeReporte.contando("sesiones-sin-caso", "Sin caso clínico",
 						cerradas - conCaso, FUENTE, CRITERIO_CIERRE),
 				IndicadorDeReporte.contando(
 						"asistencia-presente", "Presentes", presentes, FUENTE, CRITERIO_CIERRE),
@@ -130,7 +131,8 @@ public class SesionesEnElReporte implements ReporteContributor {
 				// tiene cierre, y contarla por una columna nula la dejaria siempre en cero.
 				IndicadorDeReporte.contando("sesiones-en-borrador", "Abiertas sin cerrar",
 						enBorrador, FUENTE,
-						"iniciada_en, instante proyectado a la zona de la sede; estado BORRADOR"));
+						"Por el día en que se abrió la sesión, en el horario de la sede. Solo las que "
+								+ "siguen en borrador."));
 
 		List<FilaDeReporte> filas = new ArrayList<>();
 		for (Object[] fila : sesiones.contarCerradasPorCasoEnElReporte(
@@ -139,13 +141,13 @@ public class SesionesEnElReporte implements ReporteContributor {
 				consulta.recortadaAActividadPropia(), consulta.membershipsDelRecorte())) {
 
 			filas.add(FilaDeReporte.de(
-					fila[0] == null ? "sin caso" : String.valueOf(fila[0]),
+					fila[0] == null ? "Sin caso" : "N.º " + fila[0],
 					String.valueOf(((Number) fila[1]).longValue())));
 		}
 
 		return new AporteDeReporte(
 				SECCION, titulo(), indicadores,
-				List.of("Caso", "Sesiones cerradas"), filas, List.of());
+				List.of("Código del caso", "Sesiones cerradas"), filas, List.of());
 	}
 
 	/**

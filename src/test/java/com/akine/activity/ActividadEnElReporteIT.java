@@ -181,8 +181,8 @@ class ActividadEnElReporteIT {
 		assertThat(csv).contains("\"Reporte\",\"CLASES\"")
 				.contains("\"Seccion\",\"Clases\"")
 				.contains("\"Seccion\",\"Inscripciones y asistencia\"")
-				.contains("\"Lugares ocupados\",\"7\",\"CONTEO\",\"\",\"M28 clase_programada (cupo_ocupado)\"")
-				.contains("\"En lista de espera\",\"1\",\"CONTEO\",\"\",\"M28 inscripcion_clase\"");
+				.contains("\"Lugares ocupados\",\"7\",\"CONTEO\",\"\",\"Clases programadas\"")
+				.contains("\"En lista de espera\",\"1\",\"CONTEO\",\"\",\"Inscripciones a clases\"");
 	}
 
 	@Test
@@ -268,8 +268,8 @@ class ActividadEnElReporteIT {
 		assertThat(vista.advertencias()).isEmpty();
 
 		IndicadorDeReporte disponibles = indicador(vista, "pases", "pases-creditos-disponibles");
-		assertThat(disponibles.fuente()).isEqualTo("M29 pase_servicio");
-		assertThat(disponibles.criterioDeFecha()).contains("foto al " + hoy);
+		assertThat(disponibles.fuente()).isEqualTo("Packs y abonos vendidos");
+		assertThat(disponibles.criterioDeFecha()).contains("hoy (" + hoy + ")");
 
 		assertThat(seccion(vista, "pases").filas())
 				.extracting(f -> f.celdas().subList(1, 5))

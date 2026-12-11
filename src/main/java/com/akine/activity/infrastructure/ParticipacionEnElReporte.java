@@ -44,10 +44,10 @@ import java.util.Set;
 public class ParticipacionEnElReporte implements ReporteContributor {
 
 	static final String SECCION = "participacion";
-	private static final String FUENTE_INSCRIPCION = "M28 inscripcion_clase";
-	private static final String FUENTE_ASISTENCIA = "M28 asistencia_actividad";
-	private static final String CRITERIO = "inicio de la clase, instante proyectado a la zona de la "
-			+ "sede; incluye clases e inscripciones canceladas";
+	private static final String FUENTE_INSCRIPCION = "Inscripciones a clases";
+	private static final String FUENTE_ASISTENCIA = "Asistencia a clases";
+	private static final String CRITERIO = "Por el día y la hora de la clase, en el horario "
+			+ "de la sede. Incluye clases e inscripciones canceladas.";
 
 	private final ActividadEnElReporteRepository consultas;
 
@@ -121,41 +121,41 @@ public class ParticipacionEnElReporte implements ReporteContributor {
 		long tarde = contar(asistencias, ResultadoAsistencia.PRESENTE_TARDE.name());
 		long ausentes = contar(asistencias, ResultadoAsistencia.AUSENTE.name());
 
-		String criterioAsistencia = CRITERIO + "; resultado vigente, ya corregido";
+		String criterioAsistencia = CRITERIO + " Cuenta el resultado final, con las correcciones.";
 
 		List<IndicadorDeReporte> indicadores = List.of(
 				IndicadorDeReporte.contando("participacion-inscripciones", "Inscripciones",
 						totalInscripciones, FUENTE_INSCRIPCION, CRITERIO),
 				IndicadorDeReporte.contando("participacion-inscriptos", "Inscriptos con lugar",
 						ocupanLugar, FUENTE_INSCRIPCION,
-						CRITERIO + "; RESERVADA, CONFIRMADA, ASISTIO y AUSENTE"),
+						CRITERIO + " Reservadas, confirmadas, con asistencia y ausentes."),
 				IndicadorDeReporte.contando("participacion-confirmadas", "Confirmadas",
 						contar(inscripciones, EstadoInscripcion.CONFIRMADA.name()),
-						FUENTE_INSCRIPCION, CRITERIO + "; estado CONFIRMADA"),
+						FUENTE_INSCRIPCION, CRITERIO + " Solo las confirmadas."),
 				IndicadorDeReporte.contando("participacion-canceladas", "Inscripciones canceladas",
 						contar(inscripciones, EstadoInscripcion.CANCELADA.name()),
-						FUENTE_INSCRIPCION, CRITERIO + "; estado CANCELADA"),
+						FUENTE_INSCRIPCION, CRITERIO + " Solo las canceladas."),
 				IndicadorDeReporte.contando("participacion-en-espera", "En lista de espera",
 						contar(inscripciones, EstadoInscripcion.LISTA_ESPERA.name()),
 						FUENTE_INSCRIPCION,
-						CRITERIO + "; estado LISTA_ESPERA; no ocupa lugar (RN-M28-005)"),
+						CRITERIO + " Solo la lista de espera, que no ocupa lugar."),
 				IndicadorDeReporte.contando("participacion-promovidas", "Promovidas desde la espera",
-						promovidas, FUENTE_INSCRIPCION, CRITERIO + "; promovida_en no nulo"),
+						promovidas, FUENTE_INSCRIPCION, CRITERIO + " Las que pasaron de la espera a tener lugar."),
 				IndicadorDeReporte.contando("participacion-asistencias", "Asistencias registradas",
 						registradas, FUENTE_ASISTENCIA, criterioAsistencia),
 				IndicadorDeReporte.contando("participacion-presentes", "Presentes",
-						presentes, FUENTE_ASISTENCIA, criterioAsistencia + "; PRESENTE"),
+						presentes, FUENTE_ASISTENCIA, criterioAsistencia + " Solo presentes a tiempo."),
 				IndicadorDeReporte.contando("participacion-presentes-tarde", "Presentes con demora",
-						tarde, FUENTE_ASISTENCIA, criterioAsistencia + "; PRESENTE_TARDE"),
+						tarde, FUENTE_ASISTENCIA, criterioAsistencia + " Solo presentes con demora."),
 				IndicadorDeReporte.contando("participacion-ausentes", "Ausentes",
-						ausentes, FUENTE_ASISTENCIA, criterioAsistencia + "; AUSENTE"),
+						ausentes, FUENTE_ASISTENCIA, criterioAsistencia + " Solo ausentes."),
 				IndicadorDeReporte.contando("participacion-asistencias-corregidas",
 						"Asistencias corregidas", corregidas, FUENTE_ASISTENCIA,
-						criterioAsistencia + "; corregidas al menos una vez"),
+						criterioAsistencia + " Las que se corrigieron al menos una vez."),
 				IndicadorDeReporte.porcentaje("participacion-tasa-asistencia", "Asistencia",
 						Porcentajes.de(presentes + tarde, registradas), FUENTE_ASISTENCIA,
-						"presentes (a tiempo o con demora) sobre asistencias registradas; "
-								+ criterioAsistencia));
+						"Presentes (a tiempo o con demora) sobre asistencias "
+								+ "registradas. " + criterioAsistencia));
 
 		return AporteDeReporte.de(SECCION, titulo(), indicadores);
 	}

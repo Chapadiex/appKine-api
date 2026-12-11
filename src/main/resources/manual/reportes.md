@@ -37,7 +37,8 @@ por servicio** y **Pases**.
 ### Leer un indicador
 
 1. Buscá la sección del reporte.
-2. Mirá el número y, debajo, la **Fuente** y la **Fecha de corte**.
+2. Mirá el número. Para saber de dónde sale, abrí **¿De dónde sale?** debajo: dice **Sale de**
+   y **Qué cuenta**.
 3. Si aparece **Para leer bien estos números**, leelo antes de sacar conclusiones.
 
 Un período que incluye hoy puede cambiar entre consultas.

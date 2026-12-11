@@ -39,7 +39,7 @@ import java.util.Set;
 public class CasosEnElReporte implements ReporteContributor {
 
 	private static final String SECCION = "casos";
-	private static final String FUENTE = "M10 caso_clinico";
+	private static final String FUENTE = "Casos clínicos";
 
 	private final CasoClinicoRepository casos;
 
@@ -100,12 +100,12 @@ public class CasosEnElReporte implements ReporteContributor {
 		return AporteDeReporte.de(SECCION, titulo(), List.of(
 				IndicadorDeReporte.contando("casos-abiertos-en-el-periodo", "Casos abiertos",
 						abiertos, FUENTE,
-						"abierto_en, instante proyectado a la zona de la sede"),
+						"Por el día en que se abrió el caso, en el horario de la sede."),
 				IndicadorDeReporte.contando("casos-cerrados-en-el-periodo", "Casos cerrados",
 						cerrados, FUENTE,
-						"cerrado_en, instante proyectado a la zona de la sede"),
+						"Por el día en que se cerró el caso, en el horario de la sede."),
 				IndicadorDeReporte.contando("casos-activos-al-corte", "Casos activos hoy",
 						activos, FUENTE,
-						"estado actual, NO reconstruido a la fecha de corte")));
+						"Cómo están hoy, no a la fecha de cierre del período.")));
 	}
 }

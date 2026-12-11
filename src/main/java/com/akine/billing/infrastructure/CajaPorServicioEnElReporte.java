@@ -73,12 +73,10 @@ public class CajaPorServicioEnElReporte implements ReporteContributor {
 	static final long SIN_IMPUTAR = 0L;
 
 	private static final String MONEDA_POR_DEFECTO = "ARS";
-	private static final String FUENTE = "M19 cobro + cobro_medio + cobro_imputacion + M18 obligacion "
-			+ "+ M27 oferta";
-	private static final String CRITERIO = "cobrado_en, instante proyectado a la zona de la sede; "
-			+ "excluye cobros anulados; cada medio se reparte entre las ofertas en proporcion a lo "
-			+ "imputado a cada deuda hasta la generacion del reporte (generadoEn es la fecha de corte), "
-			+ "al centavo por mayor resto";
+	private static final String FUENTE = "Cobros registrados, repartidos por servicio";
+	private static final String CRITERIO = "Por el día del cobro, en el horario de la sede. No "
+			+ "cuenta los cobros anulados. Cada cobro se reparte entre los servicios según lo que se "
+			+ "aplicó a cada deuda hasta el momento de generar el reporte.";
 
 	private final CobroRepository cobros;
 	private final OfertaDirectory ofertas;
@@ -142,12 +140,12 @@ public class CajaPorServicioEnElReporte implements ReporteContributor {
 		String moneda = MONEDA_POR_DEFECTO;
 		List<IndicadorDeReporte> indicadores = List.of(
 				IndicadorDeReporte.dinero("servicios-caja-cobrado", "Cobrado en caja (todos los medios)",
-						total, moneda, FUENTE, CRITERIO + "; es el indicador cobrado del reporte economico"),
+						total, moneda, FUENTE, CRITERIO + " Es el mismo Cobrado del reporte económico."),
 				IndicadorDeReporte.dinero("servicios-caja-imputado", "Cobrado en caja imputado a servicios",
 						total.subtract(sinImputar), moneda, FUENTE, CRITERIO),
 				IndicadorDeReporte.dinero("servicios-caja-sin-imputar",
 						"Cobrado en caja sin imputar (anticipos)", sinImputar, moneda, FUENTE,
-						CRITERIO + "; la parte de cada cobro que no se aplico a ninguna deuda"));
+						CRITERIO + " La parte de cada cobro que no se aplicó a ninguna deuda."));
 
 		Map<Long, ClasificacionDeOferta> clasificacion = ofertas.clasificar(org, sede,
 				porOferta.keySet().stream().filter(id -> id != SIN_IMPUTAR).toList());
