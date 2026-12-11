@@ -75,7 +75,7 @@ public class AgenteDelAsistente {
 			+ "- **Clases y reportes:** asistencia, facturación y otros indicadores.\n"
 			+ "- **Cómo se usa AKINE:** te explico los pasos con el manual.";
 	static final String TEXTO_CAPACIDADES_ACCIONES = "\n\nTambién preparo algunas cargas para que las revises y confirmes: "
-			+ "un pago, una atención, la llegada de un paciente, la asistencia a una clase, o el alta o los datos de un paciente.";
+			+ "un pago, un turno, una atención, la llegada de un paciente, la asistencia a una clase, o el alta o los datos de un paciente.";
 	static final String TEXTO_CAPACIDADES_EJEMPLO = "\n\nPor ejemplo: «¿Quiénes vienen hoy?» o «¿Cuánto debe Juan Pérez?».";
 	/** "¿Qué podés hacer (por mí)?", "¿para qué servís?", "ayuda": la pregunta entera, sin un tema. */
 	static final java.util.regex.Pattern PIDE_CAPACIDADES = java.util.regex.Pattern.compile("^(?:(?:y )?(?:en )?que (?:mas )?(?:me )?(?:podes|puedes|sabes|podrias) "
@@ -425,8 +425,9 @@ public class AgenteDelAsistente {
 				registradas.add(new LlamadaRegistrada(FUERA_DE_ALCANCE, Map.of("motivo", "conducta_clinica"), false, 0));
 				return respuesta(TEXTO_CONDUCTA_CLINICA, Resultado.FUERA_DE_ALCANCE, List.of());
 			}
-			// "Agendale un turno a Diego": el asistente no da, cancela ni reprograma turnos (ni abre la caja ni anula
-			// cobros). El modelo, sin acción que proponer, buscaba datos parecidos; se dice que no y se guía con el manual.
+			// "Cancelale el turno a Diego": el asistente no cancela ni reprograma turnos (ni abre la caja ni anula cobros).
+			// El modelo, sin acción que proponer, buscaba datos parecidos; se dice que no y se guía con el manual. Dar un
+			// turno sí: va por proponer_accion (TURNO).
 			var fuera = AccionesFueraDelAsistente.de(pregunta);
 			if (fuera.isPresent()) return guiaDelManual(fuera.get());
 			// "¿Qué podés hacer por mí?": el modelo no tiene un dato que buscar y repetía la última herramienta.

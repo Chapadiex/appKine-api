@@ -26,6 +26,8 @@ import com.akine.assistant.spi.Tarjeta.TarjetaDeAsistencia;
 import com.akine.assistant.spi.Tarjeta.TarjetaDeAtencion;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePaciente;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePago;
+import com.akine.assistant.spi.Tarjeta.TarjetaDeTurno;
+import com.akine.assistant.spi.TipoDeAccion;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.organization.spi.ConsultorioSnapshot;
 import com.akine.organization.spi.ZonaDeSede;
@@ -86,6 +88,8 @@ public class MensajesDeTelegram {
 	/** Cuanto se recuerda una propuesta despues de vencida, para decir que vencio si la tocan. */
 	static final Duration RECUERDO_DE_LO_VENCIDO = Duration.ofHours(1);
 	static final String PREGUNTA = "\n\n¿Lo cargo? Si algo está mal, descartalo y mandá el mensaje corregido.";
+	static final String PREGUNTA_TURNO = "\n\n¿Lo reservo? Si algo está mal, descartalo y mandá el mensaje corregido.";
+	private static final String VOLVER_A_MANDAR = " Mandá el mensaje de nuevo con ese dato, o cargalo desde AKINE.";
 	static final String SOLO_QUIEN_LO_MANDO = "Solo quien mandó el mensaje puede confirmarlo.";
 	static final String NO_VIGENTE = "Esta propuesta ya no está vigente: mandá el mensaje de nuevo.";
 	static final String REINTENTAR = "No lo pude procesar ahora. Probá de nuevo en un rato.";
@@ -360,8 +364,7 @@ public class MensajesDeTelegram {
 		}
 		String pendiente = eleccionPendiente(accion.tarjeta());
 		if (pendiente != null) {
-			responder(bot, novedad, pendiente + " Mandá el mensaje de nuevo con ese dato, o cargalo desde AKINE.",
-					List.of());
+			responder(bot, novedad, pendiente, List.of());
 			return;
 		}
 		Tarjeta tarjeta = sinTratamientosSueltos(accion.tarjeta());
@@ -372,7 +375,8 @@ public class MensajesDeTelegram {
 		Instant venceEn = accion.venceEn() == null ? Instant.now(clock).plus(VIDA_DE_LA_ACLARACION) : accion.venceEn();
 		pendientes.put(clave, new Pendiente(actor.organizationId(), actor.accountId(), actor.consultorioId(),
 				accion.id(), tarjeta, cuerpo, venceEn));
-		responder(bot, novedad, cuerpo + PREGUNTA, botonesDeAccion(clave));
+		responder(bot, novedad, cuerpo + (tarjeta.esDe(TipoDeAccion.TURNO) ? PREGUNTA_TURNO : PREGUNTA),
+				botonesDeAccion(clave));
 	}
 
 	static List<Boton> botonesDeAccion(String clave) {
@@ -497,8 +501,19 @@ public class MensajesDeTelegram {
 		telegram.enviar(bot.token(), novedad.chatId(), null, cuerpo, botones);
 	}
 
-	/** Lo que la tarjeta deja para elegir a mano, o {@code null} si se puede confirmar como esta. */
+	/**
+	 * Lo que la tarjeta deja para elegir a mano, con lo que hay que hacer, o {@code null} si se puede
+	 * confirmar como esta. El del turno trae su propia instruccion (maqueta del 10/12/2026).
+	 */
 	static String eleccionPendiente(Tarjeta tarjeta) {
+		if (tarjeta instanceof TarjetaDeTurno turno) {
+			return ResumenParaTelegram.eleccionDeTurno(turno);
+		}
+		String falta = faltaElegir(tarjeta);
+		return falta == null ? null : falta + VOLVER_A_MANDAR;
+	}
+
+	private static String faltaElegir(Tarjeta tarjeta) {
 		if (tarjeta instanceof TarjetaDeAtencion atencion) {
 			if (atencion.turnoId() == null && atencion.ofertaId() == null) {
 				return atencion.turnos().isEmpty()

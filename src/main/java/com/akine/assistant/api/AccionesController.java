@@ -53,7 +53,13 @@ public class AccionesController {
 					**Confirmar dos veces no graba de nuevo:** la segunda responde CONFIRMADA con el mismo \
 					`enlace` y un `texto` que lo dice. Un rechazo \
 					del negocio (la caja esta cerrada, la ficha cambio) vuelve con `estado` RECHAZADA y la \
-					propuesta sigue abierta para corregirla y reintentar.""")
+					propuesta sigue abierta para corregirla y reintentar.
+
+					Un `turno` se reserva con la clave de idempotencia `asistente-accion-<id>`: confirmarlo \
+					dos veces devuelve el mismo turno. El box lo asigna el sistema y el aviso al paciente sale \
+					como en cualquier reserva. Un horario que se ocupo entre la propuesta y la confirmacion, \
+					sin perfil de paciente o fuera de la agenda propia del profesional vuelve RECHAZADA con \
+					el motivo.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Como termino"),
 			@ApiResponse(responseCode = "400", description = "`validation-error`: la tarjeta no trae exactamente un "

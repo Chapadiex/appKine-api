@@ -41,6 +41,12 @@ gratis, y cada centro crea su bot en minutos.
    propone llega como resumen en texto (`ResumenParaTelegram`: paciente, monto y medio, turno,
    tratamientos, nota, si cierra la sesión, datos del alta o del cambio) con los botones
    **Confirmar** y **Descartar**. Vale para todos los tipos de acción.
+   - Un turno nuevo (11/12/2026, AKINE-asistente-acciones §6.7) se resume como «Servicio /
+     Profesional / Día … a las HH:mm / <Paciente> recibe el aviso por mail» y pregunta «¿Lo
+     reservo?». Si el horario pedido está ocupado el bot no ofrece confirmar: «A las 10:00 Laura
+     Gómez ya tiene un turno. Ese día tiene libre: 09:00, 11:30… Mandá el mensaje de nuevo con el
+     horario, o reservalo desde AKINE.»; si faltó decir con quién y hay varios libres: «… lo pueden
+     atender Laura Gómez y Martín Ruiz. Mandá el mensaje de nuevo diciendo con quién.»
    - Solo quien mandó el mensaje puede tocarlos (misma cuenta y misma sede); a otro del grupo
      Telegram le muestra «Solo quien mandó el mensaje puede confirmarlo».
    - Al tocar uno, el mensaje se edita: quedan el resumen y el resultado («✅ …» con el enlace,

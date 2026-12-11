@@ -11,6 +11,7 @@ import com.akine.assistant.spi.DatosDePersona;
 import com.akine.assistant.spi.EntradaDeHerramienta;
 import com.akine.assistant.spi.HerramientaDelAgente;
 import com.akine.assistant.spi.PedidoDeAccion;
+import com.akine.assistant.spi.PedidoDeAccion.TurnoPedido;
 import com.akine.assistant.spi.ResultadoDeHerramienta;
 import com.akine.assistant.spi.TipoDeAccion;
 import com.akine.organization.spi.PermissionEvaluator;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +30,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -53,6 +57,8 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 	static final int MAX_OPCIONES = 5;
 	static final Set<String> MEDIOS = Set.of("EFECTIVO", "TRANSFERENCIA", "TARJETA_DEBITO", "TARJETA_CREDITO");
 	static final Set<String> MODOS = Set.of(PedidoDeAccion.TODOS_MENOS, PedidoDeAccion.SOLO);
+	static final int MAX_OBSERVACIONES = 500;
+	private static final Pattern HORA = Pattern.compile("(\\d{1,2})(?:[:.](\\d{2}))?\\s*(?:h|hs|hrs)?");
 	/** {@code LLEGADA} no se ofrece: la decide el permiso de quien habla. */
 	static final List<String> TIPOS = Arrays.stream(TipoDeAccion.values()).filter(t -> t != TipoDeAccion.LLEGADA)
 			.map(Enum::name).toList();
@@ -89,13 +95,16 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 		return "Prepara una tarjeta para registrar algo que el usuario CUENTA QUE PASÓ o PIDE CARGAR: un pago "
 				+ "(\"Néstor pagó 9.500 en efectivo\"), la asistencia a una clase de hoy (\"vinieron todos menos "
 				+ "Silvina\"), la atención de hoy de un paciente con sus tratamientos, el alta de un paciente nuevo o "
-				+ "un cambio de sus datos de contacto. Nunca para una pregunta (\"¿pagó Néstor?\", \"¿vino Silvina?\"): "
+				+ "un cambio de sus datos de contacto, o un turno nuevo (TURNO: \"agendale a Juan kinesiología el "
+				+ "martes a las 10 con Laura\"). Nunca para una pregunta (\"¿pagó Néstor?\", \"¿vino Silvina?\"): "
 				+ "eso se responde con las otras herramientas. No graba nada: el usuario revisa la tarjeta y "
-				+ "confirma, y recién ahí se registra. Termina el turno. Para pago, atención y cambio de datos "
+				+ "confirma, y recién ahí se registra. Termina el turno. Para pago, atención, turno y cambio de datos "
 				+ "necesita la persona: pasá persona_id si ya lo tenés (de buscar_persona) o, si no, persona con "
 				+ "el nombre o documento tal como lo dijo el usuario; si coincide con varias, se le pregunta "
 				+ "cuál. Poné solo "
-				+ "lo que el usuario dijo: lo que falta queda vacío y el usuario lo completa en la tarjeta.";
+				+ "lo que el usuario dijo: lo que falta queda vacío y el usuario lo completa en la tarjeta. En TURNO, "
+				+ "fecha y hora van solo si el usuario las dijo: nunca las inventes ni las elijas de la disponibilidad; "
+				+ "si falta alguna, dejala vacía y el sistema se la pide.";
 	}
 
 	@Override
@@ -117,7 +126,17 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 				(PACIENTE_ALTA, PACIENTE_EDICION)","properties":{\
 				"nombre":{"type":"string"},"apellido":{"type":"string"},"documento":{"type":"string"},\
 				"telefono":{"type":"string"},"email":{"type":"string"},\
-				"fecha_nacimiento":{"type":"string","description":"YYYY-MM-DD"}}}},\
+				"fecha_nacimiento":{"type":"string","description":"YYYY-MM-DD"}}},\
+				"oferta":{"type":"string","description":"El servicio del turno tal como lo dijo el usuario (TURNO)"},\
+				"oferta_id":{"type":"integer"},\
+				"profesional":{"type":"string","description":"Con quién es el turno, tal como lo dijo (TURNO)"},\
+				"profesional_id":{"type":"integer"},\
+				"fecha":{"type":"string","description":"Día del turno dicho por el usuario, YYYY-MM-DD (TURNO). \
+				Vacío si no lo dijo"},\
+				"hora":{"type":"string","description":"Hora del turno dicha por el usuario, HH:mm (TURNO). \
+				Vacía si no la dijo"},\
+				"observaciones":{"type":"string","maxLength":500,"description":"Nota administrativa del turno, \
+				nunca clínica (TURNO)"}},\
 				"required":["tipo"]}""".formatted(tipos);
 	}
 
@@ -196,7 +215,8 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 				EntradaDeHerramienta.texto(entrada, "clase"), enumerado(entrada, "modo_asistencia", MODOS),
 				EntradaDeHerramienta.textos(entrada, "nombres"), EntradaDeHerramienta.monto(entrada, "monto"),
 				enumerado(entrada, "medio", MEDIOS), EntradaDeHerramienta.textos(entrada, "practicas"),
-				datos(entrada.get("datos")), frase, ctx.hoy(), ctx.zona());
+				datos(entrada.get("datos")), frase, ctx.hoy(), ctx.zona(),
+				tipo == TipoDeAccion.TURNO ? turno(entrada, ctx.hoy()) : null);
 		return acciones.proponerPedido(actor, ctx.zona(), pedido);
 	}
 
@@ -250,6 +270,51 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 			throw new IllegalArgumentException("'" + clave + "' tiene que ser uno de " + validos);
 		}
 		return normal;
+	}
+
+	/** Lo dicho de un turno. Una fecha o una hora que no se entienden vuelven al modelo; nunca se completan. */
+	static TurnoPedido turno(Map<String, Object> entrada, LocalDate hoy) {
+		String observaciones = EntradaDeHerramienta.texto(entrada, "observaciones");
+		if (observaciones != null && observaciones.length() > MAX_OBSERVACIONES) {
+			throw new IllegalArgumentException("'observaciones' no puede pasar de " + MAX_OBSERVACIONES + " caracteres");
+		}
+		return new TurnoPedido(EntradaDeHerramienta.texto(entrada, "oferta"), EntradaDeHerramienta.id(entrada, "oferta_id"),
+				EntradaDeHerramienta.texto(entrada, "profesional"), EntradaDeHerramienta.id(entrada, "profesional_id"),
+				fecha(EntradaDeHerramienta.texto(entrada, "fecha"), hoy), hora(EntradaDeHerramienta.texto(entrada, "hora")),
+				observaciones);
+	}
+
+	private static LocalDate fecha(String valor, LocalDate hoy) {
+		if (valor == null) {
+			return null;
+		}
+		String plegado = valor.strip().toLowerCase(Locale.ROOT);
+		if (plegado.equals("hoy")) {
+			return hoy;
+		}
+		if (plegado.equals("mañana") || plegado.equals("manana")) {
+			return hoy.plusDays(1);
+		}
+		try {
+			return LocalDate.parse(plegado);
+		}
+		catch (DateTimeParseException e) {
+			throw new IllegalArgumentException("'fecha' tiene que ser YYYY-MM-DD");
+		}
+	}
+
+	/** {@code 10}, {@code 10:30}, {@code 9.15}, {@code 10hs}: la hora en la zona de la sede. */
+	private static LocalTime hora(String valor) {
+		if (valor == null) {
+			return null;
+		}
+		Matcher partes = HORA.matcher(valor.strip().toLowerCase(Locale.ROOT));
+		int horas = partes.matches() ? Integer.parseInt(partes.group(1)) : -1;
+		int minutos = partes.matches() && partes.group(2) != null ? Integer.parseInt(partes.group(2)) : 0;
+		if (horas < 0 || horas > 23 || minutos > 59) {
+			throw new IllegalArgumentException("'hora' tiene que ser HH:mm");
+		}
+		return LocalTime.of(horas, minutos);
 	}
 
 	private static DatosDePersona datos(Object valor) {

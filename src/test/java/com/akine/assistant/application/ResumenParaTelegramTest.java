@@ -7,6 +7,7 @@ import com.akine.assistant.spi.Tarjeta.TarjetaDeAtencion;
 import com.akine.assistant.spi.Tarjeta.TarjetaDeLlegada;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePaciente;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePago;
+import com.akine.assistant.spi.Tarjeta.TarjetaDeTurno;
 import com.akine.assistant.spi.Tarjeta.TratamientoEnTarjeta;
 import org.junit.jupiter.api.Test;
 
@@ -84,5 +85,66 @@ class ResumenParaTelegramTest {
 				List.of(), List.of(new TratamientoEnTarjeta("algo raro", null, null)), "nota", true, 0);
 
 		assertThat(ResumenParaTelegram.sinReconocer(atencion)).containsExactly("algo raro");
+	}
+
+	// Turno (maqueta del 10/12/2026): martes 15/12/2026 a las 10:00 en la sede.
+	private static final LocalDate MARTES = LocalDate.of(2026, 12, 15);
+	private static final Instant DIEZ = MARTES.atTime(10, 0).atZone(BUENOS_AIRES).toInstant();
+	private static final List<OpcionDeTarjeta> SERVICIOS = List.of(new OpcionDeTarjeta(70L, "Kinesiología · 45 min"));
+	private static final List<OpcionDeTarjeta> DOS = List.of(new OpcionDeTarjeta(11L, "Laura Gómez"),
+			new OpcionDeTarjeta(12L, "Martín Ruiz"));
+
+	private static OpcionDeTarjeta horario(int hora, int minuto) {
+		Instant desde = MARTES.atTime(hora, minuto).atZone(BUENOS_AIRES).toInstant();
+		return new OpcionDeTarjeta(desde.toEpochMilli(), String.format("%02d:%02d", hora, minuto));
+	}
+
+	private static TarjetaDeTurno turno(Long profesionalId, List<OpcionDeTarjeta> profesionales, Instant inicio,
+			List<OpcionDeTarjeta> horarios, boolean conMail) {
+		return new TarjetaDeTurno(7L, "Juan Strudel", 70L, SERVICIOS, profesionalId, profesionales, MARTES, inicio,
+				horarios, null, "10:00", conMail);
+	}
+
+	@Test
+	void un_turno_dice_servicio_profesional_dia_y_si_le_llega_el_aviso() {
+		assertThat(ResumenParaTelegram.lineas(turno(11L, DOS, DIEZ, List.of(horario(10, 0)), true), BUENOS_AIRES))
+				.containsExactly(
+						"Servicio: Kinesiología · 45 min",
+						"Profesional: Laura Gómez",
+						"Día: martes 15/12/2026 a las 10:00",
+						"Juan Strudel recibe el aviso por mail");
+		assertThat(ResumenParaTelegram.lineas(turno(11L, DOS, DIEZ, List.of(), false), BUENOS_AIRES))
+				.last().isEqualTo("Juan Strudel no tiene mail cargado: no le llega el aviso");
+		assertThat(ResumenParaTelegram.eleccionDeTurno(turno(11L, DOS, DIEZ, List.of(horario(10, 0)), true))).isNull();
+	}
+
+	@Test
+	void un_turno_ocupado_nombra_los_libres_del_dia_y_no_se_confirma() {
+		String texto = ResumenParaTelegram.eleccionDeTurno(turno(11L, DOS, null,
+				List.of(horario(9, 0), horario(11, 30), horario(12, 15), horario(16, 0)), true));
+
+		assertThat(texto).isEqualTo("A las 10:00 Laura Gómez ya tiene un turno. Ese día tiene libre: 09:00, 11:30, "
+				+ "12:15 y 16:00. Mandá el mensaje de nuevo con el horario, o reservalo desde AKINE.");
+		assertThat(MensajesDeTelegram.eleccionPendiente(turno(11L, DOS, null, List.of(horario(9, 0)), true)))
+				.startsWith("A las 10:00 Laura Gómez ya tiene un turno.");
+	}
+
+	@Test
+	void un_turno_sin_profesional_dice_quienes_pueden_atender() {
+		assertThat(ResumenParaTelegram.eleccionDeTurno(turno(null, DOS, DIEZ, List.of(horario(10, 0)), true)))
+				.isEqualTo("Kinesiología el martes 15/12 a las 10:00 lo pueden atender Laura Gómez y Martín Ruiz. "
+						+ "Mandá el mensaje de nuevo diciendo con quién.");
+	}
+
+	@Test
+	void un_turno_sin_servicio_o_sin_libres_dice_que_falta() {
+		TarjetaDeTurno sinServicio = new TarjetaDeTurno(7L, "Juan Strudel", null, List.of(
+				new OpcionDeTarjeta(70L, "Kinesiología · 45 min"), new OpcionDeTarjeta(71L, "Fisioterapia · 30 min")),
+				null, List.of(), MARTES, null, List.of(), null, "10:00", true);
+		assertThat(ResumenParaTelegram.eleccionDeTurno(sinServicio))
+				.contains("puede ser Kinesiología y Fisioterapia").endsWith("reservalo desde AKINE.");
+		assertThat(ResumenParaTelegram.eleccionDeTurno(turno(11L, DOS, null, List.of(), true)))
+				.isEqualTo("El martes 15/12 no hay horarios libres para Kinesiología con Laura Gómez. "
+						+ "Mandá el mensaje de nuevo con otro día, o reservalo desde AKINE.");
 	}
 }

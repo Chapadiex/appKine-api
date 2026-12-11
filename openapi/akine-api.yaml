@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.239.0
+  version: 0.241.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -2998,6 +2998,8 @@ paths:
         Graba la accion con lo que quedo en la tarjeta. Requiere `asistente:acciones`, el interruptor `akine.asistente.acciones.enabled` y, ademas, el permiso de la operacion que se graba (`asistencia:manage`, `cobro:register`, `sesion:register`, `turno:manage` o `paciente:manage`): sin ese permiso responde 200 con `estado` RECHAZADA.
 
         Solo la confirma la cuenta que la pidio, en la misma sede, antes de que venza. **Confirmar dos veces no graba de nuevo:** la segunda responde CONFIRMADA con el mismo `enlace` y un `texto` que lo dice. Un rechazo del negocio (la caja esta cerrada, la ficha cambio) vuelve con `estado` RECHAZADA y la propuesta sigue abierta para corregirla y reintentar.
+
+        Un `turno` se reserva con la clave de idempotencia `asistente-accion-<id>`: confirmarlo dos veces devuelve el mismo turno. El box lo asigna el sistema y el aviso al paciente sale como en cualquier reserva. Un horario que se ocupo entre la propuesta y la confirmacion, sin perfil de paciente o fuera de la agenda propia del profesional vuelve RECHAZADA con el motivo.
       operationId: confirmarAccionDelAsistente
       parameters:
       - in: path
@@ -35193,9 +35195,17 @@ components:
           - LLEGADA
           - PACIENTE_ALTA
           - PACIENTE_EDICION
+          - TURNO
         titulo:
           type: string
           example: Pago de Juan Pérez
+        turno:
+          $ref: "#/components/schemas/TarjetaDeTurno"
+          description: "Un turno nuevo. Lo que falta elegir viaja en null con sus\
+            \ opciones al lado (servicio, profesional u horario); no es un bloqueo.\
+            \ Cada horario lleva como id el instante de inicio en milisegundos desde\
+            \ la epoca y como etiqueta la hora en la sede (HH:mm). horaPedida y avisoPorMail\
+            \ son de solo lectura"
         venceEn:
           type: string
           format: date-time
@@ -40623,6 +40633,10 @@ components:
           $ref: "#/components/schemas/TarjetaDePaciente"
         pago:
           $ref: "#/components/schemas/TarjetaDePago"
+        turno:
+          $ref: "#/components/schemas/TarjetaDeTurno"
+          description: "El turno con el servicio, el profesional y el horario elegidos\
+            \ (inicio, el instante del horario). Observaciones hasta 500"
     ConfirmarLiquidacionDeHonorariosRequest:
       type: object
       description: "Confirma el borrador que se miro. claseIds e importeTotal son\
@@ -59487,6 +59501,44 @@ components:
           format: int64
         total:
           type: number
+    TarjetaDeTurno:
+      type: object
+      properties:
+        avisoPorMail:
+          type: boolean
+        fecha:
+          type: string
+          format: date
+        horaPedida:
+          type: string
+        horarios:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpcionDeTarjeta"
+        inicio:
+          type: string
+          format: date-time
+        nombre:
+          type: string
+        observaciones:
+          type: string
+        ofertaId:
+          type: integer
+          format: int64
+        ofertas:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpcionDeTarjeta"
+        personaId:
+          type: integer
+          format: int64
+        profesionalId:
+          type: integer
+          format: int64
+        profesionales:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpcionDeTarjeta"
     TermsResponse:
       type: object
       description: Terminos y condiciones vigentes para el alta de cuentas
