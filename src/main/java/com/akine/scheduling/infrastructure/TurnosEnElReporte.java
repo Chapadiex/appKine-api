@@ -46,9 +46,9 @@ import java.util.Set;
 public class TurnosEnElReporte implements ReporteContributor {
 
 	private static final String SECCION = "turnos";
-	private static final String FUENTE = "M12 turno";
-	private static final String CRITERIO = "inicio, instante proyectado a la zona de la sede; "
-			+ "excluye los dados de baja";
+	private static final String FUENTE = "Turnos de la agenda";
+	private static final String CRITERIO = "Por el día y la hora del turno, en el horario de la "
+			+ "sede. No cuenta los dados de baja.";
 
 	private final TurnoRepository turnos;
 
@@ -141,24 +141,26 @@ public class TurnosEnElReporte implements ReporteContributor {
 		List<IndicadorDeReporte> indicadores = List.of(
 				IndicadorDeReporte.contando("turnos-totales", "Turnos", total, FUENTE, CRITERIO),
 				IndicadorDeReporte.contando("turnos-reservados", "Reservados",
-						porEstado.get(EstadoTurnoClave.RESERVADO), FUENTE, CRITERIO),
+						porEstado.get(EstadoTurnoClave.RESERVADO), FUENTE, CRITERIO
+								+ " Un turno sigue Reservado aunque el paciente haya venido: la "
+								+ "atención se cuenta en Sesiones, no acá."),
 				IndicadorDeReporte.contando("turnos-confirmados", "Confirmados",
 						porEstado.get(EstadoTurnoClave.CONFIRMADO), FUENTE, CRITERIO),
 				IndicadorDeReporte.contando("turnos-en-espera", "En espera",
-						enEspera, FUENTE, "recepcion vigente EN_ESPERA de los turnos del periodo"),
+						enEspera, FUENTE, "Turnos del período que hoy están en la sala de espera."),
 				IndicadorDeReporte.contando(
 						"turnos-cancelados", "Cancelados", cancelados, FUENTE, CRITERIO),
 				IndicadorDeReporte.contando(
 						"turnos-ausentes", "Ausentes", ausentes, FUENTE, CRITERIO),
 				IndicadorDeReporte.contando("turnos-reprogramados", "Reprogramados", reprogramados,
-						FUENTE, "reprogramado_en no nulo, sobre turnos del periodo"),
+						FUENTE, "Turnos del período que se cambiaron de día u hora al menos una vez."),
 				IndicadorDeReporte.porcentaje("tasa-ausentismo", "Ausentismo",
 						tasaDeAusentismo(total, cancelados, ausentes),
-						FUENTE, "ausentes sobre turnos del periodo que no fueron cancelados"));
+						FUENTE, "Ausentes sobre los turnos del período que no se cancelaron."));
 
 		return new AporteDeReporte(
 				SECCION, titulo(), indicadores,
-				List.of("Dia", "Estado", "Turnos"), filas, List.of());
+				List.of("Día", "Estado", "Turnos"), filas, List.of());
 	}
 
 	/**

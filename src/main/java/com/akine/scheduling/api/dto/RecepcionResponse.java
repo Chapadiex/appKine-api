@@ -28,10 +28,15 @@ public record RecepcionResponse(
 				description = "`LLEGO` (sin validar), `VALIDADA` (se sabe como se atiende), "
 						+ "`OBSERVADA` (la validacion encontro algo: advierte, no bloquea), "
 						+ "`EN_ESPERA`, `LLAMADA`, `ANULADA` (check-in por error), `RETIRADO` (se retiro sin ser "
-						+ "atendido; la llegada consta) o `CERRADA` (el "
-						+ "turno se cancelo con la persona presente; la llegada consta).",
+						+ "atendido; la llegada consta), `CERRADA` (el "
+						+ "turno se cancelo con la persona presente; la llegada consta) o "
+						+ "`PASO_A_ATENCION` (desde 0.240.0: el profesional inicio la atencion del "
+						+ "turno; terminal, la llegada consta. No prueba que la prestacion ocurrio: "
+						+ "eso lo dice la Sesion cerrada). Una `PASO_A_ATENCION` sin `modalidad` "
+						+ "quedo **pendiente de validar**: el mostrador todavia puede validarla o "
+						+ "resolverla como Particular, y el estado no cambia.",
 				allowableValues = {"LLEGO", "VALIDADA", "OBSERVADA", "EN_ESPERA", "LLAMADA",
-						"ANULADA", "CERRADA", "RETIRADO"},
+						"ANULADA", "CERRADA", "RETIRADO", "PASO_A_ATENCION"},
 				example = "EN_ESPERA")
 		String estado,
 
@@ -40,6 +45,15 @@ public record RecepcionResponse(
 
 		@Schema(description = "Cuenta que registro la llegada.", example = "12")
 		long llegadaPorCuentaId,
+
+		@Schema(
+				description = "Desde 0.240.0. `MOSTRADOR`: check-in. `AL_INICIAR_ATENCION`: nadie "
+						+ "marco la llegada y la registro el inicio de la atencion; `llegadaEn` es la "
+						+ "hora del inicio y `llegadaPorCuentaId` quien inicio. **Las implicitas no "
+						+ "cuentan para tiempos de espera ni puntualidad.**",
+				allowableValues = {"MOSTRADOR", "AL_INICIAR_ATENCION"},
+				example = "MOSTRADOR")
+		String origenLlegada,
 
 		@Schema(
 				description = "Como se resolvio: con cobertura o Particular. Ausente mientras no se "
@@ -76,7 +90,7 @@ public record RecepcionResponse(
 		@Schema(example = "2026-09-15T12:01:00Z")
 		Instant llamadaEn,
 
-		@Schema(description = "Cuando se anulo, se cerro o la persona se retiro.", example = "2026-09-15T12:30:00Z")
+		@Schema(description = "Cuando se anulo, se cerro, la persona se retiro o paso a la atencion.", example = "2026-09-15T12:30:00Z")
 		Instant cerradaEn,
 
 		@Schema(description = "Motivo de la anulacion, de la cancelacion del turno o del retiro.", example = "El profesional se descompuso")
@@ -91,7 +105,7 @@ public record RecepcionResponse(
 	public static RecepcionResponse de(RecepcionView vista) {
 		return new RecepcionResponse(
 				vista.id(), vista.turnoId(), vista.estado(), vista.llegadaEn(),
-				vista.llegadaPorCuentaId(), vista.modalidad(), vista.practicaId(),
+				vista.llegadaPorCuentaId(), vista.origenLlegada(), vista.modalidad(), vista.practicaId(),
 				vista.coberturaId(), vista.convenioId(), vista.observacion(),
 				vista.motivoParticular(), vista.validadaEn(), vista.enEsperaDesde(),
 				vista.llamadaEn(), vista.cerradaEn(), vista.motivoCierre(), vista.version(),

@@ -162,6 +162,9 @@ La columna **Turno** es la reserva; la columna **Recepción** es el paso en el m
 - **Se retiró**: se fue sin ser atendido. La llegada consta.
 - **Anulada**: el check-in fue un error y la llegada no vale.
 - **Cerrada**: el turno se canceló con la persona presente.
+- **Pasó a atención**: el profesional inició la atención. Si nadie había marcado la llegada, la
+  registró la atención a esa hora; esas llegadas no cuentan para la espera ni la puntualidad. Si
+  la cobertura quedó sin validar, todavía podés validarla o atenderlo como Particular.
 - **Sin recepción** / **Todavía no llegó**: el paciente aún no pasó por el mostrador.
 
 ## Problemas comunes

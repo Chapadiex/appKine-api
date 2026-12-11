@@ -13,6 +13,7 @@ import com.akine.person.spi.CoberturasAplicablesDirectory;
 import com.akine.person.spi.ElegibilidadAdministrativaDirectory;
 import com.akine.person.spi.VeredictoDeElegibilidad;
 import com.akine.scheduling.domain.EstadoRecepcion;
+import com.akine.scheduling.domain.ModalidadRecepcion;
 import com.akine.scheduling.domain.PermissionCodes;
 import com.akine.scheduling.domain.Recepcion;
 import com.akine.scheduling.domain.TipoEventoRecepcion;
@@ -49,7 +50,8 @@ import java.util.Optional;
  *
  * <ol>
  *   <li><b>Ninguna transicion prueba que la prestacion ocurrio</b> (DP-05). La Sesion se abre desde
- *       el turno, con o sin recepcion, y esta clase no sabe que la Sesion existe.</li>
+ *       el turno, con o sin recepcion; al abrirse avisa por {@link #alIniciarAtencion}, que
+ *       registra la llegada si faltaba y cierra la recepcion en {@code PASO_A_ATENCION}.</li>
  *   <li><b>La elegibilidad no prueba ni impide la atencion.</b> Lo que no cumple termina en
  *       {@code OBSERVADA}, nunca en un 4xx: que falte la orden es el caso mas frecuente del
  *       mostrador, no una excepcion.</li>
@@ -74,6 +76,9 @@ public class CicloDeRecepcionService {
 	static final String PREPAGO_PENDIENTE = "PREPAGO_PENDIENTE";
 	/** Motivo del evento de espera cuando se paso sin el cobro obligatorio, por excepcion. */
 	static final String SIN_COBRO_AUTORIZADO = "SIN_COBRO_AUTORIZADO";
+	/** Motivo de la llegada implicita que se resuelve como Particular: no hay cobertura que aplique. */
+	static final String MOTIVO_PARTICULAR_AL_INICIAR = "Llegada registrada al iniciar la atencion: "
+			+ "el turno no tenia cobertura y la persona no tiene ninguna que aplique";
 	/**
 	 * Quien puede pasar a alguien sin el cobro obligatorio: el que administra la sede. La matriz
 	 * no tiene fila propia; criterio provisorio, a confirmar.
@@ -149,7 +154,9 @@ public class CicloDeRecepcionService {
 		soporte.exigirPropio(gestion, actor, organizationId, turno.getProfesionalMembershipId());
 
 		Optional<Recepcion> vigente = registro.vigente(organizationId, turnoId);
-		if (vigente.isPresent() && vigente.get().estaAbierta()) {
+		// PASO_A_ATENCION tambien: la persona ya llego —la atencion lo registro— y marcarla de nuevo
+		// en el mostrador no es una llegada nueva.
+		if (vigente.isPresent() && vigente.get().getEstado().sigueEnCurso()) {
 			return new ResultadoDeLlegada(
 					vista(organizationId, consultorioId, turno, vigente.get()), false, TurnoView.de(turno));
 		}
@@ -200,7 +207,7 @@ public class CicloDeRecepcionService {
 		PermissionDecision gestion = exigirGestion(actor, organizationId, consultorioId);
 		Turno turno = exigirTurno(organizationId, consultorioId, turnoId);
 		soporte.exigirPropio(gestion, actor, organizationId, turno.getProfesionalMembershipId());
-		Recepcion recepcion = exigirAbierta(organizationId, turnoId);
+		Recepcion recepcion = exigirRevisable(organizationId, turnoId);
 		exigirVersion(recepcion, expectedVersion);
 
 		Instant ahora = Instant.now();
@@ -208,7 +215,7 @@ public class CicloDeRecepcionService {
 		// Sin eleccion del operador vale la del turno (AKINE-05.02); sin ninguna, la primera que aplique.
 		Long elegida = coberturaId != null ? coberturaId : turno.getCoberturaId();
 		String motivo = aplicarValidacion(organizationId, sede, turno, recepcion, elegida,
-				actor.accountId(), ahora);
+				false, actor.accountId(), ahora);
 
 		Recepcion validada = registro.registrar(recepcion, TipoEventoRecepcion.VALIDACION,
 				anterior, motivo, actor.accountId(), ahora);
@@ -216,10 +223,16 @@ public class CicloDeRecepcionService {
 		return vista(organizationId, consultorioId, turno, validada);
 	}
 
-	/** Aplica la transicion de validacion y devuelve el motivo que va al evento. */
+	/**
+	 * Aplica la transicion de validacion y devuelve el motivo que va al evento.
+	 *
+	 * @param sinCoberturaEsParticular la llegada implicita de un turno reservado sin cobertura:
+	 *                                 si la persona no tiene ninguna que aplique, se atiende como
+	 *                                 Particular en vez de quedar observada
+	 */
 	private String aplicarValidacion(
 			long organizationId, ConsultorioSnapshot sede, Turno turno, Recepcion recepcion,
-			Long coberturaElegida, long cuentaId, Instant ahora) {
+			Long coberturaElegida, boolean sinCoberturaEsParticular, long cuentaId, Instant ahora) {
 
 		long consultorioId = sede.id();
 		Optional<Long> practica = Optional.ofNullable(turno.getPracticaId());
@@ -236,6 +249,10 @@ public class CicloDeRecepcionService {
 				organizationId, consultorioId, turno.getPersonaId(), practicaId, turno.getOfertaId(),
 				dia);
 		if (aplicables.isEmpty()) {
+			if (sinCoberturaEsParticular) {
+				recepcion.atenderComoParticular(MOTIVO_PARTICULAR_AL_INICIAR, cuentaId, ahora);
+				return MOTIVO_PARTICULAR_AL_INICIAR;
+			}
 			String observacion = SIN_COBERTURA_APLICABLE + ": la persona no tiene ninguna "
 					+ "cobertura que aplique a esta practica el " + dia + ".";
 			recepcion.observar(observacion, practicaId, null, null, cuentaId, ahora);
@@ -398,6 +415,93 @@ public class CicloDeRecepcionService {
 	}
 
 	// =================================================================================
+	// Inicio de la atencion — la Sesion registra la llegada (contrato 0.240.0)
+	// =================================================================================
+
+	/**
+	 * La persona paso a la atencion del turno: lo llama {@code SesionService.iniciar}, por
+	 * {@code scheduling.spi.RecepcionAlIniciarAtencion}, dentro de su transaccion.
+	 *
+	 * <ul>
+	 *   <li><b>Sin recepcion</b> (o con la unica anulada): registra la llegada implicita
+	 *       ({@code AL_INICIAR_ATENCION}, a la hora del inicio) y resuelve la cobertura como lo
+	 *       haria "Validar": con la del turno, o sin ella la primera que aplique. Vigente y elegible
+	 *       queda {@code COBERTURA}; vencida, no aplicable o con documentacion incompleta queda sin
+	 *       modalidad y con la observacion, <b>pendiente de validar</b> en el mostrador. Un turno
+	 *       reservado sin cobertura, para alguien sin ninguna que aplique, queda Particular.</li>
+	 *   <li><b>Con recepcion abierta</b> —{@code LLEGO}, {@code VALIDADA}, {@code OBSERVADA},
+	 *       {@code EN_ESPERA} o {@code LLAMADA}—: pasa a {@code PASO_A_ATENCION} tal como esta.</li>
+	 *   <li><b>Terminada</b> ({@code PASO_A_ATENCION}, {@code RETIRADO}, {@code CERRADA}) o turno
+	 *       que no admite llegada (ausente): no toca nada. Por eso es idempotente.</li>
+	 * </ul>
+	 *
+	 * <p>No exige permisos: los exigio quien inicia ({@code sesion:register}). Toma el turno
+	 * {@code FOR UPDATE}, como el check-in, asi que una llegada en el mostrador simultanea se
+	 * serializa contra esto y no choca contra {@code uk_recepcion_turno_vigente}.
+	 *
+	 * @return el cobro previo del turno tal como quedo, o vacio si el turno no existe en la sede
+	 */
+	@Transactional
+	public Optional<PrepagoView> alIniciarAtencion(
+			long organizationId, long consultorioId, long turnoId, long cuentaId) {
+
+		Optional<Turno> bloqueado = bloqueos.bloquear(organizationId, consultorioId, turnoId);
+		if (bloqueado.isEmpty()) {
+			return Optional.empty();
+		}
+		Turno turno = bloqueado.get();
+		Instant ahora = Instant.now();
+		Optional<Recepcion> vigente = registro.vigente(organizationId, turnoId);
+
+		Recepcion recepcion = vigente.orElse(null);
+		if (recepcion == null && turno.getEstado().admiteLlegada()) {
+			recepcion = llegadaImplicita(organizationId, consultorioId, turno, cuentaId, ahora);
+		}
+		if (recepcion != null && recepcion.estaAbierta()) {
+			EstadoRecepcion anterior = recepcion.getEstado();
+			recepcion.pasarAAtencion(cuentaId, ahora);
+			recepcion = registro.registrar(recepcion, TipoEventoRecepcion.INICIO_DE_ATENCION,
+					anterior, null, cuentaId, ahora);
+			log.info("Recepcion paso a la atencion: turnoId={} recepcionId={} desde={}",
+					turnoId, recepcion.getId(), anterior);
+		}
+		return Optional.of(prepagoDe(organizationId, consultorioId, turno, recepcion));
+	}
+
+	/** Con o sin recepcion: un turno ausente sin recepcion tambien tiene su cobro previo. */
+	private PrepagoView prepagoDe(long organizationId, long consultorioId, Turno turno, Recepcion recepcion) {
+		return prepago.de(organizationId, consultorioId, List.of(turno),
+				recepcion == null ? Map.of() : Map.of(turno.getId(), recepcion)).get(turno.getId());
+	}
+
+	/** El cobro previo del turno, sin escribir nada: los avisos de un inicio idempotente. */
+	@Transactional(readOnly = true)
+	public Optional<PrepagoView> prepagoAlAtender(long organizationId, long consultorioId, long turnoId) {
+		return turnos.findByIdInScope(organizationId, consultorioId, turnoId)
+				.map(turno -> prepagoDe(organizationId, consultorioId, turno,
+						registro.vigente(organizationId, turnoId).orElse(null)));
+	}
+
+	private Recepcion llegadaImplicita(
+			long organizationId, long consultorioId, Turno turno, long cuentaId, Instant ahora) {
+
+		bloqueos.forzarVersion(turno);
+		Recepcion creada = registro.registrar(
+				Recepcion.llegadaAlIniciarAtencion(turno, ahora, cuentaId),
+				TipoEventoRecepcion.LLEGADA_AL_INICIAR, null, null, cuentaId, ahora);
+		EstadoRecepcion anterior = creada.getEstado();
+		String motivo = aplicarValidacion(organizationId, exigirSede(organizationId, consultorioId),
+				turno, creada, turno.getCoberturaId(), turno.getCoberturaId() == null, cuentaId, ahora);
+		TipoEventoRecepcion tipo = creada.getModalidad() == ModalidadRecepcion.PARTICULAR
+				? TipoEventoRecepcion.PARTICULAR
+				: TipoEventoRecepcion.VALIDACION;
+		Recepcion validada = registro.registrar(creada, tipo, anterior, motivo, cuentaId, ahora);
+		log.info("Llegada implicita al iniciar la atencion: turnoId={} recepcionId={} estado={}",
+				turno.getId(), validada.getId(), validada.getEstado());
+		return validada;
+	}
+
+	// =================================================================================
 	// Lectura
 	// =================================================================================
 
@@ -464,7 +568,9 @@ public class CicloDeRecepcionService {
 		PermissionDecision gestion = exigirGestion(actor, organizationId, consultorioId);
 		Turno turno = exigirTurno(organizationId, consultorioId, turnoId);
 		soporte.exigirPropio(gestion, actor, organizationId, turno.getProfesionalMembershipId());
-		Recepcion recepcion = exigirAbierta(organizationId, turnoId);
+		// Revisable y no solo abierta: la entidad rechaza en PASO_A_ATENCION todo salvo resolver la
+		// cobertura que quedo pendiente.
+		Recepcion recepcion = exigirRevisable(organizationId, turnoId);
 		if (expectedVersion != null) {
 			exigirVersion(recepcion, expectedVersion);
 		}
@@ -494,9 +600,13 @@ public class CicloDeRecepcionService {
 				.orElseThrow(() -> new TurnoNotAccessibleException(turnoId));
 	}
 
-	private Recepcion exigirAbierta(long organizationId, long turnoId) {
+	/**
+	 * Abierta, o que paso a la atencion sin resolver la cobertura: lo que el mostrador todavia puede
+	 * validar o resolver como Particular.
+	 */
+	private Recepcion exigirRevisable(long organizationId, long turnoId) {
 		return registro.vigente(organizationId, turnoId)
-				.filter(Recepcion::estaAbierta)
+				.filter(recepcion -> recepcion.estaAbierta() || recepcion.pendienteDeValidar())
 				.orElseThrow(() -> new TransicionDeRecepcionNoPermitidaException(turnoId,
 						"no hay ninguna recepcion abierta: primero hay que registrar la llegada"));
 	}

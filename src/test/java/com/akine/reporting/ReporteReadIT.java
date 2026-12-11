@@ -181,7 +181,7 @@ class ReporteReadIT {
 
 		// El detalle tambien: una fila por caso con sesiones, solo de las suyas.
 		assertThat(detalle(clinicoB, "sesiones")).hasSize(1).first()
-				.satisfies(fila -> assertThat(fila).containsExactly("sin caso", "2"));
+				.satisfies(fila -> assertThat(fila).containsExactly("Sin caso", "2"));
 	}
 
 	@Test

@@ -61,11 +61,11 @@ import java.util.Set;
 public class ClasesEnElReporte implements ReporteContributor {
 
 	static final String SECCION = "clases";
-	private static final String FUENTE = "M28 clase_programada";
-	private static final String CRITERIO = "inicio de la clase, instante proyectado a la zona de "
-			+ "la sede; incluye las canceladas";
-	private static final String CRITERIO_OCUPACION = "inicio de la clase en el periodo; excluye "
-			+ "las canceladas y la lista de espera";
+	private static final String FUENTE = "Clases programadas";
+	private static final String CRITERIO = "Por el día y la hora de la clase, en el horario "
+			+ "de la sede. Incluye las canceladas.";
+	private static final String CRITERIO_OCUPACION = "Clases del período, sin las canceladas ni la "
+			+ "lista de espera.";
 	private static final String SIN_ESPACIO = "-";
 
 	private final ActividadEnElReporteRepository consultas;
@@ -213,21 +213,22 @@ public class ClasesEnElReporte implements ReporteContributor {
 				IndicadorDeReporte.contando("clases-programadas", "Clases programadas",
 						programadas, FUENTE, CRITERIO),
 				IndicadorDeReporte.contando("clases-dictadas", "Dictadas (cerradas)",
-						dictadas, FUENTE, CRITERIO + "; estado REALIZADA"),
+						dictadas, FUENTE, CRITERIO + " Solo las ya dictadas."),
 				IndicadorDeReporte.contando("clases-en-curso", "En curso",
-						enCurso, FUENTE, CRITERIO + "; estado EN_CURSO"),
+						enCurso, FUENTE, CRITERIO + " Solo las que están en curso."),
 				IndicadorDeReporte.contando("clases-por-dictar", "Por dictar",
-						porDictar, FUENTE, CRITERIO + "; estado PROGRAMADA"),
+						porDictar, FUENTE, CRITERIO + " Solo las que faltan dictar."),
 				IndicadorDeReporte.contando("clases-canceladas", "Canceladas",
-						canceladas, FUENTE, CRITERIO + "; estado CANCELADA"),
+						canceladas, FUENTE, CRITERIO + " Solo las canceladas."),
 				IndicadorDeReporte.contando("clases-capacidad-ofrecida", "Lugares ofrecidos",
-						capacidadOfrecida, FUENTE + " + capacidad de oferta (M27) y espacio (M04)",
-						CRITERIO_OCUPACION + "; capacidad efectiva = min(clase, oferta, espacio)"),
+						capacidadOfrecida, FUENTE + ", servicios y espacios",
+						CRITERIO_OCUPACION + " Cada clase aporta el menor cupo entre la clase, el servicio y el "
+								+ "espacio."),
 				IndicadorDeReporte.contando("clases-lugares-ocupados", "Lugares ocupados",
-						lugaresOcupados, FUENTE + " (cupo_ocupado)", CRITERIO_OCUPACION),
-				IndicadorDeReporte.porcentaje("clases-ocupacion", "Ocupacion",
+						lugaresOcupados, FUENTE, CRITERIO_OCUPACION),
+				IndicadorDeReporte.porcentaje("clases-ocupacion", "Ocupación",
 						Porcentajes.de(lugaresOcupados, capacidadOfrecida),
-						FUENTE, "lugares ocupados sobre lugares ofrecidos; " + CRITERIO_OCUPACION));
+						FUENTE, "Lugares ocupados sobre lugares ofrecidos. " + CRITERIO_OCUPACION));
 
 		return new AporteDeReporte(
 				SECCION, titulo(), indicadores,

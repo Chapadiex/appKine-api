@@ -58,10 +58,9 @@ public class RentabilidadPorServicioEnElReporte implements ReporteContributor {
 	static final String ADVERTENCIA_SIN_COSTOS = "rentabilidad-sin-costos";
 
 	private static final String MONEDA_POR_DEFECTO = "ARS";
-	private static final String CRITERIO_INSTANTE_SEDE = "instante proyectado a la zona de la sede";
-	private static final String FUENTE_EGRESOS = "M22 egreso + M27 oferta";
-	private static final String CRITERIO_EGRESOS = "registrado_en, " + CRITERIO_INSTANTE_SEDE
-			+ "; CONFIRMADO o PAGADO (excluye BORRADOR y ANULADO), como egresos-confirmados";
+	private static final String FUENTE_EGRESOS = "Gastos registrados, por servicio";
+	private static final String CRITERIO_EGRESOS = "Por el día en que se registró el gasto, en el "
+			+ "horario de la sede. Confirmados y pagados, igual que Egresos confirmados.";
 
 	private final ObligacionRepository obligaciones;
 	private final EgresoRepository egresos;
@@ -123,19 +122,19 @@ public class RentabilidadPorServicioEnElReporte implements ReporteContributor {
 		String moneda = MONEDA_POR_DEFECTO;
 		List<IndicadorDeReporte> indicadores = List.of(
 				IndicadorDeReporte.dinero("rentabilidad-ingresos", "Ingresos (devengado)", totalIngresos,
-						moneda, "M18 obligacion", "devengada_en, " + CRITERIO_INSTANTE_SEDE
-								+ "; excluye ANULADA y la baja logica; es el devengado del reporte economico"),
+						moneda, "Deudas generadas", "Por el día en que se generó la deuda, en el horario de "
+								+ "la sede. Es el mismo Producido del reporte económico."),
 				IndicadorDeReporte.dinero("rentabilidad-egresos-imputados", "Egresos imputados a servicios",
-						imputados, moneda, FUENTE_EGRESOS, CRITERIO_EGRESOS + "; con oferta"),
+						imputados, moneda, FUENTE_EGRESOS, CRITERIO_EGRESOS + " Los asignados a un servicio."),
 				IndicadorDeReporte.dinero("rentabilidad-egresos-sin-imputar", "Egresos sin imputar",
-						sinImputar, moneda, FUENTE_EGRESOS, CRITERIO_EGRESOS + "; sin oferta, no se reparten"),
+						sinImputar, moneda, FUENTE_EGRESOS, CRITERIO_EGRESOS + " Los que no tienen servicio; no se reparten."),
 				IndicadorDeReporte.dinero("rentabilidad-margen-de-servicios",
 						"Margen de los servicios (ingresos - egresos imputados)", margen, moneda,
-						"M18 obligacion - M22 egreso", "rentabilidad-ingresos - rentabilidad-egresos-imputados"),
+						"Ingresos menos gastos", "Ingresos menos egresos imputados a servicios."),
 				IndicadorDeReporte.dinero("rentabilidad-resultado",
 						"Resultado (margen - egresos sin imputar)", margen.subtract(sinImputar), moneda,
-						"M18 obligacion - M22 egreso",
-						"rentabilidad-margen-de-servicios - rentabilidad-egresos-sin-imputar"));
+						"Ingresos menos gastos",
+						"Margen de los servicios menos egresos sin imputar."));
 
 		Set<Long> ofertaIds = new HashSet<>(ingresos.keySet());
 		ofertaIds.addAll(costos.keySet());

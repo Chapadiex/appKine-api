@@ -25,7 +25,8 @@ import org.springframework.stereotype.Component;
  * <pre>
  *   hay anticipo vigente del turno                 -&gt; REGISTRADO (cualquiera sea el modo),
  *                                                     con la cuenta de abajo (08/12/2026)
- *   la recepcion esta anulada o cerrada            -&gt; NO_EXIGIDO
+ *   la recepcion esta anulada, cerrada o retirada  -&gt; NO_EXIGIDO (PASO_A_ATENCION no: sigue
+ *                                                     la cuenta como si estuviera abierta)
  *   el centro tiene el cobro previo APAGADO        -&gt; NO_EXIGIDO, con el importe informativo
  *                                                     si el paciente ya llego (05/12/2026)
  *   validada con COBERTURA y el paciente paga cero -&gt; NO_EXIGIDO
@@ -125,7 +126,9 @@ public class PrepagoDeRecepcion {
 			long organizationId, long consultorioId, ModoCobroPrevio modo, Turno turno,
 			Recepcion recepcion, Optional<PrecioDeOferta> precio) {
 
-		if (!recepcion.estaAbierta()) {
+		// PASO_A_ATENCION cierra la recepcion pero no la cuenta: la persona se esta atendiendo y lo
+		// que no se cobro sigue pendiente (contrato 0.240.0, aviso al profesional).
+		if (!recepcion.getEstado().sigueEnCurso()) {
 			return PrepagoView.noExigido();
 		}
 		if (recepcion.getModalidad() != ModalidadRecepcion.COBERTURA) {

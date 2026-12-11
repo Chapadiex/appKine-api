@@ -65,7 +65,11 @@ class AllowableValuesDelDominioTest {
 			Map.entry("TratamientoResponse.lateralidad", Lateralidad.class),
 			Map.entry("TratamientoEnVersionResponse.lateralidad", Lateralidad.class),
 			Map.entry("MedicionEnVersionResponse.tipo", MedicionTipo.class),
-			Map.entry("MedicionEnVersionResponse.lateralidad", LateralidadMedicion.class));
+			Map.entry("MedicionEnVersionResponse.lateralidad", LateralidadMedicion.class),
+			Map.entry("AvisoDeAtencionResponse.codigo",
+					com.akine.scheduling.spi.RecepcionAlIniciarAtencion.CodigoDeAviso.class),
+			Map.entry("AvisoDeAtencionResponse.concepto",
+					com.akine.scheduling.spi.RecepcionAlIniciarAtencion.ConceptoDeAviso.class));
 
 	/**
 	 * Campos de entrada que aceptan a proposito solo una parte del enum: publican un subconjunto, en el

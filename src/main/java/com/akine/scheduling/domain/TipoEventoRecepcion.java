@@ -9,7 +9,7 @@ package com.akine.scheduling.domain;
  */
 public enum TipoEventoRecepcion {
 
-	/** La persona llego (check-in). Unico evento cuyo estado anterior es {@code null}. */
+	/** La persona llego (check-in en el mostrador). Su estado anterior es {@code null}. */
 	LLEGADA,
 
 	/** El servidor valido la cobertura y la documentacion: VALIDADA u OBSERVADA. */
@@ -31,5 +31,14 @@ public enum TipoEventoRecepcion {
 	CIERRE_POR_CANCELACION,
 
 	/** La persona se retiro sin ser atendida, con motivo obligatorio (U-21). */
-	RETIRO
+	RETIRO,
+
+	/**
+	 * Llegada implicita: nadie la marco en el mostrador y la registro el inicio de la atencion
+	 * ({@link OrigenLlegada#AL_INICIAR_ATENCION}). Tambien tiene estado anterior {@code null}.
+	 */
+	LLEGADA_AL_INICIAR,
+
+	/** El profesional abrio la Sesion del turno: la recepcion pasa a {@code PASO_A_ATENCION}. */
+	INICIO_DE_ATENCION
 }

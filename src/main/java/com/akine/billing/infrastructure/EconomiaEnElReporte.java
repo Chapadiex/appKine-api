@@ -59,10 +59,22 @@ public class EconomiaEnElReporte implements ReporteContributor {
 	private static final String SECCION = "economia";
 	private static final String MONEDA_POR_DEFECTO = "ARS";
 
-	private static final String CRITERIO_INSTANTE_SEDE =
-			"instante proyectado a la zona de la sede";
-	private static final String CRITERIO_FECHA_NEGOCIO =
-			"fecha_negocio, que ya es una fecha local de la sede";
+	private static final String FUENTE_DEUDAS = "Deudas de pacientes y financiadores";
+	private static final String FUENTE_COBROS = "Cobros registrados";
+	private static final String FUENTE_CAJA = "Movimientos de caja";
+	private static final String FUENTE_EGRESOS = "Gastos registrados";
+	private static final String CRITERIO_DEVENGADO =
+			"Por el día en que se generó la deuda, en el horario de la sede. No cuenta las anuladas "
+					+ "ni las dadas de baja.";
+	private static final String CRITERIO_COBRADO =
+			"Por el día del cobro, en el horario de la sede. No cuenta los cobros dados de baja.";
+	private static final String CRITERIO_CAJA_INGRESOS =
+			"Por el día de la jornada de caja. Solo entradas en efectivo, que cuentan para el arqueo.";
+	private static final String CRITERIO_CAJA_EGRESOS =
+			"Por el día de la jornada de caja. Solo salidas en efectivo, que cuentan para el arqueo.";
+	private static final String CRITERIO_EGRESOS_CONFIRMADOS =
+			"Por el día en que se registró el gasto, en el horario de la sede. Gastos confirmados "
+					+ "y pagados.";
 
 	private final ObligacionRepository obligaciones;
 	private final CobroRepository cobros;
@@ -146,52 +158,49 @@ public class EconomiaEnElReporte implements ReporteContributor {
 
 		List<IndicadorDeReporte> indicadores = List.of(
 				IndicadorDeReporte.dinero("devengado", "Producido (devengado)", devengado, moneda,
-						"M18 obligacion",
-						"devengada_en, " + CRITERIO_INSTANTE_SEDE
-								+ "; excluye ANULADA y la baja logica"),
+						FUENTE_DEUDAS, CRITERIO_DEVENGADO),
 				IndicadorDeReporte.dinero("devengado-anulado", "Devengado anulado",
-						devengadoAnulado, moneda, "M18 obligacion",
-						"devengada_en, " + CRITERIO_INSTANTE_SEDE + "; solo ANULADA"),
+						devengadoAnulado, moneda, FUENTE_DEUDAS,
+						"Por el día en que se generó la deuda, en el horario de la sede. Solo las "
+								+ "anuladas."),
 				// El saldo es un derivado materializado que refleja HOY, no el dia de corte.
 				// Reconstruirlo a una fecha exigiria restar las imputaciones posteriores, que es
 				// una segunda formula de la misma cosa. Se declara en vez de fingirse exacto.
 				IndicadorDeReporte.dinero("deuda-vigente", "Deuda vigente", deudaVigente, moneda,
-						"M18 obligacion",
-						"saldo actual, NO reconstruido a la fecha de corte; PENDIENTE y PARCIAL"),
-				IndicadorDeReporte.dinero("cobrado", "Cobrado", cobrado, moneda, "M19 cobro",
-						"cobrado_en, " + CRITERIO_INSTANTE_SEDE + "; excluye la baja logica"),
+						FUENTE_DEUDAS,
+						"Lo que se debe hoy, no a la fecha de cierre del período. Deudas pendientes "
+								+ "y pagadas en parte."),
+				IndicadorDeReporte.dinero("cobrado", "Cobrado", cobrado, moneda, FUENTE_COBROS,
+						CRITERIO_COBRADO),
 				IndicadorDeReporte.dinero("caja-ingresos-efectivo", "Ingresos de caja (efectivo)",
-						cajaIngresos, moneda, "M20 movimiento_caja",
-						CRITERIO_FECHA_NEGOCIO + "; tipo INGRESO, solo lo que afecta el arqueo"),
+						cajaIngresos, moneda, FUENTE_CAJA, CRITERIO_CAJA_INGRESOS),
 				IndicadorDeReporte.dinero("caja-egresos-efectivo", "Egresos de caja (efectivo)",
-						cajaEgresos, moneda, "M20 movimiento_caja",
-						CRITERIO_FECHA_NEGOCIO + "; tipo EGRESO, solo lo que afecta el arqueo"),
+						cajaEgresos, moneda, FUENTE_CAJA, CRITERIO_CAJA_EGRESOS),
 				IndicadorDeReporte.dinero("caja-diferencias-de-arqueo", "Diferencias de arqueo",
-						diferenciasDeArqueo, moneda, "M20 jornada_caja",
-						CRITERIO_FECHA_NEGOCIO + "; solo jornadas CERRADAS"),
+						diferenciasDeArqueo, moneda, "Cierres de caja",
+						"Por el día de la jornada de caja. Solo jornadas cerradas."),
 				IndicadorDeReporte.dinero("egresos-confirmados", "Egresos confirmados",
-						egresosConfirmados, moneda, "M22 egreso",
-						"registrado_en, " + CRITERIO_INSTANTE_SEDE
-								+ "; estados CONFIRMADO y PAGADO"),
+						egresosConfirmados, moneda, FUENTE_EGRESOS, CRITERIO_EGRESOS_CONFIRMADOS),
 				IndicadorDeReporte.dinero("egresos-saldo-pendiente", "Egresos por pagar",
-						egresosPendientes, moneda, "M22 egreso",
-						"saldo actual, NO reconstruido a la fecha de corte; solo CONFIRMADO"),
+						egresosPendientes, moneda, FUENTE_EGRESOS,
+						"Lo que queda por pagar hoy, no a la fecha de cierre del período. Solo "
+								+ "gastos confirmados."),
 
 				// --- La reconciliacion: dos numeros y su resta, nunca una suma ------------
 				IndicadorDeReporte.dinero("conciliacion-cobrado-efectivo",
-						"Cobrado en efectivo (M19)", cobradoEfectivo, moneda, "M19 cobro_medio",
-						"cobrado_en, " + CRITERIO_INSTANTE_SEDE + "; medio EFECTIVO; excluye los anulados"),
+						"Cobrado en efectivo", cobradoEfectivo, moneda, FUENTE_COBROS,
+						"Por el día del cobro, en el horario de la sede. Solo la parte pagada en "
+								+ "efectivo, sin los cobros anulados."),
 				IndicadorDeReporte.dinero("conciliacion-caja-de-cobros",
-						"Entrado al cajon por cobros (M20)", cajaDeCobros, moneda,
-						"M20 movimiento_caja",
-						CRITERIO_FECHA_NEGOCIO + "; tipo_origen COBRO, afecta el arqueo; "
-								+ "excluye los ingresos revertidos por anular el cobro"),
+						"Entrado a la caja por cobros", cajaDeCobros, moneda, FUENTE_CAJA,
+						"Por el día de la jornada de caja. Solo lo que entró por cobros en "
+								+ "efectivo, sin lo que se devolvió al anular un cobro."),
 				IndicadorDeReporte.dinero("conciliacion-diferencia",
-						"Diferencia de conciliacion (deberia ser cero)",
+						"Diferencia entre cobros y caja (debería ser cero)",
 						cobradoEfectivo.subtract(cajaDeCobros), moneda,
-						"M19 cobro_medio menos M20 movimiento_caja",
-						"resta de los dos anteriores; distinta de cero significa plata cobrada "
-								+ "en efectivo que no entro a ninguna caja, o al reves"));
+						"Cobrado en efectivo menos lo entrado a la caja por cobros",
+						"Si no da cero, hay plata cobrada en efectivo que no entró a ninguna caja, "
+								+ "o al revés."));
 
 		return AporteDeReporte.de(SECCION, titulo(), indicadores);
 	}
@@ -232,22 +241,15 @@ public class EconomiaEnElReporte implements ReporteContributor {
 
 		String moneda = MONEDA_POR_DEFECTO;
 		return List.of(
-				dinero("devengado", "Producido (devengado)", moneda, "M18 obligacion",
-						"devengada_en, " + CRITERIO_INSTANTE_SEDE + "; excluye ANULADA y la baja logica",
-						devengado),
-				dinero("cobrado", "Cobrado", moneda, "M19 cobro",
-						"cobrado_en, " + CRITERIO_INSTANTE_SEDE + "; excluye la baja logica", cobrado),
-				dinero("caja-ingresos-efectivo", "Ingresos de caja (efectivo)", moneda,
-						"M20 movimiento_caja",
-						CRITERIO_FECHA_NEGOCIO + "; tipo INGRESO, solo lo que afecta el arqueo",
-						cajaIngresos),
-				dinero("caja-egresos-efectivo", "Egresos de caja (efectivo)", moneda,
-						"M20 movimiento_caja",
-						CRITERIO_FECHA_NEGOCIO + "; tipo EGRESO, solo lo que afecta el arqueo",
-						cajaEgresos),
-				dinero("egresos-confirmados", "Egresos confirmados", moneda, "M22 egreso",
-						"registrado_en, " + CRITERIO_INSTANTE_SEDE + "; estados CONFIRMADO y PAGADO",
-						egresosConfirmados));
+				dinero("devengado", "Producido (devengado)", moneda, FUENTE_DEUDAS,
+						CRITERIO_DEVENGADO, devengado),
+				dinero("cobrado", "Cobrado", moneda, FUENTE_COBROS, CRITERIO_COBRADO, cobrado),
+				dinero("caja-ingresos-efectivo", "Ingresos de caja (efectivo)", moneda, FUENTE_CAJA,
+						CRITERIO_CAJA_INGRESOS, cajaIngresos),
+				dinero("caja-egresos-efectivo", "Egresos de caja (efectivo)", moneda, FUENTE_CAJA,
+						CRITERIO_CAJA_EGRESOS, cajaEgresos),
+				dinero("egresos-confirmados", "Egresos confirmados", moneda, FUENTE_EGRESOS,
+						CRITERIO_EGRESOS_CONFIRMADOS, egresosConfirmados));
 	}
 
 	private static SerieDiaria dinero(

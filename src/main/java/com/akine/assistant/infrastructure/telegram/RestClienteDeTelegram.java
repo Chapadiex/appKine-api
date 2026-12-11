@@ -75,7 +75,9 @@ class RestClienteDeTelegram implements ClienteDeTelegram {
 		JsonNode boton = update.path("callback_query");
 		if (!boton.isMissingNode()) {
 			JsonNode de = boton.path("from");
-			return new Novedad(updateId, boton.path("message").path("chat").path("id").asLong(), null,
+			JsonNode delBot = boton.path("message");
+			return new Novedad(updateId, delBot.path("chat").path("id").asLong(),
+					delBot.has("message_id") ? delBot.path("message_id").asLong() : null,
 					de.path("id").asLong(), nombre(de), null, null, null, null, boton.path("id").asString(),
 					boton.path("data").asString(""));
 		}
@@ -112,18 +114,54 @@ class RestClienteDeTelegram implements ClienteDeTelegram {
 			cuerpo.put("reply_parameters", Map.of("message_id", responderA, "allow_sending_without_reply", true));
 		}
 		if (!botones.isEmpty()) {
-			// Un boton por fila: los nombres de pacientes no entran de a dos.
-			cuerpo.put("reply_markup", Map.of("inline_keyboard", botones.stream()
-					.map(b -> List.of(Map.of("text", b.texto(), "callback_data", b.datos())))
-					.toList()));
+			cuerpo.put("reply_markup", Map.of("inline_keyboard", teclado(botones)));
 		}
 		llamar(token, "sendMessage", cuerpo);
 	}
 
 	@Override
-	public void contestarBoton(String token, String callbackId) {
+	public void editar(String token, long chatId, long mensajeId, String texto, List<Boton> botones) {
+		Map<String, Object> cuerpo = new LinkedHashMap<>();
+		cuerpo.put("chat_id", chatId);
+		cuerpo.put("message_id", mensajeId);
+		cuerpo.put("text", texto);
+		cuerpo.put("disable_web_page_preview", true);
+		// Sin reply_markup Telegram conserva los botones: un teclado vacio es lo que los saca.
+		cuerpo.put("reply_markup", Map.of("inline_keyboard", teclado(botones)));
+		llamar(token, "editMessageText", cuerpo);
+	}
+
+	/**
+	 * Los botones en filas. Sin fila, cada uno en la suya: los nombres de pacientes no entran de a
+	 * dos. Con la misma fila ("Confirmar" y "Descartar"), juntos.
+	 */
+	static List<List<Map<String, String>>> teclado(List<Boton> botones) {
+		List<List<Map<String, String>>> filas = new ArrayList<>();
+		Integer filaAnterior = null;
+		for (Boton b : botones) {
+			Map<String, String> boton = Map.of("text", b.texto(), "callback_data", b.datos());
+			if (b.fila() != null && b.fila().equals(filaAnterior) && !filas.isEmpty()) {
+				filas.get(filas.size() - 1).add(boton);
+			}
+			else {
+				List<Map<String, String>> fila = new ArrayList<>();
+				fila.add(boton);
+				filas.add(fila);
+			}
+			filaAnterior = b.fila();
+		}
+		return filas;
+	}
+
+	@Override
+	public void contestarBoton(String token, String callbackId, String aviso) {
+		Map<String, Object> cuerpo = new LinkedHashMap<>();
+		cuerpo.put("callback_query_id", callbackId);
+		if (aviso != null && !aviso.isBlank()) {
+			cuerpo.put("text", aviso);
+		}
 		try {
-			llamar(token, "answerCallbackQuery", Map.of("callback_query_id", callbackId));
+			llamar(token, "answerCallbackQuery", cuerpo);
 		}
 		catch (FalloDeTelegram vencido) {
 			// Un boton viejo ya no se puede contestar: no impide procesarlo.

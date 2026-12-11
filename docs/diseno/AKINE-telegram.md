@@ -37,15 +37,31 @@ gratis, y cada centro crea su bot en minutos.
 4. El texto entra a `AsistenteService.consultar` con la ruta `telegram`, que le agrega al agente
    una línea de contexto: si nombran al paciente sólo por el nombre, buscarlo primero entre los
    turnos de hoy de quien escribe y después entre sus atendidos.
-5. **Lo que el asistente propone se confirma solo** con `AccionesDelAsistente.confirmar`, salvo
-   que la tarjeta tenga bloqueos o algo para elegir (varios turnos, varios casos, posible
-   duplicado): entonces el bot lo dice y no carga. Los tratamientos no reconocidos se sacan de la
-   tarjeta; lo dicho queda completo en la nota de cierre, que es la frase entera.
+5. **Nada se graba sin confirmar** (10/12/2026; antes se confirmaba solo). Lo que el asistente
+   propone llega como resumen en texto (`ResumenParaTelegram`: paciente, monto y medio, turno,
+   tratamientos, nota, si cierra la sesión, datos del alta o del cambio) con los botones
+   **Confirmar** y **Descartar**. Vale para todos los tipos de acción.
+   - Solo quien mandó el mensaje puede tocarlos (misma cuenta y misma sede); a otro del grupo
+     Telegram le muestra «Solo quien mandó el mensaje puede confirmarlo».
+   - Al tocar uno, el mensaje se edita: quedan el resumen y el resultado («✅ …» con el enlace,
+     «✖️ Descartado», «⌛ Venció») y desaparecen los botones. Dos toques seguidos no confirman dos
+     veces: la propuesta sale de la memoria antes de confirmar, y la tabla la toma una sola vez.
+   - Si el módulo la rechaza (caja cerrada, deuda ya saldada) o algo falla, los botones vuelven:
+     resuelto el problema, se puede confirmar de nuevo.
+   - No se ofrece para confirmar lo que tiene bloqueos o algo para elegir (varios turnos, varios
+     casos, falta el monto o el medio de pago, caja cerrada para efectivo, alta sin nombre y
+     apellido, posible duplicado): el bot lo dice y pide mandar el mensaje de nuevo con el dato.
+     En Telegram no se edita la tarjeta.
+   - Los tratamientos no reconocidos se sacan de la tarjeta y el resumen los nombra; lo dicho
+     queda completo en la nota de cierre, que es la frase entera.
+   - La propuesta se recuerda en memoria hasta que vence (`akine.asistente.acciones.vigencia-minutos`,
+     15 por defecto): la tabla guarda solo ids y confirmar pide la tarjeta. Si otra instancia toma
+     el bot o la API se reinicia, el botón responde «ya no está vigente: mandá el mensaje de nuevo».
 6. Si el agente no sabe de qué persona se habla, el bot pregunta con botones. El texto se
    recuerda en memoria 15 minutos; sólo quien mandó el mensaje puede elegir.
 
-Confirmar solo es seguro por lo mismo que en la pantalla: la confirmación revalida todo por el
-camino normal de cada módulo, con los permisos de la cuenta, y queda auditada.
+La confirmación revalida todo por el camino normal de cada módulo, con los permisos de la cuenta,
+y queda auditada, igual que en la pantalla.
 
 ## 5. Decisiones
 
@@ -81,5 +97,5 @@ se sondea nada). Para que cargue hacen falta además `akine.asistente.enabled`,
   enlace que manda el bot.
 - Telegram ve el contenido de los mensajes (los bots no tienen cifrado de punta a punta): entra en
   el consentimiento de IA del centro.
-- Las aclaraciones con botones viven en memoria de la instancia: si otra instancia toma el bot,
-  el botón responde «mandá el mensaje de nuevo».
+- Las aclaraciones y las propuestas con botones viven en memoria de la instancia: si otra
+  instancia toma el bot, el botón responde «mandá el mensaje de nuevo».

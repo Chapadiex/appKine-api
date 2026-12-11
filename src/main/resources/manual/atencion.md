@@ -46,6 +46,12 @@ empezar con el nuevo o mantener los dos.
 Sin el permiso para escribir en la historia no se ofrece crear un diagnóstico: si no hay un caso
 activo para elegir, la atención arranca directo, sin preguntar.
 
+Iniciar la atención también registra la llegada en la recepción: si nadie la marcó en el
+mostrador, queda registrada a la hora en que empezaste, y si el paciente estaba en la sala de
+espera, sale de ella. Si el centro cobra antes de atender y todavía no se cobró, la atención
+arranca igual y la pantalla avisa **Falta cobrar**, con el importe si se conoce: el cobro se hace
+en la recepción.
+
 La atención se ve entera en una sola pantalla: arriba la **Evaluación** y el **Tratamiento
 aplicado**; abajo el **Examen físico**, las **Notas** y el **Cierre**. En la fila del título están el
 caso con su diagnóstico, el selector **Sesión rápida** o **Evaluación completa**, **Guardar** y

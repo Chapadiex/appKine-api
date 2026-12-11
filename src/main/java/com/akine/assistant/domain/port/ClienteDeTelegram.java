@@ -19,8 +19,22 @@ public interface ClienteDeTelegram {
 	/** {@code sendMessage}, en respuesta a un mensaje si {@code responderA} no es {@code null}. */
 	void enviar(String token, long chatId, Long responderA, String texto, List<Boton> botones);
 
+	/**
+	 * {@code editMessageText}: reemplaza el texto de un mensaje del bot y deja solo {@code botones}
+	 * (vacio: le saca los que tenia, para que no se puedan volver a tocar).
+	 */
+	void editar(String token, long chatId, long mensajeId, String texto, List<Boton> botones);
+
 	/** {@code answerCallbackQuery}: saca el reloj del boton tocado. */
-	void contestarBoton(String token, String callbackId);
+	default void contestarBoton(String token, String callbackId) {
+		contestarBoton(token, callbackId, null);
+	}
+
+	/**
+	 * {@code answerCallbackQuery} con un aviso breve que Telegram muestra solo a quien toco el boton,
+	 * o sin aviso si {@code aviso} es {@code null}.
+	 */
+	void contestarBoton(String token, String callbackId, String aviso);
 
 	/** {@code getFile} y la descarga del archivo. */
 	byte[] descargar(String token, String fileId, long maxBytes);
@@ -28,13 +42,21 @@ public interface ClienteDeTelegram {
 	record IdentidadDelBot(long id, String usuario, String nombre) {
 	}
 
-	/** Un boton debajo del mensaje: al tocarlo vuelve {@code datos} (hasta 64 bytes). */
-	record Boton(String texto, String datos) {
+	/**
+	 * Un boton debajo del mensaje: al tocarlo vuelve {@code datos} (hasta 64 bytes). Los botones con
+	 * la misma {@code fila} van uno al lado del otro; sin fila, cada uno en la suya.
+	 */
+	record Boton(String texto, String datos, Integer fila) {
+
+		public Boton(String texto, String datos) {
+			this(texto, datos, null);
+		}
 	}
 
 	/**
 	 * Un update, ya reducido a lo que el asistente usa: un mensaje (texto o voz) o un boton tocado.
 	 *
+	 * @param mensajeId  el mensaje recibido; en un boton tocado, el mensaje del bot que lo tenia
 	 * @param vozFileId el archivo de la nota de voz o del audio, o {@code null}
 	 * @param callbackId el boton tocado, o {@code null} si es un mensaje
 	 */

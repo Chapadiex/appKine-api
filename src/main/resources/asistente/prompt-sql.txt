@@ -66,8 +66,9 @@ autorizaciones(autorizacion_id, persona_id, orden_id, financiador, practica_id, 
   -- estado: PENDIENTE, APROBADA, OBSERVADA, RECHAZADA. saldo = autorizadas - consumidas.
 lista_espera(espera_id, persona_id, servicio_id, profesional_id, caso_id, fecha_desde, fecha_hasta, dias_semana, hora_desde, hora_hasta, prioridad, estado, turno_id, creada_en, cerrada_en)
   -- estado: ACTIVA, ASIGNADA, DESCARTADA. prioridad: NORMAL, ALTA, URGENTE.
-recepciones(recepcion_id, turno_id, persona_id, estado, modalidad, practica_id, llegada_en, fecha, validada_en, en_espera_desde, llamada_en, cerrada_en)
-  -- llegadas del día. estado: LLEGO, VALIDADA, OBSERVADA, EN_ESPERA, LLAMADA, CERRADA, ANULADA, RETIRADO. modalidad: COBERTURA o PARTICULAR.
+recepciones(recepcion_id, turno_id, persona_id, estado, modalidad, practica_id, llegada_en, fecha, validada_en, en_espera_desde, llamada_en, cerrada_en, origen_llegada)
+  -- llegadas del día. estado: LLEGO, VALIDADA, OBSERVADA, EN_ESPERA, LLAMADA, CERRADA, ANULADA, RETIRADO, PASO_A_ATENCION (el profesional inició la atención). modalidad: COBERTURA o PARTICULAR.
+  -- origen_llegada: MOSTRADOR o AL_INICIAR_ATENCION (nadie marcó la llegada; llegada_en es la hora del inicio de la atención). Para tiempos de espera o puntualidad usar solo origen_llegada = 'MOSTRADOR'.
 productos(producto_id, nombre, tipo, servicio_id, creditos, precio, moneda, vigencia_dias, vigencia_desde, vigencia_hasta, activo)
   -- tipo: PACK o ABONO.
 pases(pase_id, persona_id, producto_id, producto, tipo, servicio_id, precio, moneda, creditos_iniciales, creditos_usados, creditos_disponibles, vigencia_desde, vigencia_hasta, estado, renovacion_automatica, vendido_en, anulado_en)

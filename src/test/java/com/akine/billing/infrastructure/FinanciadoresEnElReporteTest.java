@@ -249,8 +249,8 @@ class FinanciadoresEnElReporteTest {
 
 		assertThat(valorDe(aporte, "cobrado-de-lotes-del-periodo")).isEqualByComparingTo(bd("70000"));
 		assertThat(valorDe(aporte, "cobrado-de-financiadores")).isEqualByComparingTo(bd("45000"));
-		assertThat(criterioDe(aporte, "cobrado-de-financiadores")).contains("fecha_pago");
-		assertThat(criterioDe(aporte, "cobrado-de-lotes-del-periodo")).contains("solapa");
+		assertThat(criterioDe(aporte, "cobrado-de-financiadores")).contains("pagó el financiador");
+		assertThat(criterioDe(aporte, "cobrado-de-lotes-del-periodo")).contains("toca el del reporte");
 	}
 
 	@Test
@@ -309,9 +309,9 @@ class FinanciadoresEnElReporteTest {
 			assertThat(indicador.moneda()).isEqualTo("ARS");
 		});
 		// Tres fuentes distintas y cada una lo dice: M18 la deuda, M21 el lote, M21 el pago.
-		assertThat(fuenteDe(aporte, "prestado")).contains("M18");
-		assertThat(fuenteDe(aporte, "presentado")).contains("presentacion");
-		assertThat(fuenteDe(aporte, "cobrado-de-financiadores")).contains("financiador_pago");
+		assertThat(fuenteDe(aporte, "prestado")).contains("obras sociales");
+		assertThat(fuenteDe(aporte, "presentado")).contains("Presentaciones");
+		assertThat(fuenteDe(aporte, "cobrado-de-financiadores")).contains("Pagos de financiadores");
 	}
 
 	@Test
@@ -321,7 +321,7 @@ class FinanciadoresEnElReporteTest {
 		// numero contra un reporte viejo va a ver diferencias legitimas, y el criterio es lo unico
 		// que se las explica.
 		assertThat(criterioDe(contributor.aportar(consulta()), "pendiente"))
-				.contains("NO reconstruido");
+				.contains("no a la fecha de cierre");
 	}
 
 	@Test
@@ -331,7 +331,7 @@ class FinanciadoresEnElReporteTest {
 		// convertida con la zona del servidor, cae en el dia siguiente. El reporte no falla, da
 		// otro numero, y por eso el criterio nombra la zona de la sede.
 		assertThat(criterioDe(contributor.aportar(consulta()), "prestado"))
-				.contains("zona de la sede");
+				.contains("horario de la sede");
 	}
 
 	@Test

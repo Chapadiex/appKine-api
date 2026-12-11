@@ -161,10 +161,72 @@ class RecepcionTest {
 	}
 
 	@Test
-	@DisplayName("EstadoRecepcion: solo ANULADA, CERRADA y RETIRADO estan cerradas")
+	@DisplayName("EstadoRecepcion: solo ANULADA, CERRADA, RETIRADO y PASO_A_ATENCION estan cerradas")
 	void abiertas() {
 		assertThat(EstadoRecepcion.values()).filteredOn(e -> !e.estaAbierta())
-				.containsExactly(EstadoRecepcion.ANULADA, EstadoRecepcion.CERRADA, EstadoRecepcion.RETIRADO);
+				.containsExactly(EstadoRecepcion.ANULADA, EstadoRecepcion.CERRADA, EstadoRecepcion.RETIRADO,
+						EstadoRecepcion.PASO_A_ATENCION);
+	}
+
+	@Test
+	@DisplayName("0.240.0: desde cualquier estado abierto pasa a la atencion; terminal y con la llegada intacta")
+	void paso_a_atencion() {
+		Recepcion llamada = nueva();
+		llamada.validarConCobertura(33L, 412L, 9L, 9L, AHORA);
+		llamada.pasarAEspera(AHORA);
+		llamada.llamar(9L, AHORA);
+		llamada.pasarAAtencion(55L, AHORA.plusSeconds(300));
+		assertThat(llamada.getEstado()).isEqualTo(EstadoRecepcion.PASO_A_ATENCION);
+		assertThat(llamada.getCerradaEn()).isEqualTo(AHORA.plusSeconds(300));
+		assertThat(llamada.getLlegadaEn()).isEqualTo(AHORA);
+		assertThat(llamada.pendienteDeValidar()).as("ya tenia modalidad").isFalse();
+		assertThatThrownBy(() -> llamada.pasarAAtencion(55L, AHORA))
+				.isInstanceOf(TransicionDeRecepcionNoPermitidaException.class);
+		assertThatThrownBy(() -> llamada.validarConCobertura(33L, 412L, 9L, 9L, AHORA))
+				.as("resuelta: no se revalida")
+				.isInstanceOf(TransicionDeRecepcionNoPermitidaException.class);
+
+		Recepcion retirada = nueva();
+		retirada.retirar("Se fue", 9L, AHORA);
+		assertThatThrownBy(() -> retirada.pasarAAtencion(55L, AHORA))
+				.isInstanceOf(TransicionDeRecepcionNoPermitidaException.class);
+	}
+
+	@Test
+	@DisplayName("0.240.0: sin modalidad queda pendiente de validar, y validarla no la saca de PASO_A_ATENCION")
+	void pendiente_de_validar() {
+		Recepcion observada = nueva();
+		observada.observar("SIN_COBERTURA_APLICABLE: nada", 33L, null, null, 9L, AHORA);
+		observada.pasarAAtencion(55L, AHORA);
+		assertThat(observada.pendienteDeValidar()).isTrue();
+
+		observada.observar("DOCUMENTACION_INCOMPLETA: falta la orden", 33L, 412L, 9L, 9L, AHORA);
+		assertThat(observada.getEstado()).isEqualTo(EstadoRecepcion.PASO_A_ATENCION);
+		assertThat(observada.pendienteDeValidar()).isTrue();
+
+		observada.validarConCobertura(33L, 412L, 9L, 9L, AHORA);
+		assertThat(observada.getEstado()).isEqualTo(EstadoRecepcion.PASO_A_ATENCION);
+		assertThat(observada.getModalidad()).isEqualTo(ModalidadRecepcion.COBERTURA);
+		assertThat(observada.pendienteDeValidar()).isFalse();
+
+		Recepcion sinValidar = nueva();
+		sinValidar.pasarAAtencion(55L, AHORA);
+		sinValidar.atenderComoParticular("Abona", 9L, AHORA);
+		assertThat(sinValidar.getEstado()).isEqualTo(EstadoRecepcion.PASO_A_ATENCION);
+		assertThat(sinValidar.getModalidad()).isEqualTo(ModalidadRecepcion.PARTICULAR);
+	}
+
+	@Test
+	@DisplayName("0.240.0: la llegada implicita lleva su origen; la del mostrador, MOSTRADOR")
+	void origen_de_la_llegada() {
+		assertThat(nueva().getOrigenLlegada()).isEqualTo(OrigenLlegada.MOSTRADOR);
+		Turno turno = new Turno(1L, 7L, 42L, 128L, 31L, null,
+				AHORA.plus(Duration.ofHours(1)), AHORA.plus(Duration.ofHours(2)), 9L, AHORA, null, null);
+		ReflectionTestUtils.setField(turno, "id", 301L);
+		Recepcion implicita = Recepcion.llegadaAlIniciarAtencion(turno, AHORA, 55L);
+		assertThat(implicita.getOrigenLlegada()).isEqualTo(OrigenLlegada.AL_INICIAR_ATENCION);
+		assertThat(implicita.getLlegadaPorCuentaId()).isEqualTo(55L);
+		assertThat(implicita.getEstado()).isEqualTo(EstadoRecepcion.LLEGO);
 	}
 
 	@Test
