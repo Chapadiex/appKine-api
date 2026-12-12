@@ -7,11 +7,19 @@ import com.akine.encounter.domain.Sesion;
 import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
 import com.akine.encounter.domain.evolucion.DatosDelCaso;
 import com.akine.organization.spi.ConsultorioSnapshot;
+import com.akine.scheduling.spi.TurnoDelCasoSnapshot;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
-/** Lo que el analisis calculo, junto con lo que hizo falta leer para calcularlo. */
+/**
+ * Lo que el analisis calculo, junto con lo que hizo falta leer para calcularlo.
+ *
+ * @param zona  la zona de la sede
+ * @param hoy   el dia del calculo en esa zona
+ */
 record CasoAnalizado(
 		ConsultorioSnapshot sede,
 		CasoDetalleSnapshot caso,
@@ -20,5 +28,8 @@ record CasoAnalizado(
 		boolean recortada,
 		Optional<PlanVigenteSnapshot> plan,
 		DatosDelCaso datos,
-		AnalisisDeEvolucion analisis) {
+		AnalisisDeEvolucion analisis,
+		List<TurnoDelCasoSnapshot> turnos,
+		ZoneId zona,
+		LocalDate hoy) {
 }

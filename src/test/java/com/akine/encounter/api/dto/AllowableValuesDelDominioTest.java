@@ -13,6 +13,7 @@ import com.akine.encounter.domain.ProximaConducta;
 import com.akine.encounter.domain.Tolerancia;
 import com.akine.encounter.domain.evolucion.CodigoDeHallazgo;
 import com.akine.encounter.domain.evolucion.Hallazgo;
+import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -69,14 +70,24 @@ class AllowableValuesDelDominioTest {
 			Map.entry("AvisoDeAtencionResponse.codigo",
 					com.akine.scheduling.spi.RecepcionAlIniciarAtencion.CodigoDeAviso.class),
 			Map.entry("AvisoDeAtencionResponse.concepto",
-					com.akine.scheduling.spi.RecepcionAlIniciarAtencion.ConceptoDeAviso.class));
+					com.akine.scheduling.spi.RecepcionAlIniciarAtencion.ConceptoDeAviso.class),
+			Map.entry("EvolucionDelCasoSesion.refiere", Evolucion.class),
+			Map.entry("EvolucionDelCasoSesion.tolerancia", Tolerancia.class),
+			Map.entry("EvolucionDelCasoCambioDelDolor.estado", LecturaDelCaso.Estado.class),
+			Map.entry("EvolucionDelCasoLecturaDeMedida.estado", LecturaDelCaso.Estado.class),
+			Map.entry("EvolucionDelCasoItemParaHoy.clave", LecturaDelCaso.ClaveParaHoy.class),
+			Map.entry("EvolucionDeLaPersonaCaso.lateralidad", Lateralidad.class));
 
 	/**
 	 * Campos de entrada que aceptan a proposito solo una parte del enum: publican un subconjunto, en el
 	 * orden del enum, y cada valor tiene que existir en el dominio. Responder una sugerencia no puede
 	 * volverla {@code PENDIENTE}.
 	 */
-	private static final Set<String> SUBCONJUNTOS = Set.of("SugerenciaDeEvolucionRespuestaRequest.respuesta");
+	private static final Set<String> SUBCONJUNTOS = Set.of("SugerenciaDeEvolucionRespuestaRequest.respuesta",
+			// La lectura de una medida no tiene basal: nunca EMPEZO_BAJO.
+			"EvolucionDelCasoLecturaDeMedida.estado",
+			// El problema tiene lado solo si es IZQUIERDA, DERECHA o BILATERAL.
+			"EvolucionDeLaPersonaCaso.lateralidad");
 
 	@Test
 	@DisplayName("Los allowableValues de encounter coinciden exactamente con su enum de dominio")

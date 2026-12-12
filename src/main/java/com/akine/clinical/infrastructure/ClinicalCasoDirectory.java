@@ -10,6 +10,9 @@ import com.akine.clinical.spi.CasoSnapshot;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.akine.clinical.spi.CasoDeLaHistoriaSnapshot;
+
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -60,6 +63,22 @@ public class ClinicalCasoDirectory implements CasoDirectory {
 						caso.getEstado().name(),
 						caso.getDiagnosticoPresuntivo(),
 						caso.getObjetivoTerapeutico()));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<CasoDeLaHistoriaSnapshot> deLaHistoria(long organizationId, long historiaClinicaId) {
+		return casos.buscarDeHistoria(organizationId, historiaClinicaId, false).stream()
+				.map(c -> new CasoDeLaHistoriaSnapshot(
+						c.getId(),
+						c.getNumeroCaso(),
+						c.getEstado().name(),
+						c.getDiagnosticoPresuntivo(),
+						c.getAbiertoEn(),
+						c.getCerradoEn(),
+						c.getMotivoCierre(),
+						c.getOfertaConsultorioId()))
+				.toList();
 	}
 
 	/**
