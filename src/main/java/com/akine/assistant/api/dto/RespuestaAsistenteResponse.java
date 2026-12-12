@@ -40,14 +40,30 @@ public record RespuestaAsistenteResponse(
 				description = "Las herramientas que llamo el asistente para responder, en orden, con su entrada: "
 						+ "para mostrar como lo resolvio. Tambien en las propuestas de accion, que terminan con la llamada "
 						+ "a proponer_accion"))
-		List<LlamadaDeHerramientaResponse> herramientas) {
+		List<LlamadaDeHerramientaResponse> herramientas,
+		@ArraySchema(arraySchema = @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+				description = "Los pasajes de la bibliografia del centro que respaldan la respuesta; vacio si no se "
+						+ "uso la bibliografia"))
+		List<FuenteDelAsistenteResponse> fuentes) {
 
 	public static RespuestaAsistenteResponse de(RespuestaDelAsistente r) {
 		return new RespuestaAsistenteResponse(r.texto(), InterpretacionDto.de(r.interpretacion()), r.resultado().name(),
 				r.filas(), r.opciones().stream().map(o -> new OpcionDePersonaResponse(o.personaId(), o.etiqueta())).toList(),
 				r.enlace(), r.advertencias(), r.consulta(), AccionPropuestaResponse.de(r.accion()),
 				r.herramientas().stream().map(h -> new LlamadaDeHerramientaResponse(h.herramienta(), h.entrada(),
-						h.sinPermiso(), h.filas())).toList());
+						h.sinPermiso(), h.filas())).toList(),
+				r.fuentes().stream().map(p -> new FuenteDelAsistenteResponse(p.libroId(), p.titulo(), p.paginaDesde(),
+						p.paginaHasta(), p.extracto())).toList());
+	}
+
+	/** Un pasaje de la bibliografia del centro usado para responder. */
+	@Schema(name = "FuenteDelAsistente", description = "Un pasaje de la bibliografia del centro usado para responder")
+	public record FuenteDelAsistenteResponse(
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED) long libroId,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED) String titulo,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED) int paginaDesde,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED) int paginaHasta,
+			@Schema(requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 300) String extracto) {
 	}
 
 	/** Una herramienta que llamo el asistente. */

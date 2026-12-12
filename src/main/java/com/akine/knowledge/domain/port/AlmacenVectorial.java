@@ -9,6 +9,9 @@ import java.util.List;
  */
 public interface AlmacenVectorial {
 
+	/** Si la organizacion tiene algun libro activo y en estado LISTO. */
+	boolean hayLibrosListos(long orgId);
+
 	/**
 	 * Los {@code k} fragmentos mas parecidos a {@code consulta} (vector normalizado) entre los que
 	 * tienen vector de {@code modelo}, por puntaje descendente.

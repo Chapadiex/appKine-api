@@ -6,14 +6,15 @@ rutas: ["/asistente"]
 permisos: [asistente:use]
 funcionIa: ASISTENTE
 relacionadas: [reportes, recepcion-del-dia, asistencia, consultar-biblioteca]
-palabras: [preguntar datos, chat, quién viene hoy, cuánto se facturó, vino el paciente, turnos cancelados, consulta en lenguaje natural, inteligencia artificial, registrar pago, cargar asistencia, dar turno, agendar turno, cómo lo resolví, telegram, bot, audio, vincular telegram, cargar por telegram]
+palabras: [preguntar datos, chat, preguntar por los libros, bibliografía en el asistente, quién viene hoy, cuánto se facturó, vino el paciente, turnos cancelados, consulta en lenguaje natural, inteligencia artificial, registrar pago, cargar asistencia, dar turno, agendar turno, cómo lo resolví, telegram, bot, audio, vincular telegram, cargar por telegram]
 ---
 
 ## Para qué sirve
 
 Es una charla para preguntar en tus palabras sobre los datos disponibles en la sede en la que
 estás: si una persona vino o tiene la sesión cargada, quiénes vienen un día, qué cobertura tiene un
-paciente, cuánto se facturó, cómo se usa una pantalla, o una pregunta abierta que cruce varios datos.
+paciente, cuánto se facturó, cómo se usa una pantalla, qué dice la bibliografía del centro sobre un tema, o una
+pregunta abierta que cruce varios datos.
 También podés contarle algo que pasó, como «Juan pagó 15.000 en efectivo», y te prepara el registro.
 
 > [!importante]
@@ -54,6 +55,23 @@ una sede elegida y el navegador puede grabar (el sitio abierto con HTTPS).
 El botón se puede arrastrar a cualquier lugar. Cuando llega una respuesta con el panel cerrado, el
 borde late. Para esconderlo, tocá la **×** chica que tiene al lado; vuelve con :icono[chispa]:
 **Asistente**, al pie del menú, que lo muestra y lo oculta. La elección queda en ese navegador.
+
+### Preguntar por la bibliografía del centro
+
+Si tu centro tiene la bibliografía prendida y tenés el permiso para consultarla, el asistente
+también busca en los libros cargados.
+
+1. Escribí la pregunta como siempre, por ejemplo «¿Qué dice la bibliografía sobre la lumbalgia
+   crónica?» o «Juan tiene lumbalgia, ¿qué ejercicios describen los libros?».
+2. La respuesta sale **solo** de los libros del centro y nombra el libro y las páginas. Debajo,
+   **Fuentes (N)** muestra cada pasaje usado. Podés pedirle que lo resuma o que lo explique.
+3. Si los libros no lo tratan, te dice **«No encontré eso en la bibliografía del centro, así que no
+   te lo puedo responder.»** y no completa con lo que sabe por su cuenta. Si el centro todavía no
+   cargó libros, también lo avisa.
+
+> [!importante]
+> Lo que dicen los libros es orientativo y no es una indicación para un paciente: eso lo decide el
+> profesional.
 
 ### Revisar la respuesta
 
@@ -100,6 +118,10 @@ Para dejar de cargar desde ese Telegram, tocá **Desvincular**.
 
 ## Problemas comunes
 
+- **«No encontré eso en la bibliografía del centro, así que no te lo puedo responder.»**: los libros
+  cargados no lo tratan. Probá con otras palabras o pedí que se cargue bibliografía.
+- **Pregunté por un tema de los libros y no los buscó**: la bibliografía puede estar apagada en el
+  centro o te falta el permiso para consultarla.
 - **El bot dice que no conoce tu cuenta**: todavía no te vinculaste, o el código venció. Pedí otro
   con **Otro código**.
 - **No veo la franja Telegram**: el centro no conectó un bot. Lo conecta quien administra el centro

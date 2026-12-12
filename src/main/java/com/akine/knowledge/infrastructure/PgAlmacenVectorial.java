@@ -60,6 +60,12 @@ public class PgAlmacenVectorial implements AlmacenVectorial {
 		this.lectura.setReadOnly(true);
 	}
 
+	@Override
+	public boolean hayLibrosListos(long orgId) {
+		return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM libro l"
+				+ " WHERE l.organization_id = ? AND l.activo = true AND l.estado = 'LISTO')", Boolean.class, orgId));
+	}
+
 	// ---------------------------------------------------------------- vector
 
 	@Override

@@ -70,6 +70,7 @@ public interface PasosDeLaConsulta {
 			Map.entry("portal", "Revisando el portal del paciente"),
 			Map.entry("reporte", "Armando el reporte"),
 			Map.entry("como_se_hace", MANUAL),
+			Map.entry("buscar_en_bibliografia", "Buscar en la bibliografía"),
 			Map.entry("consulta_sql", "Consultando los datos de la sede"),
 			Map.entry("consulta_sql_clinica", "Consultando los datos clínicos"));
 }

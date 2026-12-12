@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.244.0
+  version: 0.247.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -47825,6 +47825,30 @@ components:
       - paginaDesde
       - paginaHasta
       - titulo
+    FuenteDelAsistente:
+      type: object
+      description: Un pasaje de la bibliografia del centro usado para responder
+      properties:
+        extracto:
+          type: string
+          maxLength: 300
+        libroId:
+          type: integer
+          format: int64
+        paginaDesde:
+          type: integer
+          format: int32
+        paginaHasta:
+          type: integer
+          format: int32
+        titulo:
+          type: string
+      required:
+      - extracto
+      - libroId
+      - paginaDesde
+      - paginaHasta
+      - titulo
     FuncionIaResponse:
       type: object
       description: Estado de una funcion de IA
@@ -57927,6 +57951,12 @@ components:
           items:
             type: object
             additionalProperties: true
+        fuentes:
+          type: array
+          description: Los pasajes de la bibliografia del centro que respaldan la
+            respuesta; vacio si no se uso la bibliografia
+          items:
+            $ref: "#/components/schemas/FuenteDelAsistente"
         herramientas:
           type: array
           description: "Las herramientas que llamo el asistente para responder, en\
@@ -57963,6 +57993,7 @@ components:
       required:
       - advertencias
       - filas
+      - fuentes
       - herramientas
       - interpretacion
       - opciones

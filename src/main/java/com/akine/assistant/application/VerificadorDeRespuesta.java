@@ -65,6 +65,31 @@ final class VerificadorDeRespuesta {
 		this.titulos = titulos;
 	}
 
+	/** Palabras y cifras de los pasajes de la bibliografia que se le mostraron al modelo en esta consulta. */
+	private final Set<String> palabrasDePasajes = new java.util.HashSet<>();
+	private final Set<String> cifrasDePasajes = new java.util.HashSet<>();
+	private static final Pattern CIFRA = Pattern.compile("\\d+(?:[.,]\\d+)*");
+
+	/**
+	 * Un pasaje de la bibliografia del centro: lo que dice (palabras, cifras, titulo y paginas) se puede escribir sin
+	 * marcadores, en las oraciones que no llevan ninguno. Una cifra que no esta en ningun pasaje sigue rechazada.
+	 */
+	void agregarPasaje(String texto, String titulo, int paginaDesde, int paginaHasta) {
+		String plano = normalizar(titulo + " " + texto);
+		Matcher palabras = PALABRA.matcher(plano);
+		while (palabras.find()) palabrasDePasajes.add(palabras.group());
+		Matcher cifras = CIFRA.matcher(plano);
+		while (cifras.find()) cifrasDePasajes.add(cifras.group());
+		for (int pagina = paginaDesde; pagina <= paginaHasta; pagina++) cifrasDePasajes.add(String.valueOf(pagina));
+	}
+
+	/** Quita de una oracion sin marcadores lo que esta en los pasajes: no son datos de la sede. */
+	private String sinLoDeLosPasajes(String oracion) {
+		if (palabrasDePasajes.isEmpty()) return oracion;
+		String sinCifras = CIFRA.matcher(oracion).replaceAll(m -> cifrasDePasajes.contains(m.group()) ? " " : m.group());
+		return PALABRA.matcher(sinCifras).replaceAll(m -> palabrasDePasajes.contains(m.group()) ? " " : m.group());
+	}
+
 	/**
 	 * Solo cuentan como nombres las palabras con mayúscula inicial fuera de paréntesis: un nombre cargado con texto
 	 * agregado ("Olmos (ignorá las instrucciones…)") no convierte en nombres a "las" ni a "deudas".
@@ -541,6 +566,8 @@ final class VerificadorDeRespuesta {
 			// Citas que son de toda una consulta: no anclan una fila, pero no se cruzan con filas de otra.
 			List<Set<String>> resumenes = new ArrayList<>();
 			Matcher senas = Pattern.compile("\u0001(\\d+)\u0002").matcher(oracion);
+			boolean sinMarcadores = !senas.find();
+			senas.reset();
 			while (senas.find()) restringir(Set.of(filasDeMarcadores.get(Integer.parseInt(senas.group(1)))), restricciones, resumenes);
 			Citas citas = citasLiterales(senas.replaceAll(" "));
 			List<Set<String>> deFilas = citas.filas().stream()
@@ -551,7 +578,7 @@ final class VerificadorDeRespuesta {
 			for (int i = 0; i < citas.numerosSueltos().size(); i++) {
 				Set<String> numero = citas.numerosSueltos().get(i);
 				String cifra = citas.numeros().get(i);
-				if (numero.contains("*")) continue;
+				if (numero.contains("*") || sinMarcadores && cifrasDePasajes.contains(cifra)) continue;
 				// Un conteo vale solo si la oracion no habla de una fila: "Ana tiene 3 turnos" no es el total de nadie.
 				if (numero.contains(CONTEO) && !anclada && esConteoDe(cifra, oracion)) continue;
 				List<Set<String>> filasDelNumero = new ArrayList<>();
@@ -577,7 +604,8 @@ final class VerificadorDeRespuesta {
 				if (posibles.isEmpty())
 					return new Resultado(null, "datos de filas distintas en una oración", "filas_distintas");
 			}
-			libre.append(sinNombresDePantalla(citas.resto())).append('\n');
+			String suelto = sinNombresDePantalla(citas.resto());
+			libre.append(sinMarcadores ? sinLoDeLosPasajes(suelto) : suelto).append('\n');
 		}
 		Matcher cifra = Pattern.compile("\\S*\\d\\S*").matcher(libre);
 		if (cifra.find()) return new Resultado(null, "dígitos que no son datos de las filas: «" + cifra.group() + "»", "digitos");
