@@ -2,6 +2,7 @@ package com.akine.assistant.application;
 
 import com.akine.assistant.application.RespuestaDelAsistente.AccionParaConfirmar;
 import com.akine.assistant.spi.DatosDePersona;
+import com.akine.assistant.spi.Periodo;
 import com.akine.assistant.spi.Tarjeta;
 import com.akine.assistant.spi.Tarjeta.ClaseEnTarjeta;
 import com.akine.assistant.spi.Tarjeta.ImputacionEnTarjeta;
@@ -12,6 +13,7 @@ import com.akine.assistant.spi.Tarjeta.TarjetaDeAtencion;
 import com.akine.assistant.spi.Tarjeta.TarjetaDeLlegada;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePaciente;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePago;
+import com.akine.assistant.spi.Tarjeta.TarjetaDeTurno;
 import com.akine.assistant.spi.Tarjeta.TratamientoEnTarjeta;
 
 import java.math.BigDecimal;
@@ -38,6 +40,9 @@ final class ResumenParaTelegram {
 	private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm", ES_AR);
 	private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy", ES_AR);
 	private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM", ES_AR);
+	private static final DateTimeFormatter DIA_DEL_TURNO_CON_ANIO = DateTimeFormatter.ofPattern("EEEE dd/MM/yyyy", ES_AR);
+	/** Cuantos horarios libres se nombran en un mensaje: los demas, en AKINE. */
+	private static final int HORARIOS_NOMBRADOS = 8;
 	private static final Map<String, String> MEDIOS = Map.of(
 			"EFECTIVO", "Efectivo",
 			"TRANSFERENCIA", "Transferencia",
@@ -69,6 +74,7 @@ final class ResumenParaTelegram {
 					"Turno de las " + HORA.format(l.hora().atZone(zona)));
 			case TarjetaDeAsistencia a -> asistencia(a, zona);
 			case TarjetaDePaciente p -> paciente(p);
+			case TarjetaDeTurno t -> turno(t, zona);
 		};
 	}
 
@@ -114,6 +120,72 @@ final class ResumenParaTelegram {
 		}
 		lineas.add(a.cerrar() ? "Cierra la sesión" : "La sesión queda abierta");
 		return lineas;
+	}
+
+	private static List<String> turno(TarjetaDeTurno t, ZoneId zona) {
+		List<String> lineas = new ArrayList<>();
+		agregar(lineas, "Servicio", etiqueta(t.ofertas(), t.ofertaId()));
+		agregar(lineas, "Profesional", etiqueta(t.profesionales(), t.profesionalId()));
+		if (t.inicio() != null) {
+			lineas.add("Día: " + DIA_DEL_TURNO_CON_ANIO.format(t.fecha()) + " a las " + HORA.format(t.inicio().atZone(zona)));
+		}
+		agregar(lineas, "Observaciones", t.observaciones());
+		lineas.add(t.avisoPorMail() ? t.nombre() + " recibe el aviso por mail"
+				: t.nombre() + " no tiene mail cargado: no le llega el aviso");
+		return lineas;
+	}
+
+	/**
+	 * Lo que falta elegir de un turno, con lo que hay que hacer (textos de la maqueta del 10/12/2026), o
+	 * {@code null} si se puede confirmar. En Telegram no se elige: se manda el mensaje de nuevo.
+	 */
+	static String eleccionDeTurno(TarjetaDeTurno t) {
+		if (t.ofertaId() == null) {
+			return "No sé qué servicio es el turno de " + t.nombre() + ": puede ser "
+					+ enumerar(t.ofertas().stream().map(o -> servicio(o.etiqueta())).toList())
+					+ ". Mandá el mensaje de nuevo diciendo cuál, o reservalo desde AKINE.";
+		}
+		String servicio = servicio(etiqueta(t.ofertas(), t.ofertaId()));
+		String dia = Periodo.dia(t.fecha());
+		String profesional = etiqueta(t.profesionales(), t.profesionalId());
+		if (t.inicio() == null) {
+			if (t.horarios().isEmpty()) {
+				return "El " + dia + " no hay horarios libres para " + servicio
+						+ (profesional == null ? "" : " con " + profesional)
+						+ ". Mandá el mensaje de nuevo con otro día, o reservalo desde AKINE.";
+			}
+			List<String> libres = t.horarios().stream().limit(HORARIOS_NOMBRADOS).map(OpcionDeTarjeta::etiqueta).toList();
+			String hora = t.horaPedida() == null ? "esa hora" : "las " + t.horaPedida();
+			return (profesional == null
+					? "A " + hora + " no hay ningún profesional libre para " + servicio + ". Ese día hay libre: "
+					: "A " + hora + " " + profesional + " ya tiene un turno. Ese día tiene libre: ")
+					+ enumerar(libres) + (t.horarios().size() > libres.size() ? " (y más)" : "")
+					+ ". Mandá el mensaje de nuevo con el horario, o reservalo desde AKINE.";
+		}
+		if (t.profesionalId() == null && !t.profesionales().isEmpty()) {
+			return servicio + " el " + dia + " a las " + t.horaPedida() + " lo pueden atender "
+					+ enumerar(t.profesionales().stream().map(OpcionDeTarjeta::etiqueta).toList())
+					+ ". Mandá el mensaje de nuevo diciendo con quién.";
+		}
+		return null;
+	}
+
+	/** La hora del horario elegido, por su opcion (ya en la zona de la sede) o la pedida. */
+	/** "Kinesiología · 45 min" → "Kinesiología". */
+	private static String servicio(String etiqueta) {
+		if (etiqueta == null) {
+			return "el servicio";
+		}
+		int corte = etiqueta.lastIndexOf(" · ");
+		return corte < 0 ? etiqueta : etiqueta.substring(0, corte);
+	}
+
+	/** "a", "a y b", "a, b y c". */
+	static String enumerar(List<String> items) {
+		if (items.size() <= 1) {
+			return String.join("", items);
+		}
+		return String.join(", ", items.subList(0, items.size() - 1)) + " y " + items.getLast();
 	}
 
 	private static List<String> asistencia(TarjetaDeAsistencia a, ZoneId zona) {

@@ -129,6 +129,39 @@ class MensajesDeTelegramConfirmacionTest {
 		verify(acciones, never()).confirmar(any(), anyLong(), anyLong(), any());
 	}
 
+	private static Tarjeta.TarjetaDeTurno turno(Instant inicio, List<Tarjeta.OpcionDeTarjeta> horarios) {
+		return new Tarjeta.TarjetaDeTurno(7L, "Juan Strudel", 70L,
+				List.of(new Tarjeta.OpcionDeTarjeta(70L, "Kinesiología · 45 min")), 11L,
+				List.of(new Tarjeta.OpcionDeTarjeta(11L, "Laura Gómez")), LocalDate.of(2026, 12, 16), inicio, horarios,
+				null, "10:00", true);
+	}
+
+	@Test
+	void un_turno_libre_pregunta_si_lo_reserva_con_los_botones() {
+		elAsistentePropone(turno(Instant.parse("2026-12-16T13:00:00Z"), List.of()), List.of());
+
+		List<Boton> botones = propuesta();
+
+		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+		verify(telegram).enviar(eq("t"), eq(CHAT), eq(11L), texto.capture(), any());
+		assertThat(texto.getValue()).contains("Servicio: Kinesiología · 45 min", "Profesional: Laura Gómez",
+				"Juan Strudel recibe el aviso por mail", "¿Lo reservo?").doesNotContain("¿Lo cargo?");
+		assertThat(botones).extracting(Boton::texto).containsExactly("✅ Confirmar", "✖️ Descartar");
+	}
+
+	@Test
+	void un_turno_ocupado_no_ofrece_confirmar_y_pide_el_horario() {
+		Instant once = Instant.parse("2026-12-16T14:30:00Z");
+		elAsistentePropone(turno(null, List.of(new Tarjeta.OpcionDeTarjeta(once.toEpochMilli(), "11:30"))), List.of());
+
+		escribe("Agendale a Juan Strudel kinesiología el martes a las 10 con Laura");
+
+		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
+		verify(telegram).enviar(eq("t"), eq(CHAT), eq(11L), texto.capture(), eq(List.of()));
+		assertThat(texto.getValue()).isEqualTo("A las 10:00 Laura Gómez ya tiene un turno. Ese día tiene libre: 11:30. "
+				+ "Mandá el mensaje de nuevo con el horario, o reservalo desde AKINE.");
+	}
+
 	@Test
 	void confirmar_graba_y_deja_el_resultado_sin_botones() {
 		elAsistentePropone(pago("EFECTIVO"), List.of());

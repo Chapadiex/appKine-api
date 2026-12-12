@@ -33,6 +33,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -103,6 +104,8 @@ class AsistenteAccionesIT {
 	/** La tecnica que se registra como tratamiento realizado. */
 	private long practicaId;
 	private String practica;
+	/** El dia de los turnos que da el asistente: dentro de dos semanas, con el profesional de 09 a 13. */
+	private LocalDate diaDeTurnos;
 
 	@BeforeAll
 	void sembrar() throws Exception {
@@ -152,6 +155,17 @@ class AsistenteAccionesIT {
 				VALUES (?, ?, ?, ?, (CURRENT_TIMESTAMP - INTERVAL '5 years'), 'TECNICA', true, 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""", admin.organizationId(), especialidadId, "PR-" + s, practica);
+
+		// La agenda del profesional para los turnos que da el asistente: ese dia de la semana, de 09 a 13.
+		diaDeTurnos = LocalDate.now(zonaDeLaSede()).plusDays(15);
+		jdbc.update("""
+				INSERT INTO profesional_disponibilidad
+				       (organization_id, consultorio_id, membership_id, dia_semana, hora_desde, hora_hasta,
+				        vigencia_desde, active, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, CAST('09:00' AS time), CAST('13:00' AS time),
+				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", admin.organizationId(), admin.consultorioId(), profesionalMembershipId,
+				diaDeTurnos.getDayOfWeek().getValue());
 
 		// Caja abierta en cero en el centro A; el centro B queda sin caja.
 		jdbc.update("""
@@ -671,6 +685,102 @@ class AsistenteAccionesIT {
 				Integer.class, otroCentro.organizationId())).isZero();
 	}
 
+	// ============================================================================ i. turno
+
+	@Test
+	void un_turno_se_propone_sin_reservar_y_al_confirmar_se_reserva_una_sola_vez() throws Exception {
+		String apellido = "Turnero" + sufijo();
+		long personaId = paciente(admin, apellido, "Juan", "turnero-" + sufijo() + "@ejemplo.test", null);
+		Instant nueve = diaDeTurnos.atTime(9, 0).atZone(zonaDeLaSede()).toInstant();
+
+		JsonNode r = decir(admin, "Agendale a " + apellido + " kinesiologia el " + diaDeTurnos + " a las 9",
+				turnoPedido(apellido, "09:00"));
+
+		assertThat(r.get("resultado").asString()).as(r.toString()).isEqualTo("PROPUESTA");
+		JsonNode accion = r.get("accion");
+		assertThat(accion.get("tipo").asString()).isEqualTo("TURNO");
+		assertThat(accion.get("bloqueos")).as(accion.toString()).isEmpty();
+		JsonNode turno = accion.get("turno");
+		assertThat(turno.get("personaId").asLong()).isEqualTo(personaId);
+		assertThat(turno.get("ofertaId").asLong()).isEqualTo(ofertaId);
+		assertThat(turno.get("profesionalId").asLong()).isEqualTo(profesionalMembershipId);
+		assertThat(Instant.parse(turno.get("inicio").asString())).isEqualTo(nueve);
+		assertThat(turno.get("avisoPorMail").asBoolean()).isTrue();
+		assertThat(turno.get("horarios").toString()).contains("\"09:00\"", "\"12:30\"");
+		long accionId = accion.get("id").asLong();
+		assertThat(turnosDe(personaId)).as("proponer no reserva").isZero();
+
+		JsonNode primera = confirmar(admin, admin.consultorioId(), accionId, "turno", turno, 200);
+
+		assertThat(primera.get("estado").asString()).as(primera.toString()).isEqualTo("CONFIRMADA");
+		Map<String, Object> fila = jdbc.queryForMap("SELECT id, persona_id, profesional_membership_id, inicio, estado "
+				+ "FROM turno WHERE organization_id = ? AND idempotency_key = ?", admin.organizationId(),
+				"asistente-accion-" + accionId);
+		long turnoId = ((Number) fila.get("id")).longValue();
+		assertThat(((Number) fila.get("persona_id")).longValue()).isEqualTo(personaId);
+		assertThat(((Number) fila.get("profesional_membership_id")).longValue()).isEqualTo(profesionalMembershipId);
+		assertThat(((java.sql.Timestamp) fila.get("inicio")).toInstant()).isEqualTo(nueve);
+		assertThat(fila.get("estado")).isEqualTo("RESERVADO");
+		assertThat(primera.get("enlace").asString()).isEqualTo("/agenda?fecha=" + diaDeTurnos + "&turno=" + turnoId);
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox WHERE organization_id = ? "
+				+ "AND tipo = 'TURNO_RESERVADO' AND clave_idempotente = ?", Integer.class, admin.organizationId(),
+				"turno-reservado:" + turnoId)).as("el aviso sale como en cualquier reserva").isEqualTo(1);
+
+		// Confirmar otra vez: lo mismo, sin un segundo turno.
+		JsonNode segunda = confirmar(admin, admin.consultorioId(), accionId, "turno", turno, 200);
+
+		assertThat(segunda.get("estado").asString()).isEqualTo("CONFIRMADA");
+		assertThat(segunda.get("enlace").asString()).isEqualTo(primera.get("enlace").asString());
+		assertThat(turnosDe(personaId)).isEqualTo(1);
+		assertThat(estadoDeLaAccion(accionId)).isEqualTo("CONFIRMADA");
+	}
+
+	@Test
+	void un_horario_que_se_ocupa_entre_proponer_y_confirmar_se_rechaza_con_un_motivo_legible() throws Exception {
+		String apellido = "Tardio" + sufijo();
+		long personaId = paciente(admin, apellido, "Rita", null, null);
+		long otro = paciente(admin, "Ganador" + sufijo(), "Otro", null, null);
+		Instant diez = diaDeTurnos.atTime(10, 0).atZone(zonaDeLaSede()).toInstant();
+
+		JsonNode accion = decir(admin, "Agendale a " + apellido + " kinesiologia el " + diaDeTurnos + " a las 10",
+				turnoPedido(apellido, "10:00")).get("accion");
+		assertThat(accion).isNotNull();
+		assertThat(Instant.parse(accion.get("turno").get("inicio").asString())).isEqualTo(diez);
+		long accionId = accion.get("id").asLong();
+
+		// Mientras la tarjeta espera, otro toma el horario.
+		turnoEn(otro, diez);
+
+		JsonNode resultado = confirmar(admin, admin.consultorioId(), accionId, "turno", accion.get("turno"), 200);
+
+		assertThat(resultado.get("estado").asString()).as(resultado.toString()).isEqualTo("RECHAZADA");
+		assertThat(resultado.get("texto").asString()).contains("elegí otro");
+		assertThat(turnosDe(personaId)).isZero();
+		assertThat(estadoDeLaAccion(accionId)).as("queda abierta para elegir otro horario").isEqualTo("PROPUESTA");
+
+		// Pedido de nuevo: la tarjeta ya no pone las 10 y ofrece los libres del dia, sin elegir por vos.
+		JsonNode otraVez = decir(admin, "Agendale a " + apellido + " kinesiologia el " + diaDeTurnos + " a las 10",
+				turnoPedido(apellido, "10:00")).get("accion");
+		JsonNode inicio = otraVez.get("turno").get("inicio");
+		assertThat(inicio == null || inicio.isNull()).as(otraVez.toString()).isTrue();
+		assertThat(otraVez.get("turno").get("horarios").toString()).doesNotContain("\"10:00\"").contains("\"10:30\"");
+		assertThat(otraVez.get("bloqueos")).isEmpty();
+	}
+
+	@Test
+	void sin_dia_o_sin_hora_el_asistente_los_pide_y_no_arma_tarjeta() throws Exception {
+		String apellido = "Sinhora" + sufijo();
+		paciente(admin, apellido, "Leo", null, null);
+		Map<String, Object> entendido = new LinkedHashMap<>(turnoPedido(apellido, "10:00"));
+		entendido.remove("hora");
+
+		JsonNode r = decir(admin, "Agendale a " + apellido + " kinesiologia el " + diaDeTurnos, entendido);
+
+		assertThat(r.get("resultado").asString()).as(r.toString()).isEqualTo("RESPONDIDA");
+		assertThat(r.get("texto").asString()).contains("la hora");
+		assertThat(r.get("accion") == null || r.get("accion").isNull()).isTrue();
+	}
+
 	// ============================================================================ soporte
 
 	/**
@@ -731,6 +841,34 @@ class AsistenteAccionesIT {
 				+ "/confirmacion", sesion.token(), JSON.writeValueAsString(Map.of(bloque, tarjeta)));
 		assertThat(r.statusCode()).as(r.body()).isEqualTo(esperado);
 		return JSON.readTree(r.body());
+	}
+
+	private Map<String, Object> turnoPedido(String apellido, String hora) {
+		Map<String, Object> entendido = new LinkedHashMap<>();
+		entendido.put("accion", "TURNO");
+		entendido.put("persona", apellido);
+		entendido.put("oferta_id", ofertaId);
+		entendido.put("profesional_id", profesionalMembershipId);
+		entendido.put("fecha", diaDeTurnos.toString());
+		entendido.put("hora", hora);
+		return entendido;
+	}
+
+	private int turnosDe(long personaId) {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM turno WHERE persona_id = ? AND deleted_at IS NULL",
+				Integer.class, personaId);
+	}
+
+	/** Un turno de otro paciente con el profesional, insertado directo: el que gana la carrera. */
+	private void turnoEn(long personaId, Instant inicio) {
+		jdbc.update("""
+				INSERT INTO turno (organization_id, consultorio_id, oferta_id, practica_id, persona_id,
+				                   profesional_membership_id, inicio, fin, estado,
+				                   reservado_por_cuenta_id, reservado_en, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'RESERVADO', ?, CURRENT_TIMESTAMP, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", admin.organizationId(), admin.consultorioId(), ofertaId, ofertaPracticaId, personaId,
+				profesionalMembershipId, java.sql.Timestamp.from(inicio),
+				java.sql.Timestamp.from(inicio.plusSeconds(30 * 60)), admin.cuentaId());
 	}
 
 	private String estadoDeLaAccion(long accionId) {

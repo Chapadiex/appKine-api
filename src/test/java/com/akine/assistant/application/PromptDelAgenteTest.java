@@ -49,6 +49,13 @@ class PromptDelAgenteTest {
 		assertThat(prompt).contains("consulta_sql_clinica");
 	}
 
+	/** El turno se propone con lo dicho: sin fecha u hora el sistema las pide (AKINE-asistente-acciones §6.7). */
+	@Test
+	void el_prompt_dice_que_el_turno_no_inventa_fecha_ni_hora() throws IOException {
+		assertThat(prompt()).contains("agendale a Juan kinesiología el martes a las 10 con Laura",
+				"Para dar un turno (tipo TURNO)", "no los completes ni los busques con disponibilidad");
+	}
+
 	private String prompt() throws IOException {
 		try (var entrada = getClass().getResourceAsStream("/asistente/prompt-agente.txt")) {
 			return new String(entrada.readAllBytes(), StandardCharsets.UTF_8);

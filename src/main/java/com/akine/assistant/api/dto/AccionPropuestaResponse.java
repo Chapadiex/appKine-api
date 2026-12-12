@@ -7,6 +7,7 @@ import com.akine.assistant.spi.Tarjeta.TarjetaDeAtencion;
 import com.akine.assistant.spi.Tarjeta.TarjetaDeLlegada;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePaciente;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePago;
+import com.akine.assistant.spi.Tarjeta.TarjetaDeTurno;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -22,7 +23,7 @@ public record AccionPropuestaResponse(
 		@Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Con lo que se confirma o se descarta")
 		long id,
 		@Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"ASISTENCIA_CLASE", "PAGO",
-				"ATENCION", "LLEGADA", "PACIENTE_ALTA", "PACIENTE_EDICION"}) String tipo,
+				"ATENCION", "LLEGADA", "PACIENTE_ALTA", "PACIENTE_EDICION", "TURNO"}) String tipo,
 		@Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "Pago de Juan Pérez") String titulo,
 		@Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Hasta cuando se puede confirmar")
 		Instant venceEn,
@@ -35,7 +36,11 @@ public record AccionPropuestaResponse(
 		TarjetaDePago pago,
 		TarjetaDeAtencion atencion,
 		TarjetaDeLlegada llegada,
-		TarjetaDePaciente paciente) {
+		TarjetaDePaciente paciente,
+		@Schema(description = "Un turno nuevo. Lo que falta elegir viaja en null con sus opciones al lado "
+				+ "(servicio, profesional u horario); no es un bloqueo. Cada horario lleva como id el instante de "
+				+ "inicio en milisegundos desde la epoca y como etiqueta la hora en la sede (HH:mm). horaPedida y "
+				+ "avisoPorMail son de solo lectura") TarjetaDeTurno turno) {
 
 	public static AccionPropuestaResponse de(AccionParaConfirmar a) {
 		if (a == null) {
@@ -47,6 +52,7 @@ public record AccionPropuestaResponse(
 				t instanceof TarjetaDePago x ? x : null,
 				t instanceof TarjetaDeAtencion x ? x : null,
 				t instanceof TarjetaDeLlegada x ? x : null,
-				t instanceof TarjetaDePaciente x ? x : null);
+				t instanceof TarjetaDePaciente x ? x : null,
+				t instanceof TarjetaDeTurno x ? x : null);
 	}
 }
