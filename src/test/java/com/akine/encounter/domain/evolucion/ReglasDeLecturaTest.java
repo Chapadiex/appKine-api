@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.akine.encounter.domain.Evolucion;
 import com.akine.encounter.domain.ProximaConducta;
 import com.akine.encounter.domain.Tolerancia;
+import com.akine.encounter.domain.evolucion.DatosDeLectura.Actividad;
 import com.akine.encounter.domain.evolucion.DatosDeLectura.Adjunto;
 import com.akine.encounter.domain.evolucion.DatosDeLectura.Autorizacion;
+import com.akine.encounter.domain.evolucion.DatosDeLectura.Meta;
 import com.akine.encounter.domain.evolucion.DatosDeLectura.SesionAmpliada;
 import com.akine.encounter.domain.evolucion.DatosDeLectura.TurnoAgendado;
 import com.akine.encounter.domain.evolucion.DatosDeLectura.VersionDelPlan;
+import com.akine.encounter.domain.evolucion.DatosDeLectura.ZonaDelCaso;
 import com.akine.encounter.domain.evolucion.DatosDelCaso.Definicion;
 import com.akine.encounter.domain.evolucion.DatosDelCaso.Medicion;
 import com.akine.encounter.domain.evolucion.DatosDelCaso.Plan;
@@ -312,9 +315,17 @@ class ReglasDeLecturaTest {
 					.filter(i -> i.clave().equals("AUTORIZACIONES")).toList();
 
 			assertThat(items).extracting(ItemParaHoy::texto).containsExactly(
-					"OSDE: quedan 2 autorizadas", "Autorización: sin autorizaciones restantes",
-					"Autorización: quedan 8 autorizadas");
+					"OSDE: quedan 2 autorizadas", "Sin sesiones autorizadas restantes",
+					"Quedan 8 sesiones autorizadas");
 			assertThat(items).extracting(ItemParaHoy::requiereAccion).containsExactly(true, true, false);
+		}
+
+		@Test
+		void sinNombreDeCoberturaLaAutorizacionSeCuentaEnSesiones() {
+			assertThat(ReglasDeLectura.textoDeAutorizacion(null, 1)).isEqualTo("Queda 1 sesión autorizada");
+			assertThat(ReglasDeLectura.textoDeAutorizacion(" ", 2)).isEqualTo("Quedan 2 sesiones autorizadas");
+			assertThat(ReglasDeLectura.textoDeAutorizacion("OSDE", 1)).isEqualTo("OSDE: queda 1 autorizada");
+			assertThat(ReglasDeLectura.textoDeAutorizacion("OSDE", 0)).isEqualTo("OSDE: sin autorizaciones restantes");
 		}
 
 		@Test
@@ -465,6 +476,125 @@ class ReglasDeLecturaTest {
 				.extracting(AnalisisDeEvolucion.TratamientoResumido::practicaId).containsExactly(9L, 4L);
 		assertThat(analisis.indicadores().tratamientos().get(1).primera()).isEqualTo(HOY.minusDays(10));
 		assertThat(lectura.sesiones().get(1).practicas()).containsExactly(4L, 9L);
+	}
+
+	// =================================================================================
+	// Zona, metas y actividades del caso (V93-V96)
+	// =================================================================================
+
+	@Nested
+	@DisplayName("zona, metas y actividades del caso")
+	class SeguimientoDelCasoTest {
+
+		@Test
+		void conZonaDelCasoElProblemaSaleDelCasoYNoDeLasSesiones() {
+			Sesion s = new Sesion(1L, HOY.minusDays(3), instante(HOY.minusDays(3)), true, null, 5, "hombro", null,
+					null, null, List.of(), List.of());
+			DatosDeLectura extra = DatosDeLectura.vacios()
+					.conSeguimiento(new ZonaDelCaso("RODILLA", "DERECHA"), null, null);
+
+			LecturaDelCaso lectura = leer(datos(List.of(s), planActivo()), extra);
+
+			assertThat(lectura.problema()).isEqualTo("Rodilla derecha");
+			assertThat(lectura.zona()).isEqualTo("RODILLA");
+			assertThat(lectura.lateralidad()).isEqualTo("DERECHA");
+		}
+
+		@Test
+		void sinZonaDelCasoSeMantieneElProblemaDeLasSesiones() {
+			Sesion s = new Sesion(1L, HOY.minusDays(3), instante(HOY.minusDays(3)), true, null, 5, "rodilla", null,
+					null, null, List.of(), List.of());
+			DatosDeLectura extra = new DatosDeLectura(
+					Map.of(1L, new SesionAmpliada(1, PEREZ, "IZQUIERDA", null, null)), null, null, null, null, null,
+					null);
+
+			LecturaDelCaso lectura = leer(datos(List.of(s), planActivo()), extra);
+
+			assertThat(lectura.problema()).isEqualTo("Rodilla izquierda");
+			assertThat(lectura.zona()).isNull();
+			assertThat(lectura.lateralidad()).isEqualTo("IZQUIERDA");
+		}
+
+		@Test
+		void laZonaSeNombraConcordandoElLadoYSinLadoEnLasAxiales() {
+			assertThat(ReglasDeLectura.rotuloDeZona("RODILLA", "DERECHA")).isEqualTo("Rodilla derecha");
+			assertThat(ReglasDeLectura.rotuloDeZona("HOMBRO", "IZQUIERDA")).isEqualTo("Hombro izquierdo");
+			assertThat(ReglasDeLectura.rotuloDeZona("TOBILLO_PIE", "DERECHA")).isEqualTo("Tobillo y pie derecho");
+			assertThat(ReglasDeLectura.rotuloDeZona("CADERA", "BILATERAL")).isEqualTo("Cadera bilateral");
+			assertThat(ReglasDeLectura.rotuloDeZona("LUMBAR", "DERECHA")).isEqualTo("Columna lumbar");
+			assertThat(ReglasDeLectura.rotuloDeZona("CERVICAL", "NO_APLICA")).isEqualTo("Columna cervical");
+			assertThat(ReglasDeLectura.rotuloDeZona("RODILLA", "NO_APLICA")).isEqualTo("Rodilla");
+			assertThat(ReglasDeLectura.rotuloDeZona("MUNECA_MANO", null)).isEqualTo("Muñeca y mano");
+			assertThat(ReglasDeLectura.rotuloDeZona(null, "DERECHA")).isNull();
+		}
+
+		@Test
+		void conCambioImportanteDeclaradoUnaMejoraQueLoAlcanzaEsImportante() {
+			LecturaDeMedida importante = leerConReferencia(new BigDecimal("10"), 95, 110);
+			LecturaDeMedida chica = leerConReferencia(new BigDecimal("10"), 95, 100);
+			LecturaDeMedida empeora = leerConReferencia(new BigDecimal("10"), 110, 95);
+
+			assertThat(importante.estado()).isEqualTo(Estado.MEJORA_IMPORTANTE);
+			assertThat(importante.texto()).isEqualTo("Mejora importante (95 → 110 grados)");
+			assertThat(importante.cambioImportante()).isEqualByComparingTo("10");
+			assertThat(importante.grupo()).isEqualTo("MOVILIDAD");
+			assertThat(chica.estado()).isEqualTo(Estado.MEJORA);
+			assertThat(empeora.estado()).isEqualTo(Estado.EMPEORA);
+		}
+
+		@Test
+		void laMetaDelCasoSeLeePorDefinicionYLado() {
+			List<Sesion> sesiones = List.of(conRom(sesion(1, HOY.minusDays(10)), 95),
+					conRom(sesion(2, HOY.minusDays(5)), 105));
+			LocalDate objetivo = HOY.plusWeeks(6);
+			DatosDeLectura conMeta = DatosDeLectura.vacios().conSeguimiento(null, List.of(
+					new Meta(ROM, "IZQUIERDA", new BigDecimal("130"), null),
+					new Meta(ROM, "DERECHA", new BigDecimal("120"), objetivo)), null);
+
+			LecturaDeMedida medida = leer(datos(sesiones, planActivo()), conMeta).medidas().getFirst();
+
+			assertThat(medida.meta()).isNotNull();
+			assertThat(medida.meta().valor()).isEqualByComparingTo("120");
+			assertThat(medida.meta().fechaObjetivo()).isEqualTo(objetivo);
+			assertThat(leer(datos(sesiones, planActivo()), extra()).medidas().getFirst().meta()).isNull();
+		}
+
+		@Test
+		void lasActividadesSeLeenComoMedidasDeFuncionDeCeroADiez() {
+			List<Sesion> sesiones = List.of(sesion(1, HOY.minusDays(10)), sesion(2, HOY.minusDays(7)),
+					sesion(3, HOY.minusDays(3)));
+			DatosDeLectura extra = DatosDeLectura.vacios().conSeguimiento(null, null, List.of(
+					new Actividad(302L, "Caminar 20 cuadras", 2, Map.of(1L, 6)),
+					new Actividad(303L, "Correr", 3, Map.of()),
+					new Actividad(301L, "Subir escaleras", 1, Map.of(1L, 3, 3L, 7))));
+
+			LecturaDelCaso lectura = leer(datos(sesiones, planActivo()), extra);
+
+			assertThat(lectura.actividades()).extracting(LecturaDelCaso.ActividadLeida::nombre)
+					.containsExactly("Subir escaleras", "Caminar 20 cuadras");
+			LecturaDelCaso.ActividadLeida escaleras = lectura.actividades().getFirst();
+			assertThat(escaleras.serie().puntos()).extracting(p -> p.sesionId()).containsExactly(1L, 3L);
+			assertThat(escaleras.serie().diferencia()).isEqualByComparingTo("4");
+			assertThat(escaleras.lectura().estado()).isEqualTo(Estado.MEJORA);
+			assertThat(escaleras.lectura().texto()).isEqualTo("Mejora (3 → 7/10)");
+			assertThat(escaleras.lectura().grupo()).isEqualTo("FUNCION");
+			assertThat(escaleras.lectura().minimo()).isEqualByComparingTo("0");
+			assertThat(escaleras.lectura().maximo()).isEqualByComparingTo("10");
+			assertThat(escaleras.lectura().sesionesDesdeUltima()).isZero();
+			LecturaDelCaso.ActividadLeida caminar = lectura.actividades().get(1);
+			assertThat(caminar.lectura().estado()).isEqualTo(Estado.POCOS_DATOS);
+			assertThat(caminar.lectura().sesionesDesdeUltima()).isEqualTo(2);
+			// Las actividades no son medidas del catalogo: no cuentan como atrasadas.
+			assertThat(lectura.desdeLaUltimaSesion().medidasAtrasadas()).isEmpty();
+		}
+
+		private LecturaDeMedida leerConReferencia(BigDecimal cambioImportante, double desde, double hasta) {
+			List<Sesion> sesiones = List.of(conRom(sesion(1, HOY.minusDays(10)), desde),
+					conRom(sesion(2, HOY.minusDays(5)), hasta));
+			DatosDelCaso datos = new DatosDelCaso(true, sesiones, List.of(), planActivo(), Map.of(ROM,
+					new Definicion(BigDecimal.ZERO, new BigDecimal("150"), "SUBE", "MOVILIDAD", cambioImportante)));
+			return leer(datos, extra()).medidas().getFirst();
+		}
 	}
 
 	// =================================================================================

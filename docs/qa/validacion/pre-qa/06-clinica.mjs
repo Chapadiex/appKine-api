@@ -185,7 +185,7 @@ export async function c06() {
 		need(C.historia);
 		const d0 = maxAudit();
 		const s = await S('prof');
-		const cuerpo = { diagnosticoPresuntivo: `Gonalgia derecha ${suf} (sintetico)`, ofertaId: C.oferta, objetivoTerapeutico: 'Volver a correr', equipo: [{ profesionalMembershipId: C.mprof, rol: 'RESPONSABLE' }] };
+		const cuerpo = { diagnosticoPresuntivo: `Gonalgia derecha ${suf} (sintetico)`, ofertaId: C.oferta, objetivoTerapeutico: 'Volver a correr', zona: 'RODILLA', lateralidad: 'DERECHA', equipo: [{ profesionalMembershipId: C.mprof, rol: 'RESPONSABLE' }] };
 		let c = must(await api('POST', `/api/v1/historias-clinicas/${C.historia}/casos`, { s, json: cuerpo }), 201, 'abrir el caso');
 		C.caso = V.caso = c.id;
 		const dup = await api('POST', `/api/v1/historias-clinicas/${C.historia}/casos`, { s, json: cuerpo });
@@ -335,7 +335,7 @@ export async function c06() {
 		eq(q1("SELECT COUNT(*) n FROM caso_evento WHERE caso_id = @caso AND tipo = 'CAMBIO_DE_EQUIPO'").n, 2, 'dos CAMBIO_DE_EQUIPO');
 		const au = auditDesde(d0, 'AND organization_id = @org_a');
 		ok(cuenta(au, 'CASO_EQUIPO_CHANGED', (x) => det(x).entraron !== undefined || det(x).salieron !== undefined) === 2, 'dos CASO_EQUIPO_CHANGED con entraron/salieron', au);
-		const c2 = must(await api('POST', `/api/v1/historias-clinicas/${C.historia}/casos`, { s, json: { diagnosticoPresuntivo: `Lumbalgia ${suf} (sintetico)`, ofertaId: C.oferta, confirmaPosibleDuplicado: true } }), 201, 'otro caso');
+		const c2 = must(await api('POST', `/api/v1/historias-clinicas/${C.historia}/casos`, { s, json: { diagnosticoPresuntivo: `Lumbalgia ${suf} (sintetico)`, ofertaId: C.oferta, confirmaPosibleDuplicado: true, zona: 'LUMBAR' } }), 201, 'otro caso');
 		const cc = must(await api('POST', `/api/v1/casos-clinicos/${c2.id}/cierre`, { s, json: { expectedVersion: c2.version, motivo: 'Alta' } }), 200, 'cerrarlo');
 		tipo(await api('PUT', `/api/v1/casos-clinicos/${c2.id}/equipo`, { s, json: { expectedVersion: cc.version, integrantes: [{ profesionalMembershipId: C.mprof, rol: 'RESPONSABLE' }] } }), 'caso-clinico-cerrado', 'un caso cerrado');
 	});

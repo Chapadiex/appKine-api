@@ -3,6 +3,7 @@ package com.akine.encounter.api.dto;
 import com.akine.encounter.domain.ContenidoDeSesion;
 import com.akine.encounter.domain.Evolucion;
 import com.akine.encounter.domain.Lateralidad;
+import com.akine.encounter.domain.ActividadEnmendada;
 import com.akine.encounter.domain.LateralidadMedicion;
 import com.akine.encounter.domain.MedicionEnmendada;
 import com.akine.encounter.domain.ProximaConducta;
@@ -116,6 +117,13 @@ public record EnmendarSesionRequest(
 						+ "definicion activa; una existente se corrige aunque la definicion se haya "
 						+ "dado de baja. La version anterior conserva los valores de antes.")
 		@Valid List<MedicionEnmiendaRequest> mediciones,
+
+		@Schema(
+				description = "Los valores de las actividades del caso como tienen que quedar "
+						+ "(0.239.0). **Lista completa**: la actividad que no aparece pierde su "
+						+ "valor. **Ausente significa \"no se tocan\"**. Solo actividades del caso "
+						+ "de la sesion")
+		@Valid List<ValorDeActividadRequest> actividades,
 
 		@Schema(
 				description = "**Por que se corrige. Obligatorio.** Sin esto una enmienda es "
@@ -249,6 +257,13 @@ public record EnmendarSesionRequest(
 		return mediciones == null
 				? null
 				: mediciones.stream().map(MedicionEnmiendaRequest::aDominio).toList();
+	}
+
+	/** Las actividades de la enmienda, o {@code null} si no se tocan (V96). */
+	public List<ActividadEnmendada> actividadesADominio() {
+		return actividades == null
+				? null
+				: actividades.stream().map(ValorDeActividadRequest::aDominio).toList();
 	}
 
 	public ContenidoDeSesion aDominio() {

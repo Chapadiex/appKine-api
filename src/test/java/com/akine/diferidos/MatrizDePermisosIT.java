@@ -287,7 +287,7 @@ class MatrizDePermisosIT extends BaseEscenarioDiferido {
 	@DisplayName("U-04 caso:create absorbido en hc:write: solo el PROFESIONAL abre un caso por base")
 	void abrir_un_caso_exige_hc_write() {
 		String ruta = "/api/v1/historias-clinicas/" + historia + "/casos";
-		String cuerpo = "{\"ofertaId\":" + INEXISTENTE + ",\"diagnosticoPresuntivo\":\"Sintetico\"}";
+		String cuerpo = "{\"ofertaId\":" + INEXISTENTE + ",\"diagnosticoPresuntivo\":\"Sintetico\",\"zona\":\"RODILLA\"}";
 
 		SoftAssertions celdas = new SoftAssertions();
 		for (Map.Entry<String, String> rol : tokens.entrySet()) {

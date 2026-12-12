@@ -88,11 +88,23 @@ public record DatosDelCaso(
 	}
 
 	/**
-	 * Lo que se lee vivo de la definicion: rango y sentido de mejora.
+	 * Lo que se lee vivo de la definicion: rango, sentido de mejora, grupo y referencia (V94).
 	 *
-	 * @param mejoraCuando {@code SUBE}, {@code BAJA} o {@code null}
+	 * @param mejoraCuando     {@code SUBE}, {@code BAJA} o {@code null}
+	 * @param grupo            {@code FUNCION}, {@code MOVILIDAD}, ... o {@code null}
+	 * @param cambioImportante el cambio que la definicion considera importante, o {@code null}
 	 */
-	public record Definicion(BigDecimal minimo, BigDecimal maximo, String mejoraCuando) {
+	public record Definicion(
+			BigDecimal minimo,
+			BigDecimal maximo,
+			String mejoraCuando,
+			String grupo,
+			BigDecimal cambioImportante) {
+
+		/** Sin grupo ni referencia, como antes de V94. */
+		public Definicion(BigDecimal minimo, BigDecimal maximo, String mejoraCuando) {
+			this(minimo, maximo, mejoraCuando, null, null);
+		}
 
 		/** El ancho del rango, o {@code null} si la definicion no declara los dos extremos. */
 		public BigDecimal rango() {

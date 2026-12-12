@@ -55,6 +55,12 @@ public final class CasoRepositoryPorts {
 		int avanzarVersion(long organizationId, long casoClinicoId, long versionEsperada);
 
 		/**
+		 * Bloquea la fila del caso hasta el fin de la transaccion, sin tocar su version. Serializa
+		 * las altas de metas y actividades del mismo caso (tope de 3, una meta viva por medida).
+		 */
+		Optional<Long> bloquear(long organizationId, long casoClinicoId);
+
+		/**
 		 * Los casos de una historia, mas recientes primero.
 		 *
 		 * @param soloActivos {@code true} deja afuera los cerrados; {@code false} los incluye, que
@@ -79,6 +85,13 @@ public final class CasoRepositoryPorts {
 		 */
 		List<CasoClinico> buscarActivosPorOferta(
 				Long organizationId, Long historiaClinicaId, Long ofertaId);
+
+		/**
+		 * Los casos ACTIVOS de la sede en cuyo equipo vigente esta alguna de {@code memberships}, los
+		 * abiertos mas recientemente primero, hasta {@code tope} (seguimiento del asistente).
+		 */
+		List<CasoClinico> buscarActivosDelEquipo(
+				Long organizationId, Long consultorioId, java.util.Collection<Long> memberships, int tope);
 	}
 
 	/**

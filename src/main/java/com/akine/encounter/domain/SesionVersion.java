@@ -157,6 +157,13 @@ public class SesionVersion {
 	@BatchSize(size = 32)
 	private List<SesionVersionMedicion> mediciones = new ArrayList<>();
 
+	/** La foto de los valores de las actividades del caso en esta version (V96). */
+	@OneToMany(cascade = CascadeType.PERSIST, fetch = FetchType.LAZY)
+	@JoinColumn(name = "sesion_version_id", nullable = false, updatable = false)
+	@OrderBy("actividadId ASC")
+	@BatchSize(size = 32)
+	private List<SesionVersionActividad> actividades = new ArrayList<>();
+
 	protected SesionVersion() {
 		// Requerido por JPA.
 	}
@@ -196,6 +203,8 @@ public class SesionVersion {
 				tratamientos.add(new SesionVersionTratamiento(vivo, this.registradaEn)));
 		foto.mediciones().forEach(viva ->
 				mediciones.add(new SesionVersionMedicion(viva, this.registradaEn)));
+		foto.actividades().forEach(viva ->
+				actividades.add(new SesionVersionActividad(viva, this.registradaEn)));
 	}
 
 	/**
@@ -359,5 +368,9 @@ public class SesionVersion {
 
 	public List<SesionVersionMedicion> getMediciones() {
 		return List.copyOf(mediciones);
+	}
+
+	public List<SesionVersionActividad> getActividades() {
+		return List.copyOf(actividades);
 	}
 }

@@ -1,6 +1,13 @@
 package com.akine.clinical.api;
 
 import com.akine.clinical.domain.exception.AccesoClinicoNoJustificadoException;
+import com.akine.clinical.domain.exception.ActividadDelCasoDuplicadaException;
+import com.akine.clinical.domain.exception.ActividadDelCasoNotAccessibleException;
+import com.akine.clinical.domain.exception.ActividadesDelCasoCompletasException;
+import com.akine.clinical.domain.exception.MedidaDeLaMetaInactivaException;
+import com.akine.clinical.domain.exception.MedidaDeLaMetaNoAccesibleException;
+import com.akine.clinical.domain.exception.MetaDelCasoDuplicadaException;
+import com.akine.clinical.domain.exception.MetaDelCasoNotAccessibleException;
 import com.akine.clinical.domain.exception.AdjuntoClinicoInactivoException;
 import com.akine.clinical.domain.exception.AdjuntoYaEnHistoriaException;
 import com.akine.clinical.domain.exception.DatoYaEnHistoriaException;
@@ -117,6 +124,72 @@ public class ClinicalProblemHandler {
 	private static final URI OFERTA_NO_HABILITADA = ProblemType.OFERTA_NO_HABILITADA.uri();
 	private static final URI AUTORIZACION_NO_ELEGIBLE = ProblemType.AUTORIZACION_NO_ELEGIBLE.uri();
 	private static final URI DERIVACION_NO_ACCESIBLE = ProblemType.DERIVACION_NO_ACCESIBLE.uri();
+	private static final URI META_NO_ACCESIBLE = ProblemType.META_DEL_CASO_NO_ACCESIBLE.uri();
+	private static final URI META_DUPLICADA = ProblemType.META_DEL_CASO_DUPLICADA.uri();
+	private static final URI ACTIVIDAD_NO_ACCESIBLE =
+			ProblemType.ACTIVIDAD_DEL_CASO_NO_ACCESIBLE.uri();
+	private static final URI ACTIVIDADES_COMPLETAS =
+			ProblemType.ACTIVIDADES_DEL_CASO_COMPLETAS.uri();
+	private static final URI ACTIVIDAD_DUPLICADA = ProblemType.ACTIVIDAD_DEL_CASO_DUPLICADA.uri();
+	private static final URI MEDIDA_NO_ACCESIBLE =
+			ProblemType.MEDICION_DEFINICION_NO_ACCESIBLE.uri();
+	private static final URI MEDIDA_INACTIVA = ProblemType.MEDICION_DEFINICION_INACTIVA.uri();
+
+	// =================================================================================
+	// Metas y actividades del caso (V95, V96)
+	// =================================================================================
+
+	@ExceptionHandler(MetaDelCasoNotAccessibleException.class)
+	public ProblemDetail handleMetaNoAccesible(MetaDelCasoNotAccessibleException ex) {
+		log.debug("Meta del caso no accesible: metaId={}", ex.getMetaId());
+		return noEncontrado(META_NO_ACCESIBLE, "Meta no encontrada", "La meta no existe.");
+	}
+
+	@ExceptionHandler(MetaDelCasoDuplicadaException.class)
+	public ProblemDetail handleMetaDuplicada(MetaDelCasoDuplicadaException ex) {
+		ProblemDetail problem = conflicto(META_DUPLICADA, "Ya hay una meta para esa medida",
+				"El caso ya tiene una meta para esa medida y ese lado. Edita la que esta.");
+		problem.setProperty("metaExistenteId", ex.getMetaExistenteId());
+		return problem;
+	}
+
+	@ExceptionHandler(MedidaDeLaMetaNoAccesibleException.class)
+	public ProblemDetail handleMedidaNoAccesible(MedidaDeLaMetaNoAccesibleException ex) {
+		log.debug("Medida de la meta no accesible: definicionId={}", ex.getDefinicionId());
+		return noEncontrado(MEDIDA_NO_ACCESIBLE, "Definicion de medicion no encontrada",
+				"La definicion de medicion no existe.");
+	}
+
+	@ExceptionHandler(MedidaDeLaMetaInactivaException.class)
+	public ProblemDetail handleMedidaInactiva(MedidaDeLaMetaInactivaException ex) {
+		ProblemDetail problem = conflicto(MEDIDA_INACTIVA, "La medida esta dada de baja",
+				"Esa medida esta dada de baja y no admite metas nuevas.");
+		problem.setProperty("definicionId", ex.getDefinicionId());
+		return problem;
+	}
+
+	@ExceptionHandler(ActividadDelCasoNotAccessibleException.class)
+	public ProblemDetail handleActividadNoAccesible(ActividadDelCasoNotAccessibleException ex) {
+		log.debug("Actividad del caso no accesible: actividadId={}", ex.getActividadId());
+		return noEncontrado(ACTIVIDAD_NO_ACCESIBLE, "Actividad no encontrada",
+				"La actividad no existe.");
+	}
+
+	@ExceptionHandler(ActividadesDelCasoCompletasException.class)
+	public ProblemDetail handleActividadesCompletas(ActividadesDelCasoCompletasException ex) {
+		ProblemDetail problem = conflicto(ACTIVIDADES_COMPLETAS, "El caso ya tiene sus actividades",
+				ex.getMessage() + ".");
+		problem.setProperty("maximo", ex.getMaximo());
+		return problem;
+	}
+
+	@ExceptionHandler(ActividadDelCasoDuplicadaException.class)
+	public ProblemDetail handleActividadDuplicada(ActividadDelCasoDuplicadaException ex) {
+		ProblemDetail problem = conflicto(ACTIVIDAD_DUPLICADA, "Ya hay una actividad con ese nombre",
+				"El caso ya tiene una actividad con ese nombre.");
+		problem.setProperty("actividadExistenteId", ex.getActividadExistenteId());
+		return problem;
+	}
 
 	// =================================================================================
 	// 404 — fuera del alcance del actor
