@@ -20,8 +20,8 @@ ALTER TABLE medicion_definicion ADD CONSTRAINT ck_medicion_definicion_grupo CHEC
 ALTER TABLE medicion_definicion ADD CONSTRAINT ck_medicion_definicion_cambio_importante CHECK (
     cambio_importante IS NULL OR (cambio_importante > 0 AND tipo IN ('NUMERICO','ESCALA')));
 
-COMMENT ON COLUMN medicion_definicion.grupo IS 'Grupo de la medida en la evolucion del paciente: FUNCION, MOVILIDAD, FUERZA, EDEMA, EQUILIBRIO u OTRO (V94)';
-COMMENT ON COLUMN medicion_definicion.cambio_importante IS 'Diferencia a partir de la cual un cambio se lee como importante, en la unidad de la medida. NULL = sin referencia. Solo tipos numericos (V94)';
+COMMENT ON COLUMN medicion_definicion.grupo IS 'Grupo de la medida en la evolucion del paciente: FUNCION, MOVILIDAD, FUERZA, EDEMA, EQUILIBRIO u OTRO (V99)';
+COMMENT ON COLUMN medicion_definicion.cambio_importante IS 'Diferencia a partir de la cual un cambio se lee como importante, en la unidad de la medida. NULL = sin referencia. Solo tipos numericos (V99)';
 
 UPDATE medicion_definicion SET grupo = 'MOVILIDAD'
  WHERE organization_id IS NULL

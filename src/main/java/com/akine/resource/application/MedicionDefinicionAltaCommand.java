@@ -42,7 +42,7 @@ public record MedicionDefinicionAltaCommand(
 		GrupoDeMedida grupo,
 		BigDecimal cambioImportante) {
 
-	/** Sin grupo ni referencia: los caminos anteriores a V94. */
+	/** Sin grupo ni referencia: los caminos anteriores a V99. */
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	public MedicionDefinicionAltaCommand(CatalogoAlcance alcance, String codigo, String name,
 			String descripcion, MedicionTipo tipo, String unidad, BigDecimal minimo,

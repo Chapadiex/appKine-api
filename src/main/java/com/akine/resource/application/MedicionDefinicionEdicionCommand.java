@@ -43,7 +43,7 @@ public record MedicionDefinicionEdicionCommand(
 		BigDecimal cambioImportante,
 		boolean clearCambioImportante) {
 
-	/** Sin grupo ni referencia: los caminos anteriores a V94. */
+	/** Sin grupo ni referencia: los caminos anteriores a V99. */
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	public MedicionDefinicionEdicionCommand(String name, String descripcion, String unidad,
 			BigDecimal minimo, BigDecimal maximo, boolean clearRango, SentidoDeMejora mejoraCuando,

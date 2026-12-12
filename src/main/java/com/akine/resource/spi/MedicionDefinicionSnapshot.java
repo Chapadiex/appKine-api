@@ -69,7 +69,7 @@ public record MedicionDefinicionSnapshot(
 
 		BigDecimal cambioImportante) {
 
-	/** Sin grupo ni referencia: los caminos anteriores a V94. */
+	/** Sin grupo ni referencia: los caminos anteriores a V99. */
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	public MedicionDefinicionSnapshot(long id, Long organizationId, String codigo, String nombre,
 			MedicionTipo tipo, String unidad, BigDecimal minimo, BigDecimal maximo, boolean activa,

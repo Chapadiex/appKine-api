@@ -339,7 +339,7 @@ public class MedicionDefinicionService {
 	}
 
 	/**
-	 * La referencia de cambio despues de la edicion (V94): {@code clearCambioImportante} la quita,
+	 * La referencia de cambio despues de la edicion (V99): {@code clearCambioImportante} la quita,
 	 * un valor la reemplaza y su ausencia la deja como estaba.
 	 */
 	private static BigDecimal cambioImportanteResultante(

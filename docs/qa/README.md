@@ -287,7 +287,7 @@ slots, y `QA_SIN_FERIADOS=1` apaga el cierre por feriado de la sede A, como lo h
 administrador. Después de las 22 de la sede, `QA_ZONA_SEDE=Pacific/Honolulu` la mueve a una zona
 donde todavía es temprano.
 
-**Pestaña Evolución del paciente (V93–V96).** Al final, el sembrado deja el caso de la persona
+**Pestaña Evolución del paciente (V98–V101).** Al final, el sembrado deja el caso de la persona
 con obra social listo para verla completa: zona y lado del caso (Rodilla derecha), 2 metas (LEFS y
 la flexión QA, que nace con `mejoraCuando=SUBE`, grupo `MOVILIDAD` y cambio importante 10), 2
 actividades y 5 sesiones cerradas del caso con EVA, flexión, LEFS en la 1, la 3 y la 5, y el valor

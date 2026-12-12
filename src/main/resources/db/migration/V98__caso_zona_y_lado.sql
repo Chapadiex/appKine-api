@@ -30,7 +30,7 @@ ALTER TABLE caso_clinico ADD CONSTRAINT ck_caso_clinico_lateralidad CHECK (later
 ALTER TABLE caso_clinico ADD CONSTRAINT ck_caso_clinico_lado_con_zona CHECK (
     lateralidad IS NULL OR zona IS NOT NULL);
 
-COMMENT ON COLUMN caso_clinico.zona IS 'Region del cuerpo del caso (enum ZonaCorporal, V93). NULL = sin zona: caso viejo que el backfill no pudo mapear. Obligatoria al abrir casos nuevos (la exige la API)';
+COMMENT ON COLUMN caso_clinico.zona IS 'Region del cuerpo del caso (enum ZonaCorporal, V98). NULL = sin zona: caso viejo que el backfill no pudo mapear. Obligatoria al abrir casos nuevos (la exige la API)';
 COMMENT ON COLUMN caso_clinico.lateralidad IS 'Lado del caso: IZQUIERDA, DERECHA, BILATERAL o NO_APLICA. NULL si no se sabe. Solo con zona';
 
 WITH textos AS (

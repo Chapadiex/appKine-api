@@ -122,13 +122,13 @@ public class MedicionDefinicion extends MarcaTemporal {
 	@Column(name = "mejora_cuando", length = 8)
 	private SentidoDeMejora mejoraCuando;
 
-	/** Grupo en la evolucion del paciente (V94). Nunca nulo: sin clasificar es OTRO. */
+	/** Grupo en la evolucion del paciente (V99). Nunca nulo: sin clasificar es OTRO. */
 	@Enumerated(EnumType.STRING)
 	@Column(name = "grupo", nullable = false, length = 16)
 	private GrupoDeMedida grupo = GrupoDeMedida.OTRO;
 
 	/**
-	 * Cuanto tiene que moverse el valor para que el cambio se lea como importante (V94), en la
+	 * Cuanto tiene que moverse el valor para que el cambio se lea como importante (V99), en la
 	 * unidad de la medida. {@code null} = sin referencia.
 	 */
 	@Column(name = "cambio_importante", precision = 10, scale = 3)
@@ -260,7 +260,7 @@ public class MedicionDefinicion extends MarcaTemporal {
 	 * rastro de que el test dejo de usarse alguna vez.
 	 */
 	/**
-	 * Fija el grupo y la referencia de cambio (V94). {@code grupo} nulo se lee como OTRO. La
+	 * Fija el grupo y la referencia de cambio (V99). {@code grupo} nulo se lee como OTRO. La
 	 * referencia es positiva y solo en los tipos numericos: un cambio importante de un texto no
 	 * significa nada.
 	 */
