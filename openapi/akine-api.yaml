@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.242.0
+  version: 0.243.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -100,6 +100,8 @@ tags:
   name: Cobros
 - description: "Si el centro cobra antes de atender, y con que fuerza"
   name: Recepcion del centro
+- description: Valores objetivo de las medidas de un caso clinico
+  name: Metas del caso
 - description: Coberturas particulares y financiadas de un paciente (M08)
   name: Coberturas del paciente
 - description: "Que se aplico REALMENTE en la atencion, donde, por quien y con que\
@@ -120,6 +122,8 @@ tags:
 - description: Indicadores y alertas calculados sobre las sesiones cerradas de un
     caso clinico
   name: Evolucion del caso
+- description: Cuanto puede hacer el paciente cada actividad de su caso en una atencion
+  name: Actividades de sesion
 - description: Reglas del portal de cada centro
   name: Portal del paciente - configuracion
 - description: "Convenios de la sede con planes de financiadores, y sus aranceles\
@@ -187,6 +191,8 @@ tags:
 - description: "Catalogo de que se mide en el examen fisico, en que unidad y con que\
     \ rango (M06, RF-M14-004)"
   name: Definiciones de medicion
+- description: Actividades que el paciente quiere recuperar en un caso clinico
+  name: Actividades del caso
 - description: "Que documentacion exige el convenio y si el paciente la tiene (M17).\
     \ Consulta preliminar: no persiste ni consume nada"
   name: Elegibilidad administrativa
@@ -1210,6 +1216,8 @@ paths:
         UN CASO CERRADO RESPONDE 409, no 403 y no 404. El caso existe y quien opera tiene hc:write: lo que no admite cambios es el estado. Lo que corresponde es reabrirlo con motivo, que queda en el historial (RF-M10-006). Editar en silencio un caso terminado es historia clinica reescrita, y ADR-0011 lo prohibe.
 
         expectedVersion NO ES UN CHEQUEO DE RUTINA: dos profesionales del equipo editando el objetivo del mismo caso son el caso normal.
+
+        ZONA Y LADO (0.239.0): si zona viene, reemplaza zona y lado juntos y el historial del caso lo dice; si no viene, quedan como estaban.
       operationId: editarCasoClinico
       parameters:
       - description: Caso clinico que se edita
@@ -3848,6 +3856,292 @@ paths:
       summary: Edicion de la politica de calendario de la sede
       tags:
       - Calendario de sede
+  /api/v1/consultorios/{consultorioId}/casos/{casoId}/actividades:
+    get:
+      description: "Las actividades vivas del caso, por orden. Exige hc:read mas relacion\
+        \ asistencial o motivo declarado, y queda auditada."
+      operationId: listarActividadesDelCaso
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico
+        example: 17
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
+          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
+          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
+          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
+          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
+          \ acceso."
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActividadDelCasoResponse"
+          description: Actividades vivas del caso
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto, sin hc:read, o sin relacion asistencial ni motivo\
+            \ declarado (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede no es la del contexto, o el caso no existe o es de\
+            \ otro tenant"
+      summary: Actividades vivas de un caso
+      tags:
+      - Actividades del caso
+    post:
+      description: |-
+        HASTA 3 ACTIVIDADES VIVAS POR CASO: la cuarta responde 409 actividades-del-caso-completas. Hay que sacar una antes. El nombre es unico entre las vivas (sin mirar mayusculas ni tildes): repetido, 409 actividad-del-caso-duplicada.
+
+        Exige hc:write mas relacion asistencial o motivo declarado, con el caso ACTIVO. Se audita sin el nombre.
+      operationId: registrarActividadDelCaso
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico
+        example: 17
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
+          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
+          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
+          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
+          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
+          \ acceso."
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrarActividadDelCasoRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActividadDelCasoResponse"
+          description: Actividad registrada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Cuerpo invalido
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto, sin hc:write, o sin relacion asistencial ni\
+            \ motivo declarado (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede no es la del contexto, o el caso no existe o es de\
+            \ otro tenant"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Ya hay 3 actividades, el nombre se repite, o el caso esta\
+            \ cerrado"
+      summary: Registrar una actividad del caso
+      tags:
+      - Actividades del caso
+  /api/v1/consultorios/{consultorioId}/casos/{casoId}/actividades/{actividadId}:
+    delete:
+      description: "Baja logica: deja lugar para otra, y sus valores en las sesiones\
+        \ se conservan. Mismos permisos que el alta."
+      operationId: sacarActividadDelCaso
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico
+        example: 17
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Actividad
+        example: 3
+        in: path
+        name: actividadId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
+          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
+          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
+          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
+          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
+          \ acceso."
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Actividad sacada
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto, sin hc:write, o sin relacion asistencial ni\
+            \ motivo declarado (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede no es la del contexto, o el caso no existe o es de\
+            \ otro tenant, o la actividad no existe o ya se saco"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El caso esta cerrado
+      summary: Sacar una actividad del caso
+      tags:
+      - Actividades del caso
+    put:
+      description: "Los valores ya cargados en las sesiones quedan con la actividad.\
+        \ expectedVersion vieja: 409. Mismos permisos que el alta."
+      operationId: editarActividadDelCaso
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico
+        example: 17
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Actividad
+        example: 3
+        in: path
+        name: actividadId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
+          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
+          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
+          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
+          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
+          \ acceso."
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditarActividadDelCasoRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActividadDelCasoResponse"
+          description: Actividad editada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Cuerpo invalido
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto, sin hc:write, o sin relacion asistencial ni\
+            \ motivo declarado (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede no es la del contexto, o el caso no existe o es de\
+            \ otro tenant, o la actividad no existe o se saco"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "El nombre se repite, la version quedo vieja o el caso esta\
+            \ cerrado"
+      summary: Cambiar el nombre de una actividad
+      tags:
+      - Actividades del caso
   /api/v1/consultorios/{consultorioId}/casos/{casoId}/evolucion:
     get:
       description: |-
@@ -4203,6 +4497,293 @@ paths:
       summary: Aceptar o descartar una sugerencia de evolucion
       tags:
       - Sugerencias de evolucion
+  /api/v1/consultorios/{consultorioId}/casos/{casoId}/metas:
+    get:
+      description: "Las metas vivas del caso, con el nombre y la unidad de su medida.\
+        \ Exige hc:read mas relacion asistencial o motivo declarado, y queda auditada."
+      operationId: listarMetasDelCaso
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico
+        example: 17
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
+          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
+          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
+          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
+          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
+          \ acceso."
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MetaDelCasoResponse"
+          description: Metas vivas del caso
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto, sin hc:read, o sin relacion asistencial ni motivo\
+            \ declarado (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede no es la del contexto, o el caso no existe o es de\
+            \ otro tenant"
+      summary: Metas vivas de un caso
+      tags:
+      - Metas del caso
+    post:
+      description: |-
+        UNA META VIVA POR MEDIDA Y LADO: si ya hay una, 409 meta-del-caso-duplicada con metaExistenteId, y lo que corresponde es editarla.
+
+        La medida tiene que ser del catalogo del centro (o global), estar vigente (si no, 409 medicion-definicion-inactiva) y ser NUMERICO o ESCALA; el valor tiene que caer dentro de su rango (si no, 400).
+
+        Exige hc:write mas relacion asistencial o motivo declarado, con el caso ACTIVO (cerrado: 409 caso-clinico-cerrado). Se audita sin el valor.
+      operationId: registrarMetaDelCaso
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico
+        example: 17
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
+          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
+          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
+          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
+          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
+          \ acceso."
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrarMetaDelCasoRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaDelCasoResponse"
+          description: Meta registrada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Cuerpo invalido, medida no numerica o valor fuera de rango"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto, sin hc:write, o sin relacion asistencial ni\
+            \ motivo declarado (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede no es la del contexto, o el caso no existe o es de\
+            \ otro tenant, o la medida no existe"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Ya hay una meta para esa medida y ese lado, la medida esta\
+            \ dada de baja, o el caso esta cerrado"
+      summary: Registrar una meta del caso
+      tags:
+      - Metas del caso
+  /api/v1/consultorios/{consultorioId}/casos/{casoId}/metas/{metaId}:
+    delete:
+      description: "Baja logica: la meta deja de estar viva y queda en la historia.\
+        \ Mismos permisos que el alta."
+      operationId: sacarMetaDelCaso
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico
+        example: 17
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Meta
+        example: 5
+        in: path
+        name: metaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
+          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
+          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
+          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
+          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
+          \ acceso."
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Meta sacada
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto, sin hc:write, o sin relacion asistencial ni\
+            \ motivo declarado (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede no es la del contexto, o el caso no existe o es de\
+            \ otro tenant, o la meta no existe o ya se saco"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: El caso esta cerrado
+      summary: Sacar una meta del caso
+      tags:
+      - Metas del caso
+    put:
+      description: "Reemplaza valor y fecha objetivo. La medida y el lado no cambian:\
+        \ eso es otra meta. expectedVersion vieja: 409. Mismos permisos que el alta."
+      operationId: editarMetaDelCaso
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico
+        example: 17
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Meta
+        example: 5
+        in: path
+        name: metaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
+          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
+          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
+          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
+          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
+          \ acceso."
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditarMetaDelCasoRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaDelCasoResponse"
+          description: Meta editada
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Cuerpo invalido o valor fuera de rango
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto, sin hc:write, o sin relacion asistencial ni\
+            \ motivo declarado (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede no es la del contexto, o el caso no existe o es de\
+            \ otro tenant, o la meta no existe o se saco"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La version quedo vieja o el caso esta cerrado
+      summary: Editar el valor y la fecha de una meta
+      tags:
+      - Metas del caso
   /api/v1/consultorios/{consultorioId}/clases:
     get:
       description: |-
@@ -15015,6 +15596,127 @@ paths:
       summary: Ver una sesion
       tags:
       - Sesiones
+  /api/v1/consultorios/{consultorioId}/sesiones/{sesionId}/actividades:
+    get:
+      description: |-
+        Los valores cargados en esta sesion, por orden de la actividad en el caso. \
+        Exige sesion:register en la sede, como leer la sesion.
+      operationId: listarActividadesDeLaSesion
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Sesion
+        example: 120
+        in: path
+        name: sesionId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActividadDeLaSesionResponse"
+          description: Valores de la sesion
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin sesion:register en esa sede, o sin contexto de trabajo"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: La sede o la sesion no existen o son de otro tenant
+      summary: Valores de las actividades en la sesion
+      tags:
+      - Actividades de sesion
+    put:
+      description: |-
+        REEMPLAZA LA LISTA ENTERA: la actividad que no viene pierde su valor en esta \
+        sesion, y una lista vacia los borra a todos. Cada valor va de 0 (no puede) a \
+        10 (como antes); fuera de rango, 400.
+
+        Solo actividades DEL CASO DE LA SESION: otra, una de otro caso o una sacada \
+        del caso que la sesion no tenia, 404 actividad-del-caso-no-accesible. Una \
+        sesion sin caso no admite ninguna.
+
+        Solo en BORRADOR: cerrada, 409 sesion-cerrada, y se corrige por enmienda. \
+        Exige sesion:register en la sede y ser quien presta la atencion (409 \
+        sesion-ajena). Se audita como SESION_ACTIVIDADES_REGISTRADAS, sin valores.
+      operationId: registrarActividadesDeLaSesion
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Sesion
+        example: 120
+        in: path
+        name: sesionId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActividadesDeLaSesionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActividadDeLaSesionResponse"
+          description: Valores de la sesion como quedaron
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Cuerpo invalido, valor fuera de 0 a 10 o actividad repetida"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin sesion:register en esa sede, o sin contexto de trabajo"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede o la sesion no existen o son de otro tenant, o la\
+            \ actividad no es del caso de la sesion"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sesion esta cerrada, o la atencion es de otro profesional"
+      summary: Fijar los valores de las actividades en la sesion
+      tags:
+      - Actividades de sesion
   /api/v1/consultorios/{consultorioId}/sesiones/{sesionId}/borrador:
     put:
       description: |-
@@ -20565,6 +21267,8 @@ paths:
         EL CORRELATIVO NO ES EL ID. numeroCaso cuenta dentro de la historia —"el caso 2 de este paciente"— y se asigna de forma atomica: dos altas simultaneas desde dos sedes no se llevan el mismo numero.
 
         LA OFERTA TIENE QUE ESTAR VIGENTE en la sede del contexto (RN-M10-006): si no, 409 oferta-no-vigente. Es 409 y no 404 porque la oferta existe y quien la eligio la esta viendo en una lista.
+
+        LA ZONA ES OBLIGATORIA (0.239.0): sin ella, 400. El lado es opcional.
 
         Exige hc:write mas relacion asistencial o motivo declarado, y queda auditada como CASO_CLINICO_OPENED.
       operationId: abrirCasoClinico
@@ -35157,6 +35861,16 @@ components:
             \ obligaria a inventarlo"
           items:
             $ref: "#/components/schemas/IntegranteDelEquipo"
+        lateralidad:
+          type: string
+          description: "Lado del caso (0.239.0). Opcional; NO_APLICA en la columna,\
+            \ el torax o lo general"
+          enum:
+          - IZQUIERDA
+          - DERECHA
+          - BILATERAL
+          - NO_APLICA
+          example: DERECHA
         objetivoTerapeutico:
           type: string
           description: "A donde se quiere llegar. Opcional: se suele definir despues\
@@ -35170,9 +35884,37 @@ components:
           description: Oferta que motiva el caso. Tiene que existir en la sede del
             contexto y estar vigente (RN-M10-006)
           example: 42
+        zona:
+          type: string
+          description: "Region del cuerpo del caso (0.239.0). Obligatoria en los casos\
+            \ nuevos: es lo que permite comparar un episodio con el anterior de la\
+            \ misma zona"
+          enum:
+          - CABEZA_ATM
+          - CERVICAL
+          - DORSAL
+          - LUMBAR
+          - SACRO_COXIS
+          - TORAX
+          - ABDOMEN_PELVIS
+          - HOMBRO
+          - BRAZO
+          - CODO
+          - ANTEBRAZO
+          - MUNECA_MANO
+          - CADERA
+          - MUSLO
+          - RODILLA
+          - PIERNA
+          - TOBILLO_PIE
+          - HEMICUERPO
+          - GENERAL
+          - OTRA
+          example: RODILLA
       required:
       - diagnosticoPresuntivo
       - ofertaId
+      - zona
     AcceptInvitacionRequest:
       type: object
       description: "Aceptacion de una invitacion, con los datos de alta si hacen falta"
@@ -35555,6 +36297,111 @@ components:
           type: string
           description: Nombre del rol para mostrar
           example: Administrador de la organizacion
+    ActividadDeLaSesionResponse:
+      type: object
+      description: El valor de una actividad del caso en la sesion (0.239.0)
+      properties:
+        actividadId:
+          type: integer
+          format: int64
+          example: 3
+        nombre:
+          type: string
+          description: Nombre actual de la actividad
+          example: Subir escaleras
+        orden:
+          type: integer
+          format: int32
+          description: Orden de la actividad en el caso
+          example: 1
+        registradaEn:
+          type: string
+          format: date-time
+          description: "Ultima escritura, en UTC"
+        registradaPor:
+          type: integer
+          format: int64
+          description: Cuenta que lo cargo o corrigio por ultima vez
+          example: 8
+        valor:
+          type: integer
+          format: int32
+          description: De 0 (no puede) a 10 (como antes)
+          example: 6
+    ActividadDelCasoResponse:
+      type: object
+      description: Una actividad viva del caso (0.239.0)
+      properties:
+        casoId:
+          type: integer
+          format: int64
+          example: 17
+        creadaEn:
+          type: string
+          format: date-time
+          description: "Cuando se registro, en UTC"
+        creadaPor:
+          type: integer
+          format: int64
+          description: Cuenta que la registro
+          example: 11
+        id:
+          type: integer
+          format: int64
+          example: 3
+        nombre:
+          type: string
+          example: Subir escaleras
+        orden:
+          type: integer
+          format: int32
+          description: Orden de presentacion
+          example: 1
+        version:
+          type: integer
+          format: int64
+          description: Devolvela al editar
+          example: 0
+    ActividadEnVersion:
+      type: object
+      description: El valor de una actividad del caso tal como estaba en una version
+        de la sesion (0.239.0)
+      properties:
+        actividadId:
+          type: integer
+          format: int64
+          example: 3
+        nombre:
+          type: string
+          example: Subir escaleras
+        registradaEn:
+          type: string
+          format: date-time
+        registradaPor:
+          type: integer
+          format: int64
+          description: Quien lo cargo o lo corrigio por ultima vez antes de esta version
+          example: 8
+        valor:
+          type: integer
+          format: int32
+          description: De 0 (no puede) a 10 (como antes)
+          example: 6
+    ActividadesDeLaSesionRequest:
+      type: object
+      description: "Los valores de las actividades del caso en la sesion, completos\
+        \ (0.239.0)"
+      properties:
+        valores:
+          type: array
+          description: "Lista completa: la actividad que no viene pierde su valor\
+            \ en esta sesion. Vacia borra todos. A lo sumo 3, una por actividad"
+          items:
+            $ref: "#/components/schemas/ValorDeActividadRequest"
+          maxItems: 3
+          minItems: 0
+      required:
+      - valores
     ActualizacionDeTipoDeCambioResponse:
       type: object
       description: Resultado de traer el tipo de cambio de internet
@@ -38629,6 +39476,15 @@ components:
           type: integer
           format: int64
           example: 17
+        lateralidad:
+          type: string
+          description: Lado del caso (0.239.0). Ausente si no se sabe
+          enum:
+          - IZQUIERDA
+          - DERECHA
+          - BILATERAL
+          - NO_APLICA
+          example: DERECHA
         motivoCierre:
           type: string
           description: "Por que se cerro. Ausente si esta activo. Es obligatorio al\
@@ -38668,6 +39524,33 @@ components:
           description: "Devolvela al editar, cerrar, reabrir o cambiar el equipo.\
             \ Dos profesionales del equipo sobre el mismo caso son el caso normal"
           example: 3
+        zona:
+          type: string
+          description: "Region del cuerpo del caso (0.239.0). Ausente = «Sin zona»\
+            : caso anterior a la zona obligatoria que no se pudo completar solo. Se\
+            \ corrige editando el caso"
+          enum:
+          - CABEZA_ATM
+          - CERVICAL
+          - DORSAL
+          - LUMBAR
+          - SACRO_COXIS
+          - TORAX
+          - ABDOMEN_PELVIS
+          - HOMBRO
+          - BRAZO
+          - CODO
+          - ANTEBRAZO
+          - MUNECA_MANO
+          - CADERA
+          - MUSLO
+          - RODILLA
+          - PIERNA
+          - TOBILLO_PIE
+          - HEMICUERPO
+          - GENERAL
+          - OTRA
+          example: RODILLA
     CasoDeAgenda:
       type: object
       properties:
@@ -43045,6 +43928,14 @@ components:
           - GLOBAL
           - ORGANIZACION
           example: ORGANIZACION
+        cambioImportante:
+          type: number
+          description: "Cuanto tiene que moverse el valor para que el cambio se lea\
+            \ como importante, en la unidad de la medida (0.239.0). Mayor que cero\
+            \ y solo en NUMERICO y ESCALA. Sin el, la evolucion dice solo Mejora o\
+            \ Empeora"
+          example: 9
+          exclusiveMinimum: 0
         codigo:
           type: string
           description: "Clave estable de la medida. Es lo que queda copiado en cada\
@@ -43058,6 +43949,18 @@ components:
           example: "Goniometro, paciente en decubito supino"
           maxLength: 280
           minLength: 0
+        grupo:
+          type: string
+          description: "Grupo de la medida en la evolucion del paciente (0.239.0).\
+            \ Si se omite, OTRO"
+          enum:
+          - FUNCION
+          - MOVILIDAD
+          - FUERZA
+          - EDEMA
+          - EQUILIBRIO
+          - OTRO
+          example: MOVILIDAD
         maximo:
           type: number
           description: "Techo del rango admitido, INCLUSIVE. Solo en los tipos numericos"
@@ -44767,6 +45670,24 @@ components:
           example: 3
       required:
       - version
+    EditarActividadDelCasoRequest:
+      type: object
+      description: Cambio de nombre de una actividad del caso (0.239.0)
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: "Version que se leyo. Si quedo vieja, 409"
+          example: 0
+        nombre:
+          type: string
+          description: Nuevo nombre
+          example: Subir escaleras sin baranda
+          maxLength: 80
+          minLength: 0
+      required:
+      - expectedVersion
+      - nombre
     EditarCasoClinicoRequest:
       type: object
       description: Edicion del diagnostico y el objetivo de un Caso Clinico
@@ -44783,11 +45704,48 @@ components:
             \ profesionales del equipo editando el objetivo del mismo caso son el\
             \ caso normal, no el raro: sin esto el segundo pisa al primero en silencio"
           example: 3
+        lateralidad:
+          type: string
+          description: "Nuevo lado (0.239.0). Solo se toma si viene la zona; con zona\
+            \ y sin lado, el lado queda vacio"
+          enum:
+          - IZQUIERDA
+          - DERECHA
+          - BILATERAL
+          - NO_APLICA
+          example: DERECHA
         objetivoTerapeutico:
           type: string
           description: "Objetivo terapeutico, completo. Vacio lo borra"
           maxLength: 1000
           minLength: 0
+        zona:
+          type: string
+          description: "Nueva zona del caso (0.239.0). AUSENTE deja zona y lado como\
+            \ estan, para que un cliente anterior a 0.239.0 no los borre al editar\
+            \ el diagnostico. Presente, reemplaza zona Y lado juntos"
+          enum:
+          - CABEZA_ATM
+          - CERVICAL
+          - DORSAL
+          - LUMBAR
+          - SACRO_COXIS
+          - TORAX
+          - ABDOMEN_PELVIS
+          - HOMBRO
+          - BRAZO
+          - CODO
+          - ANTEBRAZO
+          - MUNECA_MANO
+          - CADERA
+          - MUSLO
+          - RODILLA
+          - PIERNA
+          - TOBILLO_PIE
+          - HEMICUERPO
+          - GENERAL
+          - OTRA
+          example: RODILLA
       required:
       - diagnosticoPresuntivo
       - expectedVersion
@@ -44865,6 +45823,28 @@ components:
       - concepto
       - importeTotal
       - version
+    EditarMetaDelCasoRequest:
+      type: object
+      description: "Edicion de una meta del caso: valor y fecha objetivo, completos.\
+        \ La medida y el lado no cambian: eso es otra meta (0.239.0)"
+      properties:
+        expectedVersion:
+          type: integer
+          format: int64
+          description: "Version que se leyo. Si quedo vieja, 409"
+          example: 0
+        fechaObjetivo:
+          type: string
+          format: date
+          description: Para cuando se busca. Ausente la deja sin fecha
+          example: 2027-01-15
+        valor:
+          type: number
+          description: "Valor buscado, dentro del rango de la medida"
+          example: 120
+      required:
+      - expectedVersion
+      - valor
     EditarProducto:
       type: object
       description: "Edita el producto. Los campos ausentes se conservan. **Los pases\
@@ -45187,6 +46167,14 @@ components:
         \ anterior queda intacta y consultable. **No puede cambiar la asistencia ni\
         \ los correlativos**: eso no es una enmienda clinica."
       properties:
+        actividades:
+          type: array
+          description: "Los valores de las actividades del caso como tienen que quedar\
+            \ (0.239.0). **Lista completa**: la actividad que no aparece pierde su\
+            \ valor. **Ausente significa \"no se tocan\"**. Solo actividades del caso\
+            \ de la sesion"
+          items:
+            $ref: "#/components/schemas/ValorDeActividadRequest"
         dolorEva:
           type: integer
           format: int32
@@ -46501,7 +47489,8 @@ components:
           type: integer
           format: int64
           description: "El caso cerrado mas reciente, anterior a este, con el mismo\
-            \ problema. Ausente si no hay"
+            \ problema: misma zona y lado si los dos tienen zona; si no, el mismo\
+            \ texto de problema. Ausente si no hay"
         diagnostico:
           type: string
           description: Diagnostico presuntivo
@@ -46519,7 +47508,8 @@ components:
           example: ACTIVO
         lateralidad:
           type: string
-          description: Lado del problema
+          description: "Lado del caso; si no tiene zona, el del dolor en sus sesiones.\
+            \ Ausente si no aplica"
           enum:
           - IZQUIERDA
           - DERECHA
@@ -46540,7 +47530,9 @@ components:
           example: 4
         problema:
           type: string
-          description: Zona y lado mas frecuentes del dolor en sus sesiones
+          description: "La zona y el lado del caso como se leen. Si el caso no tiene\
+            \ zona, la zona y el lado mas frecuentes del dolor en sus sesiones. Ausente\
+            \ si no hay ninguno"
           example: Rodilla derecha
         profesionalPrincipal:
           type: string
@@ -46552,7 +47544,29 @@ components:
           example: 13
         zona:
           type: string
-          description: Zona del caso. Todavia ausente
+          description: Zona del caso. Ausente si el caso no tiene zona cargada
+          enum:
+          - CABEZA_ATM
+          - CERVICAL
+          - DORSAL
+          - LUMBAR
+          - SACRO_COXIS
+          - TORAX
+          - ABDOMEN_PELVIS
+          - HOMBRO
+          - BRAZO
+          - CODO
+          - ANTEBRAZO
+          - MUNECA_MANO
+          - CADERA
+          - MUSLO
+          - RODILLA
+          - PIERNA
+          - TOBILLO_PIE
+          - HEMICUERPO
+          - GENERAL
+          - OTRA
+          example: RODILLA
     EvolucionDeLaPersonaMedida:
       type: object
       description: "Una medida del caso: su primer y su ultimo valor"
@@ -46824,7 +47838,8 @@ components:
           $ref: "#/components/schemas/EvolucionDelCasoFrecuenciaResponse"
         mediciones:
           type: array
-          description: Una serie por medida numerica y lado
+          description: "Una serie por medida numerica y lado, y despues una por actividad\
+            \ del caso con algun valor (actividad = true)"
           items:
             $ref: "#/components/schemas/EvolucionDelCasoMedicionResponse"
         tolerancia:
@@ -46894,19 +47909,40 @@ components:
           example: Mejora (95 → 118 grados)
     EvolucionDelCasoMedicionResponse:
       type: object
-      description: Serie de una medida por definicion y lado
+      description: "Serie de una medida por definicion y lado, o de una actividad\
+        \ del caso (actividad = true): FUNCION, de 0 a 10 en \"/10\", mejora cuando\
+        \ sube"
       properties:
+        actividad:
+          type: boolean
+          description: "Es una actividad del caso (las que el paciente quiere recuperar),\
+            \ no una medida del catalogo"
         cambioImportante:
           type: number
-          description: Cambio que la definicion considera importante. Todavia ausente
+          description: "Cambio que la definicion considera importante: una mejora\
+            \ que llega a el se lee MEJORA_IMPORTANTE. Ausente si la definicion no\
+            \ lo declara"
         codigo:
           type: string
+          description: "Codigo de la definicion; en una actividad, \"ACTIVIDAD_\"\
+            \ y su id"
+          example: GONIO_FLEXION_RODILLA
         definicionId:
           type: integer
           format: int64
+          description: "La definicion de la medida; en una actividad, el id de la\
+            \ actividad del caso"
         grupo:
           type: string
-          description: "Grupo de la medida (funcion, movilidad, ...). Todavia ausente"
+          description: Grupo de la medida. FUNCION en las actividades
+          enum:
+          - FUNCION
+          - MOVILIDAD
+          - FUERZA
+          - EDEMA
+          - EQUILIBRIO
+          - OTRO
+          example: MOVILIDAD
         lateralidad:
           type: string
           description: "IZQUIERDA, DERECHA o NO_APLICA"
@@ -46922,7 +47958,8 @@ components:
           description: SUBE o BAJA. Ausente si la definicion no lo declara
         meta:
           $ref: "#/components/schemas/EvolucionDelCasoMeta"
-          description: Meta del caso para la medida. Todavia ausente
+          description: Meta viva del caso para la medida y el lado. Ausente si no
+            hay
         minimo:
           type: number
           description: Minimo del rango de la definicion. Ausente si no lo declara
@@ -47088,6 +48125,15 @@ components:
         indicadores:
           $ref: "#/components/schemas/EvolucionDelCasoIndicadoresResponse"
           description: Indicadores calculados
+        lateralidad:
+          type: string
+          description: "Lado del caso; si no tiene zona, el del dolor en sus sesiones.\
+            \ Ausente si no aplica"
+          enum:
+          - IZQUIERDA
+          - DERECHA
+          - BILATERAL
+          example: DERECHA
         numeroCaso:
           type: integer
           format: int32
@@ -47104,8 +48150,10 @@ components:
           description: Plan ACTIVO o SUSPENDIDO del caso. Ausente si no tiene
         problema:
           type: string
-          description: "Zona y lado mas frecuentes del dolor en las sesiones, p. ej.\
-            \ \"Rodilla derecha\". Ausente si ninguna sesion tiene zona"
+          description: "La zona y el lado del caso como se leen, p. ej. \"Rodilla\
+            \ derecha\" o \"Columna lumbar\". Si el caso no tiene zona, la zona y\
+            \ el lado mas frecuentes del dolor en las sesiones. Ausente si no hay\
+            \ ninguno"
           example: Rodilla derecha
         sesiones:
           type: array
@@ -47123,6 +48171,31 @@ components:
           format: int32
           description: "De esas, las de asistencia PRESENTE"
           example: 8
+        zona:
+          type: string
+          description: Zona del caso. Ausente si el caso no tiene zona cargada
+          enum:
+          - CABEZA_ATM
+          - CERVICAL
+          - DORSAL
+          - LUMBAR
+          - SACRO_COXIS
+          - TORAX
+          - ABDOMEN_PELVIS
+          - HOMBRO
+          - BRAZO
+          - CODO
+          - ANTEBRAZO
+          - MUNECA_MANO
+          - CADERA
+          - MUSLO
+          - RODILLA
+          - PIERNA
+          - TOBILLO_PIE
+          - HEMICUERPO
+          - GENERAL
+          - OTRA
+          example: RODILLA
     EvolucionDelCasoSerieResponse:
       type: object
       description: "Serie de valores con su primer valor, el ultimo y la diferencia"
@@ -50297,6 +51370,11 @@ components:
           description: "GLOBAL si la sembro la plataforma, ORGANIZACION si es propia\
             \ del centro. Lo global se ve y no se edita desde un tenant"
           example: ORGANIZACION
+        cambioImportante:
+          type: number
+          description: "Referencia de cambio importante, en la unidad de la medida\
+            \ (0.239.0). null si no tiene"
+          example: 9
         codigo:
           type: string
           description: Clave estable de la medida
@@ -50315,6 +51393,17 @@ components:
           type: string
           description: Ciclo de vida administrativo
           example: ACTIVO
+        grupo:
+          type: string
+          description: Grupo de la medida en la evolucion del paciente (0.239.0)
+          enum:
+          - FUNCION
+          - MOVILIDAD
+          - FUERZA
+          - EDEMA
+          - EQUILIBRIO
+          - OTRO
+          example: MOVILIDAD
         id:
           type: integer
           format: int64
@@ -50712,6 +51801,65 @@ components:
       - mes
       - modelos
       - porcentajeDelCupo
+    MetaDelCasoResponse:
+      type: object
+      description: Una meta viva del caso (0.239.0)
+      properties:
+        casoId:
+          type: integer
+          format: int64
+          example: 17
+        creadaEn:
+          type: string
+          format: date-time
+          description: "Cuando se registro, en UTC"
+        creadaPor:
+          type: integer
+          format: int64
+          description: Cuenta que la registro
+          example: 11
+        definicionCodigo:
+          type: string
+          description: Codigo de la medida
+          example: GONIO_RODILLA_FLEX
+        definicionId:
+          type: integer
+          format: int64
+          description: Medida del catalogo
+          example: 12
+        definicionNombre:
+          type: string
+          description: Nombre de la medida
+          example: Flexión de rodilla
+        fechaObjetivo:
+          type: string
+          format: date
+          description: Para cuando se busca. Ausente si no se fijo
+          example: 2027-01-15
+        id:
+          type: integer
+          format: int64
+          example: 5
+        lateralidad:
+          type: string
+          enum:
+          - IZQUIERDA
+          - DERECHA
+          - NO_APLICA
+          example: DERECHA
+        unidad:
+          type: string
+          description: Unidad de la medida
+          example: °
+        valor:
+          type: number
+          description: Valor buscado
+          example: 120
+        version:
+          type: integer
+          format: int64
+          description: Devolvela al editar
+          example: 0
     MisTerminosResponse:
       type: object
       description: "Terminos vigentes para la cuenta autenticada, y si los tiene pendientes"
@@ -55192,6 +56340,11 @@ components:
       - https://akine.app/problems/portal-cancelacion-fuera-de-plazo
       - https://akine.app/problems/portal-plan-sin-sesiones
       - https://akine.app/problems/ia-niveles-excluyentes
+      - https://akine.app/problems/meta-del-caso-no-accesible
+      - https://akine.app/problems/meta-del-caso-duplicada
+      - https://akine.app/problems/actividad-del-caso-no-accesible
+      - https://akine.app/problems/actividades-del-caso-completas
+      - https://akine.app/problems/actividad-del-caso-duplicada
     Producto:
       type: object
       description: Producto de pack del catalogo de una sede (RF-M29-001).
@@ -56082,6 +57235,20 @@ components:
       - lastName
       - organizationName
       - password
+    RegistrarActividadDelCasoRequest:
+      type: object
+      description: Alta de una actividad que el paciente quiere recuperar. Hasta 3
+        por caso (0.239.0)
+      properties:
+        nombre:
+          type: string
+          description: "Lo que el paciente quiere poder hacer, en sus palabras. Unico\
+            \ entre las actividades del caso"
+          example: Subir escaleras
+          maxLength: 80
+          minLength: 0
+      required:
+      - nombre
     RegistrarAjusteDePresentacion:
       type: object
       description: "Una retencion o un descuento de la obra social sobre la liquidacion.\
@@ -56610,6 +57777,37 @@ components:
           example: Marcha antalgica con claudicacion a los 50 m
           maxLength: 500
           minLength: 0
+    RegistrarMetaDelCasoRequest:
+      type: object
+      description: "Alta de una meta del caso: el valor al que se quiere llevar una\
+        \ medida del catalogo, de un lado (0.239.0)"
+      properties:
+        definicionId:
+          type: integer
+          format: int64
+          description: Medida del catalogo de mediciones. Tiene que estar vigente
+            y ser NUMERICO o ESCALA
+          example: 12
+        fechaObjetivo:
+          type: string
+          format: date
+          description: Para cuando se busca. Opcional
+          example: 2027-01-15
+        lateralidad:
+          type: string
+          description: "Lado. Si se omite, NO_APLICA"
+          enum:
+          - IZQUIERDA
+          - DERECHA
+          - NO_APLICA
+          example: DERECHA
+        valor:
+          type: number
+          description: "Valor buscado, en la unidad de la medida y dentro de su rango"
+          example: 120
+      required:
+      - definicionId
+      - valor
     RegistrarMovimientoDeCaja:
       type: object
       description: "Movimiento monetario real cargado por una persona. El importe\
@@ -59284,6 +60482,12 @@ components:
       description: Una version del contenido de una sesion cerrada. Inmutable. La
         1 es lo que se asento al cerrar; cada enmienda agrega la siguiente
       properties:
+        actividades:
+          type: array
+          description: "Los valores de las actividades del caso **de esta version**\
+            \ (0.239.0). Foto inmutable, con el nombre de la actividad de ese momento"
+          items:
+            $ref: "#/components/schemas/ActividadEnVersion"
         dolorEva:
           type: integer
           format: int32
@@ -62318,6 +63522,16 @@ components:
       type: object
       description: Cambios a aplicar sobre una definicion de medida
       properties:
+        cambioImportante:
+          type: number
+          description: Nueva referencia de cambio importante (0.239.0). Se ignora
+            si clearCambioImportante es true
+          example: 9
+          exclusiveMinimum: 0
+        clearCambioImportante:
+          type: boolean
+          description: Deja la medida sin referencia de cambio importante (0.239.0)
+          example: false
         clearMejoraCuando:
           type: boolean
           description: Deja la medida sin sentido de mejora declarado
@@ -62333,6 +63547,18 @@ components:
           description: Nueva descripcion. Cadena vacia la borra
           maxLength: 280
           minLength: 0
+        grupo:
+          type: string
+          description: "Nuevo grupo de la medida (0.239.0). Si se omite, queda el\
+            \ que estaba"
+          enum:
+          - FUNCION
+          - MOVILIDAD
+          - FUERZA
+          - EDEMA
+          - EQUILIBRIO
+          - OTRO
+          example: MOVILIDAD
         maximo:
           type: number
           description: Nuevo techo del rango. Se ignora si clearRango es true
@@ -62969,6 +64195,27 @@ components:
           minimum: 0
       required:
       - expectedVersion
+    ValorDeActividadRequest:
+      type: object
+      description: "El valor de una actividad del caso en la sesion, de 0 (no puede)\
+        \ a 10 (como antes) (0.239.0)"
+      properties:
+        actividadId:
+          type: integer
+          format: int64
+          description: Actividad del caso de la sesion
+          example: 3
+          exclusiveMinimum: 0
+        valor:
+          type: integer
+          format: int32
+          description: De 0 a 10
+          example: 6
+          maximum: 10
+          minimum: 0
+      required:
+      - actividadId
+      - valor
     VenderPase:
       type: object
       description: "Vende un pase a una Persona: crea el pase con su saldo inicial\
