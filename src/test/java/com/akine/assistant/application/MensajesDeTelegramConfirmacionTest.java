@@ -143,7 +143,7 @@ class MensajesDeTelegramConfirmacionTest {
 		List<Boton> botones = propuesta();
 
 		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
-		verify(telegram).enviar(eq("t"), eq(CHAT), eq(11L), texto.capture(), any());
+		verify(telegram).editar(eq("t"), eq(CHAT), eq(PROGRESO), texto.capture(), any());
 		assertThat(texto.getValue()).contains("Servicio: Kinesiología · 45 min", "Profesional: Laura Gómez",
 				"Juan Strudel recibe el aviso por mail", "¿Lo reservo?").doesNotContain("¿Lo cargo?");
 		assertThat(botones).extracting(Boton::texto).containsExactly("✅ Confirmar", "✖️ Descartar");
@@ -157,7 +157,7 @@ class MensajesDeTelegramConfirmacionTest {
 		escribe("Agendale a Juan Strudel kinesiología el martes a las 10 con Laura");
 
 		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
-		verify(telegram).enviar(eq("t"), eq(CHAT), eq(11L), texto.capture(), eq(List.of()));
+		verify(telegram).editar(eq("t"), eq(CHAT), eq(PROGRESO), texto.capture(), eq(List.of()));
 		assertThat(texto.getValue()).isEqualTo("A las 10:00 Laura Gómez ya tiene un turno. Ese día tiene libre: 11:30. "
 				+ "Mandá el mensaje de nuevo con el horario, o reservalo desde AKINE.");
 	}
