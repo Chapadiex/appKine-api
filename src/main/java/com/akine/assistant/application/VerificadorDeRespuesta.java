@@ -566,8 +566,7 @@ final class VerificadorDeRespuesta {
 			// Citas que son de toda una consulta: no anclan una fila, pero no se cruzan con filas de otra.
 			List<Set<String>> resumenes = new ArrayList<>();
 			Matcher senas = Pattern.compile("\u0001(\\d+)\u0002").matcher(oracion);
-			boolean sinMarcadores = !senas.find();
-			senas.reset();
+			boolean sinMarcadores = oracion.indexOf('\u0001') < 0;
 			while (senas.find()) restringir(Set.of(filasDeMarcadores.get(Integer.parseInt(senas.group(1)))), restricciones, resumenes);
 			Citas citas = citasLiterales(senas.replaceAll(" "));
 			List<Set<String>> deFilas = citas.filas().stream()

@@ -94,7 +94,9 @@ public class AgenteDelAsistente {
 
 	static final String TEXTO_CAPACIDADES_BIBLIOGRAFIA = "\n- **Bibliografía:** lo que dicen los libros del centro, "
 			+ "con el libro y las páginas.";
-	static final String TEXTO_SIN_PASAJES = "No encontré eso en la bibliografía del centro, así que no te lo puedo responder.";
+	/** El arranque del texto fijo: el prompt le pide al modelo esa frase si los pasajes no responden. */
+	private static final String NO_ESTA = "No encontré eso en la bibliografía";
+	static final String TEXTO_SIN_PASAJES = NO_ESTA + " del centro, así que no te lo puedo responder.";
 	static final String TEXTO_SIN_LIBROS = "El centro todavía no cargó libros en la bibliografía, así que no tengo de "
 			+ "dónde responderte.";
 	static final String TEXTO_BIBLIOGRAFIA_FALLO = "No pude consultar la bibliografía del centro, así que no te lo puedo "
@@ -466,7 +468,8 @@ public class AgenteDelAsistente {
 			// Con bibliografía no se niega: se responde con lo que digan los libros (o que no está).
 			String plegada = TextoDeBusqueda.plegar(pregunta);
 			boolean pideConducta = PIDE_CONDUCTA_CLINICA.matcher(plegada).find();
-			hayBibliografia = catalogo.buscar(BibliografiaDelAgente.NOMBRE).map(h -> h.disponiblePara(actor)).orElse(false);
+			List<DefinicionDeHerramienta> disponibles = catalogo.disponiblesPara(actor);
+			hayBibliografia = disponibles.stream().anyMatch(d -> d.nombre().equals(BibliografiaDelAgente.NOMBRE));
 			if (pideConducta && !hayBibliografia) {
 				registradas.add(new LlamadaRegistrada(FUERA_DE_ALCANCE, Map.of("motivo", "conducta_clinica"), false, 0));
 				return respuesta(TEXTO_CONDUCTA_CLINICA, Resultado.FUERA_DE_ALCANCE, List.of());
@@ -477,9 +480,8 @@ public class AgenteDelAsistente {
 			var fuera = AccionesFueraDelAsistente.de(pregunta);
 			if (fuera.isPresent()) return guiaDelManual(fuera.get());
 			// "¿Qué podés hacer por mí?": el modelo no tiene un dato que buscar y repetía la última herramienta.
-			if (PIDE_CAPACIDADES.matcher(TextoDeBusqueda.plegar(pregunta == null ? "" : pregunta)
-					.replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").strip()).matches()) {
-				boolean acciones = catalogo.disponiblesPara(actor).stream()
+			if (PIDE_CAPACIDADES.matcher(plegada.replaceAll("[^\\p{L}\\p{N} ]", " ").replaceAll("\\s+", " ").strip()).matches()) {
+				boolean acciones = disponibles.stream()
 						.anyMatch(d -> d.nombre().equals(ProponerAccionHerramienta.NOMBRE));
 				return respuesta(TEXTO_CAPACIDADES + (hayBibliografia ? TEXTO_CAPACIDADES_BIBLIOGRAFIA : "")
 						+ (acciones ? TEXTO_CAPACIDADES_ACCIONES : "") + TEXTO_CAPACIDADES_EJEMPLO,
@@ -546,7 +548,7 @@ public class AgenteDelAsistente {
 					equipo.addAll(nombres);
 				}
 			}
-			List<DefinicionDeHerramienta> definiciones = new ArrayList<>(catalogo.disponiblesPara(actor));
+			List<DefinicionDeHerramienta> definiciones = new ArrayList<>(disponibles);
 			definiciones.add(DEFINICION_ACLARACION);
 			definiciones.add(hayBibliografia ? DEFINICION_FUERA_DE_ALCANCE_CON_BIBLIOGRAFIA : DEFINICION_FUERA_DE_ALCANCE);
 			boolean requiereBibliografia = hayBibliografia && (pideConducta || PIDE_BIBLIOGRAFIA.matcher(plegada).find());
@@ -602,15 +604,15 @@ public class AgenteDelAsistente {
 					// La pregunta es de los libros y el modelo respondió sin buscar: busca el sistema.
 					if (requiereBibliografia && !consultoBibliografia && !bibliografiaFallo && filasDelManual == null) {
 						ResultadoDeLlamada busqueda = buscarEnBibliografia();
-						if (!sinPasajes() && !bibliografiaFallo && vueltas < maxVueltas) {
+						if (!sinMaterial()) {
+							if (vueltas >= maxVueltas) return respuesta(segura(), resultadoFinal(), List.of());
 							mensajes.add(new MensajeDelAgente.DelModelo(turno));
 							mensajes.add(new MensajeDelAgente.DelUsuario(pasajesParaResponder(busqueda)));
 							continue;
 						}
-						if (!sinPasajes() && !bibliografiaFallo) return respuesta(segura(), resultadoFinal(), List.of());
 					}
 					// Lo que haya redactado el modelo se descarta: sin pasajes, el texto es fijo.
-					if (sinPasajes() || bibliografiaFallo && pasajes.isEmpty()) return sinBibliografia();
+					if (sinMaterial()) return sinBibliografia();
 					if (periodoIncorrecto && !periodoCubierto && coberturasParciales.isEmpty()) {
 						rechazo = true;
 						categoriasRechazo.add("periodo");
@@ -717,7 +719,7 @@ public class AgenteDelAsistente {
 						&& negativa.entradaJson() != null && negativa.entradaJson().contains("conducta_clinica")) {
 					// El modelo se negó sin mirar los libros: se miran, y si hay pasajes responde con ellos.
 					ResultadoDeLlamada busqueda = buscarEnBibliografia();
-					if (sinPasajes() || bibliografiaFallo) return sinBibliografia();
+					if (sinMaterial()) return sinBibliografia();
 					List<ResultadoDeLlamada> devueltos = new ArrayList<>();
 					for (LlamadaAHerramienta llamada : turno.llamadas()) {
 						devueltos.add(llamada == negativa
@@ -727,7 +729,7 @@ public class AgenteDelAsistente {
 					continue;
 				}
 				if (negativa != null) {
-					if (sinPasajes()) return sinBibliografia();
+					if (sinMaterial()) return sinBibliografia();
 					boolean otroTema = negativa.entradaJson() != null && negativa.entradaJson().contains("otro_tema");
 					registradas.add(new LlamadaRegistrada(FUERA_DE_ALCANCE,
 							Map.of("motivo", otroTema ? "otro_tema" : "conducta_clinica"), false, 0));
@@ -765,19 +767,19 @@ public class AgenteDelAsistente {
 				}
 				mensajes.add(new MensajeDelAgente.Resultados(resultados));
 				// Solo se buscó en los libros y no hay nada: otra vuelta al modelo no cambia la respuesta.
-				if (sinPasajes() && (bibliografiaSinLibros || pideSoloBibliografia()) && errorDeAccion == null) {
+				if (sinMaterial() && (bibliografiaSinLibros || pideSoloBibliografia()) && errorDeAccion == null) {
 					return sinBibliografia();
 				}
 			}
-			if (sinPasajes() || bibliografiaFallo && pasajes.isEmpty()) return sinBibliografia();
+			if (sinMaterial()) return sinBibliografia();
 			advertencias.add(AVISO_TOPE);
 			return respuesta(conAvisoDePeriodo(TOPE + segura()), Resultado.RESPONDIDA,
 					List.of());
 		}
 
-		/** Se buscó en la bibliografía y ninguna búsqueda trajo un pasaje sobre el corte. */
-		private boolean sinPasajes() {
-			return consultoBibliografia && pasajes.isEmpty();
+		/** Se buscó en la bibliografía (o se intentó y falló) y no hay ni un pasaje sobre el corte. */
+		private boolean sinMaterial() {
+			return pasajes.isEmpty() && (consultoBibliografia || bibliografiaFallo);
 		}
 
 		private boolean pideSoloBibliografia() {
@@ -834,7 +836,7 @@ public class AgenteDelAsistente {
 			Set<String> numeros = java.util.regex.Pattern.compile("\\d+").matcher(sinTitulos).results()
 					.map(java.util.regex.MatchResult::group).collect(Collectors.toSet());
 			List<Map<String, Object>> citados = pasajes.stream()
-					.filter(p -> plano.contains(plegar(texto(p, BibliografiaDelAgente.TITULO)))
+					.filter(p -> nombra(plano, p)
 							&& java.util.stream.IntStream.rangeClosed(pagina(p, BibliografiaDelAgente.PAGINA_DESDE),
 									pagina(p, BibliografiaDelAgente.PAGINA_HASTA))
 							.anyMatch(n -> numeros.contains(String.valueOf(n))))
@@ -1240,13 +1242,13 @@ public class AgenteDelAsistente {
 			if (resultado == Resultado.RESPONDIDA && texto != null && !pasajes.isEmpty()) {
 				List<Map<String, Object>> usados = pasajesUsados(texto);
 				// Si el modelo dijo que los libros no lo tratan, no hay fuentes que mostrar.
-				if (!texto.contains("No encontré eso en la bibliografía")) {
+				if (!texto.contains(NO_ESTA)) {
 					fuentes = usados.stream().map(p -> new FuenteDelAsistente(
 							((Number) p.get(BibliografiaDelAgente.LIBRO_ID)).longValue(), texto(p, BibliografiaDelAgente.TITULO),
 							pagina(p, BibliografiaDelAgente.PAGINA_DESDE), pagina(p, BibliografiaDelAgente.PAGINA_HASTA),
 							Extracto.de(texto(p, BibliografiaDelAgente.TEXTO)))).toList();
 					String plano = plegar(texto);
-					if (usados.stream().noneMatch(p -> plano.contains(plegar(texto(p, BibliografiaDelAgente.TITULO))))) {
+					if (usados.stream().noneMatch(p -> nombra(plano, p))) {
 						texto = texto + "\nFuente: " + usados.stream().map(AgenteDelAsistente::cita).distinct()
 								.collect(Collectors.joining("; ")) + ".";
 					}
@@ -1552,6 +1554,11 @@ public class AgenteDelAsistente {
 		return ((Number) pasaje.get(clave)).intValue();
 	}
 
+	/** Si el texto ya plegado nombra el libro del pasaje. */
+	private static boolean nombra(String plano, Map<String, Object> pasaje) {
+		return plano.contains(plegar(texto(pasaje, BibliografiaDelAgente.TITULO)));
+	}
+
 	/** «Libro» (pág. 47) o «Libro» (págs. 41–43). */
 	private static String cita(Map<String, Object> pasaje) {
 		int desde = pagina(pasaje, BibliografiaDelAgente.PAGINA_DESDE);
@@ -1579,9 +1586,8 @@ public class AgenteDelAsistente {
 	}
 
 	private static boolean exenta(String pregunta) {
-		String p = java.text.Normalizer.normalize(pregunta, java.text.Normalizer.Form.NFD)
-				.replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT).strip();
-		return p.matches("[¡!¿?\\s]*(hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|gracias)[¡!¿?\\s]*")
+		String p = plegar(pregunta);
+		return saludo(pregunta)
 				|| p.matches(".*\\b(como (se hace|uso|utilizo|se usa)|para que sirve)\\b.*");
 	}
 
