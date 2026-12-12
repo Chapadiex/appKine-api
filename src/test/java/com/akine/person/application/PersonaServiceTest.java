@@ -1,5 +1,6 @@
 package com.akine.person.application;
 
+import com.akine.organization.spi.ConsultorioMembershipDirectory;
 import com.akine.organization.spi.PermissionDecision;
 import com.akine.organization.spi.PermissionGuard;
 import com.akine.organization.spi.PermissionQuery;
@@ -37,6 +38,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -90,6 +92,9 @@ class PersonaServiceTest {
 	@Mock
 	private ZonaDeOrganizacion zonaDeOrganizacion;
 
+	@Mock
+	private ConsultorioMembershipDirectory vinculos;
+
 	private PersonaService service;
 
 	/** Con contexto completo: organizacion y sede. Es el actor normal del mostrador. */
@@ -103,7 +108,7 @@ class PersonaServiceTest {
 	void setUp() {
 		service = new PersonaService(
 				personas, perfiles, permissionGuard, auditTrail, supportAccessAuditor,
-				zonaDeOrganizacion, java.util.List.of());
+				zonaDeOrganizacion, vinculos, java.util.List.of());
 		given(personas.saveAndFlush(any())).willAnswer(i -> conId(i.getArgument(0)));
 		given(permissionGuard.requirePermission(any()))
 				.willReturn(PermissionDecision.concedida("ORGANIZACION", false));
@@ -153,7 +158,7 @@ class PersonaServiceTest {
 			// Hasta DU-6 la lectura se autorizaba por pertenencia y una membership PACIENTE leia
 			// el padron entero. Ahora evalua paciente:read con la sede del contexto.
 			given(personas.buscar(anyLong(), anyString(), anyString(), anyInt(), anyInt(), anyInt(),
-					anyInt(), any(), anyString(), anyInt(), anyInt())).willReturn(List.of());
+					anyInt(), any(), anyBoolean(), anyLong(), any(), anyLong(), anyString(), anyInt(), anyInt())).willReturn(List.of());
 
 			service.buscar(delMostrador, busquedaVacia(), 0, 20);
 
@@ -370,10 +375,11 @@ class PersonaServiceTest {
 		Persona una = personaConId(1L);
 		Persona otra = personaConId(2L);
 		given(personas.buscar(anyLong(), anyString(), anyString(), anyInt(), anyInt(), anyInt(), anyInt(), any(),
-				anyString(), anyInt(), anyInt())).willReturn(List.of(una, otra));
+				anyBoolean(), anyLong(), any(), anyLong(), anyString(), anyInt(), anyInt())).willReturn(List.of(una, otra));
 		given(perfiles.buscarVigentesDePersonas(ORG_ID, List.of(1L, 2L)))
 				.willReturn(List.of(new PerfilPaciente(ORG_ID, 2L, Instant.now(), ACCOUNT_ID, null)));
-		given(personas.contar(anyLong(), anyString(), anyString(), anyInt(), anyInt(), anyInt(), anyInt(), any()))
+		given(personas.contar(anyLong(), anyString(), anyString(), anyInt(), anyInt(), anyInt(), anyInt(), any(),
+				anyBoolean(), anyLong(), any(), anyLong()))
 				.willReturn(2L);
 
 		PersonaPagina pagina = service.buscar(delMostrador, busquedaVacia(), 0, 20);
@@ -387,11 +393,39 @@ class PersonaServiceTest {
 	@DisplayName("Una pagina vacia no consulta perfiles: IN () es sintaxis invalida en MySQL")
 	void una_pagina_vacia_no_consulta_perfiles() {
 		given(personas.buscar(anyLong(), anyString(), anyString(), anyInt(), anyInt(), anyInt(), anyInt(), any(),
-				anyString(), anyInt(), anyInt())).willReturn(List.of());
+				anyBoolean(), anyLong(), any(), anyLong(), anyString(), anyInt(), anyInt())).willReturn(List.of());
 
 		service.buscar(delMostrador, busquedaVacia(), 0, 20);
 
 		verify(perfiles, never()).buscarVigentesDePersonas(anyLong(), any());
+	}
+
+	@Test
+	@DisplayName("mios sin vinculo en la sede, o sin sede: pagina vacia, total 0 y ninguna consulta")
+	void mios_sin_vinculos_no_consulta() {
+		// Ademas de no ser un error, el corte evita el IN () que la base rechaza.
+		PersonaBusqueda mios = new PersonaBusqueda(null, null, null, "", null, null, true);
+
+		for (OperatingActor actor : List.of(delMostrador, new OperatingActor(ACCOUNT_ID, false, ORG_ID, null))) {
+			PersonaPagina pagina = service.buscar(actor, mios, 0, 20);
+
+			assertThat(pagina.contenido()).isEmpty();
+			assertThat(pagina.total()).isZero();
+		}
+		verifyNoInteractions(personas);
+	}
+
+	@Test
+	@DisplayName("sin vinculos, la busqueda normal marca esMiPaciente en false sin preguntar")
+	void sin_vinculos_nadie_es_mi_paciente() {
+		given(personas.buscar(anyLong(), anyString(), anyString(), anyInt(), anyInt(), anyInt(), anyInt(), any(),
+				anyBoolean(), anyLong(), any(), anyLong(), anyString(), anyInt(), anyInt()))
+				.willReturn(List.of(personaConId(1L)));
+
+		PersonaPagina pagina = service.buscar(delMostrador, busquedaVacia(), 0, 20);
+
+		assertThat(pagina.contenido()).extracting(PersonaView::esMiPaciente).containsExactly(false);
+		verify(personas, never()).misPacientes(anyLong(), any(), anyLong(), any(), anyLong());
 	}
 
 	// =================================================================================

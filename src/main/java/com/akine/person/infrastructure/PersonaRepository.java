@@ -24,6 +24,40 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 	Optional<Persona> findByIdAndOrganizationId(Long id, Long organizationId);
 
 	/**
+	 * «Mi paciente» del actor en la sede, sobre la persona {@code p}: con historia clinica vigente
+	 * en la organizacion y, en esa sede, una sesion suya (por vinculo o iniciada por su cuenta) o un
+	 * turno reservado o confirmado con uno de sus vinculos.
+	 *
+	 * <p><b>Es la misma regla que {@code EncounterRelacionAsistencialProbe}</b> (con
+	 * {@code SesionRepository.existeSesionDelActor} y
+	 * {@code TurnoRepository.existeTurnoVivoDeProfesionalConPersona}), escrita en SQL para filtrar y
+	 * paginar. <b>Tienen que cambiar juntas</b>: si divergen, el listado marca como propia a quien el
+	 * acceso clinico le pide justificacion, o al reves.
+	 *
+	 * <p>{@code :vinculos} nunca puede llegar vacia: {@code IN ()} es un error de sintaxis.
+	 */
+	String ES_MI_PACIENTE = """
+			EXISTS (SELECT 1 FROM historia_clinica mhc
+			         WHERE mhc.persona_id = p.id
+			           AND mhc.organization_id = p.organization_id
+			           AND mhc.deleted_at IS NULL
+			           AND (EXISTS (SELECT 1 FROM sesion ms
+			                         WHERE ms.organization_id = mhc.organization_id
+			                           AND ms.consultorio_id = :consultorioId
+			                           AND ms.historia_clinica_id = mhc.id
+			                           AND ms.deleted_at IS NULL
+			                           AND (ms.profesional_membership_id IN (:vinculos)
+			                                OR ms.iniciada_por_cuenta_id = :actorAccountId))
+			                OR EXISTS (SELECT 1 FROM turno mt
+			                            WHERE mt.organization_id = mhc.organization_id
+			                              AND mt.consultorio_id = :consultorioId
+			                              AND mt.persona_id = p.id
+			                              AND mt.profesional_membership_id IN (:vinculos)
+			                              AND mt.deleted_at IS NULL
+			                              AND mt.estado IN ('RESERVADO', 'CONFIRMADO'))))
+			""";
+
+	/**
 	 * Busqueda paginada del padron (RF-M07-001).
 	 *
 	 * <p>Nativa por dos motivos que se suman. El primero es el de siempre: los centinelas
@@ -99,6 +133,8 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 			                                            WHERE hc.persona_id = p.id
 			                                              AND hc.organization_id = p.organization_id
 			                                              AND hc.deleted_at IS NULL))
+			   AND (:soloMios = false OR """ + ES_MI_PACIENTE + """
+			       )
 			   AND (p.documento_clave LIKE :patronClave
 			        OR p.apellido_clave LIKE :patronNombre
 			        OR p.nombre_clave LIKE :patronNombre
@@ -134,6 +170,10 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 			@Param("actividadFiltro") int actividadFiltro,
 			@Param("historiaFiltro") int historiaFiltro,
 			@Param("hoy") LocalDate hoy,
+			@Param("soloMios") boolean soloMios,
+			@Param("consultorioId") long consultorioId,
+			@Param("vinculos") List<Long> vinculos,
+			@Param("actorAccountId") long actorAccountId,
 			@Param("orden") String orden,
 			@Param("offset") int offset,
 			@Param("limite") int limite);
@@ -175,6 +215,8 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 			                                            WHERE hc.persona_id = p.id
 			                                              AND hc.organization_id = p.organization_id
 			                                              AND hc.deleted_at IS NULL))
+			   AND (:soloMios = false OR """ + ES_MI_PACIENTE + """
+			       )
 			   AND (p.documento_clave LIKE :patronClave
 			        OR p.apellido_clave LIKE :patronNombre
 			        OR p.nombre_clave LIKE :patronNombre
@@ -197,7 +239,11 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 			@Param("perfilFiltro") int perfilFiltro,
 			@Param("actividadFiltro") int actividadFiltro,
 			@Param("historiaFiltro") int historiaFiltro,
-			@Param("hoy") LocalDate hoy);
+			@Param("hoy") LocalDate hoy,
+			@Param("soloMios") boolean soloMios,
+			@Param("consultorioId") long consultorioId,
+			@Param("vinculos") List<Long> vinculos,
+			@Param("actorAccountId") long actorAccountId);
 
 	/**
 	 * Las personas de la lista con historia clinica vigente (13/11/2026). Lee la tabla de
@@ -214,6 +260,20 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 	List<Long> conHistoriaClinica(
 			@Param("organizationId") Long organizationId,
 			@Param("personaIds") List<Long> personaIds);
+
+	/** De las personas de la pagina, las que son «mis pacientes» del actor. Ver {@link #ES_MI_PACIENTE}. */
+	@Override
+	@Query(value = """
+			SELECT p.id FROM persona p
+			 WHERE p.organization_id = :organizationId
+			   AND p.id IN (:personaIds)
+			   AND """ + ES_MI_PACIENTE, nativeQuery = true)
+	List<Long> misPacientes(
+			@Param("organizationId") Long organizationId,
+			@Param("personaIds") List<Long> personaIds,
+			@Param("consultorioId") long consultorioId,
+			@Param("vinculos") List<Long> vinculos,
+			@Param("actorAccountId") long actorAccountId);
 
 	/**
 	 * La persona vigente que ya tiene ese documento. Es la que se le muestra al operador cuando

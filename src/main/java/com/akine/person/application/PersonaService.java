@@ -1,5 +1,7 @@
 package com.akine.person.application;
 
+import com.akine.organization.spi.ConsultorioMembershipDirectory;
+import com.akine.organization.spi.ConsultorioMembershipSnapshot;
 import com.akine.organization.spi.PermissionDecision;
 import com.akine.organization.spi.PermissionGuard;
 import com.akine.organization.spi.ZonaDeOrganizacion;
@@ -85,6 +87,7 @@ public class PersonaService {
 	private final AuditTrail auditTrail;
 	private final PersonSupportAccessAuditor supportAccessAuditor;
 	private final ZonaDeOrganizacion zonaDeOrganizacion;
+	private final ConsultorioMembershipDirectory vinculos;
 
 	private final java.util.List<com.akine.person.spi.PerfilDePacienteObserver> observadoresDelPerfil;
 
@@ -95,6 +98,7 @@ public class PersonaService {
 			AuditTrail auditTrail,
 			PersonSupportAccessAuditor supportAccessAuditor,
 			ZonaDeOrganizacion zonaDeOrganizacion,
+			ConsultorioMembershipDirectory vinculos,
 			java.util.List<com.akine.person.spi.PerfilDePacienteObserver> observadoresDelPerfil) {
 
 		this.observadoresDelPerfil = java.util.List.copyOf(observadoresDelPerfil);
@@ -104,6 +108,7 @@ public class PersonaService {
 		this.auditTrail = auditTrail;
 		this.supportAccessAuditor = supportAccessAuditor;
 		this.zonaDeOrganizacion = zonaDeOrganizacion;
+		this.vinculos = vinculos;
 	}
 
 	// =================================================================================
@@ -121,6 +126,10 @@ public class PersonaService {
 	 * no fila por fila: preguntarlo por persona son veinte consultas por pantalla, y esa es
 	 * exactamente la forma en que una busqueda que anda bien con cien personas se cae con
 	 * cincuenta mil.
+	 *
+	 * <p>«Mis pacientes» se resuelve igual, con una consulta por pagina. Sin sede en el contexto o
+	 * sin vinculos habilitados nadie es paciente del actor: con el filtro puesto la pagina viene
+	 * vacia, sin error y sin consultar (la consulta no admite un {@code IN} vacio).
 	 */
 	@Transactional(readOnly = true)
 	public PersonaPagina buscar(OperatingActor actor, PersonaBusqueda filtros, int page, int size) {
@@ -133,6 +142,14 @@ public class PersonaService {
 				? LocalDate.EPOCH
 				: zonaDeOrganizacion.hoy(organizationId);
 
+		List<Long> propios = vinculosHabilitados(organizationId, actor);
+		if (filtros.mios() && propios.isEmpty()) {
+			return new PersonaPagina(List.of(), 0);
+		}
+		// Sin el filtro la consulta no mira estos tres, pero igual tiene que poder armar el IN.
+		long sede = actor.consultorioId() == null ? -1 : actor.consultorioId();
+		List<Long> vinculosDeLaConsulta = propios.isEmpty() ? List.of(-1L) : propios;
+
 		List<Persona> encontradas = personas.buscar(
 				organizationId,
 				filtros.patronNombre(),
@@ -142,18 +159,27 @@ public class PersonaService {
 				filtros.actividadFiltro(),
 				filtros.historiaFiltro(),
 				hoy,
+				filtros.mios(),
+				sede,
+				vinculosDeLaConsulta,
+				actor.accountId(),
 				filtros.ordenClave(),
 				page * size,
 				size);
 
 		Map<Long, PerfilPaciente> porPersona = perfilesDe(organizationId, encontradas);
-		java.util.Set<Long> conHistoria = encontradas.isEmpty()
+		List<Long> ids = encontradas.stream().map(Persona::getId).toList();
+		java.util.Set<Long> conHistoria = ids.isEmpty()
 				? java.util.Set.of()
-				: java.util.Set.copyOf(personas.conHistoriaClinica(
-						organizationId, encontradas.stream().map(Persona::getId).toList()));
+				: java.util.Set.copyOf(personas.conHistoriaClinica(organizationId, ids));
+		java.util.Set<Long> mias = ids.isEmpty() || propios.isEmpty()
+				? java.util.Set.of()
+				: java.util.Set.copyOf(
+						personas.misPacientes(organizationId, ids, sede, propios, actor.accountId()));
 		List<PersonaView> contenido = encontradas.stream()
 				.map(persona -> PersonaView.de(persona, porPersona.get(persona.getId()))
-						.conHistoriaClinica(conHistoria.contains(persona.getId())))
+						.enLaBusqueda(
+								conHistoria.contains(persona.getId()), mias.contains(persona.getId())))
 				.toList();
 
 		long total = personas.contar(
@@ -164,7 +190,11 @@ public class PersonaService {
 				filtros.perfilFiltro(),
 				filtros.actividadFiltro(),
 				filtros.historiaFiltro(),
-				hoy);
+				hoy,
+				filtros.mios(),
+				sede,
+				vinculosDeLaConsulta,
+				actor.accountId());
 
 		return new PersonaPagina(contenido, total);
 	}
@@ -436,6 +466,22 @@ public class PersonaService {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Los vinculos con los que el actor atiende en la sede del contexto, con el mismo criterio que
+	 * {@code EncounterRelacionAsistencialProbe}: vigentes, habilitados y que cubran la sede.
+	 */
+	private List<Long> vinculosHabilitados(long organizationId, OperatingActor actor) {
+		Long consultorioId = actor.consultorioId();
+		if (consultorioId == null) {
+			return List.of();
+		}
+		Instant ahora = Instant.now();
+		return vinculos.findByAccount(organizationId, actor.accountId()).stream()
+				.filter(v -> v.validAt(ahora) && v.cubreConsultorio(consultorioId))
+				.map(ConsultorioMembershipSnapshot::membershipId)
+				.toList();
 	}
 
 	/**

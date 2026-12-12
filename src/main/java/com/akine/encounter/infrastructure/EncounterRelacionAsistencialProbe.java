@@ -20,6 +20,10 @@ import org.springframework.stereotype.Component;
  * sesion de esa persona en la sede, o tiene un turno vivo con ella. Por cada vinculo la sesion se
  * consulta primero: si hay una, no se miran turnos. Reemplaza a la implementacion sin agenda:
  * queda un solo bean.
+ *
+ * <p><b>La misma regla esta escrita en SQL en {@code PersonaRepository.ES_MI_PACIENTE}</b> (modulo
+ * {@code person}), que filtra y marca «mis pacientes» en el padron. <b>Tienen que cambiar
+ * juntas.</b>
  */
 @Component
 public class EncounterRelacionAsistencialProbe implements RelacionAsistencialProbe {
