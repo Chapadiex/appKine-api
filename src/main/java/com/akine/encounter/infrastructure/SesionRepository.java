@@ -514,4 +514,21 @@ public interface SesionRepository extends JpaRepository<Sesion, Long>, SesionRep
 			@Param("historiaClinicaId") long historiaClinicaId,
 			@Param("desde") Instant desde,
 			@Param("hasta") Instant hasta);
+
+	@Override
+	@QueryHints(@QueryHint(name = org.hibernate.jpa.HibernateHints.HINT_READ_ONLY, value = "true"))
+	@Query(value = """
+			SELECT s.* FROM sesion s
+			 WHERE s.organization_id = :organizationId
+			   AND s.historia_clinica_id = :historiaClinicaId
+			   AND s.caso_id IS NOT NULL
+			   AND s.estado = 'CERRADA'
+			   AND s.deleted_at IS NULL
+			 ORDER BY s.cerrada_en DESC, s.id DESC
+			 LIMIT :tope
+			""", nativeQuery = true)
+	List<Sesion> findCerradasConCasoDeHistoria(
+			@Param("organizationId") long organizationId,
+			@Param("historiaClinicaId") long historiaClinicaId,
+			@Param("tope") int tope);
 }

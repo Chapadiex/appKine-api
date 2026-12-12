@@ -14,6 +14,7 @@ import com.akine.encounter.domain.exception.ProfesionalNoAsignableException;
 import com.akine.encounter.domain.exception.TratamientoNoAccesibleException;
 import com.akine.encounter.domain.exception.EvaluacionIncoherenteException;
 import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
+import com.akine.encounter.domain.exception.HistoriaNoAccesibleException;
 import com.akine.encounter.domain.exception.MedicionDefinicionInactivaException;
 import com.akine.encounter.domain.exception.MedicionDefinicionNoAccesibleException;
 import com.akine.encounter.domain.exception.MedicionFueraDeRangoException;
@@ -139,6 +140,12 @@ public class EncounterProblemHandler {
 	public ProblemDetail handleEvolucionDeshabilitada(EvolucionDeshabilitadaException exception) {
 		log.debug("Evolucion del caso pedida con la funcion apagada");
 		return noEncontrado("La evolucion del caso no esta disponible.");
+	}
+
+	@ExceptionHandler(HistoriaNoAccesibleException.class)
+	public ProblemDetail handleHistoriaNoAccesible(HistoriaNoAccesibleException exception) {
+		log.debug("Historia clinica no accesible: historiaClinicaId={}", exception.getHistoriaClinicaId());
+		return noEncontrado("La historia clinica no existe.");
 	}
 
 	@ExceptionHandler(SesionNotAccessibleException.class)

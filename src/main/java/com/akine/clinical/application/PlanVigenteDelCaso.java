@@ -10,6 +10,11 @@ import com.akine.clinical.spi.PlanVigenteSnapshot.ItemDelPlan;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.akine.clinical.domain.EstadoPlan;
+import com.akine.clinical.spi.VersionDelPlanSnapshot;
+
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -64,5 +69,20 @@ class PlanVigenteDelCaso implements PlanVigenteDirectory {
 								item.completo()))
 						.toList(),
 				avance.completo()));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<VersionDelPlanSnapshot> versionesDelCaso(long organizationId, long casoId) {
+		Optional<PlanTratamiento> plan = planes.buscarQueOcupaElLugarDelCaso(organizationId, casoId)
+				.or(() -> planes.buscarDeCaso(organizationId, casoId, false).stream()
+						.filter(p -> p.getEstado() == EstadoPlan.FINALIZADO)
+						.max(Comparator.comparing(PlanTratamiento::getNumeroPlan)));
+		return plan.map(p -> versiones.buscarDePlan(organizationId, p.getId()).stream()
+						.sorted(Comparator.comparing(PlanTratamientoVersion::getNumeroVersion))
+						.map(v -> new VersionDelPlanSnapshot(v.getNumeroVersion(), v.getRegistradaEn(),
+								v.getFrecuenciaSemanal(), v.getDuracionSemanas(), v.getMotivoModificacion()))
+						.toList())
+				.orElse(List.of());
 	}
 }

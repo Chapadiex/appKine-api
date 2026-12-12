@@ -12,4 +12,10 @@ public interface PlanVigenteDirectory {
 
 	/** El plan ACTIVO o SUSPENDIDO del caso, o vacio si no tiene. */
 	Optional<PlanVigenteSnapshot> delCaso(long organizationId, long casoId);
+
+	/**
+	 * Las versiones del plan del caso, de la primera a la ultima: las del plan ACTIVO o SUSPENDIDO,
+	 * o si no hay, las del ultimo plan finalizado. Vacio sin plan.
+	 */
+	java.util.List<VersionDelPlanSnapshot> versionesDelCaso(long organizationId, long casoId);
 }

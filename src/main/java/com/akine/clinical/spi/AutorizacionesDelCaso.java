@@ -21,4 +21,11 @@ public interface AutorizacionesDelCaso {
 	 * @return vacio si el caso no existe, es de otro tenant, o no hay ninguna
 	 */
 	Set<Long> deOtrosCasos(long organizationId, long casoId);
+
+	/**
+	 * Las autorizaciones atadas a items de planes de {@code casoId}, en cualquier version.
+	 *
+	 * @return vacio si el caso no existe, es de otro tenant, o no hay ninguna
+	 */
+	Set<Long> delCaso(long organizationId, long casoId);
 }
