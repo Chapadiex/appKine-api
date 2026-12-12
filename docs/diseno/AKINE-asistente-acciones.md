@@ -37,7 +37,8 @@ puerta. **No se construye ahora**, pero condiciona una decisión (§4).
 
 - WhatsApp, Telegram o cualquier canal fuera de la app.
 - Acciones encadenadas ("cobrale y dale turno"): una frase, una acción.
-- Reservar, cancelar o reprogramar turnos; coberturas; domicilio (no existe en `Persona`).
+- Cancelar o reprogramar turnos; series y sobreturnos; coberturas; domicilio (no existe en `Persona`).
+  Dar un turno nuevo **sí** se hace desde el 11/12/2026 (§6.7).
 - Abrir la caja, cerrar la clase, anular o corregir un cobro.
 - Reglas de negocio nuevas: si una pantalla hoy no lo permite, el asistente tampoco.
 
@@ -346,6 +347,42 @@ La misma frase dicha por quien **no** tiene `sesion:register` (secretaria, admin
 
 Permiso de las dos: `paciente:manage`.
 
+### 6.7 Turno — `scheduling` (11/12/2026, contrato 0.241.0)
+
+"Agendale a Juan Strudel kinesiología el martes a las 10 con Laura" → tarjeta **Turno** con
+servicio, profesional, día, hora y observaciones (maqueta del 10/12/2026). `AgendarPorElAsistente`.
+
+- **Nunca inventa.** Sin día o sin hora dichos no hay tarjeta: la respuesta pide el dato. El
+  `prompt-agente.txt` y la descripción de `proponer_accion` le dicen al modelo que no los complete
+  ni los busque con `disponibilidad`.
+- **Preparar** resuelve el servicio (por id, por nombre o el único vigente ese día) y el
+  profesional, interpreta día y hora **en la zona de la sede** y vuelve a pedir los libres de ese
+  día a `DisponibilidadDeTurnosService.buscar`, el mismo motor de la agenda:
+  - horario pedido libre → `inicio` puesto;
+  - ocupado → `inicio` en `null`, los libres del día en `horarios` y un aviso. **No es un
+    bloqueo**: es algo para elegir, y el asistente no elige otro por la persona;
+  - sin nombrar profesional y con varios libres a esa hora → `profesionalId` en `null` y la lista
+    para elegir; con uno solo libre, ese;
+  - servicio sin decir y varios posibles → `ofertaId` en `null` y la lista;
+  - quien pide es `PROFESIONAL` con `turno:manage` de alcance propio → el turno es en su agenda;
+    si nombra a otro, bloqueo «Con tu perfil solo podés dar turnos en tu propia agenda»;
+  - horario pasado o sede sin agenda habilitada → bloqueo.
+- **Tarjeta:** `{personaId, nombre, ofertaId?, ofertas[], profesionalId?, profesionales[], fecha,
+  inicio?, horarios[], observaciones, horaPedida, avisoPorMail}`. Cada horario es una
+  `OpcionDeTarjeta` cuyo `id` es el instante en milisegundos y la etiqueta la hora en la sede.
+  `horaPedida` (para decir «las 10:00 que pediste») y `avisoPorMail` (si el paciente tiene correo
+  y le llega `TURNO_RESERVADO`) son de solo lectura y no estaban en el plan: los pide la maqueta.
+- **Ejecutar:** `TurnoService.reservar` con `idempotencyKey = asistente-accion-<id>`, el box lo
+  asigna el sistema y el aviso al paciente sale como en cualquier reserva. Los 409 (horario
+  tomado, completo, box ocupado, sin perfil de paciente, clave con otro pedido, caso o plan que
+  exige el servicio) y la agenda ajena del profesional vuelven como rechazo legible; la propuesta
+  sigue abierta para elegir otro horario. Repetible como el pago: confirmarla dos veces devuelve
+  el mismo turno.
+- Permiso `turno:manage` («dar turnos»). Fuera de alcance: series, sobreturno, cobertura, caso,
+  plan, reprogramar y cancelar (esos dos siguen cortados en `AccionesFueraDelAsistente`). El turno
+  no lleva `origen`: `OrigenDeTurno` no tiene un valor para el asistente y agregarlo es otro
+  cambio de contrato.
+
 ## 7. Frontend
 
 - `charla-del-asistente` dibuja `accion` debajo de la burbuja con un componente por tipo
@@ -433,7 +470,8 @@ Lo que la ejecución y las revisiones corrigieron respecto de lo escrito arriba:
 - **La fila confirmada guarda sólo `enlace` y `referencias`.** Guardaba también el texto, que nombra
   a la persona. Confirmar por segunda vez responde "Esto ya estaba confirmado".
 - **`tomada_en`.** Una propuesta que quedó `EN_CURSO` por un pedido que murió se puede volver a tomar
-  a los dos minutos, sólo en pago, asistencia y llegada (repetidas no graban dos veces).
+  a los dos minutos, sólo en pago, asistencia y llegada (repetidas no graban dos veces); desde el
+  11/12/2026 también en turno (§6.7).
 - **La confirmación tiene topes**: nota de 2.000 caracteres, 30 tratamientos, 50 imputaciones, 200
   inscriptos.
 - **Atención:** no se cierra con tratamientos sin reconocer; al confirmar sin turno se vuelve a

@@ -127,6 +127,44 @@ public sealed interface Tarjeta {
 	}
 
 	/**
+	 * Un turno nuevo (AKINE-asistente-acciones §6.7). Lo que falta elegir viaja en {@code null} con sus
+	 * opciones al lado: no es un bloqueo.
+	 *
+	 * @param ofertaId      el servicio; {@code null} si hay que elegirlo entre {@code ofertas}
+	 * @param ofertas       los servicios entre los que elegir, con su duracion en la etiqueta
+	 * @param profesionalId la membership de quien atiende; {@code null} si hay que elegirlo entre
+	 *                      {@code profesionales} (o si el servicio no lo requiere y no hay opciones)
+	 * @param fecha         el dia del turno, en el calendario de la sede
+	 * @param inicio        el horario elegido; {@code null} si el pedido estaba ocupado y hay que elegir
+	 * @param horarios      los horarios libres de ese dia para ese servicio y profesional: el {@code id}
+	 *                      es el instante de inicio en milisegundos desde la epoca, y la etiqueta, la
+	 *                      hora en la sede ({@code HH:mm})
+	 * @param observaciones texto administrativo del turno, nunca clinico; hasta 500
+	 * @param horaPedida    la hora que se dijo ({@code HH:mm}), para decir que esta ocupada. Solo lectura
+	 * @param avisoPorMail  si al paciente le llega el aviso del turno por mail (tiene correo). Solo lectura
+	 */
+	record TarjetaDeTurno(long personaId, String nombre, Long ofertaId, List<OpcionDeTarjeta> ofertas,
+			Long profesionalId, List<OpcionDeTarjeta> profesionales, LocalDate fecha, Instant inicio,
+			List<OpcionDeTarjeta> horarios, String observaciones, String horaPedida, boolean avisoPorMail)
+			implements Tarjeta {
+		public TarjetaDeTurno {
+			ofertas = ofertas == null ? List.of() : List.copyOf(ofertas);
+			profesionales = profesionales == null ? List.of() : List.copyOf(profesionales);
+			horarios = horarios == null ? List.of() : List.copyOf(horarios);
+		}
+
+		@Override
+		public boolean esDe(TipoDeAccion tipo) {
+			return tipo == TipoDeAccion.TURNO;
+		}
+
+		@Override
+		public Long persona() {
+			return personaId;
+		}
+	}
+
+	/**
 	 * @param personaId                {@code null} en el alta
 	 * @param version                  la version leida de la persona que se edita
 	 * @param datos                    lo que se carga o se cambia

@@ -120,7 +120,8 @@ class MensajesDeTelegramTest {
 				new VinculoDeTelegram(1L, 2L, 3L, null, null, 5L, "Ana", Instant.now())));
 		when(memberships.resolveMembership(eq(2L), eq(1L), eq(3L), any())).thenReturn(Optional.of(
 				new TenantMembership(9L, "PROFESIONAL", TenantOperationalStatus.ACTIVA)));
-		when(asistente.consultar(any(), eq(3L), any(), any(), any(), any())).thenThrow(error);
+		when(asistente.consultar(any(), eq(3L), any(), any(), any(), any(), any())).thenThrow(error);
+		when(telegram.enviar(any(), org.mockito.ArgumentMatchers.anyLong(), any(), any(), any())).thenReturn(60L);
 		var mensajes = new MensajesDeTelegram(new TelegramAjustes(true, "", 1000), telegram, vinculos, memberships,
 				mock(TenantContextHolder.class), asistente, mock(AccionesDelAsistente.class), mock(DictadoService.class),
 				mock(AccountIdentityDirectory.class), mock(ConsultorioDirectory.class), mock(AuditoriaDelAsistente.class));
@@ -128,8 +129,10 @@ class MensajesDeTelegramTest {
 		mensajes.procesar(new BotDeTelegram(1L, "t", 4L, "kine_bot", true, 0L, null, null),
 				new Novedad(1L, 10L, 11L, 5L, "Ana", "turnos de hoy", null, null, null, null, null));
 
+		// La respuesta convierte al «Leyendo tu mensaje…» (id 60) en el mensaje final.
 		ArgumentCaptor<String> texto = ArgumentCaptor.forClass(String.class);
-		verify(telegram).enviar(eq("t"), eq(10L), eq(11L), texto.capture(), eq(List.of()));
+		verify(telegram).enviar(eq("t"), eq(10L), eq(11L), eq(MensajesDeTelegram.LEYENDO), eq(List.of()));
+		verify(telegram).editar(eq("t"), eq(10L), eq(60L), texto.capture(), eq(List.of()));
 		return texto.getValue();
 	}
 }

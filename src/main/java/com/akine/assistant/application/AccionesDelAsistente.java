@@ -63,16 +63,18 @@ public class AccionesDelAsistente {
 			TipoDeAccion.LLEGADA, new String[] { "turno:manage", "registrar llegadas" },
 			TipoDeAccion.ASISTENCIA_CLASE, new String[] { "asistencia:manage", "registrar asistencia" },
 			TipoDeAccion.PACIENTE_ALTA, new String[] { "paciente:manage", "dar de alta pacientes" },
-			TipoDeAccion.PACIENTE_EDICION, new String[] { "paciente:manage", "modificar datos de pacientes" });
+			TipoDeAccion.PACIENTE_EDICION, new String[] { "paciente:manage", "modificar datos de pacientes" },
+			TipoDeAccion.TURNO, new String[] { "turno:manage", "dar turnos" });
 
 	/**
 	 * Las que confirmadas dos veces no graban dos veces: el cobro lleva la clave de la accion, la
-	 * asistencia es idempotente por el hecho (clase, persona) y la llegada tambien. Solo estas se
+	 * asistencia es idempotente por el hecho (clase, persona), la llegada tambien y el turno lleva la
+	 * clave de la accion como el cobro. Solo estas se
 	 * vuelven a tomar si un pedido murio con la propuesta {@code EN_CURSO}; en las demas (una atencion
 	 * a medio cargar, un alta) repetir duplicaria.
 	 */
 	static final java.util.Set<TipoDeAccion> REPETIBLES = java.util.EnumSet.of(TipoDeAccion.PAGO,
-			TipoDeAccion.ASISTENCIA_CLASE, TipoDeAccion.LLEGADA);
+			TipoDeAccion.ASISTENCIA_CLASE, TipoDeAccion.LLEGADA, TipoDeAccion.TURNO);
 
 	/** Cuanto se espera antes de dar por muerto al pedido que tomo una propuesta. */
 	static final java.time.Duration ABANDONO = java.time.Duration.ofMinutes(2);
@@ -144,7 +146,8 @@ public class AccionesDelAsistente {
 		LocalDate hoy = pedido.hoy() != null ? pedido.hoy() : LocalDate.now(clock.withZone(enLaSede));
 		PedidoDeAccion completo = new PedidoDeAccion(tipo, pedido.personaId(), pedido.personaNombre(),
 				pedido.clase(), pedido.modoAsistencia(), pedido.nombres(), pedido.monto(), pedido.medio(),
-				pedido.practicas(), pedido.datos(), pedido.frase() == null ? "" : pedido.frase().strip(), hoy, enLaSede);
+				pedido.practicas(), pedido.datos(), pedido.frase() == null ? "" : pedido.frase().strip(), hoy, enLaSede,
+				pedido.turno());
 		PropuestaDeAccion propuesta;
 		try {
 			propuesta = accion.preparar(actor, completo);
@@ -273,7 +276,7 @@ public class AccionesDelAsistente {
 	/** Las que hablan de una persona ya registrada: el pedido trae su id. */
 	static boolean usaPersona(TipoDeAccion tipo) {
 		return tipo == TipoDeAccion.PAGO || tipo == TipoDeAccion.ATENCION || tipo == TipoDeAccion.LLEGADA
-				|| tipo == TipoDeAccion.PACIENTE_EDICION;
+				|| tipo == TipoDeAccion.PACIENTE_EDICION || tipo == TipoDeAccion.TURNO;
 	}
 
 	private boolean puede(ActorDelAsistente actor, String permiso) {

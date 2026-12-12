@@ -16,8 +16,18 @@ public interface ClienteDeTelegram {
 	/** {@code getUpdates} desde {@code offset}, sin esperar. */
 	List<Novedad> novedades(String token, long offset);
 
-	/** {@code sendMessage}, en respuesta a un mensaje si {@code responderA} no es {@code null}. */
-	void enviar(String token, long chatId, Long responderA, String texto, List<Boton> botones);
+	/**
+	 * {@code sendMessage}, en respuesta a un mensaje si {@code responderA} no es {@code null}.
+	 *
+	 * @return el id del mensaje enviado, para editarlo despues; {@code null} si Telegram no lo dijo
+	 */
+	Long enviar(String token, long chatId, Long responderA, String texto, List<Boton> botones);
+
+	/**
+	 * {@code sendChatAction typing}: Telegram muestra "escribiendo…" unos segundos. Es solo una senal
+	 * de vida: un fallo no impide nada y no se propaga.
+	 */
+	void escribiendo(String token, long chatId);
 
 	/**
 	 * {@code editMessageText}: reemplaza el texto de un mensaje del bot y deja solo {@code botones}
