@@ -54,6 +54,17 @@ public interface CasoClinicoRepository
 			@Param("versionEsperada") long versionEsperada);
 
 	@Override
+	@Query(value = """
+			SELECT c.id FROM caso_clinico c
+			 WHERE c.organization_id = :organizationId
+			   AND c.id = :casoClinicoId
+			   FOR UPDATE
+			""", nativeQuery = true)
+	Optional<Long> bloquear(
+			@Param("organizationId") long organizationId,
+			@Param("casoClinicoId") long casoClinicoId);
+
+	@Override
 	@Query("""
 			SELECT c FROM CasoClinico c
 			 WHERE c.organizationId = :organizationId

@@ -38,10 +38,16 @@ public record EvolucionDeLaPersonaResponse(
 			@Schema(example = "41") long casoId,
 			@Schema(description = "Numero del caso dentro de la historia", example = "4") int numeroCaso,
 			@Schema(description = "ACTIVO o CERRADO", example = "ACTIVO") String estado,
-			@Schema(description = "Zona y lado mas frecuentes del dolor en sus sesiones",
+			@Schema(description = "La zona y el lado del caso como se leen. Si el caso no tiene zona, la zona "
+					+ "y el lado mas frecuentes del dolor en sus sesiones. Ausente si no hay ninguno",
 					example = "Rodilla derecha") String problema,
-			@Schema(description = "Zona del caso. Todavia ausente") String zona,
-			@Schema(description = "Lado del problema", example = "DERECHA",
+			@Schema(description = "Zona del caso. Ausente si el caso no tiene zona cargada", example = "RODILLA",
+					allowableValues = {"CABEZA_ATM", "CERVICAL", "DORSAL", "LUMBAR", "SACRO_COXIS", "TORAX",
+							"ABDOMEN_PELVIS", "HOMBRO", "BRAZO", "CODO", "ANTEBRAZO", "MUNECA_MANO", "CADERA",
+							"MUSLO", "RODILLA", "PIERNA", "TOBILLO_PIE", "HEMICUERPO", "GENERAL", "OTRA"})
+			String zona,
+			@Schema(description = "Lado del caso; si no tiene zona, el del dolor en sus sesiones. Ausente si "
+					+ "no aplica", example = "DERECHA",
 					allowableValues = {"IZQUIERDA", "DERECHA", "BILATERAL"}) String lateralidad,
 			@Schema(description = "Diagnostico presuntivo") String diagnostico,
 			@Schema(description = "Fecha de apertura, en la zona de la sede") LocalDate abiertoEn,
@@ -53,13 +59,14 @@ public record EvolucionDeLaPersonaResponse(
 			@Schema(description = "El profesional con mas sesiones") String profesionalPrincipal,
 			@Schema(description = "Hasta 6 medidas, las de mas tomas")
 			List<EvolucionDeLaPersonaMedida> medidas,
-			@Schema(description = "El caso cerrado mas reciente, anterior a este, con el mismo problema. "
+			@Schema(description = "El caso cerrado mas reciente, anterior a este, con el mismo problema: "
+					+ "misma zona y lado si los dos tienen zona; si no, el mismo texto de problema. "
 					+ "Ausente si no hay") Long comparableCon) {
 
 		static EvolucionDeLaPersonaCaso de(CasoResumido caso, ZoneId zona) {
 			ResumenDeCaso r = caso.resumen();
 			return new EvolucionDeLaPersonaCaso(r.caso().casoId(), r.caso().numeroCaso(), r.caso().estado(),
-					r.problema(), null, r.lateralidad(), r.caso().diagnostico(), fecha(r.caso().abiertoEn(), zona),
+					r.problema(), r.caso().zona(), r.lateralidad(), r.caso().diagnostico(), fecha(r.caso().abiertoEn(), zona),
 					fecha(r.caso().cerradoEn(), zona), r.caso().motivoCierre(), r.sesiones(), r.dolorInicial(),
 					r.dolorFinal(), caso.profesionalPrincipal(),
 					r.medidas().stream()

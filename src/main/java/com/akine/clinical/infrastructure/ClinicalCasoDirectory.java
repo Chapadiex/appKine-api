@@ -62,7 +62,9 @@ public class ClinicalCasoDirectory implements CasoDirectory {
 						caso.getNumeroCaso(),
 						caso.getEstado().name(),
 						caso.getDiagnosticoPresuntivo(),
-						caso.getObjetivoTerapeutico()));
+						caso.getObjetivoTerapeutico(),
+						caso.getZona(),
+						caso.getLateralidad()));
 	}
 
 	@Override
@@ -77,7 +79,9 @@ public class ClinicalCasoDirectory implements CasoDirectory {
 						c.getAbiertoEn(),
 						c.getCerradoEn(),
 						c.getMotivoCierre(),
-						c.getOfertaConsultorioId()))
+						c.getOfertaConsultorioId(),
+						c.getZona(),
+						c.getLateralidad()))
 				.toList();
 	}
 

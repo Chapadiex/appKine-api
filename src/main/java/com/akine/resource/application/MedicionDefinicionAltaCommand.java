@@ -1,6 +1,7 @@
 package com.akine.resource.application;
 
 import com.akine.resource.domain.CatalogoAlcance;
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.MedicionTipo;
 import com.akine.resource.spi.SentidoDeMejora;
 
@@ -37,5 +38,16 @@ public record MedicionDefinicionAltaCommand(
 
 		/** {@code null} = sin techo. INCLUSIVE cuando esta. Solo en los tipos numericos. */
 		BigDecimal maximo,
-		SentidoDeMejora mejoraCuando) {
+		SentidoDeMejora mejoraCuando,
+		GrupoDeMedida grupo,
+		BigDecimal cambioImportante) {
+
+	/** Sin grupo ni referencia: los caminos anteriores a V99. */
+	@SuppressWarnings("checkstyle:ParameterNumber")
+	public MedicionDefinicionAltaCommand(CatalogoAlcance alcance, String codigo, String name,
+			String descripcion, MedicionTipo tipo, String unidad, BigDecimal minimo,
+			BigDecimal maximo, SentidoDeMejora mejoraCuando) {
+		this(alcance, codigo, name, descripcion, tipo, unidad, minimo, maximo, mejoraCuando, null,
+				null);
+	}
 }

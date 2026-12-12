@@ -55,6 +55,12 @@ public final class CasoRepositoryPorts {
 		int avanzarVersion(long organizationId, long casoClinicoId, long versionEsperada);
 
 		/**
+		 * Bloquea la fila del caso hasta el fin de la transaccion, sin tocar su version. Serializa
+		 * las altas de metas y actividades del mismo caso (tope de 3, una meta viva por medida).
+		 */
+		Optional<Long> bloquear(long organizationId, long casoClinicoId);
+
+		/**
 		 * Los casos de una historia, mas recientes primero.
 		 *
 		 * @param soloActivos {@code true} deja afuera los cerrados; {@code false} los incluye, que

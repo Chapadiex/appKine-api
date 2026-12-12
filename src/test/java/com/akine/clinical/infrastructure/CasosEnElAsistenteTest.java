@@ -45,7 +45,7 @@ class CasosEnElAsistenteTest {
 
 	private static CasoClinicoView caso(long id) {
 		return new CasoClinicoView(id, 70L, (int) id, 42L, 3L, "Kinesiologia", "dx", "obj", "ABIERTO",
-				Instant.parse("2026-11-01T12:00:00Z"), 11L, null, null, null, List.of(), 0L);
+				Instant.parse("2026-11-01T12:00:00Z"), 11L, null, null, null, List.of(), 0L, null, null);
 	}
 
 	@Test
@@ -92,7 +92,7 @@ class CasosEnElAsistenteTest {
 	void no_devuelve_casos_de_otra_sede_ni_cuenta_sus_filas_en_el_aviso() {
 		var local = caso(1);
 		var otraSede = new CasoClinicoView(2, 70L, 2, 43L, 9L, "Otra sede", "dx ajeno", "obj",
-				"ABIERTO", Instant.now(), 11L, null, null, null, List.of(), 0L);
+				"ABIERTO", Instant.now(), 11L, null, null, null, List.of(), 0L, null, null);
 		when(casos.listarDePersona(any(), anyLong(), anyBoolean(), anyString()))
 				.thenReturn(Optional.of(java.util.stream.Stream.concat(
 						java.util.stream.Stream.of(local), IntStream.range(0, 55).mapToObj(i -> otraSede)).toList()));
@@ -105,7 +105,7 @@ class CasosEnElAsistenteTest {
 	void cambia_los_resultados_solo_si_cambia_el_contexto_del_actor() {
 		var enTres = caso(1);
 		var enNueve = new CasoClinicoView(2, 70L, 2, 43L, 9L, "Otra sede", "dx", "obj",
-				"ABIERTO", Instant.now(), 11L, null, null, null, List.of(), 0L);
+				"ABIERTO", Instant.now(), 11L, null, null, null, List.of(), 0L, null, null);
 		when(casos.listarDePersona(any(), anyLong(), anyBoolean(), anyString()))
 				.thenReturn(Optional.of(List.of(enTres, enNueve)));
 		var actorEnNueve = new ActorDelAsistente(ACTOR.accountId(), false, ACTOR.organizationId(), 9L, "PROFESIONAL");

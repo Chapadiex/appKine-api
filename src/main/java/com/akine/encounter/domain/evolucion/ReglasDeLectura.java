@@ -58,11 +58,12 @@ public final class ReglasDeLectura {
 	private static final int MOTIVO_MAXIMO = 60;
 	private static final int AUTORIZACIONES_POCAS = 3;
 	private static final int SESIONES_SIN_MEDIR_PARA_REEVALUAR = 5;
-	/**
-	 * El cambio que la definicion considera importante. En esta etapa ninguna lo declara: la
-	 * lectura llega a MEJORA y nunca a MEJORA_IMPORTANTE.
-	 */
-	private static final BigDecimal CAMBIO_IMPORTANTE = null;
+	/** Las actividades del caso se leen como medidas de funcion de 0 a 10 que mejoran al subir. */
+	static final String GRUPO_DE_ACTIVIDAD = "FUNCION";
+	static final String UNIDAD_DE_ACTIVIDAD = "/10";
+	static final BigDecimal MINIMO_DE_ACTIVIDAD = BigDecimal.ZERO;
+	static final BigDecimal MAXIMO_DE_ACTIVIDAD = BigDecimal.TEN;
+	private static final String SIN_LADO = "NO_APLICA";
 	private static final DateTimeFormatter DIA_Y_MES = DateTimeFormatter.ofPattern("dd/MM");
 	private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -84,20 +85,28 @@ public final class ReglasDeLectura {
 		List<SesionLeida> leidas = sesiones.stream().map(s -> sesionLeida(s, extra, habitual)).toList();
 		List<Integer> evas = presentes.stream().map(Sesion::dolorEva).filter(Objects::nonNull).toList();
 		List<LecturaDeMedida> medidas = analisis.indicadores().mediciones().stream()
-				.map(serie -> lecturaDeMedida(serie, datos.definiciones().get(serie.definicionId()), presentes))
+				.map(serie -> lecturaDeMedida(serie, datos.definiciones().get(serie.definicionId()), presentes,
+						meta(extra.metas(), serie)))
 				.toList();
 
+		List<ZonaYLado> zonasDeLasSesiones = sesiones.stream()
+				.map(s -> new ZonaYLado(s.dolorZona(), lateralidad(s, extra)))
+				.toList();
+		DatosDeLectura.ZonaDelCaso zonaDelCaso = extra.zonaDelCaso();
+		boolean conZona = zonaDelCaso != null && zonaDelCaso.zona() != null;
+
 		return new LecturaDelCaso(
-				problema(sesiones.stream()
-						.map(s -> new ZonaYLado(s.dolorZona(), lateralidad(s, extra)))
-						.toList()),
+				conZona ? rotuloDeZona(zonaDelCaso.zona(), zonaDelCaso.lateralidad()) : problema(zonasDeLasSesiones),
 				leidas,
 				cambioDelDolor(evas, umbrales),
 				huecos(presentes),
 				eventosDelPlan(extra.versionesDelPlan()),
 				medidas,
 				datos.casoActivo() ? paraHoy(datos, extra, presentes, evas, medidas, hoy) : List.of(),
-				desdeLaUltimaSesion(datos, extra, leidas, medidas, habitual, hoy));
+				desdeLaUltimaSesion(datos, extra, leidas, medidas, habitual, hoy),
+				conZona ? zonaDelCaso.zona() : null,
+				conZona ? conLado(zonaDelCaso.lateralidad()) : ladoDelProblema(zonasDeLasSesiones),
+				actividades(extra.actividades(), sesiones, presentes));
 	}
 
 	// =================================================================================
@@ -158,6 +167,90 @@ public final class ReglasDeLectura {
 			case "BILATERAL" -> "bilateral";
 			default -> null;
 		};
+	}
+
+	/**
+	 * La zona del caso como se lee: "Rodilla derecha", "Hombro izquierdo", "Columna lumbar". Las
+	 * zonas sin lado (las axiales) no lo repiten aunque venga.
+	 *
+	 * @param zona        nombre de {@code ZonaCorporal}
+	 * @param lateralidad nombre de {@code LadoDelCaso} o {@code null}
+	 * @return {@code null} sin zona
+	 */
+	public static String rotuloDeZona(String zona, String lateralidad) {
+		if (zona == null || zona.isBlank()) {
+			return null;
+		}
+		NombreDeZona nombre = NombreDeZona.de(zona);
+		String lado = nombre.admiteLado() ? lado(lateralidad) : null;
+		if (lado == null) {
+			return nombre.texto();
+		}
+		if (nombre.masculino() && !lado.equals("bilateral")) {
+			lado = lado.substring(0, lado.length() - 1) + "o";
+		}
+		return nombre.texto() + " " + lado;
+	}
+
+	/** Como se nombra cada zona del caso, si admite lado y su genero para concordar el lado. */
+	private record NombreDeZona(String texto, boolean admiteLado, boolean masculino) {
+
+		static NombreDeZona de(String zona) {
+			return switch (zona) {
+				case "CABEZA_ATM" -> new NombreDeZona("Cabeza y ATM", false, false);
+				case "CERVICAL" -> new NombreDeZona("Columna cervical", false, false);
+				case "DORSAL" -> new NombreDeZona("Columna dorsal", false, false);
+				case "LUMBAR" -> new NombreDeZona("Columna lumbar", false, false);
+				case "SACRO_COXIS" -> new NombreDeZona("Sacro y coxis", false, true);
+				case "TORAX" -> new NombreDeZona("Tórax", false, true);
+				case "ABDOMEN_PELVIS" -> new NombreDeZona("Abdomen y pelvis", false, true);
+				case "HOMBRO" -> new NombreDeZona("Hombro", true, true);
+				case "BRAZO" -> new NombreDeZona("Brazo", true, true);
+				case "CODO" -> new NombreDeZona("Codo", true, true);
+				case "ANTEBRAZO" -> new NombreDeZona("Antebrazo", true, true);
+				case "MUNECA_MANO" -> new NombreDeZona("Muñeca y mano", true, false);
+				case "CADERA" -> new NombreDeZona("Cadera", true, false);
+				case "MUSLO" -> new NombreDeZona("Muslo", true, true);
+				case "RODILLA" -> new NombreDeZona("Rodilla", true, false);
+				case "PIERNA" -> new NombreDeZona("Pierna", true, false);
+				case "TOBILLO_PIE" -> new NombreDeZona("Tobillo y pie", true, true);
+				case "HEMICUERPO" -> new NombreDeZona("Hemicuerpo", true, true);
+				case "GENERAL" -> new NombreDeZona("General", false, false);
+				case "OTRA" -> new NombreDeZona("Otra zona", true, false);
+				default -> {
+					String texto = zona.replace('_', ' ').toLowerCase(Locale.ROOT);
+					yield new NombreDeZona(Character.toUpperCase(texto.charAt(0)) + texto.substring(1), true, false);
+				}
+			};
+		}
+	}
+
+	/** El lado tal cual, salvo {@code NO_APLICA} o vacio, que no son un lado. */
+	private static String conLado(String lateralidad) {
+		return lateralidad == null || lateralidad.isBlank() || SIN_LADO.equals(lateralidad) ? null : lateralidad;
+	}
+
+	/**
+	 * El lado mas frecuente entre las sesiones que tienen zona, sin {@code NO_APLICA}. Empate: el
+	 * que aparece primero.
+	 */
+	public static String ladoDelProblema(List<ZonaYLado> sesiones) {
+		Map<String, Integer> veces = new LinkedHashMap<>();
+		for (ZonaYLado sesion : sesiones) {
+			String lado = conLado(sesion.lateralidad());
+			if (sesion.zona() != null && !sesion.zona().isBlank() && lado != null) {
+				veces.merge(lado, 1, Integer::sum);
+			}
+		}
+		String elegido = null;
+		int maximo = 0;
+		for (Map.Entry<String, Integer> entrada : veces.entrySet()) {
+			if (entrada.getValue() > maximo) {
+				elegido = entrada.getKey();
+				maximo = entrada.getValue();
+			}
+		}
+		return elegido;
 	}
 
 	private static String lateralidad(Sesion sesion, DatosDeLectura extra) {
@@ -341,6 +434,16 @@ public final class ReglasDeLectura {
 	 * de mejora. Sin sentido declarado solo se dice si cambio.
 	 */
 	static LecturaDeMedida lecturaDeMedida(SerieDeMedicion serie, Definicion definicion, List<Sesion> presentes) {
+		return lecturaDeMedida(serie, definicion, presentes, null);
+	}
+
+	/**
+	 * Lo mismo, con la meta del caso. Con {@code cambioImportante} declarado en la definicion, una
+	 * mejora que llega a esa diferencia es {@code MEJORA_IMPORTANTE}.
+	 */
+	static LecturaDeMedida lecturaDeMedida(
+			SerieDeMedicion serie, Definicion definicion, List<Sesion> presentes, LecturaDelCaso.MetaDeMedida meta) {
+		BigDecimal cambioImportante = definicion == null ? null : definicion.cambioImportante();
 		List<Punto> puntos = serie.serie().puntos();
 		Punto primero = puntos.getFirst();
 		Punto ultimo = puntos.getLast();
@@ -359,7 +462,7 @@ public final class ReglasDeLectura {
 		} else {
 			BigDecimal diferencia = ultimo.valor().subtract(primero.valor());
 			String deA = " (" + numero(primero.valor()) + " → " + numero(ultimo.valor())
-					+ (serie.unidad() == null || serie.unidad().isBlank() ? "" : " " + serie.unidad()) + ")";
+					+ conUnidad(serie.unidad()) + ")";
 			String mejora = serie.mejoraCuando();
 			if (diferencia.signum() == 0) {
 				estado = Estado.SIN_CAMBIO;
@@ -368,7 +471,8 @@ public final class ReglasDeLectura {
 				estado = Estado.SIN_CAMBIO;
 				texto = "Cambió" + deA;
 			} else if (("SUBE".equals(mejora)) == (diferencia.signum() > 0)) {
-				boolean esImportante = CAMBIO_IMPORTANTE != null && diferencia.abs().compareTo(CAMBIO_IMPORTANTE) >= 0;
+				boolean esImportante = cambioImportante != null && cambioImportante.signum() > 0
+						&& diferencia.abs().compareTo(cambioImportante) >= 0;
 				estado = esImportante ? Estado.MEJORA_IMPORTANTE : Estado.MEJORA;
 				texto = (esImportante ? "Mejora importante" : "Mejora") + deA;
 			} else {
@@ -386,7 +490,70 @@ public final class ReglasDeLectura {
 				ultimo.fecha(),
 				despues,
 				estado,
-				texto);
+				texto,
+				definicion == null ? null : definicion.grupo(),
+				cambioImportante,
+				meta);
+	}
+
+	/** "grados" va separado del numero; "/10" va pegado. */
+	private static String conUnidad(String unidad) {
+		if (unidad == null || unidad.isBlank()) {
+			return "";
+		}
+		return unidad.startsWith("/") ? unidad : " " + unidad;
+	}
+
+	/** La meta viva para la definicion y el lado de la serie. */
+	static LecturaDelCaso.MetaDeMedida meta(List<DatosDeLectura.Meta> metas, SerieDeMedicion serie) {
+		String lado = serie.lateralidad() == null ? SIN_LADO : serie.lateralidad();
+		return metas.stream()
+				.filter(m -> m.definicionId() == serie.definicionId())
+				.filter(m -> lado.equals(m.lateralidad() == null ? SIN_LADO : m.lateralidad()))
+				.findFirst()
+				.map(m -> new LecturaDelCaso.MetaDeMedida(m.valor(), m.fechaObjetivo()))
+				.orElse(null);
+	}
+
+	// =================================================================================
+	// Actividades del caso
+	// =================================================================================
+
+	/**
+	 * Cada actividad con al menos un valor en las sesiones leidas, como una medida de funcion de 0 a
+	 * 10 que mejora cuando sube. Por orden de la actividad.
+	 *
+	 * @param sesiones las sesiones cerradas leidas, en orden
+	 */
+	static List<LecturaDelCaso.ActividadLeida> actividades(
+			List<DatosDeLectura.Actividad> actividades, List<Sesion> sesiones, List<Sesion> presentes) {
+		Definicion definicion = new Definicion(MINIMO_DE_ACTIVIDAD, MAXIMO_DE_ACTIVIDAD, "SUBE",
+				GRUPO_DE_ACTIVIDAD, null);
+		List<LecturaDelCaso.ActividadLeida> leidas = new ArrayList<>();
+		for (DatosDeLectura.Actividad actividad : actividades.stream()
+				.sorted(Comparator.comparingInt(DatosDeLectura.Actividad::orden)
+						.thenComparingLong(DatosDeLectura.Actividad::actividadId))
+				.toList()) {
+			List<Punto> puntos = new ArrayList<>();
+			for (Sesion sesion : sesiones) {
+				Integer valor = actividad.valores().get(sesion.sesionId());
+				if (valor != null) {
+					puntos.add(new Punto(sesion.sesionId(), sesion.fecha(), BigDecimal.valueOf(valor), null));
+				}
+			}
+			if (puntos.isEmpty()) {
+				continue;
+			}
+			BigDecimal primero = puntos.getFirst().valor();
+			BigDecimal ultimo = puntos.getLast().valor();
+			AnalisisDeEvolucion.Serie serie = new AnalisisDeEvolucion.Serie(puntos, primero, ultimo,
+					ultimo.subtract(primero));
+			SerieDeMedicion comoMedida = new SerieDeMedicion(actividad.actividadId(), null, actividad.nombre(),
+					UNIDAD_DE_ACTIVIDAD, SIN_LADO, "SUBE", false, serie);
+			leidas.add(new LecturaDelCaso.ActividadLeida(actividad.actividadId(), actividad.nombre(),
+					actividad.orden(), serie, lecturaDeMedida(comoMedida, definicion, presentes, null)));
+		}
+		return leidas;
 	}
 
 	// =================================================================================
@@ -433,13 +600,9 @@ public final class ReglasDeLectura {
 			if (autorizacion.saldo() == null) {
 				continue;
 			}
-			String nombre = autorizacion.nombre() == null || autorizacion.nombre().isBlank()
-					? "Autorización" : autorizacion.nombre();
 			int saldo = autorizacion.saldo();
-			String texto = saldo <= 0 ? nombre + ": sin autorizaciones restantes"
-					: saldo == 1 ? nombre + ": queda 1 autorizada"
-					: nombre + ": quedan " + saldo + " autorizadas";
-			items.add(new ItemParaHoy(ClaveParaHoy.AUTORIZACIONES.name(), texto, saldo <= AUTORIZACIONES_POCAS));
+			items.add(new ItemParaHoy(ClaveParaHoy.AUTORIZACIONES.name(), textoDeAutorizacion(autorizacion.nombre(),
+					saldo), saldo <= AUTORIZACIONES_POCAS));
 		}
 
 		if (hayQueReevaluar(plan, planActivo, enElPlan, extra.sesionesPlanificadas(), presentes, medidas, hoy)) {
@@ -480,6 +643,22 @@ public final class ReglasDeLectura {
 			}
 		}
 		return medidas.stream().anyMatch(m -> m.sesionesDesdeUltima() > SESIONES_SIN_MEDIR_PARA_REEVALUAR);
+	}
+
+	/**
+	 * Con el nombre de la cobertura: "OSDE: quedan 2 autorizadas". Sin nombre: "Quedan 2 sesiones
+	 * autorizadas", "Queda 1 sesión autorizada", "Sin sesiones autorizadas restantes".
+	 */
+	static String textoDeAutorizacion(String nombre, int saldo) {
+		if (nombre == null || nombre.isBlank()) {
+			return saldo <= 0 ? "Sin sesiones autorizadas restantes"
+					: saldo == 1 ? "Queda 1 sesión autorizada"
+					: "Quedan " + saldo + " sesiones autorizadas";
+		}
+		String cobertura = nombre.strip();
+		return saldo <= 0 ? cobertura + ": sin autorizaciones restantes"
+				: saldo == 1 ? cobertura + ": queda 1 autorizada"
+				: cobertura + ": quedan " + saldo + " autorizadas";
 	}
 
 	private static String textoDelTurno(TurnoAgendado turno) {

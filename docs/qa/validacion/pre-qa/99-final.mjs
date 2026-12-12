@@ -96,4 +96,54 @@ export async function cfinal() {
 	await paso('AIS-02', 'Lo mismo por pantalla', async () => {
 		soloManual('pegar en la barra las URLs de A con admin-b y mirar la consola; por la API lo cubre AIS-01');
 	});
+	// Al final y en un caso propio, para no cambiar los conteos de sesiones, obligaciones y
+	// autorizaciones que verifican los circuitos anteriores. Las atenciones son particulares.
+	await paso('CLI-18', 'Evolucion del paciente: caso con zona, metas, actividades y sesiones con LEFS', async () => {
+		need(C.historia, C.oferta);
+		const s = await S('prof');
+		const caso = must(await api('POST', `/api/v1/historias-clinicas/${C.historia}/casos`, { s, json: { diagnosticoPresuntivo: `Omalgia izquierda ${suf} (sintetico)`, ofertaId: C.oferta, objetivoTerapeutico: 'Peinarse sin dolor', zona: 'HOMBRO', lateralidad: 'IZQUIERDA', confirmaPosibleDuplicado: true, equipo: [{ profesionalMembershipId: C.mprof, rol: 'RESPONSABLE' }] } }), 201, 'abrir el caso con zona');
+		C.caso_evolucion = caso.id;
+		const f = q(`SELECT zona, lateralidad FROM caso_clinico WHERE id = ${caso.id}`);
+		ok(f[0]?.zona === 'HOMBRO' && f[0]?.lateralidad === 'IZQUIERDA', 'zona y lado guardados', f);
+		const defs = must(await api('GET', '/api/v1/mediciones/definiciones?q=LEFS&alcance=TODOS&size=50', { s }), 200, 'buscar LEFS');
+		const lefs = (Array.isArray(defs) ? defs : defs.content ?? []).find((d) => d.codigo === 'LEFS');
+		ok(lefs?.grupo === 'FUNCION' && Number(lefs?.cambioImportante) === 9, 'LEFS global: FUNCION, cambio importante 9', lefs);
+		const todas = must(await api('GET', '/api/v1/mediciones/definiciones?alcance=TODOS&size=200', { s }), 200, 'listar medidas');
+		const gonio = (Array.isArray(todas) ? todas : todas.content ?? []).find((d) => /^GONIO_/.test(d.codigo) && /hombro/i.test(d.name ?? d.nombre ?? '') && /flex/i.test(d.name ?? d.nombre ?? ''))
+			?? (Array.isArray(todas) ? todas : todas.content ?? []).find((d) => /^GONIO_/.test(d.codigo));
+		const CASO = `/api/v1/consultorios/${C.sede_a}/casos/${caso.id}`;
+		must(await api('POST', `${CASO}/metas`, { s, json: { definicionId: lefs.id, valor: 60, fechaObjetivo: hoy(45) } }), 201, 'meta de LEFS');
+		if (gonio) must(await api('POST', `${CASO}/metas`, { s, json: { definicionId: gonio.id, lateralidad: 'IZQUIERDA', valor: Math.min(Number(gonio.maximo ?? 150), 150) } }), 201, 'meta de goniometria');
+		else nota('no hay una GONIO_* global: queda una sola meta');
+		const a1 = must(await api('POST', `${CASO}/actividades`, { s, json: { nombre: 'Peinarse' } }), 201, 'actividad 1');
+		const a2 = must(await api('POST', `${CASO}/actividades`, { s, json: { nombre: 'Alcanzar un estante alto' } }), 201, 'actividad 2');
+		const datos = [
+			{ eva: 7, lefs: 30, a1: 2, a2: 1 },
+			{ eva: 6, a1: 4 },
+			{ eva: 4, lefs: 42, a1: 6, a2: 4 },
+		];
+		for (const [i, d] of datos.entries()) {
+			const at = await atencionCompleta(C.persona, { particular: 'pre-QA evolucion', casoId: caso.id, cerrar: false, practica: null });
+			if (at.error) { st(at.error, [200, 201], `preparar la atencion ${i + 1}`); return; }
+			const id = at.sesion.id;
+			const x = (await api('GET', ses(id), { s })).cuerpo;
+			must(await api('PUT', `${ses(id)}/evaluacion`, { s, json: { dolorEva: d.eva, dolorZona: 'Hombro', dolorLateralidad: 'IZQUIERDA', evolucion: i === 0 ? 'SIN_REFERENCIA' : 'MEJOR', version: x.version } }), 200, `EVA de la sesion ${i + 1}`);
+			if (d.lefs !== undefined) must(await api('PUT', `${ses(id)}/mediciones/${lefs.id}`, { s, json: { valorNumerico: d.lefs } }), [200, 201], `LEFS de la sesion ${i + 1}`);
+			const valores = [{ actividadId: a1.id, valor: d.a1 }, ...(d.a2 !== undefined ? [{ actividadId: a2.id, valor: d.a2 }] : [])];
+			must(await api('PUT', `${ses(id)}/actividades`, { s, json: { valores } }), 200, `actividades de la sesion ${i + 1}`);
+			must(await tratar(id, C.practica, { zona: 'Hombro', lateralidad: 'IZQUIERDA' }), 201, `tratamiento de la sesion ${i + 1}`);
+			must(await cerrarSesion(id), 200, `cerrar la sesion ${i + 1}`);
+		}
+		const va = q(`SELECT COUNT(*) n FROM sesion_actividad sa JOIN sesion se ON se.id = sa.sesion_id WHERE se.caso_id = ${caso.id}`);
+		eq(va[0]?.n, 5, 'cinco valores de actividades en las sesiones del caso', va);
+		const ev = await api('GET', `${CASO}/evolucion`, { s });
+		if (ev.status === 404) nota('la evolucion del caso da 404: el stack corre con akine.evolucion.paciente.enabled apagado (AKINE_EVOLUCION_PACIENTE_ENABLED=true para verla)');
+		else {
+			must(ev, 200, 'leer la evolucion');
+			eq(ev.cuerpo.problema, 'Hombro izquierdo', 'el problema sale de la zona del caso');
+			const act = (ev.cuerpo.indicadores?.mediciones ?? []).filter((m) => m.actividad);
+			eq(act.length, 2, 'las dos actividades como medidas de funcion', act);
+		}
+		manual('abrir la pestana Evolucion del paciente y ver el caso con metas, actividades y LEFS');
+	});
 }

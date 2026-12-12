@@ -133,7 +133,7 @@ class ClinicalControllersTest extends SliceRestDeModulo {
 				op("POST", entrada + "/enmiendas", EnmendarEntradaClinicaRequest.class, 200),
 				op("DELETE", entrada, BajaDeEntradaClinicaRequest.class, 200),
 				// casos
-				op("POST", hc + "/casos", "{\"ofertaId\":4,\"diagnosticoPresuntivo\":\"Lumbalgia\","
+				op("POST", hc + "/casos", "{\"ofertaId\":4,\"diagnosticoPresuntivo\":\"Lumbalgia\",\"zona\":\"LUMBAR\","
 						+ "\"equipo\":[{\"profesionalMembershipId\":3,\"rol\":\"TRATANTE\"}]}", 201),
 				op("GET", hc + "/casos?soloActivos=true", null, 200),
 				op("GET", caso, null, 200),

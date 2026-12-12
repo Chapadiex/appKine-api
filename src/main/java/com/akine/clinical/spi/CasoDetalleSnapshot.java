@@ -14,7 +14,16 @@ public record CasoDetalleSnapshot(
 		int numeroCaso,
 		String estado,
 		String diagnosticoPresuntivo,
-		String objetivoTerapeutico) {
+		String objetivoTerapeutico,
+		ZonaCorporal zona,
+		LadoDelCaso lateralidad) {
+
+	/** Sin zona ni lado: los caminos anteriores a V93. */
+	public CasoDetalleSnapshot(long id, long historiaClinicaId, int numeroCaso, String estado,
+			String diagnosticoPresuntivo, String objetivoTerapeutico) {
+		this(id, historiaClinicaId, numeroCaso, estado, diagnosticoPresuntivo, objetivoTerapeutico,
+				null, null);
+	}
 
 	public boolean activo() {
 		return "ACTIVO".equals(estado);

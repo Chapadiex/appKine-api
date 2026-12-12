@@ -1,5 +1,7 @@
 package com.akine.clinical.api.dto;
 
+import com.akine.clinical.spi.LadoDelCaso;
+import com.akine.clinical.spi.ZonaCorporal;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -34,5 +36,14 @@ public record EditarCasoClinicoRequest(
 				+ "normal, no el raro: sin esto el segundo pisa al primero en silencio",
 				example = "3", requiredMode = Schema.RequiredMode.REQUIRED)
 		@NotNull(message = "La version esperada es obligatoria")
-		Long expectedVersion) {
+		Long expectedVersion,
+
+		@Schema(description = "Nueva zona del caso (0.239.0). AUSENTE deja zona y lado como "
+				+ "estan, para que un cliente anterior a 0.239.0 no los borre al editar el "
+				+ "diagnostico. Presente, reemplaza zona Y lado juntos", example = "RODILLA")
+		ZonaCorporal zona,
+
+		@Schema(description = "Nuevo lado (0.239.0). Solo se toma si viene la zona; con zona y sin "
+				+ "lado, el lado queda vacio", example = "DERECHA")
+		LadoDelCaso lateralidad) {
 }
