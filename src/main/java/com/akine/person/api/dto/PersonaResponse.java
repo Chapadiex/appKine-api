@@ -80,7 +80,13 @@ public record PersonaResponse(
 
 		@Schema(description = "Si tiene historia clinica vigente en la organizacion. Solo lo "
 				+ "informa la busqueda del padron; en las demas respuestas viaja null")
-		Boolean tieneHistoriaClinica) {
+		Boolean tieneHistoriaClinica,
+
+		@Schema(description = "Si es «mi paciente» del actor en la sede del contexto: el actor tiene "
+				+ "un turno reservado o confirmado con ella en la sede (aunque todavia no tenga "
+				+ "historia clinica), o atendio o inicio una sesion suya en la sede. Solo lo informa la "
+				+ "busqueda del padron; en las demas respuestas viaja null")
+		Boolean esMiPaciente) {
 
 	public static PersonaResponse from(PersonaView view) {
 		return new PersonaResponse(
@@ -100,6 +106,7 @@ public record PersonaResponse(
 				view.deletedAt(),
 				view.deactivationReason(),
 				view.version(),
-				view.tieneHistoriaClinica());
+				view.tieneHistoriaClinica(),
+				view.esMiPaciente());
 	}
 }

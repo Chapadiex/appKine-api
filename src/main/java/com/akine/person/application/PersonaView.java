@@ -40,13 +40,15 @@ public record PersonaView(
 		Instant deletedAt,
 		String deactivationReason,
 		long version,
-		Boolean tieneHistoriaClinica) {
+		Boolean tieneHistoriaClinica,
+		Boolean esMiPaciente) {
 
-	/** La misma vista con el dato de historia clinica, que solo resuelve la busqueda. */
-	public PersonaView conHistoriaClinica(boolean tiene) {
+	/** La misma vista con los dos datos que solo resuelve la busqueda del padron. */
+	public PersonaView enLaBusqueda(boolean conHistoria, boolean miPaciente) {
 		return new PersonaView(id, tipoDocumento, numeroDocumento, apellido, nombre,
 				fechaNacimiento, email, telefono, notas, esPaciente, perfilPacienteId,
-				perfilActivadoEn, estado, deletedAt, deactivationReason, version, tiene);
+				perfilActivadoEn, estado, deletedAt, deactivationReason, version,
+				conHistoria, miPaciente);
 	}
 
 	/** Sin perfil: la persona existe y no es paciente. Es el estado normal de un alta nueva. */
@@ -72,6 +74,7 @@ public record PersonaView(
 				persona.getDeletedAt(),
 				persona.getDeactivationReason(),
 				persona.getVersion(),
+				null,
 				null);
 	}
 }

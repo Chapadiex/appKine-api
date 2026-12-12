@@ -160,7 +160,11 @@ public class PersonaController {
 					es una persona valida y completa —RN-M07-006—, no una ficha a medio cargar.
 
 					DP-45: sort ordena por apellido, nombre, documento, nacimiento o alta; detras \
-					va siempre apellido, nombre e id.""")
+					va siempre apellido, nombre e id.
+
+					mios=true deja solo los pacientes del actor en la sede del contexto, y \
+					esMiPaciente los marca en cada fila. Sin sede o sin vinculo en ella, con \
+					mios=true la pagina viene vacia: no es un error.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Pagina de personas del padron",
 					content = @Content(
@@ -192,6 +196,11 @@ public class PersonaController {
 					+ "Por defecto indistinto")
 			@RequestParam(required = false) HistoriaFiltro historia,
 
+			@Parameter(description = "Solo mis pacientes en la sede del contexto: las personas a "
+					+ "las que atendi en la sede o con quienes tengo un turno reservado o confirmado, "
+					+ "tengan o no historia clinica. Se combina con los demas filtros")
+			@RequestParam(defaultValue = "false") boolean mios,
+
 			@Parameter(description = "Pagina, base cero")
 			@RequestParam(defaultValue = PAGINA_POR_DEFECTO) int page,
 
@@ -211,7 +220,8 @@ public class PersonaController {
 				OrdenDeListado.leer(sort, PersonaBusqueda.CAMPOS_DE_ORDEN));
 
 		PersonaPagina resultado = personaService.buscar(
-				actor, new PersonaBusqueda(q, estado, perfil, orden, actividad, historia), pagina, tamano);
+				actor, new PersonaBusqueda(q, estado, perfil, orden, actividad, historia, mios),
+				pagina, tamano);
 
 		return PersonaPageResponse.of(resultado, pagina, tamano);
 	}
