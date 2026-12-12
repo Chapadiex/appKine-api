@@ -9,6 +9,11 @@ detrás de propiedades del despliegue **apagadas por defecto**. Prenderlas era e
 entorno, levantar Ollama a mano y esperar que la primera pregunta cargara el modelo. Y un centro no
 tenía forma de decir "esto no lo quiero usar": lo que el servidor ofrecía, lo veían todos.
 
+> **12/12/2026:** se sacaron los interruptores de servidor del asistente, de sus acciones, de la
+> evolución (caso, paciente y sugerencias) y de la consulta a la biblioteca. Lo que sigue sobre
+> esas propiedades queda como historia: esas funciones las gobierna sólo el centro (más los permisos).
+> Del despliegue queda `akine.biblioteca.enabled`, porque decide si se carga el modelo local.
+
 ## Qué se decidió
 
 - **Dos capas, y activa es las dos.** El **despliegue** decide si cada función *existe*, con las

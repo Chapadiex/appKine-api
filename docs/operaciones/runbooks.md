@@ -568,7 +568,6 @@ repregunta < 3 s.
 
 | Variable | Que hace | Default |
 |---|---|---|
-| `AKINE_BIBLIOTECA_CONSULTA_ENABLED` | Enciende la consulta | `false` |
 | `AKINE_IA_MODELO` | Modelo de Claude de las credenciales sin modelo propio | `claude-sonnet-5-5` |
 | `AKINE_IA_EFFORT` | `output_config.effort` (low, medium, high, xhigh, max) | `low` |
 

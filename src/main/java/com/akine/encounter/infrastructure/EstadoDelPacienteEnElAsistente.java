@@ -18,7 +18,6 @@ import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso.ClaveParaHoy;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso.ItemParaHoy;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso.SesionLeida;
-import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
 import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento;
 import com.akine.organization.spi.ConsultorioMembershipDirectory;
 import com.akine.organization.spi.ConsultorioMembershipSnapshot;
@@ -68,21 +67,18 @@ class EstadoDelPacienteEnElAsistente implements HerramientaDelAgente {
 	private final HistoriaClinicaDirectory historias;
 	private final ConsultorioMembershipDirectory memberships;
 	private final PermissionEvaluator evaluador;
-	private final ConfiguracionDeEvolucion configuracion;
 
 	EstadoDelPacienteEnElAsistente(
 			EvolucionDelPacienteService paciente,
 			EvolucionDelCasoService caso,
 			HistoriaClinicaDirectory historias,
 			ConsultorioMembershipDirectory memberships,
-			PermissionEvaluator evaluador,
-			ConfiguracionDeEvolucion configuracion) {
+			PermissionEvaluator evaluador) {
 		this.paciente = paciente;
 		this.caso = caso;
 		this.historias = historias;
 		this.memberships = memberships;
 		this.evaluador = evaluador;
-		this.configuracion = configuracion;
 	}
 
 	@Override
@@ -113,7 +109,7 @@ class EstadoDelPacienteEnElAsistente implements HerramientaDelAgente {
 
 	@Override
 	public boolean disponiblePara(ActorDelAsistente actor) {
-		return configuracion.pacienteHabilitada() && actor.organizationId() != null
+		return actor.organizationId() != null
 				&& actor.consultorioId() != null && concedido(actor);
 	}
 

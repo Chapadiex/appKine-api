@@ -13,7 +13,6 @@ import com.akine.encounter.domain.Sesion;
 import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
 import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento.Marca;
 import com.akine.encounter.domain.evolucion.UmbralesDeEvolucion;
-import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.encounter.domain.port.SesionMedicionRepositoryPort;
 import com.akine.encounter.domain.port.SesionRepositoryPort;
 import com.akine.encounter.domain.port.TratamientoRepositoryPorts.TratamientoRepositoryPort;
@@ -95,9 +94,9 @@ class SeguimientoDeMisPacientesServiceTest {
 	private final AuditTrail auditTrail = mock(AuditTrail.class);
 	private final Map<Long, List<Sesion>> sesionesPorCaso = new HashMap<>();
 
-	private SeguimientoDeMisPacientesService servicio(boolean pestana) {
+	private SeguimientoDeMisPacientesService servicio() {
 		ConfiguracionDeEvolucion configuracion =
-				new ConfiguracionDeEvolucion(false, UmbralesDeEvolucion.porDefecto(), pestana);
+				new ConfiguracionDeEvolucion(UmbralesDeEvolucion.porDefecto());
 		Clock reloj = Clock.fixed(AHORA, ZoneOffset.UTC);
 		AnalizadorDelCaso analizador = new AnalizadorDelCaso(configuracion, consultorios, casos, historias, planes,
 				turnos, sesiones, mediciones, tratamientos, definiciones, reloj);
@@ -167,17 +166,10 @@ class SeguimientoDeMisPacientesServiceTest {
 	}
 
 	@Test
-	void con_la_pestana_apagada_no_toca_nada() {
-		assertThatThrownBy(() -> servicio(false).seguimiento(ACTOR, SEDE))
-				.isInstanceOf(EvolucionDeshabilitadaException.class);
-		verifyNoInteractions(permisos, casos, sesiones, auditTrail);
-	}
-
-	@Test
 	void sin_hc_read_no_lee_ni_audita() {
 		when(permisos.requirePermission(any())).thenThrow(new AccessDeniedException("sin permiso"));
 
-		assertThatThrownBy(() -> servicio(true).seguimiento(ACTOR, SEDE)).isInstanceOf(AccessDeniedException.class);
+		assertThatThrownBy(() -> servicio().seguimiento(ACTOR, SEDE)).isInstanceOf(AccessDeniedException.class);
 		verifyNoInteractions(casos, sesiones, auditTrail);
 	}
 
@@ -186,7 +178,7 @@ class SeguimientoDeMisPacientesServiceTest {
 		sede();
 		casosDelEquipo();
 
-		Seguimiento seguimiento = servicio(true).seguimiento(ACTOR, SEDE);
+		Seguimiento seguimiento = servicio().seguimiento(ACTOR, SEDE);
 
 		ArgumentCaptor<PermissionQuery> consulta = ArgumentCaptor.forClass(PermissionQuery.class);
 		verify(permisos).requirePermission(consulta.capture());
@@ -217,7 +209,7 @@ class SeguimientoDeMisPacientesServiceTest {
 		// 5: viene bien.
 		sesion(5, 1, null, ProximaConducta.CONTINUA);
 
-		Seguimiento seguimiento = servicio(true).seguimiento(ACTOR, SEDE);
+		Seguimiento seguimiento = servicio().seguimiento(ACTOR, SEDE);
 
 		assertThat(seguimiento.hoy()).isEqualTo(HOY);
 		assertThat(seguimiento.recortado()).isFalse();
@@ -249,7 +241,7 @@ class SeguimientoDeMisPacientesServiceTest {
 			}
 		}
 
-		Seguimiento seguimiento = servicio(true).seguimiento(ACTOR, SEDE);
+		Seguimiento seguimiento = servicio().seguimiento(ACTOR, SEDE);
 
 		assertThat(seguimiento.casos()).hasSize(SeguimientoDeMisPacientesService.TOPE_DE_CASOS);
 		// Agrupadas: una vez cada una, sean 1 o 60 casos.
@@ -275,7 +267,7 @@ class SeguimientoDeMisPacientesServiceTest {
 		sede();
 		casosDelEquipo(LongStream.rangeClosed(1, SeguimientoDeMisPacientesService.TOPE_DE_CASOS + 1).toArray());
 
-		Seguimiento seguimiento = servicio(true).seguimiento(ACTOR, SEDE);
+		Seguimiento seguimiento = servicio().seguimiento(ACTOR, SEDE);
 
 		assertThat(seguimiento.recortado()).isTrue();
 		assertThat(seguimiento.casos()).hasSize(SeguimientoDeMisPacientesService.TOPE_DE_CASOS);

@@ -14,8 +14,7 @@
 // Al final deja el caso de e.persona listo para la pestana Evolucion del paciente: zona y lado
 // (Rodilla derecha), 2 metas (LEFS y la flexion QA), 2 actividades y 5 sesiones cerradas del caso
 // con EVA, flexion, LEFS en la 1, la 3 y la 5, y el valor de las actividades. Las sesiones se abren
-// sin turno, asi que quedan todas con la fecha de hoy (la API no deja fecharlas antes). Para verla
-// en la pantalla el backend tiene que tener AKINE_EVOLUCION_PACIENTE_ENABLED=true.
+// sin turno, asi que quedan todas con la fecha de hoy (la API no deja fecharlas antes).
 
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';

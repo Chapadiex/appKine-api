@@ -40,8 +40,7 @@ public class KnowledgeConfig {
 	@Bean
 	public BibliotecaAjustes bibliotecaAjustes(BibliotecaProperties properties) {
 		exigirTipoDeModelo(properties);
-		return new BibliotecaAjustes(properties.enabled(), properties.maxBytes(), properties.maxPaginas(),
-				properties.consulta().enabled());
+		return new BibliotecaAjustes(properties.enabled(), properties.maxBytes(), properties.maxPaginas());
 	}
 
 	@Bean

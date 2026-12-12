@@ -137,13 +137,10 @@ export async function cfinal() {
 		const va = q(`SELECT COUNT(*) n FROM sesion_actividad sa JOIN sesion se ON se.id = sa.sesion_id WHERE se.caso_id = ${caso.id}`);
 		eq(va[0]?.n, 5, 'cinco valores de actividades en las sesiones del caso', va);
 		const ev = await api('GET', `${CASO}/evolucion`, { s });
-		if (ev.status === 404) nota('la evolucion del caso da 404: el stack corre con akine.evolucion.paciente.enabled apagado (AKINE_EVOLUCION_PACIENTE_ENABLED=true para verla)');
-		else {
-			must(ev, 200, 'leer la evolucion');
-			eq(ev.cuerpo.problema, 'Hombro izquierdo', 'el problema sale de la zona del caso');
-			const act = (ev.cuerpo.indicadores?.mediciones ?? []).filter((m) => m.actividad);
-			eq(act.length, 2, 'las dos actividades como medidas de funcion', act);
-		}
+		must(ev, 200, 'leer la evolucion');
+		eq(ev.cuerpo.problema, 'Hombro izquierdo', 'el problema sale de la zona del caso');
+		const act = (ev.cuerpo.indicadores?.mediciones ?? []).filter((m) => m.actividad);
+		eq(act.length, 2, 'las dos actividades como medidas de funcion', act);
 		manual('abrir la pestana Evolucion del paciente y ver el caso con metas, actividades y LEFS');
 	});
 }

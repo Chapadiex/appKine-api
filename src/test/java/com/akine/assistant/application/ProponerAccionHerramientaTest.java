@@ -1,7 +1,6 @@
 package com.akine.assistant.application;
 
 import com.akine.assistant.application.RespuestaDelAsistente.Resultado;
-import com.akine.assistant.domain.AsistenteAjustes;
 import com.akine.assistant.spi.ActorDelAsistente;
 import com.akine.assistant.spi.ContextoDeConsulta;
 import com.akine.assistant.spi.HerramientaDelAgente;
@@ -12,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
 
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -70,7 +68,6 @@ class ProponerAccionHerramientaTest {
 				herramienta(ProponerAccionHerramienta.BUSCAR_PERSONA, List.of(pedro)),
 				herramienta(ProponerAccionHerramienta.DATOS_PERSONA, List.of(pedro)))));
 		ProponerAccionHerramienta proponer = new ProponerAccionHerramienta(
-				new AsistenteAjustes(true, Duration.ofSeconds(5), false, true, Duration.ofMinutes(15)),
 				mock(PermissionEvaluator.class), acciones, proveedor);
 
 		RespuestaDelAsistente r = proponer.proponer(ACTOR, CTX, "Pedro Quiroga pagó 15.000 en efectivo",
@@ -88,7 +85,6 @@ class ProponerAccionHerramientaTest {
 	void un_alta_con_todo_en_persona_vuelve_al_modelo_para_separar_los_datos() {
 		AccionesDelAsistente acciones = mock(AccionesDelAsistente.class);
 		ProponerAccionHerramienta proponer = new ProponerAccionHerramienta(
-				new AsistenteAjustes(true, Duration.ofSeconds(5), false, true, Duration.ofMinutes(15)),
 				mock(PermissionEvaluator.class), acciones, mock(ObjectProvider.class));
 
 		org.assertj.core.api.Assertions.assertThatThrownBy(() -> proponer.proponer(ACTOR, CTX,
@@ -110,7 +106,6 @@ class ProponerAccionHerramientaTest {
 		when(proveedor.getIfAvailable()).thenReturn(new CatalogoDeHerramientas(List.of(
 				herramienta(ProponerAccionHerramienta.DATOS_PERSONA, List.of(juan)))));
 		ProponerAccionHerramienta proponer = new ProponerAccionHerramienta(
-				new AsistenteAjustes(true, Duration.ofSeconds(5), false, true, Duration.ofMinutes(15)),
 				mock(PermissionEvaluator.class), acciones, proveedor);
 
 		proponer.proponer(ACTOR, CTX, "Agendale a Juan Strudel kinesiología el martes a las 10 con Laura",
@@ -151,7 +146,6 @@ class ProponerAccionHerramientaTest {
 	@SuppressWarnings("unchecked")
 	void el_esquema_ofrece_turno_y_dice_que_no_invente_fecha_ni_hora() throws Exception {
 		ProponerAccionHerramienta proponer = new ProponerAccionHerramienta(
-				new AsistenteAjustes(true, Duration.ofSeconds(5), false, true, Duration.ofMinutes(15)),
 				mock(PermissionEvaluator.class), mock(AccionesDelAsistente.class), mock(ObjectProvider.class));
 
 		var esquema = tools.jackson.databind.json.JsonMapper.builder().build().readTree(proponer.esquemaEntrada());

@@ -32,8 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * M31 contra PostgreSQL: la lectura del caso, los turnos con cancelados, la puerta clinica y la
  * auditoria (RF-M31-001, RF-M31-002, RN-M31-003, RN-M31-005, RN-M31-008).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
-		properties = "akine.evolucion.enabled=true")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
 @Import(TestcontainersConfiguration.class)
 class EvolucionDelCasoIT {

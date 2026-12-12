@@ -1,6 +1,5 @@
 package com.akine.assistant.application;
 
-import com.akine.assistant.domain.AsistenteAjustes;
 import com.akine.assistant.domain.PermissionCodes;
 import com.akine.assistant.domain.exception.AsistenteDeshabilitadoException;
 import com.akine.assistant.domain.exception.SedeNoEncontradaException;
@@ -27,7 +26,7 @@ import java.util.List;
  * Responde una pregunta en lenguaje natural sobre los datos de una sede
  * (docs/diseno/AKINE-asistente-agente.md §5).
  *
- * <p>Orden fijo: interruptor, tenant y permiso <b>antes</b> de llamar a cualquier modelo; despues las
+ * <p>Orden fijo: funcion de IA del centro, tenant y permiso <b>antes</b> de llamar a cualquier modelo; despues las
  * agente, que llama a las herramientas con el mismo actor y redacta la respuesta. Si la frase cuenta o
  * pide algo ("Juan pagó 15.000"), el agente lo propone con {@code proponer_accion}: una tarjeta para
  * confirmar, que audita por su cuenta con el tipo y los ids.
@@ -38,7 +37,6 @@ import java.util.List;
 @Service
 public class AsistenteService {
 
-	private final AsistenteAjustes ajustes;
 	private final PermissionGuard permissionGuard;
 	private final ConsultorioDirectory sedes;
 	private final FuncionesIaDelCentro funcionesIa;
@@ -47,14 +45,13 @@ public class AsistenteService {
 
 	/** El de Spring. El otro fija el reloj para los tests; con dos, Spring necesita que se le diga cual. */
 	@Autowired
-	public AsistenteService(AsistenteAjustes ajustes, PermissionGuard permissionGuard, ConsultorioDirectory sedes,
+	public AsistenteService(PermissionGuard permissionGuard, ConsultorioDirectory sedes,
 			FuncionesIaDelCentro funcionesIa, AgenteDelAsistente agente) {
-		this(ajustes, permissionGuard, sedes, funcionesIa, agente, Clock.systemUTC());
+		this(permissionGuard, sedes, funcionesIa, agente, Clock.systemUTC());
 	}
 
-	AsistenteService(AsistenteAjustes ajustes, PermissionGuard permissionGuard, ConsultorioDirectory sedes,
+	AsistenteService(PermissionGuard permissionGuard, ConsultorioDirectory sedes,
 			FuncionesIaDelCentro funcionesIa, AgenteDelAsistente agente, Clock clock) {
-		this.ajustes = ajustes;
 		this.permissionGuard = permissionGuard;
 		this.sedes = sedes;
 		this.funcionesIa = funcionesIa;
@@ -72,7 +69,7 @@ public class AsistenteService {
 	 * @param personaId  la persona que el usuario eligio entre las opciones de una aclaracion, o
 	 *                   {@code null}
 	 * @param rutaActual la pantalla desde la que se pregunta, o {@code null}
-	 * @throws AsistenteDeshabilitadoException si el interruptor esta apagado (409)
+	 * @throws AsistenteDeshabilitadoException si el centro tiene apagado el asistente (409)
 	 * @throws AccessDeniedException sin contexto de organizacion o sin {@code asistente:use} (403)
 	 * @throws SedeNoEncontradaException si la sede no es de la organizacion (404)
 	 * @throws com.akine.assistant.domain.exception.ModeloNoDisponibleException si ningun modelo responde (503)
@@ -85,9 +82,6 @@ public class AsistenteService {
 	/** @param pasos a quién avisar lo que el asistente va haciendo, para mostrarlo mientras se espera */
 	public RespuestaDelAsistente consultar(ActorDelAsistente actor, long consultorioId, String pregunta,
 			List<TurnoPrevio> historial, Long personaId, String rutaActual, PasosDeLaConsulta pasos) {
-		if (!ajustes.enabled()) {
-			throw new AsistenteDeshabilitadoException();
-		}
 		Long organizationId = actor.organizationId();
 		if (organizationId == null) {
 			throw new AccessDeniedException("La operacion requiere una organizacion en contexto");

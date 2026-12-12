@@ -1,5 +1,9 @@
 # AKINE — Carga por Telegram
 
+> **12/12/2026:** los interruptores de servidor que este documento menciona (`akine.asistente.enabled`,
+> `akine.asistente.acciones.enabled`, `akine.evolucion.*enabled`, `akine.biblioteca.consulta.enabled`) ya no
+> existen: esas funciones las gobiernan el centro y los permisos. Ver `AKINE-ia-activable.md`.
+
 > 26/11/2026 · contrato 0.197.0 · migración `V51` · rama `akine-telegram`
 
 ## 1. Qué es

@@ -6,14 +6,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * {@code akine.evolucion.*}: el interruptor de M31 (apagado por defecto) y los umbrales de las
- * alertas. Cada umbral arranca en el valor del diseno (los mismos que
+ * {@code akine.evolucion.*}: los umbrales de las alertas de M31. Cada umbral arranca en el valor del diseno (los mismos que
  * {@link UmbralesDeEvolucion#porDefecto()}, cosa que verifica {@code EvolucionPropertiesTest});
  * cambiarlo en produccion requiere la aprobacion clinica de U-02 (RN-M31-004).
  */
 @ConfigurationProperties(prefix = "akine.evolucion")
 public record EvolucionProperties(
-		@DefaultValue("false") boolean enabled,
 		@DefaultValue("3") int minimoSesiones,
 		@DefaultValue("4") int dolorVentana,
 		@DefaultValue("2") int dolorCambioRelevante,
@@ -28,19 +26,14 @@ public record EvolucionProperties(
 		@DefaultValue("30") int adherenciaInasistenciasPorcentaje,
 		@DefaultValue("4") int frecuenciaVentanaSemanas,
 		@DefaultValue("4") int sinMedicionesVentana,
-		@DefaultValue("30") int dolorCambioRelevantePorcentaje,
-		@DefaultValue Paciente paciente) {
-
-	/** {@code akine.evolucion.paciente.*}: la pestana Evolucion del paciente (D1). */
-	public record Paciente(@DefaultValue("false") boolean enabled) {
-	}
+		@DefaultValue("30") int dolorCambioRelevantePorcentaje) {
 
 	ConfiguracionDeEvolucion aConfiguracion() {
-		return new ConfiguracionDeEvolucion(enabled, new UmbralesDeEvolucion(
+		return new ConfiguracionDeEvolucion(new UmbralesDeEvolucion(
 				minimoSesiones, dolorVentana, dolorCambioRelevante, dolorPiso, dolorVentanaAumento,
 				evolucionPeorSeguidas, evolucionIgualSeguidas, toleranciaMalaSeguidas,
 				medicionMinimoPuntos, medicionVariacionMinimaPorcentaje, adherenciaVentanaCitas,
 				adherenciaInasistenciasPorcentaje, frecuenciaVentanaSemanas, sinMedicionesVentana,
-				dolorCambioRelevantePorcentaje), paciente != null && paciente.enabled());
+				dolorCambioRelevantePorcentaje));
 	}
 }

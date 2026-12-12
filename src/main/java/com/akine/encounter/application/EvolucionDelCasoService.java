@@ -6,10 +6,8 @@ import com.akine.clinical.spi.ActorClinico;
 import com.akine.clinical.spi.CasoDetalleSnapshot;
 import com.akine.encounter.domain.Sesion;
 import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
-import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
 import com.akine.encounter.domain.evolucion.Hallazgo;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso;
-import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.encounter.domain.port.SesionRepositoryPort;
 import com.akine.organization.spi.FuncionIa;
 import com.akine.organization.spi.FuncionesIaDelCentro;
@@ -35,8 +33,8 @@ import java.util.stream.Collectors;
  * <h2>Orden, y por que</h2>
  *
  * <ol>
- *   <li>Interruptor apagado → 404 (RN-M31-010). Con la pestana Evolucion del paciente prendida
- *       (D1) responde igual, sin alertas si M31 o la funcion de IA del centro estan apagadas.</li>
+ *   <li>Responde siempre (D1); las alertas van solo con la funcion de IA {@code EVOLUCION} del
+ *       centro prendida (RN-M31-010).</li>
  *   <li>Caso de la organizacion del actor, o 404: un 403 confirmaria que existe.</li>
  *   <li>La puerta de la Historia Clinica: {@code hc:read} y relacion asistencial o justificacion
  *       (RN-M31-003). El analisis muestra sesiones de todos los profesionales del caso, asi que no
@@ -60,7 +58,6 @@ public class EvolucionDelCasoService {
 	static final String ENTIDAD = "CasoClinico";
 	private static final String OPERACION = "Ver la evolucion del caso";
 
-	private final ConfiguracionDeEvolucion configuracion;
 	private final AccesoClinicoDirectory accesoClinico;
 	private final AnalizadorDelCaso analizador;
 	private final SesionRepositoryPort sesiones;
@@ -72,32 +69,29 @@ public class EvolucionDelCasoService {
 	@Autowired
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	public EvolucionDelCasoService(
-			ConfiguracionDeEvolucion configuracion,
 			AccesoClinicoDirectory accesoClinico,
 			AnalizadorDelCaso analizador,
 			SesionRepositoryPort sesiones,
 			AuditTrail auditTrail,
 			FuncionesIaDelCentro funcionesIa,
 			LectorDelCaso lector) {
-		this(configuracion, accesoClinico, analizador, sesiones, auditTrail, funcionesIa, lector,
+		this(accesoClinico, analizador, sesiones, auditTrail, funcionesIa, lector,
 				Clock.systemUTC());
 	}
 
 	/** Sin la lectura del paciente: la usan los tests de M31 que no la miran. */
 	EvolucionDelCasoService(
-			ConfiguracionDeEvolucion configuracion,
 			AccesoClinicoDirectory accesoClinico,
 			AnalizadorDelCaso analizador,
 			SesionRepositoryPort sesiones,
 			AuditTrail auditTrail,
 			FuncionesIaDelCentro funcionesIa,
 			Clock clock) {
-		this(configuracion, accesoClinico, analizador, sesiones, auditTrail, funcionesIa, null, clock);
+		this(accesoClinico, analizador, sesiones, auditTrail, funcionesIa, null, clock);
 	}
 
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	EvolucionDelCasoService(
-			ConfiguracionDeEvolucion configuracion,
 			AccesoClinicoDirectory accesoClinico,
 			AnalizadorDelCaso analizador,
 			SesionRepositoryPort sesiones,
@@ -107,7 +101,6 @@ public class EvolucionDelCasoService {
 			Clock clock) {
 		this.lector = lector;
 		this.funcionesIa = funcionesIa;
-		this.configuracion = configuracion;
 		this.accesoClinico = accesoClinico;
 		this.analizador = analizador;
 		this.sesiones = sesiones;
@@ -119,20 +112,12 @@ public class EvolucionDelCasoService {
 	public EvolucionDelCasoView analizar(
 			OperatingActor actor, long consultorioId, long casoId, String justificacion) {
 
-		boolean paciente = configuracion.pacienteHabilitada();
-		if (!configuracion.habilitada() && !paciente) {
-			throw new EvolucionDeshabilitadaException();
-		}
 		if (actor == null || actor.contextOrganizationId() == null) {
 			throw new AccessDeniedException("La evolucion del caso requiere un contexto de trabajo activo");
 		}
 		long organizationId = actor.contextOrganizationId();
-		// D1: con la pestana del paciente prendida responde igual, sin alertas.
-		boolean alertasDisponibles = configuracion.habilitada()
-				&& funcionesIa.prendida(organizationId, FuncionIa.EVOLUCION);
-		if (!alertasDisponibles && !paciente) {
-			throw new EvolucionDeshabilitadaException();
-		}
+		// D1: con la funcion de IA apagada por el centro responde igual, sin alertas.
+		boolean alertasDisponibles = funcionesIa.prendida(organizationId, FuncionIa.EVOLUCION);
 
 		// Resolver el caso antes de exigir el acceso: uno de otra organizacion da 404, no 403.
 		CasoAnalizado calculo = analizador.analizar(organizationId, consultorioId, casoId);

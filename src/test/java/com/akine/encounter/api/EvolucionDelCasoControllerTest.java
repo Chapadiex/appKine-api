@@ -15,7 +15,6 @@ import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
 import com.akine.encounter.domain.evolucion.CodigoDeHallazgo;
 import com.akine.encounter.domain.evolucion.Hallazgo.Severidad;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso;
-import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.platform.spi.tenant.AuthenticatedPrincipal;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import org.junit.jupiter.api.Test;
@@ -171,14 +170,6 @@ class EvolucionDelCasoControllerTest {
 				.andExpect(jsonPath("$.alertasDisponibles").value(true))
 				.andExpect(jsonPath("$.sesiones").isEmpty())
 				.andExpect(jsonPath("$.paraHoy").doesNotExist());
-	}
-
-	@Test
-	void conLaFuncionApagadaResponde404() throws Exception {
-		given(evolucion.analizar(any(), eq(7L), eq(41L), eq(null)))
-				.willThrow(new EvolucionDeshabilitadaException());
-
-		mockMvc.perform(get(RUTA).with(miembro())).andExpect(status().isNotFound());
 	}
 
 	private static EvolucionDelCasoView vista() {

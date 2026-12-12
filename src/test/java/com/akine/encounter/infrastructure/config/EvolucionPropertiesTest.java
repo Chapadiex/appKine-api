@@ -15,20 +15,17 @@ import java.util.Map;
 class EvolucionPropertiesTest {
 
 	@Test
-	void sinConfiguracionQuedaApagadaYConLosUmbralesDelDiseno() {
+	void sinConfiguracionTraeLosUmbralesDelDiseno() {
 		ConfiguracionDeEvolucion configuracion = enlazar(Map.of()).aConfiguracion();
 
-		assertThat(configuracion.habilitada()).isFalse();
 		assertThat(configuracion.umbrales()).isEqualTo(UmbralesDeEvolucion.porDefecto());
 	}
 
 	@Test
-	void seEnciendeYSeCambiaUnUmbralPorPropiedad() {
+	void seCambiaUnUmbralPorPropiedad() {
 		ConfiguracionDeEvolucion configuracion = enlazar(Map.of(
-				"akine.evolucion.enabled", "true",
 				"akine.evolucion.dolor-ventana", "5")).aConfiguracion();
 
-		assertThat(configuracion.habilitada()).isTrue();
 		assertThat(configuracion.umbrales().dolorVentana()).isEqualTo(5);
 	}
 

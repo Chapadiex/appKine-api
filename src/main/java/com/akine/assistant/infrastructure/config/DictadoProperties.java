@@ -7,8 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Configuracion del dictado por voz ({@code akine.dictado.*}). Apagado por defecto: toda llamada
  * responde 409 {@code dictado-deshabilitado}.
  *
- * <p>La propuesta de evaluacion usa el modelo del asistente: necesita ademas
- * {@code akine.asistente.enabled}; sin el, responde 503.
+ * <p>La propuesta de evaluacion usa el servicio de IA del plan del centro; sin el, responde 503.
  *
  * @param maxBytes tope del audio; tiene que quedar por debajo de
  *                 {@code spring.servlet.multipart.max-file-size}, o el rechazo es un 500 generico

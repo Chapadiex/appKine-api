@@ -1,7 +1,6 @@
 package com.akine.assistant.application;
 
 import com.akine.assistant.application.RespuestaDelAsistente.Resultado;
-import com.akine.assistant.domain.AsistenteAjustes;
 import com.akine.assistant.domain.PermissionCodes;
 import com.akine.assistant.application.RespuestaDelAsistente.OpcionDePersona;
 import com.akine.assistant.spi.ActorDelAsistente;
@@ -63,7 +62,6 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 	static final List<String> TIPOS = Arrays.stream(TipoDeAccion.values()).filter(t -> t != TipoDeAccion.LLEGADA)
 			.map(Enum::name).toList();
 
-	private final AsistenteAjustes ajustes;
 	private final PermissionEvaluator permisos;
 	private final AccionesDelAsistente acciones;
 	/** Por proveedor: el catalogo contiene esta misma herramienta. */
@@ -71,15 +69,14 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 	private final Clock clock;
 
 	@Autowired
-	ProponerAccionHerramienta(AsistenteAjustes ajustes, PermissionEvaluator permisos, AccionesDelAsistente acciones,
+	ProponerAccionHerramienta(PermissionEvaluator permisos, AccionesDelAsistente acciones,
 			ObjectProvider<CatalogoDeHerramientas> catalogo) {
-		this(ajustes, permisos, acciones, catalogo, Clock.systemUTC());
+		this(permisos, acciones, catalogo, Clock.systemUTC());
 	}
 
-	ProponerAccionHerramienta(AsistenteAjustes ajustes, PermissionEvaluator permisos, AccionesDelAsistente acciones,
+	ProponerAccionHerramienta(PermissionEvaluator permisos, AccionesDelAsistente acciones,
 			ObjectProvider<CatalogoDeHerramientas> catalogo, Clock clock) {
 		this.clock = clock;
-		this.ajustes = ajustes;
 		this.permisos = permisos;
 		this.acciones = acciones;
 		this.catalogo = catalogo;
@@ -142,7 +139,7 @@ public class ProponerAccionHerramienta implements HerramientaDelAgente {
 
 	@Override
 	public boolean disponiblePara(ActorDelAsistente actor) {
-		return ajustes.acciones() && permisos.evaluate(new PermissionQuery(actor.accountId(),
+		return permisos.evaluate(new PermissionQuery(actor.accountId(),
 				PermissionCodes.ASISTENTE_ACCIONES, actor.organizationId(), actor.consultorioId(), null,
 				clock.instant())).granted();
 	}

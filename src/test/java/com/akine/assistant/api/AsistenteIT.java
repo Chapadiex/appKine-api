@@ -48,7 +48,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 		webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = {
 				"akine.security.rate-limit.enabled=false",
-				"akine.asistente.enabled=true",
 				"akine.ia.modelo-de-prueba=true",
 				"akine.asistente.agente.proveedor=prueba",
 				"akine.asistente.huellas.clave=clave-sintetica-de-prueba",

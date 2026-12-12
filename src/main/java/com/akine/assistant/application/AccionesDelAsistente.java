@@ -120,14 +120,14 @@ public class AccionesDelAsistente {
 	 * Lo que se dijo mal o falta lo revalida y lo marca el modulo dueño en la tarjeta; la persona la
 	 * corrige o la descarta.
 	 *
-	 * @param actor  ya con la sede activa; el interruptor del asistente y {@code asistente:use} los
+	 * @param actor  ya con la sede activa; la funcion de IA del centro y {@code asistente:use} los
 	 *               controlo el llamador
 	 * @param pedido lo que el agente entendio; la persona ya resuelta a un id y su nombre del padron
 	 * @return {@link Resultado#PROPUESTA} con la tarjeta, o un texto sin tarjeta (por ejemplo "no tiene
 	 *         turno hoy") como {@link Resultado#RESPONDIDA}
 	 */
 	public RespuestaDelAsistente proponerPedido(ActorDelAsistente actor, ZoneId zona, PedidoDeAccion pedido) {
-		if (!ajustes.acciones() || !puede(actor, PermissionCodes.ASISTENTE_ACCIONES)) {
+		if (!puede(actor, PermissionCodes.ASISTENTE_ACCIONES)) {
 			return simple(SIN_PERMISO, Resultado.SIN_PERMISO);
 		}
 		TipoDeAccion tipo = tipo(pedido.tipo(), actor);
@@ -174,7 +174,7 @@ public class AccionesDelAsistente {
 	 * Graba lo que la persona confirmo. Confirmar dos veces no graba de nuevo: la segunda devuelve
 	 * {@code CONFIRMADA} con el mismo enlace y los mismos ids, y un texto que lo dice.
 	 *
-	 * @throws AccionesDeshabilitadasException con el interruptor apagado (409)
+	 * @throws AccionesDeshabilitadasException si el centro tiene apagado el asistente (409)
 	 * @throws AccessDeniedException sin contexto o sin {@code asistente:acciones} (403)
 	 * @throws AccionNoEncontradaException si no existe o es de otra cuenta, sede u organizacion (404)
 	 * @throws AccionInvalidaException si la tarjeta no es la de la propuesta (400)
@@ -246,9 +246,6 @@ public class AccionesDelAsistente {
 	}
 
 	private ActorDelAsistente exigirAcceso(ActorDelAsistente actor, long consultorioId) {
-		if (!ajustes.enabled() || !ajustes.acciones()) {
-			throw new AccionesDeshabilitadasException();
-		}
 		if (actor.organizationId() == null) {
 			throw new AccessDeniedException("La operacion requiere una organizacion en contexto");
 		}

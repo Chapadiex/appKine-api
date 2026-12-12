@@ -14,7 +14,6 @@ import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento;
 import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento.Marca;
 import com.akine.encounter.domain.evolucion.ReglasDeEvolucion;
 import com.akine.encounter.domain.exception.ConsultorioNoAccesibleException;
-import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.encounter.domain.port.SesionRepositoryPort;
 import com.akine.organization.spi.ConsultorioDirectory;
 import com.akine.organization.spi.ConsultorioMembershipDirectory;
@@ -173,9 +172,6 @@ public class SeguimientoDeMisPacientesService {
 
 	@Transactional
 	public Seguimiento seguimiento(OperatingActor actor, long consultorioId) {
-		if (!configuracion.pacienteHabilitada()) {
-			throw new EvolucionDeshabilitadaException();
-		}
 		if (actor == null || actor.contextOrganizationId() == null) {
 			throw new AccessDeniedException("El seguimiento requiere un contexto de trabajo activo");
 		}

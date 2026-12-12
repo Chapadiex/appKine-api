@@ -7,12 +7,10 @@ import com.akine.encounter.application.SeguimientoDeMisPacientesService;
 import com.akine.encounter.application.SeguimientoDeMisPacientesService.CasoEnSeguimiento;
 import com.akine.encounter.application.SeguimientoDeMisPacientesService.Seguimiento;
 import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
-import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso.ItemParaHoy;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso.SesionLeida;
 import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento.Marca;
-import com.akine.encounter.domain.evolucion.UmbralesDeEvolucion;
 import com.akine.organization.spi.DenialKind;
 import com.akine.organization.spi.PermissionDecision;
 import com.akine.organization.spi.PermissionEvaluator;
@@ -45,9 +43,8 @@ class SeguimientoDeMisPacientesEnElAsistenteTest {
 	private final SeguimientoDeMisPacientesService servicio = mock(SeguimientoDeMisPacientesService.class);
 	private final PermissionEvaluator evaluador = mock(PermissionEvaluator.class);
 
-	private SeguimientoDeMisPacientesEnElAsistente herramienta(boolean pestana) {
-		return new SeguimientoDeMisPacientesEnElAsistente(servicio, evaluador,
-				new ConfiguracionDeEvolucion(false, UmbralesDeEvolucion.porDefecto(), pestana));
+	private SeguimientoDeMisPacientesEnElAsistente herramienta() {
+		return new SeguimientoDeMisPacientesEnElAsistente(servicio, evaluador);
 	}
 
 	private void conPermiso(boolean concedido) {
@@ -76,7 +73,7 @@ class SeguimientoDeMisPacientesEnElAsistenteTest {
 
 	@Test
 	void describe_la_herramienta_diferida_con_criterio_opcional() {
-		SeguimientoDeMisPacientesEnElAsistente h = herramienta(true);
+		SeguimientoDeMisPacientesEnElAsistente h = herramienta();
 		assertThat(h.nombre()).isEqualTo("seguimiento_de_mis_pacientes");
 		assertThat(h.diferida()).isTrue();
 		assertThat(h.esquemaEntrada()).contains("\"criterio\"", "SIN_MEJORA_DE_DOLOR", "SIN_SESIONES_14_DIAS",
@@ -85,19 +82,18 @@ class SeguimientoDeMisPacientesEnElAsistenteTest {
 	}
 
 	@Test
-	void disponible_solo_con_hc_read_y_la_pestana_prendida() {
+	void disponible_solo_con_hc_read() {
 		conPermiso(true);
-		assertThat(herramienta(true).disponiblePara(ACTOR)).isTrue();
-		assertThat(herramienta(false).disponiblePara(ACTOR)).isFalse();
+		assertThat(herramienta().disponiblePara(ACTOR)).isTrue();
 		conPermiso(false);
-		assertThat(herramienta(true).disponiblePara(ACTOR)).isFalse();
+		assertThat(herramienta().disponiblePara(ACTOR)).isFalse();
 	}
 
 	@Test
 	void sin_permiso_no_llama_al_servicio() {
 		conPermiso(false);
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR, Map.of(), CTX);
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR, Map.of(), CTX);
 
 		assertThat(r.sinPermiso()).isTrue();
 		verifyNoInteractions(servicio);
@@ -108,7 +104,7 @@ class SeguimientoDeMisPacientesEnElAsistenteTest {
 		conPermiso(true);
 		when(servicio.seguimiento(any(), eq(3L))).thenThrow(new AccessDeniedException("no"));
 
-		assertThat(herramienta(true).ejecutar(ACTOR, Map.of(), CTX).sinPermiso()).isTrue();
+		assertThat(herramienta().ejecutar(ACTOR, Map.of(), CTX).sinPermiso()).isTrue();
 	}
 
 	@Test
@@ -119,7 +115,7 @@ class SeguimientoDeMisPacientesEnElAsistenteTest {
 						Marca.SIN_SESIONES_14_DIAS)),
 				caso(2, List.of())), false, HOY));
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR, Map.of(), CTX);
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR, Map.of(), CTX);
 
 		verify(servicio).seguimiento(argThat(a -> a.consultorioId() == 3L && a.contextOrganizationId() == 7L
 				&& a.accountId() == 11L), eq(3L));
@@ -147,11 +143,11 @@ class SeguimientoDeMisPacientesEnElAsistenteTest {
 				caso(2, List.of(Marca.REEVALUACION_PENDIENTE)),
 				caso(3, List.of(Marca.FRECUENCIA_BAJO_PLAN, Marca.BAJA_ADHERENCIA))), false, HOY));
 
-		assertThat(herramienta(true).ejecutar(ACTOR, Map.of("criterio", "reevaluacion_pendiente"), CTX).filas())
+		assertThat(herramienta().ejecutar(ACTOR, Map.of("criterio", "reevaluacion_pendiente"), CTX).filas())
 				.extracting(f -> f.get("caso_id")).containsExactly(2L);
-		assertThat(herramienta(true).ejecutar(ACTOR, Map.of("criterio", "BAJA_ADHERENCIA"), CTX).filas())
+		assertThat(herramienta().ejecutar(ACTOR, Map.of("criterio", "BAJA_ADHERENCIA"), CTX).filas())
 				.extracting(f -> f.get("caso_id")).containsExactly(3L);
-		assertThatThrownBy(() -> herramienta(true).ejecutar(ACTOR, Map.of("criterio", "CUALQUIERA"), CTX))
+		assertThatThrownBy(() -> herramienta().ejecutar(ACTOR, Map.of("criterio", "CUALQUIERA"), CTX))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 
@@ -160,7 +156,7 @@ class SeguimientoDeMisPacientesEnElAsistenteTest {
 		conPermiso(true);
 		when(servicio.seguimiento(any(), eq(3L))).thenReturn(new Seguimiento(List.of(), true, HOY));
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR, Map.of(), CTX);
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR, Map.of(), CTX);
 
 		assertThat(r.filas()).isEmpty();
 		assertThat(r.resumen()).containsEntry("casos_revisados", 0);

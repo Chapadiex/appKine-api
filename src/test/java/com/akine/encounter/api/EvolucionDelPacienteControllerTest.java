@@ -20,7 +20,6 @@ import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.MedidaResumida;
 import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.PuntoNumerado;
 import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.ResumenDeCaso;
 import com.akine.encounter.domain.exception.CasoNoAsignableException;
-import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.encounter.domain.exception.HistoriaNoAccesibleException;
 import com.akine.platform.spi.tenant.AuthenticatedPrincipal;
 import com.akine.platform.spi.tenant.TenantContextHolder;
@@ -118,17 +117,6 @@ class EvolucionDelPacienteControllerTest {
 				.willThrow(new HistoriaNoAccesibleException(12L));
 		given(evolucion.comparar(any(), eq(7L), eq(41L), eq(17L), eq(null)))
 				.willThrow(new CasoNoAsignableException(17L, CasoNoAsignableException.Motivo.NO_ACCESIBLE));
-
-		mockMvc.perform(get(RESUMEN).with(miembro())).andExpect(status().isNotFound());
-		mockMvc.perform(get(COMPARACION).with(miembro())).andExpect(status().isNotFound());
-	}
-
-	@Test
-	void conLaPestanaApagadaResponde404() throws Exception {
-		given(evolucion.resumen(any(), eq(7L), eq(12L), eq(null)))
-				.willThrow(new EvolucionDeshabilitadaException());
-		given(evolucion.comparar(any(), eq(7L), eq(41L), eq(17L), eq(null)))
-				.willThrow(new EvolucionDeshabilitadaException());
 
 		mockMvc.perform(get(RESUMEN).with(miembro())).andExpect(status().isNotFound());
 		mockMvc.perform(get(COMPARACION).with(miembro())).andExpect(status().isNotFound());

@@ -123,8 +123,9 @@ docker compose --profile ia up -d
 docker compose exec whisper curl -X POST http://localhost:8000/v1/models/deepdml/faster-whisper-large-v3-turbo-ct2
 ```
 
-Después, prender en `.env.api` las funciones (`AKINE_ASISTENTE_ENABLED`, `AKINE_DICTADO_ENABLED`,
-etc.) y reiniciar el backend. Cada centro además las activa en Organización → Inteligencia
+El asistente, la evolución del caso y sus sugerencias no tienen interruptor de servidor. Para el
+dictado (`AKINE_DICTADO_ENABLED`) y la biblioteca (`AKINE_BIBLIOTECA_ENABLED`), prenderlos en
+`.env.api` y reiniciar el backend. Cada centro activa las funciones en Organización → Inteligencia
 artificial y acepta el consentimiento.
 
 ## Comandos útiles

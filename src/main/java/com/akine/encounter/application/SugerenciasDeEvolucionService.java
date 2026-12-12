@@ -93,7 +93,8 @@ import java.util.stream.Collectors;
  * <p>Las transacciones se abren con {@link TransactionTemplate} y no con metodos
  * {@code @Transactional} de esta misma clase: la autoinvocacion no pasa por el proxy.
  *
- * <p>Con cualquiera de los tres interruptores apagado, todo responde 404 antes de mirar permisos.
+ * <p>Sin biblioteca en el despliegue, o con las sugerencias, la evolucion o la biblioteca apagadas por el
+ * centro, todo responde 404 antes de mirar permisos.
  */
 @Service
 public class SugerenciasDeEvolucionService {
