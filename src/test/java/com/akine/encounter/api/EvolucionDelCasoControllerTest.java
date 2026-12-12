@@ -104,12 +104,23 @@ class EvolucionDelCasoControllerTest {
 				List.of(new LecturaDelCaso.Hueco(dia, dia.plusDays(20), 20, "Sin sesiones: 3 semanas")),
 				List.of(new LecturaDelCaso.EventoDelPlan(1, dia, 2, 8, "Plan v1: 2 por semana, 8 semanas")),
 				List.of(new LecturaDelCaso.LecturaDeMedida(50L, "DERECHA", "ROM de rodilla", BigDecimal.ZERO,
-						new BigDecimal("150"), dia, dia, 2, LecturaDelCaso.Estado.POCOS_DATOS, "Una sola toma")),
+						new BigDecimal("150"), dia, dia, 2, LecturaDelCaso.Estado.POCOS_DATOS, "Una sola toma",
+						"MOVILIDAD", new BigDecimal("10"),
+						new LecturaDelCaso.MetaDeMedida(new BigDecimal("120"), LocalDate.of(2027, 1, 15)))),
 				List.of(new LecturaDelCaso.ItemParaHoy("SESION_DEL_PLAN", "Sesión 4 de 10 del plan", false),
 						new LecturaDelCaso.ItemParaHoy("REEVALUAR", "Reevaluar hoy", true)),
 				new LecturaDelCaso.DesdeLaUltimaSesion(102L, dia.plusWeeks(1), "Ana Perez", false, null,
 						List.of("Próxima conducta: continúa"), List.of("Sin inasistencias desde la última sesión"),
-						List.of(new LecturaDelCaso.MedidaAtrasada("ROM de rodilla derecha", dia, 2)), 0));
+						List.of(new LecturaDelCaso.MedidaAtrasada("ROM de rodilla derecha", dia, 2)), 0),
+				"RODILLA",
+				"DERECHA",
+				List.of(new LecturaDelCaso.ActividadLeida(301L, "Subir escaleras", 1,
+						new AnalisisDeEvolucion.Serie(List.of(
+								new AnalisisDeEvolucion.Punto(101L, dia, new BigDecimal("3"), null)),
+								new BigDecimal("3"), new BigDecimal("3"), BigDecimal.ZERO),
+						new LecturaDelCaso.LecturaDeMedida(301L, "NO_APLICA", "Subir escaleras", BigDecimal.ZERO,
+								BigDecimal.TEN, dia, dia, 0, LecturaDelCaso.Estado.POCOS_DATOS, "Una sola toma",
+								"FUNCION", null, null))));
 		given(evolucion.analizar(any(), eq(7L), eq(41L), eq(null))).willReturn(new EvolucionDelCasoView(
 				base.casoId(), base.numeroCaso(), base.estadoCaso(), base.diagnosticoPresuntivo(),
 				base.objetivoTerapeutico(), base.analisis(), List.of(), base.plan(), List.of(), false, lectura));
@@ -130,7 +141,21 @@ class EvolucionDelCasoControllerTest {
 				.andExpect(jsonPath("$.indicadores.mediciones[0].maximo").value(150))
 				.andExpect(jsonPath("$.indicadores.mediciones[0].sesionesDesdeUltima").value(2))
 				.andExpect(jsonPath("$.indicadores.mediciones[0].lectura.estado").value("POCOS_DATOS"))
-				.andExpect(jsonPath("$.indicadores.mediciones[0].meta").doesNotExist())
+				.andExpect(jsonPath("$.indicadores.mediciones[0].grupo").value("MOVILIDAD"))
+				.andExpect(jsonPath("$.indicadores.mediciones[0].cambioImportante").value(10))
+				.andExpect(jsonPath("$.indicadores.mediciones[0].meta.valor").value(120))
+				.andExpect(jsonPath("$.indicadores.mediciones[0].meta.fechaObjetivo").value("2027-01-15"))
+				.andExpect(jsonPath("$.indicadores.mediciones[0].actividad").value(false))
+				.andExpect(jsonPath("$.indicadores.mediciones[1].actividad").value(true))
+				.andExpect(jsonPath("$.indicadores.mediciones[1].nombre").value("Subir escaleras"))
+				.andExpect(jsonPath("$.indicadores.mediciones[1].codigo").value("ACTIVIDAD_301"))
+				.andExpect(jsonPath("$.indicadores.mediciones[1].unidad").value("/10"))
+				.andExpect(jsonPath("$.indicadores.mediciones[1].grupo").value("FUNCION"))
+				.andExpect(jsonPath("$.indicadores.mediciones[1].mejoraCuando").value("SUBE"))
+				.andExpect(jsonPath("$.indicadores.mediciones[1].maximo").value(10))
+				.andExpect(jsonPath("$.indicadores.mediciones[1].serie.puntos[0].valor").value(3))
+				.andExpect(jsonPath("$.zona").value("RODILLA"))
+				.andExpect(jsonPath("$.lateralidad").value("DERECHA"))
 				.andExpect(jsonPath("$.paraHoy.items[1].clave").value("REEVALUAR"))
 				.andExpect(jsonPath("$.paraHoy.items[1].requiereAccion").value(true))
 				.andExpect(jsonPath("$.desdeLaUltimaSesion.quedoDicho[0]").value("Próxima conducta: continúa"))

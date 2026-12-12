@@ -10,6 +10,10 @@ import com.akine.encounter.application.EvolucionDelCasoView;
 import com.akine.encounter.application.EvolucionDelPacienteService;
 import com.akine.encounter.application.EvolucionDelPacienteService.ComparacionDeEpisodios;
 import com.akine.encounter.application.EvolucionDelPacienteService.ResumenDeLaPersona;
+import com.akine.encounter.application.SeguimientoDeMisPacientesService;
+import com.akine.encounter.application.SeguimientoDeMisPacientesService.CasoEnSeguimiento;
+import com.akine.encounter.application.SeguimientoDeMisPacientesService.Seguimiento;
+import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento.Marca;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.exception.CasoNoAsignableException;
 import com.akine.encounter.domain.exception.HistoriaNoAccesibleException;
@@ -49,6 +53,7 @@ class EvolucionDelPacienteIT {
 
 	@Autowired private EvolucionDelCasoService evolucionDelCaso;
 	@Autowired private EvolucionDelPacienteService evolucionDelPaciente;
+	@Autowired private SeguimientoDeMisPacientesService seguimiento;
 	@Autowired private JdbcTemplate jdbc;
 
 	private EncounterFixtures fixtures;
@@ -156,6 +161,71 @@ class EvolucionDelPacienteIT {
 	}
 
 	@Test
+	@DisplayName("la zona del caso, sus metas y sus actividades entran en la evolucion y en el resumen")
+	void evolucion_con_zona_metas_y_actividades() {
+		Mundo m = fixtures.crearMundo();
+		long anterior = fixtures.crearCaso(m, 1);
+		sesionCerrada(m, anterior, AHORA.minus(300, ChronoUnit.DAYS), 6, true);
+		cerrar(m, anterior, AHORA.minus(320, ChronoUnit.DAYS), AHORA.minus(250, ChronoUnit.DAYS));
+		zona(anterior, "RODILLA", "IZQUIERDA");
+		long caso = fixtures.crearCaso(m, 2);
+		// Las sesiones dicen "rodilla derecha": la zona del caso manda.
+		zona(caso, "RODILLA", "IZQUIERDA");
+		jdbc.update("""
+				UPDATE medicion_definicion SET mejora_cuando = 'SUBE', grupo = 'MOVILIDAD', cambio_importante = 10
+				 WHERE id = ?
+				""", m.medicionDefinicionId());
+		LocalDate objetivo = LocalDate.now(ZONA).plusWeeks(6);
+		jdbc.update("""
+				INSERT INTO caso_meta (organization_id, caso_id, definicion_id, lateralidad, valor, fecha_objetivo,
+				                       creada_por, created_at, updated_at)
+				VALUES (?, ?, ?, 'DERECHA', 130, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", m.organizationId(), caso, m.medicionDefinicionId(), objetivo, m.profesional().cuentaId());
+		long escaleras = actividad(m, caso, "Subir escaleras", 1);
+		long caminar = actividad(m, caso, "Caminar 20 cuadras", 2);
+		int[] escalerasPorSesion = {3, 5, 7};
+		for (int i = 0; i < 3; i++) {
+			Instant cuando = AHORA.minus(20 - 7L * i, ChronoUnit.DAYS);
+			long sesion = sesionCerrada(m, caso, cuando, 6 - i, true);
+			medicion(m, sesion, cuando, 95 + 10 * i);
+			valorDeActividad(m, sesion, escaleras, escalerasPorSesion[i], cuando);
+			if (i == 0) {
+				valorDeActividad(m, sesion, caminar, 4, cuando);
+			}
+		}
+
+		LecturaDelCaso lectura = evolucionDelCaso.analizar(m.actor(), m.consultorioId(), caso, null).lectura();
+
+		assertThat(lectura.problema()).isEqualTo("Rodilla izquierda");
+		assertThat(lectura.zona()).isEqualTo("RODILLA");
+		assertThat(lectura.lateralidad()).isEqualTo("IZQUIERDA");
+		assertThat(lectura.medidas()).singleElement().satisfies(medida -> {
+			assertThat(medida.grupo()).isEqualTo("MOVILIDAD");
+			assertThat(medida.cambioImportante()).isEqualByComparingTo("10");
+			assertThat(medida.estado()).isEqualTo(LecturaDelCaso.Estado.MEJORA_IMPORTANTE);
+			assertThat(medida.texto()).isEqualTo("Mejora importante (95 → 115 grados)");
+			assertThat(medida.meta().valor()).isEqualByComparingTo("130");
+			assertThat(medida.meta().fechaObjetivo()).isEqualTo(objetivo);
+		});
+		assertThat(lectura.actividades()).extracting(LecturaDelCaso.ActividadLeida::nombre)
+				.containsExactly("Subir escaleras", "Caminar 20 cuadras");
+		assertThat(lectura.actividades().getFirst().serie().puntos()).extracting(p -> p.valor().intValue())
+				.containsExactly(3, 5, 7);
+		assertThat(lectura.actividades().getFirst().lectura().texto()).isEqualTo("Mejora (3 → 7/10)");
+		assertThat(lectura.actividades().get(1).lectura().sesionesDesdeUltima()).isEqualTo(2);
+
+		ResumenDeLaPersona resumen = evolucionDelPaciente.resumen(m.actor(), m.consultorioId(),
+				m.historiaClinicaId(), null);
+
+		EvolucionDelPacienteService.CasoResumido delCaso = resumen.casos().getFirst();
+		assertThat(delCaso.resumen().caso().casoId()).isEqualTo(caso);
+		assertThat(delCaso.resumen().problema()).isEqualTo("Rodilla izquierda");
+		assertThat(delCaso.resumen().caso().zona()).isEqualTo("RODILLA");
+		assertThat(delCaso.resumen().lateralidad()).isEqualTo("IZQUIERDA");
+		assertThat(delCaso.resumen().comparableCon()).isEqualTo(anterior);
+	}
+
+	@Test
 	@DisplayName("sin relacion hace falta justificacion; sin hc:read no se ve")
 	void sin_relacion_ni_permiso() {
 		Mundo m = fixtures.crearMundo();
@@ -212,9 +282,55 @@ class EvolucionDelPacienteIT {
 				"Interconsulta")).isInstanceOf(CasoNoAsignableException.class);
 	}
 
+	@Test
+	@DisplayName("el seguimiento mira los casos activos de mi equipo en la sede, con sus sesiones y turnos agrupados")
+	void seguimiento_de_mis_pacientes() {
+		Mundo m = fixtures.crearMundo();
+		long mio = fixtures.crearCaso(m, 1);
+		long deOtro = fixtures.crearCaso(m, 2);
+		long cerrado = fixtures.crearCaso(m, 3);
+		long sali = fixtures.crearCaso(m, 4);
+		equipo(m, mio, null);
+		equipo(m, cerrado, null);
+		equipo(m, sali, AHORA.minus(1, ChronoUnit.DAYS));
+		cerrar(m, cerrado, AHORA.minus(90, ChronoUnit.DAYS), AHORA.minus(30, ChronoUnit.DAYS));
+		// Dolor igual en cinco sesiones; la ultima, hace 20 dias.
+		for (int i = 0; i < 5; i++) {
+			sesionCerrada(m, mio, AHORA.minus(48 - 7L * i, ChronoUnit.DAYS), 6, true);
+		}
+		sesionCerrada(m, deOtro, AHORA.minus(3, ChronoUnit.DAYS), 6, true);
+		turno(m, mio, AHORA.minus(10, ChronoUnit.DAYS), "AUSENTE");
+
+		Seguimiento resultado = seguimiento.seguimiento(m.actor(), m.consultorioId());
+
+		assertThat(resultado.casos()).extracting(CasoEnSeguimiento::casoId).containsExactly(mio);
+		CasoEnSeguimiento caso = resultado.casos().getFirst();
+		assertThat(caso.lectura().sesiones()).hasSize(5);
+		assertThat(caso.analisis().indicadores().adherencia().ausentesEnTurno()).isEqualTo(1);
+		assertThat(caso.marcas()).contains(Marca.SIN_MEJORA_DE_DOLOR, Marca.SIN_SESIONES_14_DIAS);
+		assertThat(caso.personaId()).isEqualTo(jdbc.queryForObject(
+				"SELECT persona_id FROM historia_clinica WHERE id = ?", Long.class, m.historiaClinicaId()));
+		assertThat(caso.persona()).startsWith("Paciente" + m.sufijo());
+		Integer auditorias = jdbc.queryForObject("""
+				SELECT COUNT(*) FROM audit_event
+				 WHERE organization_id = ? AND event_type = 'SEGUIMIENTO_DE_PACIENTES_CONSULTADO'
+				""", Integer.class, m.organizationId());
+		assertThat(auditorias).isEqualTo(1);
+	}
+
 	// =================================================================================
 	// Armado
 	// =================================================================================
+
+	/** El profesional del mundo en el equipo del caso; con {@code hasta}, ya salio. */
+	private void equipo(Mundo m, long caso, Instant hasta) {
+		jdbc.update("""
+				INSERT INTO caso_profesional (organization_id, caso_id, profesional_membership_id, rol, desde, hasta,
+				                              created_at, updated_at)
+				VALUES (?, ?, ?, 'TRATANTE', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", m.organizationId(), caso, m.profesional().membershipId(),
+				ts(AHORA.minus(100, ChronoUnit.DAYS)), hasta == null ? null : ts(hasta));
+	}
 
 	private int auditadas(Mundo m, String evento, String entidad, long id) {
 		return jdbc.queryForObject("""
@@ -229,6 +345,26 @@ class EvolucionDelPacienteIT {
 				                        motivo_cierre = 'Alta sintetica'
 				 WHERE id = ?
 				""", ts(abierto), ts(cerrado), m.profesional().cuentaId(), caso);
+	}
+
+	private void zona(long caso, String zona, String lado) {
+		jdbc.update("UPDATE caso_clinico SET zona = ?, lateralidad = ? WHERE id = ?", zona, lado, caso);
+	}
+
+	private long actividad(Mundo m, long caso, String nombre, int orden) {
+		return InsertarConId.insertar(jdbc, """
+				INSERT INTO caso_actividad (organization_id, caso_id, nombre, orden, creada_por, created_at,
+				                            updated_at)
+				VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", m.organizationId(), caso, nombre, orden, m.profesional().cuentaId());
+	}
+
+	private void valorDeActividad(Mundo m, long sesion, long actividad, int valor, Instant cuando) {
+		jdbc.update("""
+				INSERT INTO sesion_actividad (organization_id, sesion_id, actividad_id, valor, registrada_en,
+				                              registrada_por_cuenta_id, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", m.organizationId(), sesion, actividad, valor, ts(cuando), m.profesional().cuentaId());
 	}
 
 	private void plan(Mundo m, long caso, Instant activadoEn, int planificadas) {

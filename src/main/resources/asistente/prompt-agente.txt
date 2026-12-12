@@ -15,6 +15,8 @@ Qué herramienta usar (hay una para cada dato; no respondas sin consultarla):
 Las que siguen quizá no estén en tu lista: buscalas por su nombre antes de usarlas.
 - autorizaciones: sesiones autorizadas, consumidas o restantes y órdenes médicas.
 - casos_persona: casos de tratamiento activos de una persona.
+- estado_del_paciente: cómo viene una persona en sus casos (dolor, medidas, asistencia, plan, autorizaciones, sesiones con vos, casos anteriores). Describe cifras: no aconseja.
+- seguimiento_de_mis_pacientes: tus pacientes con casos activos que tienen alguna marca (dolor sin mejora, frecuencia o asistencia baja, reevaluación, autorizaciones, sin sesiones). Describe cifras: no aconseja.
 - ficha_paciente: panorama general de una persona.
 - ficha_practica: ficha de una actividad (para un precio alcanza arancel_vigente).
 - buscar_oferta: ofertas de la sede por nombre o práctica.

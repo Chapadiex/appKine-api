@@ -24,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Escucha el canal {@code akine_cambios} de Postgres (V98) y pasa cada aviso a {@link CambiosEnVivo}.
+ * Escucha el canal {@code akine_cambios} de Postgres (V102) y pasa cada aviso a {@link CambiosEnVivo}.
  *
  * <p>Usa una conexion propia y no una del pool: un LISTEN necesita la misma sesion para siempre y le
  * sacaria un lugar al pool. Un solo hilo; si la conexion se cae, reintenta con espera creciente hasta

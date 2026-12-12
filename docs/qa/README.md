@@ -287,6 +287,19 @@ slots, y `QA_SIN_FERIADOS=1` apaga el cierre por feriado de la sede A, como lo h
 administrador. Después de las 22 de la sede, `QA_ZONA_SEDE=Pacific/Honolulu` la mueve a una zona
 donde todavía es temprano.
 
+**Pestaña Evolución del paciente (V98–V101).** Al final, el sembrado deja el caso de la persona
+con obra social listo para verla completa: zona y lado del caso (Rodilla derecha), 2 metas (LEFS y
+la flexión QA, que nace con `mejoraCuando=SUBE`, grupo `MOVILIDAD` y cambio importante 10), 2
+actividades y 5 sesiones cerradas del caso con EVA, flexión, LEFS en la 1, la 3 y la 5, y el valor
+de las actividades. Las sesiones se abren **sin turno**, así que quedan todas con la fecha de hoy
+(la API no deja fecharlas antes); los ids quedan en `<estado.json>` (`meta_lefs`, `meta_flexion`,
+`actividad_escaleras`, `actividad_caminar`, `sesiones_evolucion`). Para ver la pestaña en la
+pantalla, el backend tiene que correr con `AKINE_EVOLUCION_PACIENTE_ENABLED=true`. El pre-QA suma
+`CLI-18` al final de la corrida (en `pre-qa/99-final.mjs`): abre un caso propio (Hombro izquierdo)
+con 2 metas, 2 actividades y 3 atenciones particulares con LEFS en dos, para no cambiar los
+conteos que verifican los circuitos anteriores; con la pestaña apagada, la lectura de la
+evolución queda como nota.
+
 **Cuándo revalidar:** cada migración nueva que toque una tabla que la guía consulta. El script
 falla si un bloque tiene un error de sintaxis, de tabla o de columna, o si escribe en la base. Que
 una consulta devuelva cero filas en el sembrado **no** es error.

@@ -17,7 +17,9 @@ import com.akine.clinical.domain.port.CasoRepositoryPorts.CasoEventoRepositoryPo
 import com.akine.clinical.domain.port.CasoRepositoryPorts.CasoNumeradorPort;
 import com.akine.clinical.domain.port.CasoRepositoryPorts.CasoProfesionalRepositoryPort;
 import com.akine.clinical.domain.port.ClinicalRepositoryPorts.HistoriaClinicaRepositoryPort;
+import com.akine.clinical.spi.LadoDelCaso;
 import com.akine.clinical.spi.RelacionAsistencialProbe;
+import com.akine.clinical.spi.ZonaCorporal;
 import com.akine.offering.spi.OfertaDirectory;
 import com.akine.offering.spi.OfertaSnapshot;
 import com.akine.organization.spi.ConsultorioDirectory;
@@ -236,7 +238,7 @@ public class CasoClinicoService {
 		int numero = numerador.leerUltimo(organizationId, historia.getId());
 
 		Instant ahora = Instant.now();
-		CasoClinico caso = casos.save(new CasoClinico(
+		CasoClinico nuevo = new CasoClinico(
 				organizationId,
 				historia.getId(),
 				numero,
@@ -245,7 +247,11 @@ public class CasoClinicoService {
 				command.diagnosticoPresuntivo(),
 				command.objetivoTerapeutico(),
 				ahora,
-				actor.accountId()));
+				actor.accountId());
+		if (command.zona() != null || command.lateralidad() != null) {
+			nuevo.ubicar(command.zona(), command.lateralidad());
+		}
+		CasoClinico caso = casos.save(nuevo);
 
 		List<CasoProfesional> equipo = incorporar(caso, command.equipo(), ahora);
 		asentar(caso, TipoEventoCaso.APERTURA, null, EstadoCaso.ACTIVO, null,
@@ -288,6 +294,25 @@ public class CasoClinicoService {
 			String objetivoTerapeutico,
 			long expectedVersion,
 			String justificacion) {
+		return editar(actor, casoClinicoId, diagnosticoPresuntivo, objetivoTerapeutico, null, null,
+				expectedVersion, justificacion);
+	}
+
+	/**
+	 * Edita diagnostico, objetivo y, si {@code zona} viene, zona y lado juntos (V93). Sin zona,
+	 * zona y lado quedan como estaban: un cliente anterior a 0.239.0 no los borra.
+	 */
+	@Transactional
+	@SuppressWarnings("checkstyle:ParameterNumber")
+	public CasoClinicoView editar(
+			OperatingActor actor,
+			long casoClinicoId,
+			String diagnosticoPresuntivo,
+			String objetivoTerapeutico,
+			ZonaCorporal zona,
+			LadoDelCaso lateralidad,
+			long expectedVersion,
+			String justificacion) {
 
 		long organizationId = organizacionDe(actor);
 		CasoClinico caso = exigirCaso(organizationId, casoClinicoId);
@@ -299,10 +324,17 @@ public class CasoClinicoService {
 
 		Instant ahora = Instant.now();
 		caso.editar(diagnosticoPresuntivo, objetivoTerapeutico);
+		ZonaCorporal zonaAnterior = caso.getZona();
+		LadoDelCaso ladoAnterior = caso.getLateralidad();
+		boolean reubicado = zona != null && caso.ubicar(zona, lateralidad);
 		CasoClinico guardado = casos.save(caso);
 
+		String detalle = reubicado
+				? "Se edito el contenido clinico del caso. Zona: " + ubicacion(zonaAnterior,
+						ladoAnterior) + " -> " + ubicacion(zona, lateralidad)
+				: "Se edito el contenido clinico del caso";
 		asentar(guardado, TipoEventoCaso.EDICION, EstadoCaso.ACTIVO, EstadoCaso.ACTIVO, null,
-				"Se edito el contenido clinico del caso", ahora, actor);
+				detalle, ahora, actor);
 
 		auditar(AuditEvents.CASO_CLINICO_UPDATED, guardado.getId(), actor, acceso, "ACTIVO",
 				"ACTIVO", Map.of("historiaClinicaId",
@@ -632,6 +664,13 @@ public class CasoClinicoService {
 	 * no con el de la persona, asi que hay que resolver de quien es la historia antes de poder
 	 * preguntar por relacion asistencial, y esa resolucion ya necesita el tenant.
 	 */
+	private static String ubicacion(ZonaCorporal zona, LadoDelCaso lado) {
+		if (zona == null) {
+			return "sin zona";
+		}
+		return lado == null ? zona.name() : zona.name() + " " + lado.name();
+	}
+
 	private long organizacionDe(OperatingActor actor) {
 		if (actor.contextOrganizationId() == null || actor.consultorioId() == null) {
 			log.info("Operacion sobre casos clinicos sin contexto validado: accountId={}",

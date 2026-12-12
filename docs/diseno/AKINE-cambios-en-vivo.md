@@ -6,7 +6,7 @@ Maqueta aprobada: «Maqueta actualización en vivo AKINE 12-12-2026».
 ## Cómo viaja un cambio
 
 ```
-servicio graba ──COMMIT──> trigger (V98) ──pg_notify('akine_cambios')──> EscuchaDeCambios (LISTEN)
+servicio graba ──COMMIT──> trigger (V102) ──pg_notify('akine_cambios')──> EscuchaDeCambios (LISTEN)
    ──> CambiosEnVivo (reparto por sede y tema) ──SSE──> pestañas de esa sede ──> la pantalla relee lo suyo
 ```
 

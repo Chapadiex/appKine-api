@@ -1,5 +1,6 @@
 package com.akine.resource.domain;
 
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.MedicionTipo;
 import com.akine.resource.spi.SentidoDeMejora;
 import jakarta.persistence.Column;
@@ -120,6 +121,18 @@ public class MedicionDefinicion extends MarcaTemporal {
 	@Enumerated(EnumType.STRING)
 	@Column(name = "mejora_cuando", length = 8)
 	private SentidoDeMejora mejoraCuando;
+
+	/** Grupo en la evolucion del paciente (V99). Nunca nulo: sin clasificar es OTRO. */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "grupo", nullable = false, length = 16)
+	private GrupoDeMedida grupo = GrupoDeMedida.OTRO;
+
+	/**
+	 * Cuanto tiene que moverse el valor para que el cambio se lea como importante (V99), en la
+	 * unidad de la medida. {@code null} = sin referencia.
+	 */
+	@Column(name = "cambio_importante", precision = 10, scale = 3)
+	private BigDecimal cambioImportante;
 
 	@Column(name = "active", nullable = false)
 	private boolean active = true;
@@ -246,6 +259,26 @@ public class MedicionDefinicion extends MarcaTemporal {
 	 * definicion que vuelve es una definicion nueva, y modelarlo como baja deshecha borraria el
 	 * rastro de que el test dejo de usarse alguna vez.
 	 */
+	/**
+	 * Fija el grupo y la referencia de cambio (V99). {@code grupo} nulo se lee como OTRO. La
+	 * referencia es positiva y solo en los tipos numericos: un cambio importante de un texto no
+	 * significa nada.
+	 */
+	public void clasificar(GrupoDeMedida nuevoGrupo, BigDecimal nuevoCambioImportante) {
+		if (nuevoCambioImportante != null) {
+			if (!tipo.esNumerico()) {
+				throw new IllegalArgumentException(
+						"Una medida " + tipo + " no lleva referencia de cambio importante");
+			}
+			if (nuevoCambioImportante.signum() <= 0) {
+				throw new IllegalArgumentException(
+						"La referencia de cambio importante tiene que ser mayor que cero");
+			}
+		}
+		this.grupo = nuevoGrupo == null ? GrupoDeMedida.OTRO : nuevoGrupo;
+		this.cambioImportante = nuevoCambioImportante;
+	}
+
 	public void deactivate(Instant occurredAt, String reason) {
 		if (reason == null || reason.isBlank()) {
 			throw new IllegalArgumentException(
@@ -336,6 +369,14 @@ public class MedicionDefinicion extends MarcaTemporal {
 
 	public SentidoDeMejora getMejoraCuando() {
 		return mejoraCuando;
+	}
+
+	public GrupoDeMedida getGrupo() {
+		return grupo;
+	}
+
+	public BigDecimal getCambioImportante() {
+		return cambioImportante;
 	}
 
 	public boolean isActive() {

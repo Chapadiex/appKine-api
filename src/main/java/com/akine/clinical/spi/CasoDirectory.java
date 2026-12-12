@@ -49,6 +49,14 @@ public interface CasoDirectory {
 	java.util.List<CasoDeLaHistoriaSnapshot> deLaHistoria(long organizationId, long historiaClinicaId);
 
 	/**
+	 * Los casos ACTIVOS de la sede en cuyo equipo vigente esta alguna de esas memberships, los
+	 * abiertos mas recientemente primero, hasta {@code tope}, en una consulta (el seguimiento del
+	 * asistente). Sin contenido clinico; no autoriza nada.
+	 */
+	java.util.List<CasoDelEquipoSnapshot> activosDelEquipo(
+			long organizationId, long consultorioId, java.util.Collection<Long> membershipIds, int tope);
+
+	/**
 	 * Reserva y devuelve el siguiente numero de sesion <b>dentro</b> de ese caso (regla maestra 3).
 	 *
 	 * <h2>Se llama DENTRO de la transaccion del llamador, y eso es parte del contrato</h2>

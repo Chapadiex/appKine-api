@@ -39,7 +39,7 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Los triggers de V98 contra Postgres real: lo grabado llega a {@link CambiosEnVivo} por
+ * Los triggers de V102 contra Postgres real: lo grabado llega a {@link CambiosEnVivo} por
  * LISTEN/NOTIFY, recien al hacer commit, y lo deshecho no llega nunca.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)

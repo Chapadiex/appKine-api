@@ -13,4 +13,10 @@ public interface TurnosDelCasoDirectory {
 
 	/** Los turnos del caso en la organizacion, por inicio ascendente. */
 	List<TurnoDelCasoSnapshot> delCaso(long organizationId, long casoId);
+
+	/**
+	 * Los turnos de varios casos en una consulta, por caso y por inicio ascendente. Un caso sin
+	 * turnos no aparece en el mapa.
+	 */
+	java.util.Map<Long, List<TurnoDelCasoSnapshot>> deCasos(long organizationId, java.util.Collection<Long> casoIds);
 }

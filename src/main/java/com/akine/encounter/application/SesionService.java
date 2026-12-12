@@ -35,6 +35,7 @@ import com.akine.encounter.domain.exception.SesionNotAccessibleException;
 import com.akine.encounter.domain.exception.TurnoNoAtendibleException;
 import com.akine.encounter.domain.ContenidoDeSesion;
 import com.akine.encounter.domain.FotoClinica;
+import com.akine.encounter.domain.ActividadEnmendada;
 import com.akine.encounter.domain.MedicionEnmendada;
 import com.akine.encounter.domain.SesionVersion;
 import com.akine.encounter.domain.TratamientoEnmendado;
@@ -188,6 +189,8 @@ public class SesionService {
 	 * faltaba o cierra la que estaba abierta, y devuelve los avisos de cobro previo.
 	 */
 	private final RecepcionAlIniciarAtencion recepcion;
+	/** V96: los valores de las actividades del caso, que la enmienda corrige y la version fotografia. */
+	private final ActividadesDeSesionService actividadesDeSesion;
 
 	@SuppressWarnings("java:S107")
 	public SesionService(
@@ -216,7 +219,8 @@ public class SesionService {
 			PoliticaDeEnmiendaService politicaDeEnmienda,
 			SesionReemplazoProfesionalRepositoryPort reemplazos,
 			PermissionEvaluator permissionEvaluator,
-			RecepcionAlIniciarAtencion recepcion) {
+			RecepcionAlIniciarAtencion recepcion,
+			ActividadesDeSesionService actividadesDeSesion) {
 
 		this.sesiones = sesiones;
 		this.versiones = versiones;
@@ -243,6 +247,7 @@ public class SesionService {
 		this.reemplazos = reemplazos;
 		this.permissionEvaluator = permissionEvaluator;
 		this.recepcion = recepcion;
+		this.actividadesDeSesion = actividadesDeSesion;
 		this.transaccionReadCommitted = FilaLockPrevia.transaccionDeNegocio(
 				transactionManager, Isolation.READ_COMMITTED);
 	}
@@ -844,7 +849,8 @@ public class SesionService {
 		//
 		// C-6: la v1 lleva tambien la foto de tratamientos y mediciones. Sin ella, la primera
 		// enmienda que los corrigiera se llevaria el original.
-		versiones.save(SesionVersion.original(sesion, fotoClinica(organizationId, sesionId)));
+		versiones.save(SesionVersion.original(sesion,
+				fotoClinica(organizationId, sesionId, sesion.getCasoId())));
 
 		// Dentro de la transaccion, a proposito: una prestacion sin deuda NO se nota —nadie
 		// reclama una factura que nunca existio— y el centro descubre el agujero cuando cuadra
@@ -984,6 +990,23 @@ public class SesionService {
 			List<TratamientoEnmendado> tratamientosEnmendados,
 			List<MedicionEnmendada> medicionesEnmendadas,
 			String motivo, long expectedVersion) {
+		return enmendar(actor, consultorioId, sesionId, contenido, tratamientosEnmendados,
+				medicionesEnmendadas, null, motivo, expectedVersion);
+	}
+
+	/**
+	 * Enmienda con los valores de las actividades del caso (V96): {@code actividadesEnmendadas}
+	 * es la lista completa de lo que tiene que quedar, o {@code null} para no tocarlas.
+	 */
+	@Transactional
+	@SuppressWarnings("java:S107")
+	public SesionView enmendar(
+			OperatingActor actor, long consultorioId, long sesionId,
+			ContenidoDeSesion contenido,
+			List<TratamientoEnmendado> tratamientosEnmendados,
+			List<MedicionEnmendada> medicionesEnmendadas,
+			List<ActividadEnmendada> actividadesEnmendadas,
+			String motivo, long expectedVersion) {
 
 		long organizationId = exigirContexto(actor);
 		exigirSedeDelTenant(organizationId, consultorioId);
@@ -1029,11 +1052,15 @@ public class SesionService {
 		if (medicionesEnmendadas != null) {
 			medicionService.aplicarEnmienda(actor, cabecera, medicionesEnmendadas, ahora);
 		}
+		if (actividadesEnmendadas != null) {
+			actividadesDeSesion.aplicarEnmienda(actor, cabecera, actividadesEnmendadas, ahora);
+		}
 
 		// SesionVersion.enmienda COPIA el contenido de la sesion ya modificada y la foto de lo que
 		// quedo: por eso va despues de todo lo anterior y no antes.
 		versiones.save(SesionVersion.enmienda(
-				cabecera, fotoClinica(organizationId, sesionId), razon, ahora, actor.accountId()));
+				cabecera, fotoClinica(organizationId, sesionId, cabecera.getCasoId()), razon, ahora,
+				actor.accountId()));
 
 		// El MOTIVO no va a la auditoria, y es la misma decision que tomo 04.02 con el cuerpo de la
 		// entrada clinica: es prosa que el profesional escribe sobre un paciente, y `audit_event`
@@ -1052,7 +1079,8 @@ public class SesionService {
 				Map.of("historiaClinicaId", String.valueOf(cabecera.getHistoriaClinicaId()),
 						"numeroSesion", String.valueOf(cabecera.getNumeroSesion()),
 						"tratamientosEnmendados", String.valueOf(tratamientosEnmendados != null),
-						"medicionesEnmendadas", String.valueOf(medicionesEnmendadas != null)),
+						"medicionesEnmendadas", String.valueOf(medicionesEnmendadas != null),
+						"actividadesEnmendadas", String.valueOf(actividadesEnmendadas != null)),
 				null,
 				AuditEvents.correlationId(),
 				ahora));
@@ -1350,13 +1378,14 @@ public class SesionService {
 	 * <p>Se lee dentro de la transaccion de quien escribe, despues de sus escrituras: las
 	 * consultas disparan el flush automatico y ven lo que quedo.
 	 */
-	private FotoClinica fotoClinica(long organizationId, long sesionId) {
+	private FotoClinica fotoClinica(long organizationId, long sesionId, Long casoId) {
 		List<FotoClinica.Tratamiento> vigentes = tratamientos.listarVigentes(organizationId, sesionId)
 				.stream()
 				.map(tratamiento -> new FotoClinica.Tratamiento(
 						tratamiento, parametros.listarDe(organizationId, tratamiento.getId())))
 				.toList();
-		return new FotoClinica(vigentes, mediciones.listarDeSesion(organizationId, sesionId));
+		return new FotoClinica(vigentes, mediciones.listarDeSesion(organizationId, sesionId),
+				actividadesDeSesion.fotoDe(organizationId, sesionId, casoId));
 	}
 
 	private SesionView conPrevia(Sesion sesion, long organizationId) {

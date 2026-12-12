@@ -46,6 +46,8 @@ public interface PasosDeLaConsulta {
 			Map.entry("datos_persona", "Abriendo los datos de la persona"),
 			Map.entry("ficha_paciente", "Abriendo la ficha del paciente"),
 			Map.entry("casos_persona", "Revisando sus casos clínicos"),
+			Map.entry("estado_del_paciente", "Revisando cómo viene en sus casos"),
+			Map.entry("seguimiento_de_mis_pacientes", "Revisando el seguimiento de tus pacientes"),
 			Map.entry("turnos", "Revisando la agenda"),
 			Map.entry("ausentes", "Revisando quién faltó"),
 			Map.entry("agenda_del_dia", "Revisando la agenda del día"),

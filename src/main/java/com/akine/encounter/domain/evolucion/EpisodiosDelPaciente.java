@@ -26,7 +26,12 @@ public final class EpisodiosDelPaciente {
 	private EpisodiosDelPaciente() {
 	}
 
-	/** Un caso, sin sus sesiones. */
+	/**
+	 * Un caso, sin sus sesiones.
+	 *
+	 * @param zona        la zona del caso ({@code ZonaCorporal}); {@code null} si no tiene
+	 * @param lateralidad el lado del caso ({@code LadoDelCaso}); {@code null} si no tiene
+	 */
 	public record Caso(
 			long casoId,
 			int numeroCaso,
@@ -34,10 +39,28 @@ public final class EpisodiosDelPaciente {
 			String diagnostico,
 			Instant abiertoEn,
 			Instant cerradoEn,
-			String motivoCierre) {
+			String motivoCierre,
+			String zona,
+			String lateralidad) {
+
+		/** Sin zona del caso: el problema sale de las sesiones. */
+		public Caso(long casoId, int numeroCaso, String estado, String diagnostico, Instant abiertoEn,
+				Instant cerradoEn, String motivoCierre) {
+			this(casoId, numeroCaso, estado, diagnostico, abiertoEn, cerradoEn, motivoCierre, null, null);
+		}
 
 		boolean activo() {
 			return "ACTIVO".equals(estado);
+		}
+
+		boolean tieneZona() {
+			return zona != null && !zona.isBlank();
+		}
+
+		/** Zona y lado, para comparar: {@code NO_APLICA} y sin lado valen lo mismo. */
+		String zonaYLado() {
+			String lado = lateralidad == null || "NO_APLICA".equals(lateralidad) ? "" : lateralidad;
+			return zona + "|" + lado;
 		}
 	}
 
@@ -138,13 +161,13 @@ public final class EpisodiosDelPaciente {
 		for (Caso caso : casos) {
 			List<SesionDeCaso> delCaso = porCaso.getOrDefault(caso.casoId(), List.of());
 			List<SesionDeCaso> presentes = delCaso.stream().filter(SesionDeCaso::presente).toList();
-			String problema = problema(delCaso);
+			String problema = problema(caso, delCaso);
 			problemas.put(caso.casoId(), problema);
 			List<Integer> dolor = presentes.stream().map(SesionDeCaso::dolor).filter(Objects::nonNull).toList();
 			sinComparar.add(new ResumenDeCaso(
 					caso,
 					problema,
-					ladoDelProblema(delCaso),
+					lateralidad(caso, delCaso),
 					presentes.size(),
 					dolor.isEmpty() ? null : dolor.getFirst(),
 					dolor.isEmpty() ? null : dolor.getLast(),
@@ -163,20 +186,30 @@ public final class EpisodiosDelPaciente {
 		return resumenes;
 	}
 
-	/** El caso CERRADO mas reciente abierto antes que este, con el mismo problema. */
+	/**
+	 * El caso CERRADO mas reciente abierto antes que este, con el mismo problema. Si los dos casos
+	 * tienen zona, se comparan zona y lado; si alguno no tiene, el texto del problema.
+	 */
 	static Long comparableCon(Caso caso, String problema, List<Caso> casos, Map<Long, String> problemas) {
-		if (problema == null) {
+		if (problema == null && !caso.tieneZona()) {
 			return null;
 		}
-		String buscado = problema.toLowerCase(Locale.ROOT);
+		String buscado = problema == null ? null : problema.toLowerCase(Locale.ROOT);
 		return casos.stream()
 				.filter(c -> c.casoId() != caso.casoId() && !c.activo())
 				.filter(c -> c.abiertoEn().isBefore(caso.abiertoEn()))
-				.filter(c -> problemas.get(c.casoId()) != null
-						&& problemas.get(c.casoId()).toLowerCase(Locale.ROOT).equals(buscado))
+				.filter(c -> mismoProblema(caso, buscado, c, problemas.get(c.casoId())))
 				.max(Comparator.comparing(Caso::abiertoEn))
 				.map(Caso::casoId)
 				.orElse(null);
+	}
+
+	private static boolean mismoProblema(Caso caso, String buscado, Caso otro, String problemaDelOtro) {
+		if (caso.tieneZona() && otro.tieneZona()) {
+			return caso.zonaYLado().equals(otro.zonaYLado());
+		}
+		return buscado != null && problemaDelOtro != null
+				&& problemaDelOtro.toLowerCase(Locale.ROOT).equals(buscado);
 	}
 
 	private static List<MedidaResumida> medidas(List<SesionDeCaso> presentes) {
@@ -227,7 +260,7 @@ public final class EpisodiosDelPaciente {
 				dolor.add(new PuntoNumerado(i + 1, BigDecimal.valueOf(presentes.get(i).dolor())));
 			}
 		}
-		return new Episodio(caso, problema(sesiones), dolor);
+		return new Episodio(caso, problema(caso, sesiones), dolor);
 	}
 
 	private static Map<String, List<PuntoNumerado>> series(List<SesionDeCaso> presentes) {
@@ -268,19 +301,26 @@ public final class EpisodiosDelPaciente {
 		return enOrden(sesiones).stream().filter(SesionDeCaso::presente).toList();
 	}
 
-	private static String problema(List<SesionDeCaso> sesiones) {
-		return ReglasDeLectura.problema(enOrden(sesiones).stream()
-				.map(s -> new ReglasDeLectura.ZonaYLado(s.zona(), s.lateralidad()))
-				.toList());
+	/** La zona del caso como se lee; sin zona, la zona y el lado mas frecuentes de las sesiones. */
+	private static String problema(Caso caso, List<SesionDeCaso> sesiones) {
+		if (caso.tieneZona()) {
+			return ReglasDeLectura.rotuloDeZona(caso.zona(), caso.lateralidad());
+		}
+		return ReglasDeLectura.problema(zonasYLados(sesiones));
 	}
 
-	/** El lado de las sesiones que dan el problema: el mas frecuente entre las que tienen zona. */
-	private static String ladoDelProblema(List<SesionDeCaso> sesiones) {
-		return masFrecuente(sesiones.stream()
-				.filter(s -> s.zona() != null && !s.zona().isBlank())
-				.map(SesionDeCaso::lateralidad)
-				.filter(l -> l != null && !"NO_APLICA".equals(l))
-				.toList());
+	/** El lado del caso; sin zona, el mas frecuente entre las sesiones que tienen zona. */
+	private static String lateralidad(Caso caso, List<SesionDeCaso> sesiones) {
+		if (caso.tieneZona()) {
+			return caso.lateralidad() == null || "NO_APLICA".equals(caso.lateralidad()) ? null : caso.lateralidad();
+		}
+		return ReglasDeLectura.ladoDelProblema(zonasYLados(sesiones));
+	}
+
+	private static List<ReglasDeLectura.ZonaYLado> zonasYLados(List<SesionDeCaso> sesiones) {
+		return enOrden(sesiones).stream()
+				.map(s -> new ReglasDeLectura.ZonaYLado(s.zona(), s.lateralidad()))
+				.toList();
 	}
 
 	/** El mas frecuente; empate: el que aparece primero. */
