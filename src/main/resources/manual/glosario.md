@@ -50,8 +50,8 @@ quien sólo viene a clases puede estar registrado sin ese perfil.
 
 ### Mi paciente
 
-Una persona con historia clínica a la que atendiste en la sede en la que estás trabajando, o con
-quien tenés ahí un turno reservado o confirmado. En el padrón se ve con un tilde en el avatar y con
+Una persona a la que atendiste en la sede en la que estás trabajando, o con quien tenés ahí un
+turno reservado o confirmado, aunque todavía no tenga historia clínica. En el padrón se ve con un tilde en el avatar y con
 el filtro **Mis pacientes**.
 
 ### Historia clínica

@@ -27134,9 +27134,9 @@ paths:
           - CON_HISTORIA
           - SIN_HISTORIA
           - TODOS
-      - description: "Solo mis pacientes en la sede del contexto: las personas con\
-          \ historia clinica a las que atendi en la sede o con quienes tengo un turno\
-          \ reservado o confirmado. Se combina con los demas filtros"
+      - description: "Solo mis pacientes en la sede del contexto: las personas a las\
+          \ que atendi en la sede o con quienes tengo un turno reservado o confirmado,\
+          \ tengan o no historia clinica. Se combina con los demas filtros"
         in: query
         name: mios
         required: false
@@ -52404,10 +52404,11 @@ components:
           description: "Correo de contacto administrativo, o null"
         esMiPaciente:
           type: boolean
-          description: "Si es «mi paciente» del actor en la sede del contexto: tiene\
-            \ historia clinica vigente y el actor atendio o inicio una sesion suya\
-            \ en la sede, o tiene un turno reservado o confirmado con ella. Solo lo\
-            \ informa la busqueda del padron; en las demas respuestas viaja null"
+          description: "Si es «mi paciente» del actor en la sede del contexto: el\
+            \ actor tiene un turno reservado o confirmado con ella en la sede (aunque\
+            \ todavia no tenga historia clinica), o atendio o inicio una sesion suya\
+            \ en la sede. Solo lo informa la busqueda del padron; en las demas respuestas\
+            \ viaja null"
         esPaciente:
           type: boolean
           description: "Si la persona tiene perfil clinico VIGENTE en esta organizacion.\

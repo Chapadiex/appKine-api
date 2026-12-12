@@ -54,9 +54,7 @@ En **Todas** y en los demás filtros, el avatar de tus pacientes lleva un tilde,
 dice «Mi paciente. Atendiste a esta persona en esta sede o tenés un turno con ella.». Es la misma
 regla que te deja abrir su historia clínica sin escribir un motivo.
 
-Sólo cuenta quien ya tiene historia clínica. Un paciente nuevo con turno, sin historia todavía,
-aparece en **Todas** y entra en **Mis pacientes** cuando se le abre, a más tardar con su primera
-atención.
+Un paciente nuevo cuenta desde que tiene turno con vos, aunque todavía no tenga historia clínica.
 
 ### Dar de alta una persona
 
@@ -152,9 +150,8 @@ La columna **Situación** junta perfil, historia y baja en una sola marca:
   (particular)**.
 - **«No hay personas que coincidan con la búsqueda»**: probá con el documento sin puntos o con parte
   del apellido, o tocá **Limpiar filtros**.
-- **No aparece alguien en Mis pacientes**: puede que no tenga historia clínica todavía, que el
-  turno esté cancelado, marcado como ausente o a nombre de otro profesional, o que lo hayas
-  atendido en otra sede. Buscalo en **Todas**.
+- **No aparece alguien en Mis pacientes**: puede que el turno esté cancelado, marcado como ausente
+  o a nombre de otro profesional, o que lo hayas atendido en otra sede. Buscalo en **Todas**.
 - **No veo el botón Dar de alta una persona**: hace falta el permiso para gestionar pacientes.
   Pedíselo a quien administra el centro.
 - **No veo Editar ni Activar perfil de paciente en el menú de la fila**: hace falta el permiso para

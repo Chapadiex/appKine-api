@@ -24,9 +24,10 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 	Optional<Persona> findByIdAndOrganizationId(Long id, Long organizationId);
 
 	/**
-	 * «Mi paciente» del actor en la sede, sobre la persona {@code p}: con historia clinica vigente
-	 * en la organizacion y, en esa sede, una sesion suya (por vinculo o iniciada por su cuenta) o un
-	 * turno reservado o confirmado con uno de sus vinculos.
+	 * «Mi paciente» del actor en la sede, sobre la persona {@code p}: en esa sede, un turno reservado
+	 * o confirmado con uno de sus vinculos, o una sesion suya (por vinculo o iniciada por su cuenta)
+	 * en la historia clinica vigente de la persona. El turno alcanza aunque la persona todavia no
+	 * tenga historia: el paciente nuevo, que la abre con su primera atencion, ya es suyo.
 	 *
 	 * <p><b>Es la misma regla que {@code EncounterRelacionAsistencialProbe}</b> (con
 	 * {@code SesionRepository.existeSesionDelActor} y
@@ -37,24 +38,23 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 	 * <p>{@code :vinculos} nunca puede llegar vacia: {@code IN ()} es un error de sintaxis.
 	 */
 	String ES_MI_PACIENTE = " " + """
-			EXISTS (SELECT 1 FROM historia_clinica mhc
-			         WHERE mhc.persona_id = p.id
-			           AND mhc.organization_id = p.organization_id
-			           AND mhc.deleted_at IS NULL
-			           AND (EXISTS (SELECT 1 FROM sesion ms
-			                         WHERE ms.organization_id = mhc.organization_id
-			                           AND ms.consultorio_id = :consultorioId
-			                           AND ms.historia_clinica_id = mhc.id
-			                           AND ms.deleted_at IS NULL
-			                           AND (ms.profesional_membership_id IN (:vinculos)
-			                                OR ms.iniciada_por_cuenta_id = :actorAccountId))
-			                OR EXISTS (SELECT 1 FROM turno mt
-			                            WHERE mt.organization_id = mhc.organization_id
-			                              AND mt.consultorio_id = :consultorioId
-			                              AND mt.persona_id = p.id
-			                              AND mt.profesional_membership_id IN (:vinculos)
-			                              AND mt.deleted_at IS NULL
-			                              AND mt.estado IN ('RESERVADO', 'CONFIRMADO'))))
+			(EXISTS (SELECT 1 FROM turno mt
+			          WHERE mt.organization_id = p.organization_id
+			            AND mt.consultorio_id = :consultorioId
+			            AND mt.persona_id = p.id
+			            AND mt.profesional_membership_id IN (:vinculos)
+			            AND mt.deleted_at IS NULL
+			            AND mt.estado IN ('RESERVADO', 'CONFIRMADO'))
+			 OR EXISTS (SELECT 1 FROM historia_clinica mhc
+			              JOIN sesion ms ON ms.historia_clinica_id = mhc.id
+			             WHERE mhc.persona_id = p.id
+			               AND mhc.organization_id = p.organization_id
+			               AND mhc.deleted_at IS NULL
+			               AND ms.organization_id = mhc.organization_id
+			               AND ms.consultorio_id = :consultorioId
+			               AND ms.deleted_at IS NULL
+			               AND (ms.profesional_membership_id IN (:vinculos)
+			                    OR ms.iniciada_por_cuenta_id = :actorAccountId)))
 			""";
 
 	/**

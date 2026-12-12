@@ -408,7 +408,7 @@ class RelacionAsistencialIT {
 		assertThat(todos.total()).isEqualTo(p.propias().size());
 		assertThat(todos.contenido()).extracting(PersonaView::esMiPaciente).containsOnly(true);
 
-		PersonaPagina segunda = padron(profesional, true, 1, 2);
+		PersonaPagina segunda = padron(profesional, true, 1, 3);
 		assertThat(segunda.contenido()).hasSize(1);
 		assertThat(segunda.total()).isEqualTo(p.propias().size());
 	}
@@ -507,7 +507,9 @@ class RelacionAsistencialIT {
 		insertarTurno(f, ajena.organizationId(), f.sedeId(), f.membershipId(), ajena.personaId(),
 				ajena.ofertaId(), "CONFIRMADO");
 
-		List<Long> propias = List.of(reservado, atendido.personaId(), iniciado.personaId());
+		// El paciente nuevo, con turno y todavia sin historia, ya es propio (12/12/2026).
+		List<Long> propias = List.of(reservado, atendido.personaId(), iniciado.personaId(),
+				sinHistoria.personaId());
 		List<Long> todas = List.of(reservado, atendido.personaId(), iniciado.personaId(),
 				cancelado.personaId(), ausente.personaId(), deOtro.personaId(), otraSede.personaId(),
 				borrada.personaId(), sinHistoria.personaId(), turnoAjeno.personaId());

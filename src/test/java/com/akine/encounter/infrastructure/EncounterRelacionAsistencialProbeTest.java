@@ -125,8 +125,8 @@ class EncounterRelacionAsistencialProbeTest {
 	// =================================================================================
 
 	@Test
-	@DisplayName("la persona sin historia clinica en la organizacion no tiene relacion")
-	void sin_historia_clinica_no_hay_relacion() {
+	@DisplayName("sin historia clinica ni turno vivo no hay relacion, y no se consultan sesiones")
+	void sin_historia_ni_turno_no_hay_relacion() {
 		// AC-1
 		darVinculos(vinculoDeSede());
 		given(historias.find(ORG, PERSONA)).willReturn(Optional.empty());
@@ -134,7 +134,23 @@ class EncounterRelacionAsistencialProbeTest {
 		assertThat(consultar(SEDE)).isFalse();
 
 		verify(historias).find(ORG, PERSONA);
-		verifyNoInteractions(sesiones, turnos);
+		verify(turnos).existeTurnoVivoDeProfesionalConPersona(ORG, SEDE, VINCULO_SEDE, PERSONA);
+		verifyNoInteractions(sesiones);
+	}
+
+	@Test
+	@DisplayName("el paciente nuevo, con turno vivo y todavia sin historia clinica, tiene relacion")
+	void sin_historia_con_turno_vivo_hay_relacion() {
+		// 12/12/2026: la historia se abre con la primera atencion; exigirla le pedia motivo al
+		// profesional para entrar a la ficha de su propio paciente nuevo.
+		darVinculos(vinculoDeSede());
+		given(historias.find(ORG, PERSONA)).willReturn(Optional.empty());
+		given(turnos.existeTurnoVivoDeProfesionalConPersona(ORG, SEDE, VINCULO_SEDE, PERSONA))
+				.willReturn(true);
+
+		assertThat(consultar(SEDE)).isTrue();
+
+		verifyNoInteractions(sesiones);
 	}
 
 	// =================================================================================

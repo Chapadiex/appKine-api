@@ -196,9 +196,9 @@ public class PersonaController {
 					+ "Por defecto indistinto")
 			@RequestParam(required = false) HistoriaFiltro historia,
 
-			@Parameter(description = "Solo mis pacientes en la sede del contexto: las personas con "
-					+ "historia clinica a las que atendi en la sede o con quienes tengo un turno "
-					+ "reservado o confirmado. Se combina con los demas filtros")
+			@Parameter(description = "Solo mis pacientes en la sede del contexto: las personas a "
+					+ "las que atendi en la sede o con quienes tengo un turno reservado o confirmado, "
+					+ "tengan o no historia clinica. Se combina con los demas filtros")
 			@RequestParam(defaultValue = "false") boolean mios,
 
 			@Parameter(description = "Pagina, base cero")
