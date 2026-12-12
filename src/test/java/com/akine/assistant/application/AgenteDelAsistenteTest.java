@@ -1402,21 +1402,31 @@ class AgenteDelAsistenteTest {
 	}
 
 	@Test
-	void un_pedido_de_agendar_un_turno_dice_que_no_y_guia_con_el_manual_sin_consultar_al_modelo() {
+	void un_pedido_de_cancelar_un_turno_dice_que_no_y_guia_con_el_manual_sin_consultar_al_modelo() {
 		var manual = herramienta(AgenteDelAsistente.COMO_SE_HACE, new ResultadoDeHerramienta(List.of(
-				Map.of("titulo", "Agenda → Reprogramar un turno", "texto", "1. Abrí el turno.", "ruta", "/agenda"),
-				Map.of("titulo", "Agenda → Dar un turno a un paciente", "texto", "1. Tocá un horario libre.\n2. Elegí la persona.", "ruta", "/agenda")),
+				Map.of("titulo", "Agenda → Dar un turno a un paciente", "texto", "1. Tocá un horario libre.", "ruta", "/agenda"),
+				Map.of("titulo", "Agenda → Reprogramar un turno", "texto", "1. Abrí el turno.\n2. Tocá Cancelar.", "ruta", "/agenda")),
 				List.of(), null, false));
 		ModeloGrabado modelo = new ModeloGrabado();
 
-		var r = agenteCon(modelo, manual).responder(ACTOR, CTX, "Podes agendar un nuevo turno para Alvarez diego?", List.of(), null);
+		var r = agenteCon(modelo, manual).responder(ACTOR, CTX, "podrías cancelarle el turno a Marta?", List.of(), null);
 
 		assertThat(modelo.pedidos).isEmpty();
 		assertThat(r.resultado()).isEqualTo(RespuestaDelAsistente.Resultado.RESPONDIDA);
-		assertThat(r.texto()).startsWith("Desde el asistente no puedo dar turnos")
-				.contains("Según el manual (Agenda → Dar un turno a un paciente):\n1. Tocá un horario libre.")
-				.doesNotContain("Reprogramar");
+		assertThat(r.texto()).startsWith("Desde el asistente no puedo cancelar turnos")
+				.contains("Según el manual (Agenda → Reprogramar un turno):\n1. Abrí el turno.")
+				.doesNotContain("Dar un turno");
 		assertThat(r.enlace()).isEqualTo("/agenda");
+	}
+
+	@Test
+	void un_pedido_de_agendar_un_turno_llega_al_modelo_para_que_lo_proponga() {
+		ModeloGrabado modelo = new ModeloGrabado(final_("Listo."));
+
+		var r = agenteCon(modelo).responder(ACTOR, CTX, "Podes agendar un nuevo turno para Alvarez diego?", List.of(), null);
+
+		assertThat(modelo.pedidos).as("dar turnos ya no se corta antes del modelo (§6.7)").isNotEmpty();
+		assertThat(r.texto()).doesNotStartWith("Desde el asistente no puedo");
 	}
 
 	@Test

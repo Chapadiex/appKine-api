@@ -97,4 +97,71 @@ class ProponerAccionHerramientaTest {
 				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'datos'");
 		org.mockito.Mockito.verifyNoInteractions(acciones);
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void un_turno_lleva_servicio_profesional_dia_y_hora_tal_como_se_dijeron() {
+		AccionesDelAsistente acciones = mock(AccionesDelAsistente.class);
+		when(acciones.proponerPedido(any(), any(), any())).thenReturn(new RespuestaDelAsistente(
+				AccionesDelAsistente.TEXTO_PROPUESTA, Interpretacion.FUERA_DE_ALCANCE, List.of(), List.of(), null,
+				List.of(), Resultado.PROPUESTA));
+		Map<String, Object> juan = Map.of("persona_id", 42L, "persona", "Strudel, Juan");
+		ObjectProvider<CatalogoDeHerramientas> proveedor = mock(ObjectProvider.class);
+		when(proveedor.getIfAvailable()).thenReturn(new CatalogoDeHerramientas(List.of(
+				herramienta(ProponerAccionHerramienta.DATOS_PERSONA, List.of(juan)))));
+		ProponerAccionHerramienta proponer = new ProponerAccionHerramienta(
+				new AsistenteAjustes(true, Duration.ofSeconds(5), false, true, Duration.ofMinutes(15)),
+				mock(PermissionEvaluator.class), acciones, proveedor);
+
+		proponer.proponer(ACTOR, CTX, "Agendale a Juan Strudel kinesiología el martes a las 10 con Laura",
+				Map.of("tipo", "TURNO", "persona_id", 42, "oferta", "kinesiología", "profesional", "Laura",
+						"fecha", "2026-11-24", "hora", "10", "observaciones", "Primera vez"));
+
+		ArgumentCaptor<PedidoDeAccion> pedido = ArgumentCaptor.forClass(PedidoDeAccion.class);
+		verify(acciones).proponerPedido(eq(ACTOR), eq(CTX.zona()), pedido.capture());
+		assertThat(pedido.getValue().tipo()).isEqualTo(com.akine.assistant.spi.TipoDeAccion.TURNO);
+		assertThat(pedido.getValue().personaNombre()).isEqualTo("Strudel, Juan");
+		assertThat(pedido.getValue().turno()).isEqualTo(new PedidoDeAccion.TurnoPedido("kinesiología", null, "Laura",
+				null, LocalDate.of(2026, 11, 24), java.time.LocalTime.of(10, 0), "Primera vez"));
+	}
+
+	@Test
+	void la_fecha_y_la_hora_se_leen_y_lo_que_no_se_dijo_queda_vacio() {
+		LocalDate hoy = LocalDate.of(2026, 11, 23);
+
+		assertThat(ProponerAccionHerramienta.turno(Map.of("fecha", "mañana", "hora", "9.15hs"), hoy))
+				.satisfies(t -> {
+					assertThat(t.fecha()).isEqualTo(hoy.plusDays(1));
+					assertThat(t.hora()).isEqualTo(java.time.LocalTime.of(9, 15));
+				});
+		assertThat(ProponerAccionHerramienta.turno(Map.of("oferta", "kine"), hoy))
+				.satisfies(t -> {
+					assertThat(t.fecha()).as("nunca se completa").isNull();
+					assertThat(t.hora()).isNull();
+				});
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> ProponerAccionHerramienta.turno(
+				Map.of("hora", "25:00"), hoy)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'hora'");
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> ProponerAccionHerramienta.turno(
+				Map.of("fecha", "el martes"), hoy)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'fecha'");
+		org.assertj.core.api.Assertions.assertThatThrownBy(() -> ProponerAccionHerramienta.turno(
+				Map.of("observaciones", "x".repeat(501)), hoy)).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void el_esquema_ofrece_turno_y_dice_que_no_invente_fecha_ni_hora() throws Exception {
+		ProponerAccionHerramienta proponer = new ProponerAccionHerramienta(
+				new AsistenteAjustes(true, Duration.ofSeconds(5), false, true, Duration.ofMinutes(15)),
+				mock(PermissionEvaluator.class), mock(AccionesDelAsistente.class), mock(ObjectProvider.class));
+
+		var esquema = tools.jackson.databind.json.JsonMapper.builder().build().readTree(proponer.esquemaEntrada());
+
+		assertThat(esquema.get("properties").get("tipo").get("enum").toString()).contains("\"TURNO\"")
+				.doesNotContain("LLEGADA");
+		assertThat(esquema.get("properties").get("observaciones").get("maxLength").asInt()).isEqualTo(500);
+		for (String campo : List.of("oferta", "oferta_id", "profesional", "profesional_id", "fecha", "hora")) {
+			assertThat(esquema.get("properties").has(campo)).as(campo).isTrue();
+		}
+		assertThat(proponer.descripcion()).contains("TURNO").contains("nunca las inventes");
+	}
 }

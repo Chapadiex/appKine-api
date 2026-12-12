@@ -16,5 +16,7 @@ public enum TipoDeAccion {
 	/** Una persona nueva con su perfil de paciente. */
 	PACIENTE_ALTA,
 	/** Un cambio en los datos de contacto o de identidad de una persona. */
-	PACIENTE_EDICION
+	PACIENTE_EDICION,
+	/** Un turno nuevo para un paciente, en un horario libre (AKINE-asistente-acciones §6.7). */
+	TURNO
 }

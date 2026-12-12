@@ -6,7 +6,7 @@ rutas: ["/asistente"]
 permisos: [asistente:use]
 funcionIa: ASISTENTE
 relacionadas: [reportes, recepcion-del-dia, asistencia, consultar-biblioteca]
-palabras: [preguntar datos, chat, quién viene hoy, cuánto se facturó, vino el paciente, turnos cancelados, consulta en lenguaje natural, inteligencia artificial, registrar pago, cargar asistencia, cómo lo resolví, telegram, bot, audio, vincular telegram, cargar por telegram]
+palabras: [preguntar datos, chat, quién viene hoy, cuánto se facturó, vino el paciente, turnos cancelados, consulta en lenguaje natural, inteligencia artificial, registrar pago, cargar asistencia, dar turno, agendar turno, cómo lo resolví, telegram, bot, audio, vincular telegram, cargar por telegram]
 ---
 
 ## Para qué sirve
@@ -69,12 +69,14 @@ Para empezar otra conversación, tocá **Nueva charla** arriba a la derecha.
 
 ### Registrar algo con el asistente
 
-1. Contale lo que pasó o lo que querés cargar, por ejemplo «vinieron todos menos María» o «Juan
-   pagó 15.000 en efectivo».
+1. Contale lo que pasó o lo que querés cargar, por ejemplo «vinieron todos menos María», «Juan
+   pagó 15.000 en efectivo» o «agendale a Juan kinesiología el martes a las 10 con Laura».
 2. Revisá la tarjeta que aparece y completá lo que falte. Según lo que cargues, pide por ejemplo
-   **Clase** y quién estuvo **Presente** o **Ausente**; **Monto** y **Medio de pago**; o **Turno**,
-   **Servicio (atención sin turno)**, **Caso clínico** y **Nota de cierre**. En una atención, si
-   dejás marcado **Cerrar la atención al confirmar**, la atención se cierra al grabar.
+   **Clase** y quién estuvo **Presente** o **Ausente**; **Monto** y **Medio de pago**;
+   **Servicio**, **Profesional**, **Día** y **Hora** de un turno nuevo, donde la hora solo ofrece
+   los horarios libres; o **Turno**, **Servicio (atención sin turno)**, **Caso clínico** y **Nota
+   de cierre**. En una atención, si dejás marcado **Cerrar la atención al confirmar**, la atención
+   se cierra al grabar.
 3. Tocá **Confirmar** para grabarlo, o **Descartar** si no es lo que querías. Hasta que confirmás,
    no queda nada registrado.
 

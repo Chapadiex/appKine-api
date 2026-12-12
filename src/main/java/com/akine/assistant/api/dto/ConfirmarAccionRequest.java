@@ -7,6 +7,7 @@ import com.akine.assistant.spi.Tarjeta.TarjetaDeAtencion;
 import com.akine.assistant.spi.Tarjeta.TarjetaDeLlegada;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePaciente;
 import com.akine.assistant.spi.Tarjeta.TarjetaDePago;
+import com.akine.assistant.spi.Tarjeta.TarjetaDeTurno;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.Objects;
@@ -20,11 +21,13 @@ public record ConfirmarAccionRequest(
 		TarjetaDePago pago,
 		TarjetaDeAtencion atencion,
 		TarjetaDeLlegada llegada,
-		TarjetaDePaciente paciente) {
+		TarjetaDePaciente paciente,
+		@Schema(description = "El turno con el servicio, el profesional y el horario elegidos (inicio, el "
+				+ "instante del horario). Observaciones hasta 500") TarjetaDeTurno turno) {
 
 	/** @throws AccionInvalidaException si no viene exactamente un bloque (400) */
 	public Tarjeta aTarjeta() {
-		Tarjeta[] bloques = Stream.of(asistencia, pago, atencion, llegada, paciente)
+		Tarjeta[] bloques = Stream.of(asistencia, pago, atencion, llegada, paciente, turno)
 				.filter(Objects::nonNull).toArray(Tarjeta[]::new);
 		if (bloques.length != 1 || fueraDeLimite()) {
 			throw new AccionInvalidaException();
@@ -45,6 +48,11 @@ public record ConfirmarAccionRequest(
 		if (pago != null) {
 			return pago.imputaciones().size() > MAX_IMPUTACIONES;
 		}
+		if (turno != null) {
+			return (turno.observaciones() != null && turno.observaciones().length() > MAX_OBSERVACIONES)
+					|| turno.ofertas().size() > MAX_OPCIONES || turno.profesionales().size() > MAX_OPCIONES
+					|| turno.horarios().size() > MAX_HORARIOS;
+		}
 		if (asistencia != null) {
 			return asistencia.clases().size() > MAX_CLASES
 					|| asistencia.clases().stream().anyMatch(c -> c.items().size() > MAX_ITEMS);
@@ -57,4 +65,7 @@ public record ConfirmarAccionRequest(
 	static final int MAX_IMPUTACIONES = 50;
 	static final int MAX_CLASES = 5;
 	static final int MAX_ITEMS = 200;
+	static final int MAX_OBSERVACIONES = 500;
+	static final int MAX_OPCIONES = 200;
+	static final int MAX_HORARIOS = 300;
 }

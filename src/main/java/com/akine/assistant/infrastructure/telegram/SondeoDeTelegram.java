@@ -93,6 +93,17 @@ class SondeoDeTelegram {
 				bots.avanzar(organizationId, bot.ultimoUpdateId(), Instant.now());
 				return;
 			}
+			// Primero la senal de vida para toda la tanda: procesar es de a uno (~10 s con el agente) y el
+			// segundo mensaje no tiene que esperar callado.
+			for (Novedad novedad : novedades) {
+				try {
+					mensajes.acusar(bot, novedad);
+				}
+				catch (RuntimeException e) {
+					log.warn("Telegram: no se pudo acusar un mensaje del centro {}: {}", organizationId,
+							e.getClass().getSimpleName());
+				}
+			}
 			for (Novedad novedad : novedades) {
 				bots.avanzar(organizationId, novedad.updateId(), Instant.now());
 				try {

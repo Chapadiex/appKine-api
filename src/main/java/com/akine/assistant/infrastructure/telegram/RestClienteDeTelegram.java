@@ -105,7 +105,7 @@ class RestClienteDeTelegram implements ClienteDeTelegram {
 	}
 
 	@Override
-	public void enviar(String token, long chatId, Long responderA, String texto, List<Boton> botones) {
+	public Long enviar(String token, long chatId, Long responderA, String texto, List<Boton> botones) {
 		Map<String, Object> cuerpo = new LinkedHashMap<>();
 		cuerpo.put("chat_id", chatId);
 		cuerpo.put("text", texto);
@@ -116,7 +116,18 @@ class RestClienteDeTelegram implements ClienteDeTelegram {
 		if (!botones.isEmpty()) {
 			cuerpo.put("reply_markup", Map.of("inline_keyboard", teclado(botones)));
 		}
-		llamar(token, "sendMessage", cuerpo);
+		JsonNode enviado = llamar(token, "sendMessage", cuerpo);
+		return enviado.has("message_id") ? enviado.path("message_id").asLong() : null;
+	}
+
+	@Override
+	public void escribiendo(String token, long chatId) {
+		try {
+			llamar(token, "sendChatAction", Map.of("chat_id", chatId, "action", "typing"));
+		}
+		catch (FalloDeTelegram e) {
+			// Solo una senal de vida: sin ella la respuesta llega igual.
+		}
 	}
 
 	@Override

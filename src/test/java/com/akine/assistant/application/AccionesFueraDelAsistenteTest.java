@@ -12,11 +12,6 @@ class AccionesFueraDelAsistenteTest {
 
 	@Test
 	void los_pedidos_de_una_accion_que_el_asistente_no_hace_se_reconocen() {
-		assertThat(que("Podes agendar un nuevo turno para Alvarez diego?")).isEqualTo("dar turnos");
-		assertThat(que("agendale un turno a Juan Pérez el jueves")).isEqualTo("dar turnos");
-		assertThat(que("Agendá un turno para María López")).isEqualTo("dar turnos");
-		assertThat(que("dale turno a Hugo Sosa para mañana")).isEqualTo("dar turnos");
-		assertThat(que("quiero sacar un turno para Lucas")).isEqualTo("dar turnos");
 		assertThat(que("cancelá el turno de las 10 de Juan")).isEqualTo("cancelar turnos");
 		assertThat(que("podrías cancelarle el turno a Marta?")).isEqualTo("cancelar turnos");
 		assertThat(que("pasale... no, mové el turno de Rocío al viernes")).isEqualTo("reprogramar turnos");
@@ -43,6 +38,13 @@ class AccionesFueraDelAsistenteTest {
 				"¿Vino al turno de hoy y con quién?",
 				"¿Cuánto debe María López?",
 				"¿Cómo doy un turno?",
+				// Dar un turno sí lo hace (§6.7): va al modelo, que lo propone con proponer_accion.
+				"Podes agendar un nuevo turno para Alvarez diego?",
+				"agendale un turno a Juan Pérez el jueves",
+				"Agendá un turno para María López",
+				"dale turno a Hugo Sosa para mañana",
+				"quiero sacar un turno para Lucas",
+				"reservale un turno a Juan Strudel el martes a las 10",
 				"¿se puede reprogramar un turno?"))
 			assertThat(que(pregunta)).as(pregunta).isNull();
 	}

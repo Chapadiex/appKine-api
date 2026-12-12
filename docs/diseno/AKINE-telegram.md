@@ -41,6 +41,12 @@ gratis, y cada centro crea su bot en minutos.
    propone llega como resumen en texto (`ResumenParaTelegram`: paciente, monto y medio, turno,
    tratamientos, nota, si cierra la sesión, datos del alta o del cambio) con los botones
    **Confirmar** y **Descartar**. Vale para todos los tipos de acción.
+   - Un turno nuevo (11/12/2026, AKINE-asistente-acciones §6.7) se resume como «Servicio /
+     Profesional / Día … a las HH:mm / <Paciente> recibe el aviso por mail» y pregunta «¿Lo
+     reservo?». Si el horario pedido está ocupado el bot no ofrece confirmar: «A las 10:00 Laura
+     Gómez ya tiene un turno. Ese día tiene libre: 09:00, 11:30… Mandá el mensaje de nuevo con el
+     horario, o reservalo desde AKINE.»; si faltó decir con quién y hay varios libres: «… lo pueden
+     atender Laura Gómez y Martín Ruiz. Mandá el mensaje de nuevo diciendo con quién.»
    - Solo quien mandó el mensaje puede tocarlos (misma cuenta y misma sede); a otro del grupo
      Telegram le muestra «Solo quien mandó el mensaje puede confirmarlo».
    - Al tocar uno, el mensaje se edita: quedan el resumen y el resultado («✅ …» con el enlace,
@@ -57,7 +63,19 @@ gratis, y cada centro crea su bot en minutos.
    - La propuesta se recuerda en memoria hasta que vence (`akine.asistente.acciones.vigencia-minutos`,
      15 por defecto): la tabla guarda solo ids y confirmar pide la tarjeta. Si otra instancia toma
      el bot o la API se reinicia, el botón responde «ya no está vigente: mandá el mensaje de nuevo».
-6. Si el agente no sabe de qué persona se habla, el bot pregunta con botones. El texto se
+6. **Señal de vida** (11/12/2026). Apenas el sondeo trae una tanda, el bot contesta a cada mensaje que
+   va a atender «⏳ Leyendo tu mensaje…» (o «🎙️ Escuchando el audio…») y muestra «escribiendo…», antes
+   de procesar el primero: el procesamiento es de a uno (~10 s con el agente) y el segundo mensaje no
+   espera callado. Ese mismo mensaje se edita con cada paso real del asistente (`PasosDeLaConsulta`,
+   los mismos que muestra la pantalla; como mucho uno cada 1,5 s) y termina convertido en la
+   respuesta, con sus botones si es una propuesta. En el chat queda una pregunta y una respuesta. Si
+   no se puede editar, la respuesta va como mensaje nuevo.
+7. **Memoria de la charla** (11/12/2026). Como la pantalla, el asistente recibe las últimas 5
+   preguntas con el texto respondido y las personas nombradas (`MemoriaDeTelegram`, mismos topes que
+   `TurnoPrevioRequest`), así «¿y cuánto debe?» se entiende. Vive en memoria por cuenta y chat, se
+   olvida tras 30 minutos sin mensajes, con `/nueva` o al reiniciar la API; nada va a la base. Los
+   mensajes de progreso no entran.
+8. Si el agente no sabe de qué persona se habla, el bot pregunta con botones. El texto se
    recuerda en memoria 15 minutos; sólo quien mandó el mensaje puede elegir.
 
 La confirmación revalida todo por el camino normal de cada módulo, con los permisos de la cuenta,

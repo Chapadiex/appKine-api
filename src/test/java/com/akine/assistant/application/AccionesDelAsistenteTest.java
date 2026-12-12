@@ -69,7 +69,8 @@ class AccionesDelAsistenteTest {
 		}).when(permisos).evaluate(any());
 		return new AccionesDelAsistente(new AsistenteAjustes(true, Duration.ofSeconds(5), false, acciones,
 				Duration.ofMinutes(15)), permisos, (org, f) -> true, propuestas, mock(AuditoriaDelAsistente.class),
-				List.of(accion(TipoDeAccion.PAGO), accion(TipoDeAccion.LLEGADA), accion(TipoDeAccion.ATENCION)),
+				List.of(accion(TipoDeAccion.PAGO), accion(TipoDeAccion.LLEGADA), accion(TipoDeAccion.ATENCION),
+						accion(TipoDeAccion.TURNO)),
 				reloj);
 	}
 
@@ -148,6 +149,20 @@ class AccionesDelAsistenteTest {
 		assertThat(respuesta.resultado()).isEqualTo(Resultado.SIN_PERMISO);
 		assertThat(respuesta.texto()).isEqualTo("No tenés permiso para registrar cobros.");
 		assertThat(pedidos).as("no llega al servicio de cobros").isEmpty();
+	}
+
+	@Test
+	void dar_un_turno_pide_turno_manage_y_se_puede_retomar_por_su_clave() {
+		negados.add("turno:manage");
+
+		RespuestaDelAsistente respuesta = servicio(true).proponerPedido(ACTOR, ZONA, new PedidoDeAccion(
+				TipoDeAccion.TURNO, 5L, "Pérez, Juan", null, null, List.of(), null, null, List.of(), null,
+				"agendale a Juan el martes a las 10", null, null));
+
+		assertThat(respuesta.resultado()).isEqualTo(Resultado.SIN_PERMISO);
+		assertThat(respuesta.texto()).isEqualTo("No tenés permiso para dar turnos.");
+		assertThat(AccionesDelAsistente.REPETIBLES).contains(TipoDeAccion.TURNO);
+		assertThat(AccionesDelAsistente.usaPersona(TipoDeAccion.TURNO)).isTrue();
 	}
 
 	@Test
