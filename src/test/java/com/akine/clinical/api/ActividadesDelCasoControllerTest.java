@@ -1,6 +1,7 @@
 package com.akine.clinical.api;
 
 import com.akine.clinical.application.ActividadDelCasoService;
+import com.akine.testsupport.SliceDeController;
 import com.akine.clinical.application.ActividadDelCasoView;
 import com.akine.clinical.domain.exception.ActividadDelCasoNotAccessibleException;
 import com.akine.clinical.domain.exception.ActividadesDelCasoCompletasException;
@@ -9,18 +10,14 @@ import com.akine.platform.spi.tenant.AuthenticatedPrincipal;
 import com.akine.platform.spi.tenant.TenantContextHolder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
+
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
+
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.web.SecurityFilterChain;
+
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -45,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Actividades del caso (0.239.0): la capa HTTP y sus codigos. */
 @WebMvcTest(ActividadesDelCasoController.class)
-@Import({ActividadesDelCasoControllerTest.SliceSecurityConfig.class, ClinicalApiActor.class,
+@Import({SliceDeController.Seguridad.class, ClinicalApiActor.class,
 		ClinicalProblemHandler.class})
 class ActividadesDelCasoControllerTest {
 
@@ -164,22 +161,6 @@ class ActividadesDelCasoControllerTest {
 		@Override
 		public Long consultorioId() {
 			return null;
-		}
-	}
-
-	/** Cadena minima para el slice: {@code permitAll}, la autorizacion la decide el servicio. */
-	@TestConfiguration
-	@EnableWebSecurity
-	static class SliceSecurityConfig {
-
-		@Bean
-		SecurityFilterChain sliceSecurityFilterChain(HttpSecurity http) throws Exception {
-			http
-					.csrf(AbstractHttpConfigurer::disable)
-					.sessionManagement(session -> session
-							.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-					.authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
-			return http.build();
 		}
 	}
 }
