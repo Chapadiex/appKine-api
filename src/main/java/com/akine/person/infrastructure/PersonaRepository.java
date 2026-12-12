@@ -36,7 +36,7 @@ public interface PersonaRepository extends JpaRepository<Persona, Long>, Persona
 	 *
 	 * <p>{@code :vinculos} nunca puede llegar vacia: {@code IN ()} es un error de sintaxis.
 	 */
-	String ES_MI_PACIENTE = """
+	String ES_MI_PACIENTE = " " + """
 			EXISTS (SELECT 1 FROM historia_clinica mhc
 			         WHERE mhc.persona_id = p.id
 			           AND mhc.organization_id = p.organization_id

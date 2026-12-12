@@ -4,6 +4,14 @@ import com.akine.testsupport.InsertarConId;
 import com.akine.TestcontainersConfiguration;
 import com.akine.clinical.spi.RelacionAsistencialProbe;
 import com.akine.encounter.infrastructure.EncounterRelacionAsistencialProbe;
+import com.akine.organization.application.PermissionEvaluatorService;
+import com.akine.organization.spi.PermissionDecision;
+import com.akine.person.application.OperatingActor;
+import com.akine.person.application.PersonaBusqueda;
+import com.akine.person.application.PersonaPagina;
+import com.akine.person.application.PersonaService;
+import com.akine.person.application.PersonaView;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,16 +20,20 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 
 /**
  * La relacion asistencial real (C-3) contra MySQL real: las dos consultas nuevas y los vinculos,
@@ -53,6 +65,20 @@ class RelacionAsistencialIT {
 	@Autowired private RelacionAsistencialProbe sonda;
 	@Autowired private ApplicationContext contexto;
 	@Autowired private JdbcTemplate jdbc;
+	@Autowired private PersonaService personaService;
+
+	/**
+	 * Para «mis pacientes»: lo que se prueba es el SQL del padron contra la sonda, no la
+	 * autorizacion (la prueba {@code PacienteReadIT}), y algunos casos piden contextos que el guard
+	 * rechazaria antes de llegar a la consulta. La sonda no lo usa.
+	 */
+	@MockitoSpyBean private PermissionEvaluatorService permisos;
+
+	@BeforeEach
+	void concederPermisos() {
+		doReturn(PermissionDecision.concedida("ORGANIZACION", false))
+				.when(permisos).requirePermission(any());
+	}
 
 	// =================================================================================
 	// El bean
@@ -365,6 +391,154 @@ class RelacionAsistencialIT {
 	}
 
 	// =================================================================================
+	// «Mis pacientes» del padron: la misma regla, escrita en SQL en PersonaRepository
+	// =================================================================================
+
+	@Test
+	@DisplayName("mios=true trae solo a los propios, con su total y su paginado")
+	void mios_filtra_la_pagina_y_el_total() {
+		Fixture f = crearFixture();
+		Padron p = crearPadron(f);
+		OperatingActor profesional = new OperatingActor(f.cuentaId(), false, f.organizationId(), f.sedeId());
+
+		PersonaPagina todos = padron(profesional, true, 0, 50);
+
+		assertThat(todos.contenido()).extracting(PersonaView::id)
+				.containsExactlyInAnyOrderElementsOf(p.propias());
+		assertThat(todos.total()).isEqualTo(p.propias().size());
+		assertThat(todos.contenido()).extracting(PersonaView::esMiPaciente).containsOnly(true);
+
+		PersonaPagina segunda = padron(profesional, true, 1, 2);
+		assertThat(segunda.contenido()).hasSize(1);
+		assertThat(segunda.total()).isEqualTo(p.propias().size());
+	}
+
+	@Test
+	@DisplayName("esMiPaciente, mios y la sonda del acceso clinico responden lo mismo para cada persona")
+	void el_padron_coincide_con_la_sonda() {
+		Fixture f = crearFixture();
+		Padron p = crearPadron(f);
+
+		// El profesional de una sede y el de alcance organizacion (que no tiene nada propio aca
+		// salvo lo que le demos), en las dos sedes.
+		insertarTurno(f, f.organizationId(), f.otraSedeId(), f.membershipOrgId(), p.sinNada(),
+				f.ofertaOtraSedeId(), "CONFIRMADO");
+		for (long[] quien : new long[][] {
+				{f.cuentaId(), f.sedeId()}, {f.otraCuentaId(), f.sedeId()},
+				{f.cuentaOrgId(), f.sedeId()}, {f.cuentaOrgId(), f.otraSedeId()},
+				{f.cuentaId(), f.otraSedeId()}}) {
+			OperatingActor actor = new OperatingActor(quien[0], false, f.organizationId(), quien[1]);
+			List<Long> segunLaSonda = p.todas().stream()
+					.filter(id -> sonda.tieneRelacionAsistencial(f.organizationId(), quien[1], quien[0], id))
+					.toList();
+
+			PersonaPagina sinFiltro = padron(actor, false, 0, 50);
+
+			assertThat(sinFiltro.contenido()).extracting(PersonaView::id)
+					.containsExactlyInAnyOrderElementsOf(p.todas());
+			assertThat(sinFiltro.contenido().stream().filter(PersonaView::esMiPaciente).map(PersonaView::id))
+					.as("cuenta %s en sede %s", quien[0], quien[1])
+					.containsExactlyInAnyOrderElementsOf(segunLaSonda);
+			assertThat(padron(actor, true, 0, 50).contenido()).extracting(PersonaView::id)
+					.containsExactlyInAnyOrderElementsOf(segunLaSonda);
+		}
+	}
+
+	@Test
+	@DisplayName("sin sede o sin vinculo en ella, mios viene vacio y nadie es mi paciente")
+	void sin_vinculo_no_hay_mis_pacientes() {
+		Fixture f = crearFixture();
+		crearPadron(f);
+		Actor suspendido = crearActor(f, f.sedeId(), "SUSPENDIDA", -5 * 365, null, true);
+
+		for (OperatingActor actor : List.of(
+				new OperatingActor(suspendido.cuentaId(), false, f.organizationId(), f.sedeId()),
+				new OperatingActor(f.cuentaId(), false, f.organizationId(), f.otraSedeId()),
+				new OperatingActor(f.cuentaId(), false, f.organizationId(), null))) {
+			PersonaPagina mios = padron(actor, true, 0, 50);
+			assertThat(mios.contenido()).isEmpty();
+			assertThat(mios.total()).isZero();
+			assertThat(padron(actor, false, 0, 50).contenido())
+					.isNotEmpty()
+					.extracting(PersonaView::esMiPaciente).containsOnly(false);
+		}
+	}
+
+	/** Las personas del escenario: todas las de la organizacion y las propias de {@code f.cuentaId()}. */
+	private record Padron(List<Long> todas, List<Long> propias, long sinNada) {
+	}
+
+	private Padron crearPadron(Fixture f) {
+		Fixture ajena = crearFixture();
+
+		long reservado = f.personaId();
+		insertarTurno(f, f.organizationId(), f.sedeId(), f.membershipId(), reservado,
+				f.ofertaId(), "RESERVADO");
+
+		Paciente atendido = crearPaciente(f, "Atendido", true);
+		insertarSesion(f, atendido.historiaId(), f.sedeId(), f.membershipId(), f.cuentaId(), false);
+
+		// La sesion es de otro vinculo pero la inicio su cuenta.
+		Paciente iniciado = crearPaciente(f, "Iniciado", true);
+		insertarSesion(f, iniciado.historiaId(), f.sedeId(), f.otroMembershipId(), f.cuentaId(), false);
+
+		Paciente cancelado = crearPaciente(f, "Cancelado", true);
+		insertarTurno(f, f.organizationId(), f.sedeId(), f.membershipId(), cancelado.personaId(),
+				f.ofertaId(), "CANCELADO");
+		Paciente ausente = crearPaciente(f, "Ausente", true);
+		insertarTurno(f, f.organizationId(), f.sedeId(), f.membershipId(), ausente.personaId(),
+				f.ofertaId(), "AUSENTE");
+		Paciente deOtro = crearPaciente(f, "DeOtro", true);
+		insertarTurno(f, f.organizationId(), f.sedeId(), f.otroMembershipId(), deOtro.personaId(),
+				f.ofertaId(), "RESERVADO");
+		Paciente otraSede = crearPaciente(f, "OtraSede", true);
+		insertarTurno(f, f.organizationId(), f.otraSedeId(), f.membershipId(), otraSede.personaId(),
+				f.ofertaOtraSedeId(), "RESERVADO");
+		Paciente borrada = crearPaciente(f, "SesionBorrada", true);
+		insertarSesion(f, borrada.historiaId(), f.sedeId(), f.membershipId(), f.cuentaId(), true);
+		Paciente sinHistoria = crearPaciente(f, "SinHistoria", false);
+		insertarTurno(f, f.organizationId(), f.sedeId(), f.membershipId(), sinHistoria.personaId(),
+				f.ofertaId(), "CONFIRMADO");
+		// Un turno de OTRA organizacion que calzaria por vinculo y persona si faltara el tenant.
+		Paciente turnoAjeno = crearPaciente(f, "TurnoAjeno", true);
+		insertarTurno(f, ajena.organizationId(), f.sedeId(), f.membershipId(), turnoAjeno.personaId(),
+				ajena.ofertaId(), "CONFIRMADO");
+		// Y una persona de otra organizacion, con turno del mismo vinculo: no aparece nunca.
+		insertarTurno(f, ajena.organizationId(), f.sedeId(), f.membershipId(), ajena.personaId(),
+				ajena.ofertaId(), "CONFIRMADO");
+
+		List<Long> propias = List.of(reservado, atendido.personaId(), iniciado.personaId());
+		List<Long> todas = List.of(reservado, atendido.personaId(), iniciado.personaId(),
+				cancelado.personaId(), ausente.personaId(), deOtro.personaId(), otraSede.personaId(),
+				borrada.personaId(), sinHistoria.personaId(), turnoAjeno.personaId());
+		return new Padron(todas, propias, cancelado.personaId());
+	}
+
+	/** La busqueda del padron, sin texto, con o sin el filtro. */
+	private PersonaPagina padron(OperatingActor actor, boolean mios, int page, int size) {
+		return personaService.buscar(
+				actor, new PersonaBusqueda(null, null, null, "", null, null, mios), page, size);
+	}
+
+	private record Paciente(long personaId, long historiaId) {
+	}
+
+	private Paciente crearPaciente(Fixture f, String apellido, boolean conHistoria) {
+		long personaId = insertar("""
+				INSERT INTO persona (organization_id, apellido, nombre, apellido_clave,
+				                     nombre_clave, active, version, created_at, updated_at)
+				VALUES (?, ?, 'Sintetico', ?, 'SINTETICO', true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", new Object[]{f.organizationId(), apellido, apellido.toUpperCase()});
+		long historiaId = !conHistoria ? -1 : insertar("""
+				INSERT INTO historia_clinica (organization_id, persona_id, abierta_en, abierta_por,
+				                              active, version, created_at, updated_at)
+				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", new Object[]{f.organizationId(), personaId, f.cuentaId()});
+		return new Paciente(personaId, historiaId);
+	}
+
+	// =================================================================================
 	// Operaciones
 	// =================================================================================
 
@@ -425,6 +599,12 @@ class RelacionAsistencialIT {
 	private void insertarSesion(Fixture f, long consultorioId, long membershipId,
 			long iniciadaPorCuentaId, boolean borrada) {
 
+		insertarSesion(f, f.historiaClinicaId(), consultorioId, membershipId, iniciadaPorCuentaId, borrada);
+	}
+
+	private void insertarSesion(Fixture f, long historiaClinicaId, long consultorioId, long membershipId,
+			long iniciadaPorCuentaId, boolean borrada) {
+
 		jdbc.update("""
 				INSERT INTO sesion (organization_id, consultorio_id, historia_clinica_id, oferta_id,
 				                    profesional_membership_id, estado, numero_sesion, iniciada_en,
@@ -434,7 +614,7 @@ class RelacionAsistencialIT {
 				VALUES (?, ?, ?, ?, ?, 'BORRADOR', NULL, CAST(? AS timestamptz), ?, NULL, NULL, NULL, 0, CAST(? AS timestamptz), 0,
 				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 				""",
-				f.organizationId(), consultorioId, f.historiaClinicaId(), f.ofertaId(),
+				f.organizationId(), consultorioId, historiaClinicaId, f.ofertaId(),
 				membershipId, utc(ANCLA), iniciadaPorCuentaId, borrada ? utc(ANCLA) : null);
 	}
 

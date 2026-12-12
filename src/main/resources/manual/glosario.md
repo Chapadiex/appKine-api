@@ -48,6 +48,12 @@ Una **persona** es cualquiera registrado en el padrón del centro. Un **paciente
 que además tiene perfil de paciente. Toda alta que se hace desde el padrón queda como paciente;
 quien sólo viene a clases puede estar registrado sin ese perfil.
 
+### Mi paciente
+
+Una persona con historia clínica a la que atendiste en la sede en la que estás trabajando, o con
+quien tenés ahí un turno reservado o confirmado. En el padrón se ve con un tilde en el avatar y con
+el filtro **Mis pacientes**.
+
 ### Historia clínica
 
 El conjunto de toda la información clínica de un paciente en el centro. Es de la organización, no

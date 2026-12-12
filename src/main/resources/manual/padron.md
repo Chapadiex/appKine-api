@@ -5,7 +5,7 @@ grupo: Pacientes
 rutas: ["/pacientes"]
 permisos: [paciente:read]
 relacionadas: [ficha-de-la-persona, historias-clinicas, agenda, caja-diaria, glosario]
-palabras: [pacientes, padrón, alta de paciente, nueva persona, buscar paciente, DNI, perfil de paciente, editar datos, persona duplicada, listado de pacientes, obra social del paciente, afiliado, tope de pacientes]
+palabras: [pacientes, mis pacientes, mi paciente, padrón, alta de paciente, nueva persona, buscar paciente, DNI, perfil de paciente, editar datos, persona duplicada, listado de pacientes, obra social del paciente, afiliado, tope de pacientes]
 ---
 
 ## Para qué sirve
@@ -32,15 +32,31 @@ alguien. Desde acá lo das de alta o corregís sus datos; todo lo demás (cobert
 3. Mirá la tabla: cada fila muestra a la **Persona**, su **Teléfono** y su **Situación**.
 4. Tocá la fila (o el nombre) para abrir su ficha.
 
-Al lado del buscador tenés cuatro filtros rápidos: **Todas**, **Pacientes**, **Con HC** (con
-historia clínica, con su cantidad) y **No son pacientes**. Sin texto, se lista el padrón completo
-ordenado por apellido. Para ver también las fichas dadas de baja, abrí :icono[filtro]: **Filtros**
+Al lado del buscador tenés los filtros rápidos: **Mis pacientes**, **Todas**, **Pacientes**, **Con
+HC** (con historia clínica, con su cantidad) y **No son pacientes**. Sin texto, se listan ordenados
+por apellido todos los que entran en el filtro elegido. Para ver también las fichas dadas de baja, abrí :icono[filtro]: **Filtros**
 y en **Estado de la ficha** elegí **Dadas de baja** o **Todas**. Ahí mismo está **Tipo de
 persona**. El estado arranca en **Activas**.
 
 > [!consejo]
 > Buscá siempre antes de dar de alta. Dos fichas de la misma persona dejan su historia partida en
 > dos.
+
+### Ver sólo tus pacientes
+
+1. Entrá a :icono[pacientes]: **Pacientes** en el menú. Si atendés, la pantalla ya abre con **Mis
+   pacientes** elegido.
+2. Si no, tocá **Mis pacientes** (el botón lleva un tilde). Quedan los que atendiste en esta sede o
+   con quienes tenés un turno reservado o confirmado.
+3. Para volver a ver a todas las personas del centro, tocá **Todas**.
+
+En **Todas** y en los demás filtros, el avatar de tus pacientes lleva un tilde, y al pasar el mouse
+dice «Mi paciente. Atendiste a esta persona en esta sede o tenés un turno con ella.». Es la misma
+regla que te deja abrir su historia clínica sin escribir un motivo.
+
+Sólo cuenta quien ya tiene historia clínica. Un paciente nuevo con turno, sin historia todavía,
+aparece en **Todas** y entra en **Mis pacientes** cuando se le abre, a más tardar con su primera
+atención.
 
 ### Dar de alta una persona
 
@@ -136,6 +152,9 @@ La columna **Situación** junta perfil, historia y baja en una sola marca:
   (particular)**.
 - **«No hay personas que coincidan con la búsqueda»**: probá con el documento sin puntos o con parte
   del apellido, o tocá **Limpiar filtros**.
+- **No aparece alguien en Mis pacientes**: puede que no tenga historia clínica todavía, que el
+  turno esté cancelado, marcado como ausente o a nombre de otro profesional, o que lo hayas
+  atendido en otra sede. Buscalo en **Todas**.
 - **No veo el botón Dar de alta una persona**: hace falta el permiso para gestionar pacientes.
   Pedíselo a quien administra el centro.
 - **No veo Editar ni Activar perfil de paciente en el menú de la fila**: hace falta el permiso para
