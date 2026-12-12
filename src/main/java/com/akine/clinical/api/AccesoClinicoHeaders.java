@@ -41,8 +41,9 @@ final class AccesoClinicoHeaders {
 	/** Texto de la anotacion {@code @Parameter}, repetido en doce firmas desde un solo lugar. */
 	static final String JUSTIFICACION_DOC =
 			"Motivo declarado del acceso (DP-03). Obligatorio cuando quien opera no tiene "
-					+ "relacion asistencial con el paciente, que HOY es siempre, porque la sonda "
-					+ "de relacion asistencial todavia no tiene implementacion real. Viaja en "
+					+ "relacion asistencial con el paciente. Hay relacion si atendio o inicio una "
+					+ "sesion de esa persona en la sede, o tiene un turno reservado o confirmado "
+					+ "con ella. Viaja en "
 					+ "cabecera y NO en query string: un motivo clinico en la URL termina en los "
 					+ "logs de cualquier proxy. Queda auditado junto con el acceso.";
 

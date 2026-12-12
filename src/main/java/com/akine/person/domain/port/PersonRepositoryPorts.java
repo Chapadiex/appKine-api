@@ -108,6 +108,11 @@ public final class PersonRepositoryPorts {
 		 *                      ella, {@code -1} indistinto
 		 * @param hoy           el dia de la organizacion, contra el que se mide la vigencia de un
 		 *                      pase (es un {@code DATE} en el dia de la sede, no en UTC)
+		 * @param soloMios      si solo cuentan los «mis pacientes» del actor en la sede. Con
+		 *                      {@code false} los tres parametros que siguen no se miran
+		 * @param consultorioId sede del contexto
+		 * @param vinculos      ids de los vinculos habilitados del actor en la sede. Nunca vacia
+		 * @param actorAccountId cuenta del actor
 		 */
 		List<Persona> buscar(
 				Long organizationId,
@@ -118,6 +123,10 @@ public final class PersonRepositoryPorts {
 				int actividadFiltro,
 				int historiaFiltro,
 				LocalDate hoy,
+				boolean soloMios,
+				long consultorioId,
+				List<Long> vinculos,
+				long actorAccountId,
 				String orden,
 				int offset,
 				int limite);
@@ -131,13 +140,29 @@ public final class PersonRepositoryPorts {
 				int perfilFiltro,
 				int actividadFiltro,
 				int historiaFiltro,
-				LocalDate hoy);
+				LocalDate hoy,
+				boolean soloMios,
+				long consultorioId,
+				List<Long> vinculos,
+				long actorAccountId);
 
 		/**
 		 * De las personas dadas, las que tienen historia clinica vigente en la organizacion. Una
 		 * sola consulta por pagina, como los perfiles. Con la lista vacia no se llama.
 		 */
 		List<Long> conHistoriaClinica(Long organizationId, List<Long> personaIds);
+
+		/**
+		 * De las personas dadas, las que son «mis pacientes» del actor en la sede: la misma regla de
+		 * relacion asistencial que decide el acceso clinico. Con cualquiera de las dos listas vacia
+		 * no se llama.
+		 */
+		List<Long> misPacientes(
+				Long organizationId,
+				List<Long> personaIds,
+				long consultorioId,
+				List<Long> vinculos,
+				long actorAccountId);
 
 		/**
 		 * La persona VIGENTE que ya tiene ese documento, si existe.

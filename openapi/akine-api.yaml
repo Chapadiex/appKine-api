@@ -1166,11 +1166,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -1221,11 +1221,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -1293,11 +1293,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -1367,11 +1367,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -1441,11 +1441,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -1504,11 +1504,11 @@ paths:
           type: boolean
           default: false
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -1565,11 +1565,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -1639,11 +1639,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -18162,11 +18162,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -18229,11 +18229,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -18285,11 +18285,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -18355,11 +18355,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19247,11 +19247,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19299,11 +19299,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19376,11 +19376,11 @@ paths:
           type: boolean
           default: true
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19433,11 +19433,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19503,11 +19503,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19573,11 +19573,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19664,11 +19664,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19717,11 +19717,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19781,11 +19781,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19832,11 +19832,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -19949,11 +19949,11 @@ paths:
           format: int32
           default: 20
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20055,11 +20055,11 @@ paths:
         schema:
           type: string
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20145,11 +20145,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20220,11 +20220,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20304,11 +20304,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20368,11 +20368,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20432,11 +20432,11 @@ paths:
           type: boolean
           default: false
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20491,11 +20491,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20569,11 +20569,11 @@ paths:
           type: boolean
           default: false
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20624,11 +20624,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -20756,11 +20756,11 @@ paths:
           type: string
           format: date-time
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -27123,6 +27123,8 @@ paths:
         OJO: esPaciente es DERIVADO y de solo lectura. Una persona sin perfil clinico es una persona valida y completa —RN-M07-006—, no una ficha a medio cargar.
 
         DP-45: sort ordena por apellido, nombre, documento, nacimiento o alta; detras va siempre apellido, nombre e id.
+
+        mios=true deja solo los pacientes del actor en la sede del contexto, y esMiPaciente los marca en cada fila. Sin sede o sin vinculo en ella, con mios=true la pagina viene vacia: no es un error.
       operationId: buscarPersonas
       parameters:
       - description: "Texto libre: documento, apellido, nombre (tambien nombre completo\
@@ -27175,6 +27177,15 @@ paths:
           - CON_HISTORIA
           - SIN_HISTORIA
           - TODOS
+      - description: "Solo mis pacientes en la sede del contexto: las personas a las\
+          \ que atendi en la sede o con quienes tengo un turno reservado o confirmado,\
+          \ tengan o no historia clinica. Se combina con los demas filtros"
+        in: query
+        name: mios
+        required: false
+        schema:
+          type: boolean
+          default: false
       - description: "Pagina, base cero"
         in: query
         name: page
@@ -28885,11 +28896,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -28954,11 +28965,11 @@ paths:
         schema:
           type: string
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -29043,11 +29054,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -29095,11 +29106,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -29163,11 +29174,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -29247,11 +29258,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30286,11 +30297,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30345,11 +30356,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30422,11 +30433,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30501,11 +30512,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30585,11 +30596,11 @@ paths:
           type: integer
           format: int32
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30649,11 +30660,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30721,11 +30732,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30795,11 +30806,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -30867,11 +30878,11 @@ paths:
           type: integer
           format: int64
       - description: "Motivo declarado del acceso (DP-03). Obligatorio cuando quien\
-          \ opera no tiene relacion asistencial con el paciente, que HOY es siempre,\
-          \ porque la sonda de relacion asistencial todavia no tiene implementacion\
-          \ real. Viaja en cabecera y NO en query string: un motivo clinico en la\
-          \ URL termina en los logs de cualquier proxy. Queda auditado junto con el\
-          \ acceso."
+          \ opera no tiene relacion asistencial con el paciente. Hay relacion si atendio\
+          \ o inicio una sesion de esa persona en la sede, o tiene un turno reservado\
+          \ o confirmado con ella. Viaja en cabecera y NO en query string: un motivo\
+          \ clinico en la URL termina en los logs de cualquier proxy. Queda auditado\
+          \ junto con el acceso."
         in: header
         name: X-Justificacion-Acceso
         required: false
@@ -52446,6 +52457,13 @@ components:
         email:
           type: string
           description: "Correo de contacto administrativo, o null"
+        esMiPaciente:
+          type: boolean
+          description: "Si es «mi paciente» del actor en la sede del contexto: el\
+            \ actor tiene un turno reservado o confirmado con ella en la sede (aunque\
+            \ todavia no tenga historia clinica), o atendio o inicio una sesion suya\
+            \ en la sede. Solo lo informa la busqueda del padron; en las demas respuestas\
+            \ viaja null"
         esPaciente:
           type: boolean
           description: "Si la persona tiene perfil clinico VIGENTE en esta organizacion.\

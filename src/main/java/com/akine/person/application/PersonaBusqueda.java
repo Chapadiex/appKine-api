@@ -20,10 +20,11 @@ import com.akine.person.domain.ClaveDeBusqueda;
  * @param actividad filtro por actividades vigentes (clases, pases, abonos). {@code null} es
  *                indistinto; se combina con {@code perfil} para separar a los pacientes de
  *                kinesiologia de quienes van a actividades
+ * @param mios    solo los «mis pacientes» del actor en la sede del contexto
  */
 public record PersonaBusqueda(
 		String texto, PersonaEstadoFiltro estado, PerfilFiltro perfil, String orden,
-		ActividadFiltro actividad, HistoriaFiltro historia) {
+		ActividadFiltro actividad, HistoriaFiltro historia, boolean mios) {
 
 	/** Normaliza lo tipeado: sin coma de "Apellido, Nombre" y sin el prefijo del tipo de documento. */
 	public PersonaBusqueda {
@@ -36,20 +37,20 @@ public record PersonaBusqueda(
 
 	/** Sin orden pedido: el de siempre, apellido, nombre e id. */
 	public PersonaBusqueda(String texto, PersonaEstadoFiltro estado, PerfilFiltro perfil) {
-		this(texto, estado, perfil, "", null, null);
+		this(texto, estado, perfil, "", null, null, false);
 	}
 
 	/** Sin filtro por actividades. */
 	public PersonaBusqueda(
 			String texto, PersonaEstadoFiltro estado, PerfilFiltro perfil, String orden) {
-		this(texto, estado, perfil, orden, null, null);
+		this(texto, estado, perfil, orden, null, null, false);
 	}
 
 	/** Sin filtro por historia clinica. */
 	public PersonaBusqueda(
 			String texto, PersonaEstadoFiltro estado, PerfilFiltro perfil, String orden,
 			ActividadFiltro actividad) {
-		this(texto, estado, perfil, orden, actividad, null);
+		this(texto, estado, perfil, orden, actividad, null, false);
 	}
 
 	/** La clave {@code campo,dir} para el {@code CASE} de la consulta, o vacio. */
