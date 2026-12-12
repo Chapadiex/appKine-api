@@ -282,6 +282,18 @@ public interface TurnoRepository extends JpaRepository<Turno, Long>, TurnoReposi
 			@Param("organizationId") long organizationId,
 			@Param("casoId") long casoId);
 
+	/** Los turnos de varios casos, con los cancelados, en una consulta (seguimiento del asistente). */
+	@QueryHints(@QueryHint(name = org.hibernate.jpa.HibernateHints.HINT_READ_ONLY, value = "true"))
+	@Query("""
+			SELECT t FROM Turno t
+			 WHERE t.organizationId = :organizationId
+			   AND t.casoId IN :casoIds
+			 ORDER BY t.inicio ASC, t.id ASC
+			""")
+	List<Turno> findDeCasosConCancelados(
+			@Param("organizationId") long organizationId,
+			@Param("casoIds") java.util.Collection<Long> casoIds);
+
 	@Override
 	@Query("SELECT t FROM Turno t WHERE t.organizationId = :organizationId AND t.id = :turnoId")
 	java.util.Optional<Turno> findByIdEnOrganizacion(

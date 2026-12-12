@@ -299,7 +299,8 @@ public class AgenteDelAsistente {
 	/** El estado de una consulta: no se comparte entre hilos ni entre consultas. */
 	/** Herramientas cuyas filas son pacientes o actividad de la sede activa. */
 	private static final Set<String> DE_LA_SEDE = Set.of("turnos", "atenciones", "clases", "practicas_aplicadas",
-			"casos_persona", "ficha_paciente", "agenda_espera_y_series");
+			"casos_persona", "ficha_paciente", "agenda_espera_y_series", "estado_del_paciente",
+			"seguimiento_de_mis_pacientes");
 
 	/** La pregunta pide que el asistente indique ejercicios, dosis o tratamiento (no qué se hizo). */
 	static final java.util.regex.Pattern PIDE_CONDUCTA_CLINICA = java.util.regex.Pattern.compile(
@@ -1348,6 +1349,8 @@ public class AgenteDelAsistente {
 			Map.entry("buscar_oferta", "ofertas"), Map.entry("buscar_persona", "personas"),
 			Map.entry("egresos", "egresos"), Map.entry("presentaciones", "presentaciones"),
 			Map.entry("casos_persona", "casos activos"), Map.entry("notificaciones", "notificaciones"),
+			Map.entry("estado_del_paciente", "casos en esta sede"),
+			Map.entry("seguimiento_de_mis_pacientes", "pacientes con marcas de seguimiento"),
 			Map.entry("agenda_espera_y_series", "lista de espera ni series de turnos"),
 			Map.entry("horarios", "horarios"), Map.entry("disponibilidad", "turnos libres"));
 

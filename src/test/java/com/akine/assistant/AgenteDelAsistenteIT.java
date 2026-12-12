@@ -54,7 +54,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 				"akine.security.rate-limit.enabled=false",
 				"akine.asistente.enabled=true",
 				"akine.asistente.modelo.tipo=prueba",
-				"akine.asistente.agente.proveedor=guionado"})
+				"akine.asistente.agente.proveedor=guionado",
+				"akine.evolucion.paciente.enabled=true"})
 @ActiveProfiles("local")
 @Import({TestcontainersConfiguration.class, AgenteDelAsistenteIT.GuionConfig.class})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -212,6 +213,28 @@ class AgenteDelAsistenteIT {
 	}
 
 	@Test
+	void estado_del_paciente_devuelve_cifras_sin_texto_clinico_y_el_enlace_a_la_evolucion() throws Exception {
+		String apellido = "Quiroga" + sufijo();
+		long persona = altaDePersona(centroA, apellido, "Elena");
+		long caso = casoActivo(persona);
+		// El id tiene que salir de un resultado de la consulta: primero se busca a la persona.
+		modelo.cargar(pide("buscar_persona", "{\"texto\":\"" + apellido + "\"}"),
+				pide("estado_del_paciente", "{\"persona_id\":" + persona + "}"), fin("Listo."));
+
+		JsonNode r = preguntar(centroA, "como viene esta paciente");
+
+		String enlace = "/historia-clinica/personas/" + persona + "/evolucion";
+		assertThat(modelo.resultados).hasSize(2);
+		JsonNode resultado = JSON.readTree(modelo.resultados.get(1));
+		assertThat(resultado.path("enlace").asString(null)).as(resultado.toString()).isEqualTo(enlace);
+		assertThat(resultado.toString()).contains("CASO_ABIERTO", String.valueOf(caso))
+				.doesNotContain("Diagnostico del agente");
+		assertThat(r.get("herramientas").get(1).get("herramienta").asString()).isEqualTo("estado_del_paciente");
+		assertThat(r.get("herramientas").get(1).get("filas").asInt()).isEqualTo(1);
+		assertThat(r.get("enlace").asString()).isEqualTo(enlace);
+	}
+
+	@Test
 	void un_id_de_consulta_mal_formado_es_400() throws Exception {
 		HttpResponse<String> r = post("/api/v1/consultorios/" + centroA.consultorioId() + "/asistente/consultas",
 				centroA.token(), JSON.writeValueAsString(Map.of("pregunta", "hola", "consultaId", "../x")));
@@ -221,6 +244,39 @@ class AgenteDelAsistenteIT {
 	private HttpResponse<String> get(String ruta, String token) throws Exception {
 		return http.send(HttpRequest.newBuilder(uri(ruta)).header("Authorization", "Bearer " + token).GET().build(),
 				HttpResponse.BodyHandlers.ofString());
+	}
+
+	/** Una historia y un caso activo, sin sesiones, en la sede del actor de centroA. */
+	private long casoActivo(long personaId) {
+		long historia = InsertarConId.insertar(jdbc, """
+				INSERT INTO historia_clinica (organization_id, persona_id, abierta_en, abierta_por,
+				                              active, version, created_at, updated_at)
+				VALUES (?, ?, CURRENT_TIMESTAMP, ?, true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", centroA.organizationId(), personaId, centroA.cuentaId());
+		long servicioId = InsertarConId.insertar(jdbc, """
+				INSERT INTO servicio (codigo, nombre, naturaleza, modalidad_default,
+				                      requiere_caso_clinico_default, genera_registro_clinico_default,
+				                      active, version, created_at, updated_at)
+				VALUES (?, 'Servicio del caso', 'CLINICO', 'GRUPAL', false, false, true, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", "CAS-" + sufijo().toUpperCase(Locale.ROOT));
+		long ofertaId = InsertarConId.insertar(jdbc, """
+				INSERT INTO oferta_servicio_consultorio
+				       (organization_id, consultorio_id, servicio_id, nombre_comercial, modalidad,
+				        duracion_minutos, capacidad, admite_obra_social, requiere_caso_clinico,
+				        genera_registro_clinico, requiere_profesional, requiere_espacio,
+				        vigencia_desde, active, version, created_at, updated_at)
+				VALUES (?, ?, ?, 'Oferta del caso', 'GRUPAL', 60, 10, false, false, false, false, false,
+				        CAST(CURRENT_DATE - INTERVAL '5 years' AS date), true, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", centroA.organizationId(), centroA.consultorioId(), servicioId);
+		return InsertarConId.insertar(jdbc, """
+				INSERT INTO caso_clinico (organization_id, historia_clinica_id, numero_caso,
+				                          oferta_id, oferta_consultorio_id, diagnostico_presuntivo,
+				                          estado, abierto_en, abierto_por, version,
+				                          created_at, updated_at)
+				VALUES (?, ?, 1, ?, ?, 'Diagnostico del agente', 'ACTIVO', CURRENT_TIMESTAMP, ?, 0,
+				        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""", centroA.organizationId(), historia, ofertaId, centroA.consultorioId(), centroA.cuentaId());
 	}
 
 	private void sembrarTurnosEnDosSedes(long personaId) {

@@ -40,7 +40,8 @@ class PromptDelAgenteTest {
 	@Test
 	void el_indice_nombra_cada_herramienta_diferida() throws IOException {
 		String prompt = prompt();
-		for (String nombre : List.of("autorizaciones", "casos_persona", "ficha_paciente", "ficha_practica",
+		for (String nombre : List.of("autorizaciones", "casos_persona", "estado_del_paciente",
+				"seguimiento_de_mis_pacientes", "ficha_paciente", "ficha_practica",
 				"buscar_oferta", "disponibilidad", "agenda_espera_y_series", "horarios", "espacios", "clases",
 				"pases", "catalogo", "egresos", "presentaciones", "reporte", "notificaciones", "portal",
 				"consulta_sql")) {

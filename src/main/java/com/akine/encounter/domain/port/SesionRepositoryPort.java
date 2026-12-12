@@ -197,6 +197,13 @@ public interface SesionRepositoryPort {
 	List<Sesion> findCerradasDelCaso(long organizationId, long casoId, int tope);
 
 	/**
+	 * Las sesiones CERRADAS y vivas de varios casos en una consulta: de cada caso, las
+	 * {@code topePorCaso} mas recientes, de la mas reciente a la mas vieja (seguimiento del
+	 * asistente).
+	 */
+	List<Sesion> findCerradasDeCasos(long organizationId, java.util.Collection<Long> casoIds, int topePorCaso);
+
+	/**
 	 * Las sesiones cerradas con caso de una historia, las mas recientes primero, hasta {@code tope}
 	 * (evolucion del paciente: el resumen de todos sus casos en una consulta).
 	 */
