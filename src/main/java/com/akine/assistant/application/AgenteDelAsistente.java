@@ -104,8 +104,8 @@ public class AgenteDelAsistente {
 	 * sobre la pregunta sin tildes, junto con {@link #PIDE_CONDUCTA_CLINICA}.
 	 */
 	static final java.util.regex.Pattern PIDE_BIBLIOGRAFIA = java.util.regex.Pattern.compile(
-			"\\b(que (dice|dicen) (la |los |el )?(bibliografia|libros?)|segun (la |los |el )?(bibliografia|libros?)"
-			+ "|busca(r|me)? en (la |los |el )?(bibliografia|libros?)"
+			"\\b(que (dice|dicen) (la |los )?(bibliografia|libros)|segun (la |los )?(bibliografia|libros)"
+			+ "|busca(r|me)? en (la |los )?(bibliografia|libros)"
 			+ "|(que|cuales|cuantas) (sesiones|ejercicios?|tratamientos?|dosis)\\b.*\\b(recomienda\\w*|sirven?|indican?|convienen?))\\b");
 
 	/** La "pantalla" de un mensaje que llego por el bot de Telegram del centro (MensajesDeTelegram). */
