@@ -44,6 +44,8 @@ persona**. El estado arranca en **Activas**.
 
 ### Ver sólo tus pacientes
 
+![Los filtros rápidos, con Mis pacientes y Todas marcados, y el padrón en Todas con el tilde en el avatar de un paciente propio y su globo Mi paciente](captura:padron/mis-pacientes)
+
 1. Entrá a :icono[pacientes]: **Pacientes** en el menú. Si atendés, la pantalla ya abre con **Mis
    pacientes** elegido.
 2. Si no, tocá **Mis pacientes** (el botón lleva un tilde). Quedan los que atendiste en esta sede o
