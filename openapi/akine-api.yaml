@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.241.0
+  version: 0.242.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -139,6 +139,8 @@ tags:
 - description: "Sugerencias para revisar el tratamiento de un caso, respaldadas por\
     \ la biblioteca"
   name: Sugerencias de evolucion
+- description: Resumen de los casos de una historia clinica y comparacion de episodios
+  name: Evolucion del paciente
 - description: Padron de personas y activacion del perfil clinico (M07)
   name: Personas
 - description: "Contrato tecnico: salud y versionado"
@@ -3908,6 +3910,74 @@ paths:
       summary: Indicadores y alertas de evolucion de un caso
       tags:
       - Evolucion del caso
+  /api/v1/consultorios/{consultorioId}/casos/{casoId}/evolucion/comparacion:
+    get:
+      description: |-
+        Alinea el dolor y las medidas de los dos casos por numero de sesion presente (1, 2, 3...), no por fecha. Las medidas son solo las que estan en los dos casos, con el mismo codigo y lado. Los dos casos tienen que ser de la misma historia.
+
+        SE CALCULA AL LEER Y NO SE GUARDA NADA. Describe, no indica conducta.
+
+        EXIGE hc:read Y RELACION ASISTENCIAL O JUSTIFICACION. Toda lectura se audita (EVOLUCION_EPISODIOS_COMPARADOS), sin texto clinico.
+
+        Con la pestana apagada en el despliegue responde 404.
+      operationId: compararEpisodios
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso clinico pedido
+        example: 41
+        in: path
+        name: casoId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Caso de la misma historia con el que se compara
+        example: 17
+        in: query
+        name: con
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio sin relacion\
+          \ asistencial con el paciente. Viaja en cabecera para no quedar en los logs\
+          \ de un proxy, y queda auditado"
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvolucionDeEpisodiosResponse"
+          description: Los dos episodios alineados
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo, sin hc:read, o sin relacion asistencial\
+            \ ni justificacion (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede o alguno de los casos no existen, son de otro tenant\
+            \ o de otra historia, o la pestana esta apagada"
+      summary: Compara dos casos de la misma historia
+      tags:
+      - Evolucion del paciente
   /api/v1/consultorios/{consultorioId}/casos/{casoId}/evolucion/sugerencias:
     get:
       description: "Las sugerencias guardadas del caso, de la mas nueva a la mas vieja,\
@@ -8927,6 +8997,66 @@ paths:
       summary: Registrar un ingreso de la obra social repartido entre liquidaciones
       tags:
       - Liquidaciones
+  /api/v1/consultorios/{consultorioId}/historias/{historiaClinicaId}/evolucion:
+    get:
+      description: |-
+        Por cada caso de la historia en la sede (activos primero, luego por apertura descendente) da el problema (zona y lado mas frecuentes del dolor), estado, fechas, sesiones presentes, dolor inicial y final, profesional principal, hasta seis medidas con su primer y ultimo valor y, si lo hay, el caso cerrado anterior con el mismo problema para comparar.
+
+        SE CALCULA AL LEER Y NO SE GUARDA NADA. Describe, no indica conducta.
+
+        EXIGE hc:read Y RELACION ASISTENCIAL O JUSTIFICACION, como la historia clinica. Toda lectura se audita (EVOLUCION_DEL_PACIENTE_CONSULTADA), sin texto clinico.
+
+        Con la pestana apagada en el despliegue responde 404.
+      operationId: verEvolucionDeLaPersona
+      parameters:
+      - description: Sede del contexto
+        example: 7
+        in: path
+        name: consultorioId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: Historia clinica
+        example: 12
+        in: path
+        name: historiaClinicaId
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - description: "Motivo declarado del acceso (DP-03). Obligatorio sin relacion\
+          \ asistencial con el paciente. Viaja en cabecera para no quedar en los logs\
+          \ de un proxy, y queda auditado"
+        in: header
+        name: X-Justificacion-Acceso
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvolucionDeLaPersonaResponse"
+          description: Resumen de los casos
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Sin contexto de trabajo, sin hc:read, o sin relacion asistencial\
+            \ ni justificacion (justificacion-de-acceso-requerida)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "La sede o la historia no existen o son de otro tenant, o la\
+            \ pestana esta apagada"
+      summary: Resumen de los casos de una historia en la sede
+      tags:
+      - Evolucion del paciente
   /api/v1/consultorios/{consultorioId}/honorarios/borrador:
     get:
       description: |-
@@ -46270,6 +46400,195 @@ components:
           format: int64
           description: El turno del hecho
           example: 4100
+    EvolucionDeEpisodiosEpisodio:
+      type: object
+      description: "Un episodio: el caso y su serie de dolor"
+      properties:
+        abiertoEn:
+          type: string
+          format: date
+          description: "Fecha de apertura, en la zona de la sede"
+        casoId:
+          type: integer
+          format: int64
+          example: 41
+        cerradoEn:
+          type: string
+          format: date
+          description: Fecha de cierre. Ausente si sigue activo
+        dolor:
+          type: array
+          description: EVA por numero de sesion presente
+          items:
+            $ref: "#/components/schemas/EvolucionDeEpisodiosPunto"
+        numeroCaso:
+          type: integer
+          format: int32
+          example: 4
+        problema:
+          type: string
+          description: Zona y lado mas frecuentes del dolor
+          example: Rodilla derecha
+    EvolucionDeEpisodiosMedida:
+      type: object
+      description: Una medida en los dos episodios
+      properties:
+        actual:
+          type: array
+          description: Valores del caso pedido
+          items:
+            $ref: "#/components/schemas/EvolucionDeEpisodiosPunto"
+        anterior:
+          type: array
+          description: Valores del caso comparado
+          items:
+            $ref: "#/components/schemas/EvolucionDeEpisodiosPunto"
+        lateralidad:
+          type: string
+          example: DERECHA
+        nombre:
+          type: string
+          example: Flexion de rodilla
+        unidad:
+          type: string
+          example: grados
+    EvolucionDeEpisodiosPunto:
+      type: object
+      description: Un valor por numero de sesion presente
+      properties:
+        numero:
+          type: integer
+          format: int32
+          description: "Numero de sesion presente dentro del caso, desde 1"
+          example: 3
+        valor:
+          type: number
+          example: 5
+    EvolucionDeEpisodiosResponse:
+      type: object
+      description: "Dos casos de la misma historia alineados por numero de sesion\
+        \ presente (1, 2, 3...). Se calcula al leer y no se guarda"
+      properties:
+        actual:
+          $ref: "#/components/schemas/EvolucionDeEpisodiosEpisodio"
+          description: El caso pedido
+        anterior:
+          $ref: "#/components/schemas/EvolucionDeEpisodiosEpisodio"
+          description: El caso con el que se compara
+        medidas:
+          type: array
+          description: "Las medidas que estan en los dos casos, con el mismo codigo\
+            \ y lado"
+          items:
+            $ref: "#/components/schemas/EvolucionDeEpisodiosMedida"
+    EvolucionDeLaPersonaCaso:
+      type: object
+      description: "Un caso de la historia, resumido"
+      properties:
+        abiertoEn:
+          type: string
+          format: date
+          description: "Fecha de apertura, en la zona de la sede"
+        casoId:
+          type: integer
+          format: int64
+          example: 41
+        cerradoEn:
+          type: string
+          format: date
+          description: Fecha de cierre. Ausente si sigue activo
+        comparableCon:
+          type: integer
+          format: int64
+          description: "El caso cerrado mas reciente, anterior a este, con el mismo\
+            \ problema. Ausente si no hay"
+        diagnostico:
+          type: string
+          description: Diagnostico presuntivo
+        dolorFinal:
+          type: integer
+          format: int32
+          description: EVA de la ultima sesion presente que la tiene
+        dolorInicial:
+          type: integer
+          format: int32
+          description: EVA de la primera sesion presente que la tiene
+        estado:
+          type: string
+          description: ACTIVO o CERRADO
+          example: ACTIVO
+        lateralidad:
+          type: string
+          description: Lado del problema
+          enum:
+          - IZQUIERDA
+          - DERECHA
+          - BILATERAL
+          example: DERECHA
+        medidas:
+          type: array
+          description: "Hasta 6 medidas, las de mas tomas"
+          items:
+            $ref: "#/components/schemas/EvolucionDeLaPersonaMedida"
+        motivoCierre:
+          type: string
+          description: Motivo de cierre. Ausente si sigue activo
+        numeroCaso:
+          type: integer
+          format: int32
+          description: Numero del caso dentro de la historia
+          example: 4
+        problema:
+          type: string
+          description: Zona y lado mas frecuentes del dolor en sus sesiones
+          example: Rodilla derecha
+        profesionalPrincipal:
+          type: string
+          description: El profesional con mas sesiones
+        sesiones:
+          type: integer
+          format: int32
+          description: Sesiones presentes
+          example: 13
+        zona:
+          type: string
+          description: Zona del caso. Todavia ausente
+    EvolucionDeLaPersonaMedida:
+      type: object
+      description: "Una medida del caso: su primer y su ultimo valor"
+      properties:
+        final:
+          type: number
+          description: Ultimo valor
+          example: 118
+        inicial:
+          type: number
+          description: Primer valor
+          example: 95
+        lateralidad:
+          type: string
+          example: DERECHA
+        nombre:
+          type: string
+          example: Flexion de rodilla
+        unidad:
+          type: string
+          example: grados
+    EvolucionDeLaPersonaResponse:
+      type: object
+      description: "Resumen de los casos de una historia clinica en la sede: activos\
+        \ primero, luego por apertura descendente. Se calcula al leer y no se guarda"
+      properties:
+        casos:
+          type: array
+          description: Los casos de la historia en la sede
+          items:
+            $ref: "#/components/schemas/EvolucionDeLaPersonaCaso"
+        historiaClinicaId:
+          type: integer
+          format: int64
+          description: Historia clinica
+          example: 12
     EvolucionDelCasoAdherenciaResponse:
       type: object
       description: Adherencia sobre las citas del caso. Las cancelaciones del profesional
@@ -46297,6 +46616,50 @@ components:
           type: integer
           format: int32
           description: Inasistencias sobre citas. Ausente sin citas
+    EvolucionDelCasoCambioDelDolor:
+      type: object
+      description: "Cambio del dolor del caso. Describe, no indica conducta"
+      properties:
+        estado:
+          type: string
+          description: Lectura del cambio
+          enum:
+          - POCOS_DATOS
+          - EMPEZO_BAJO
+          - MEJORA_IMPORTANTE
+          - MEJORA
+          - SIN_CAMBIO
+          - EMPEORA
+          example: MEJORA_IMPORTANTE
+        primero:
+          type: integer
+          format: int32
+          description: EVA de la primera sesion
+        promedioFinal:
+          type: number
+          description: "Promedio de las 3 ultimas, sin solaparse con las 2 primeras"
+          example: 3
+        promedioInicial:
+          type: number
+          description: Promedio de las 2 primeras sesiones con EVA
+          example: 7
+        referencia:
+          type: number
+          description: "Promedio inicial menos 2: la linea de referencia"
+          example: 5
+        sesiones:
+          type: integer
+          format: int32
+          description: Sesiones presentes con EVA
+          example: 13
+        texto:
+          type: string
+          description: La lectura en palabras
+          example: Mejora importante (de 7 a 3)
+        ultimo:
+          type: integer
+          format: int32
+          description: EVA de la ultima sesion
     EvolucionDelCasoConteoResponse:
       type: object
       description: Cuantas veces aparece cada valor y los ultimos cinco en orden
@@ -46310,6 +46673,65 @@ components:
           type: array
           items:
             type: string
+    EvolucionDelCasoDesdeLaUltimaSesion:
+      type: object
+      description: Lo que paso desde la ultima sesion del caso
+      properties:
+        cambios:
+          type: array
+          description: Adjuntos nuevos e inasistencias desde esa sesion
+          items:
+            type: string
+        fecha:
+          type: string
+          format: date
+        fueReemplazo:
+          type: boolean
+          description: No la atendio el profesional habitual
+        medidasAlDia:
+          type: integer
+          format: int32
+          description: Medidas tomadas en la ultima sesion
+        medidasAtrasadas:
+          type: array
+          description: Medidas que no se tomaron en la ultima sesion
+          items:
+            $ref: "#/components/schemas/EvolucionDelCasoMedidaAtrasada"
+        profesionalHabitual:
+          type: string
+          description: "El profesional habitual, solo si fue reemplazo"
+        profesionalNombre:
+          type: string
+          description: Quien la atendio
+        quedoDicho:
+          type: array
+          description: "Proxima conducta, indicaciones y nota de cierre de esa sesion"
+          items:
+            type: string
+        sesionId:
+          type: integer
+          format: int64
+    EvolucionDelCasoEventoDelPlan:
+      type: object
+      description: Una version del plan del caso
+      properties:
+        duracionSemanas:
+          type: integer
+          format: int32
+        fecha:
+          type: string
+          format: date
+          description: Cuando se registro la version
+        frecuenciaSemanal:
+          type: integer
+          format: int32
+        texto:
+          type: string
+          example: "Plan v1: 2 por semana, 8 semanas"
+        version:
+          type: integer
+          format: int32
+          example: 2
     EvolucionDelCasoFrecuenciaResponse:
       type: object
       description: "Sesiones presentes por semana en la ventana, contra el plan"
@@ -46368,6 +46790,24 @@ components:
           items:
             type: integer
             format: int64
+    EvolucionDelCasoHueco:
+      type: object
+      description: Un tramo sin sesiones entre dos sesiones presentes
+      properties:
+        desde:
+          type: string
+          format: date
+        dias:
+          type: integer
+          format: int32
+          description: Dias entre las dos sesiones
+          example: 20
+        hasta:
+          type: string
+          format: date
+        texto:
+          type: string
+          example: "Sin sesiones: 3 semanas"
     EvolucionDelCasoIndicadoresResponse:
       type: object
       description: Indicadores de evolucion del caso
@@ -46415,31 +46855,135 @@ components:
         realizadas:
           type: integer
           format: int32
+    EvolucionDelCasoItemParaHoy:
+      type: object
+      description: Un item de "Para hoy"
+      properties:
+        clave:
+          type: string
+          enum:
+          - DOLOR
+          - SESION_DEL_PLAN
+          - AUTORIZACIONES
+          - REEVALUAR
+          - TURNO_HOY
+          example: SESION_DEL_PLAN
+        requiereAccion:
+          type: boolean
+          description: "Pide hacer algo: se resalta"
+        texto:
+          type: string
+          example: Sesión 13 de 16 del plan
+    EvolucionDelCasoLecturaDeMedida:
+      type: object
+      description: "Lectura de una serie de medicion. Describe, no indica conducta"
+      properties:
+        estado:
+          type: string
+          description: Como cambio la serie
+          enum:
+          - POCOS_DATOS
+          - MEJORA_IMPORTANTE
+          - MEJORA
+          - SIN_CAMBIO
+          - EMPEORA
+          example: MEJORA
+        texto:
+          type: string
+          description: La lectura en palabras
+          example: Mejora (95 → 118 grados)
     EvolucionDelCasoMedicionResponse:
       type: object
       description: Serie de una medida por definicion y lado
       properties:
+        cambioImportante:
+          type: number
+          description: Cambio que la definicion considera importante. Todavia ausente
         codigo:
           type: string
         definicionId:
           type: integer
           format: int64
+        grupo:
+          type: string
+          description: "Grupo de la medida (funcion, movilidad, ...). Todavia ausente"
         lateralidad:
           type: string
           description: "IZQUIERDA, DERECHA o NO_APLICA"
+        lectura:
+          $ref: "#/components/schemas/EvolucionDelCasoLecturaDeMedida"
+          description: "Lectura de la serie: ultimo contra primero segun el sentido\
+            \ de mejora"
+        maximo:
+          type: number
+          description: Maximo del rango de la definicion. Ausente si no lo declara
         mejoraCuando:
           type: string
           description: SUBE o BAJA. Ausente si la definicion no lo declara
+        meta:
+          $ref: "#/components/schemas/EvolucionDelCasoMeta"
+          description: Meta del caso para la medida. Todavia ausente
+        minimo:
+          type: number
+          description: Minimo del rango de la definicion. Ausente si no lo declara
         nombre:
           type: string
+        primeraFecha:
+          type: string
+          format: date
+          description: Fecha de la primera toma
         serie:
           $ref: "#/components/schemas/EvolucionDelCasoSerieResponse"
+        sesionesDesdeUltima:
+          type: integer
+          format: int32
+          description: Sesiones presentes del caso despues de la ultima toma
+          example: 0
+        ultimaFecha:
+          type: string
+          format: date
+          description: Fecha de la ultima toma
         unidad:
           type: string
           description: Ausente si la unidad cambio dentro de la serie
         unidadesDifieren:
           type: boolean
           description: "La unidad cambio entre sesiones: no se resta ni se evalua"
+    EvolucionDelCasoMedidaAtrasada:
+      type: object
+      description: Una medida que no se tomo en la ultima sesion
+      properties:
+        nombre:
+          type: string
+          example: Flexion de rodilla derecha
+        sesionesDesde:
+          type: integer
+          format: int32
+          description: Sesiones presentes desde la ultima toma
+          example: 2
+        ultimaFecha:
+          type: string
+          format: date
+    EvolucionDelCasoMeta:
+      type: object
+      description: Meta del caso para una medida
+      properties:
+        fechaObjetivo:
+          type: string
+          format: date
+          description: Fecha objetivo. Ausente si no se fijo
+        valor:
+          type: number
+          description: Valor a alcanzar
+    EvolucionDelCasoParaHoy:
+      type: object
+      description: "La linea \"Para hoy\": dolor, sesion del plan, autorizaciones,\
+        \ reevaluacion y turno de hoy, en ese orden y solo los que aplican"
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvolucionDelCasoItemParaHoy"
     EvolucionDelCasoPlanResponse:
       type: object
       description: Plan vigente del caso con su avance
@@ -46493,6 +47037,14 @@ components:
             \ por tope"
           items:
             type: string
+        alertasDisponibles:
+          type: boolean
+          description: "Las alertas estan prendidas (M31 y la funcion de IA del centro).\
+            \ Si no, hallazgos viene vacio"
+        cambioDelDolor:
+          $ref: "#/components/schemas/EvolucionDelCasoCambioDelDolor"
+          description: "Cambio del dolor: promedio de las 2 primeras sesiones con\
+            \ EVA contra el de las 3 ultimas"
         casoId:
           type: integer
           format: int64
@@ -46502,6 +47054,10 @@ components:
           type: string
           format: date
           description: "Fecha de la primera sesion analizada, en la zona de la sede"
+        desdeLaUltimaSesion:
+          $ref: "#/components/schemas/EvolucionDelCasoDesdeLaUltimaSesion"
+          description: Lo que paso desde la ultima sesion. Ausente si el caso no tiene
+            sesiones
         diagnosticoPresuntivo:
           type: string
           description: Diagnostico presuntivo del caso
@@ -46509,6 +47065,11 @@ components:
           type: string
           description: ACTIVO o CERRADO
           example: ACTIVO
+        eventosDelPlan:
+          type: array
+          description: Una marca por version del plan del caso
+          items:
+            $ref: "#/components/schemas/EvolucionDelCasoEventoDelPlan"
         hallazgos:
           type: array
           description: "Alertas, primero las de ATENCION. Con menos de tres sesiones\
@@ -46519,6 +47080,11 @@ components:
           type: string
           format: date
           description: "Fecha de la ultima sesion analizada, en la zona de la sede"
+        huecos:
+          type: array
+          description: Tramos de 14 dias o mas entre sesiones presentes consecutivas
+          items:
+            $ref: "#/components/schemas/EvolucionDelCasoHueco"
         indicadores:
           $ref: "#/components/schemas/EvolucionDelCasoIndicadoresResponse"
           description: Indicadores calculados
@@ -46530,9 +47096,23 @@ components:
         objetivoTerapeutico:
           type: string
           description: Objetivo terapeutico del caso
+        paraHoy:
+          $ref: "#/components/schemas/EvolucionDelCasoParaHoy"
+          description: La linea "Para hoy". Sin items en un caso cerrado
         plan:
           $ref: "#/components/schemas/EvolucionDelCasoPlanResponse"
           description: Plan ACTIVO o SUSPENDIDO del caso. Ausente si no tiene
+        problema:
+          type: string
+          description: "Zona y lado mas frecuentes del dolor en las sesiones, p. ej.\
+            \ \"Rodilla derecha\". Ausente si ninguna sesion tiene zona"
+          example: Rodilla derecha
+        sesiones:
+          type: array
+          description: "Las sesiones cerradas analizadas, de la mas vieja a la mas\
+            \ nueva"
+          items:
+            $ref: "#/components/schemas/EvolucionDelCasoSesion"
         sesionesAnalizadas:
           type: integer
           format: int32
@@ -46558,15 +47138,81 @@ components:
             $ref: "#/components/schemas/EvolucionDelCasoPuntoResponse"
         ultimo:
           type: number
+    EvolucionDelCasoSesion:
+      type: object
+      description: Una sesion cerrada del caso
+      properties:
+        dolor:
+          type: integer
+          format: int32
+          description: Dolor EVA de 0 a 10
+          example: 4
+        fecha:
+          type: string
+          format: date
+          description: "Fecha de cierre, en la zona de la sede"
+        numero:
+          type: integer
+          format: int32
+          description: Numero de la sesion dentro del caso
+          example: 7
+        practicas:
+          type: array
+          description: "Ids de las practicas aplicadas, sin repetir"
+          items:
+            type: integer
+            format: int64
+        presente:
+          type: boolean
+          description: Asistencia PRESENTE
+        profesionalId:
+          type: integer
+          format: int64
+          description: Membership del profesional que la atendio
+        profesionalNombre:
+          type: string
+          description: Nombre del profesional
+        reemplazo:
+          type: boolean
+          description: La atendio alguien que no es el profesional habitual del caso
+        refiere:
+          type: string
+          description: Lo que refiere el paciente
+          enum:
+          - MEJOR
+          - IGUAL
+          - PEOR
+          - SIN_REFERENCIA
+          example: MEJOR
+        sesionId:
+          type: integer
+          format: int64
+        tolerancia:
+          type: string
+          description: Tolerancia al tratamiento
+          enum:
+          - BUENA
+          - REGULAR
+          - MALA
+          example: BUENA
+        zona:
+          type: string
+          description: Zona del dolor con su lado
+          example: Rodilla derecha
     EvolucionDelCasoTratamientoResponse:
       type: object
-      description: Una practica realizada en el caso
+      description: Una practica realizada en el caso. La lista viene ordenada por
+        la primera sesion en que aparece
       properties:
         practica:
           type: string
         practicaId:
           type: integer
           format: int64
+        primera:
+          type: string
+          format: date
+          description: Fecha de la primera sesion en que aparece
         sesiones:
           type: integer
           format: int32
