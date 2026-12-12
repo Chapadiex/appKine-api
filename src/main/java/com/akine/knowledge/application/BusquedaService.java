@@ -82,6 +82,11 @@ public class BusquedaService implements BibliotecaDirectory {
 		return ejecutar(orgId, consulta, k);
 	}
 
+	@Override
+	public boolean hayLibrosListos(long orgId) {
+		return almacen.hayLibrosListos(orgId);
+	}
+
 	private ResultadoBusqueda ejecutar(long orgId, String consulta, int k) {
 		String texto = validar(consulta, k);
 		CaminoBusqueda camino = CaminoBusqueda.PALABRAS;
