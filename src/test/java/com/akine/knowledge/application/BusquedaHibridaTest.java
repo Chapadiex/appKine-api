@@ -30,6 +30,11 @@ class BusquedaHibridaTest {
 		Map<Long, String> textos = Map.of();
 
 		@Override
+		public boolean hayLibrosListos(long orgId) {
+			return true;
+		}
+
+		@Override
 		public List<Coincidencia> porVector(long orgId, String modelo, float[] consulta, int k) {
 			return vector;
 		}

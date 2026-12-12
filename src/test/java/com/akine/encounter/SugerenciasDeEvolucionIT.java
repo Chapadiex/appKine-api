@@ -448,6 +448,11 @@ class SugerenciasDeEvolucionIT {
 			return respuesta.apply(consulta);
 		}
 
+		@Override
+		public boolean hayLibrosListos(long orgId) {
+			return true;
+		}
+
 		private static ResultadoBusqueda porTema(String consulta) {
 			PasajeRecuperado pasaje = consulta.contains("dolor persistente")
 					? new PasajeRecuperado(101, "Libro sintetico de dolor", 12, 13, TEXTO_DOLOR, 0.91, true)

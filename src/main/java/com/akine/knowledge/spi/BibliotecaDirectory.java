@@ -19,4 +19,10 @@ public interface BibliotecaDirectory {
 	 * @throws IllegalArgumentException si la consulta o {@code k} no son validos
 	 */
 	ResultadoBusqueda buscar(long orgId, String consulta, int k);
+
+	/**
+	 * Si la organizacion tiene al menos un libro activo y listo para buscar en el. Como
+	 * {@link #buscar}, no exige permiso ni mira los interruptores.
+	 */
+	boolean hayLibrosListos(long orgId);
 }

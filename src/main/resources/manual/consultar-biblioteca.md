@@ -21,6 +21,12 @@ artificial del plan que contrató el centro.
 
 ## Tareas
 
+### Preguntar desde el asistente
+
+También podés preguntar por los libros desde el botón **Asistente** o desde **Asistente de datos**,
+sin venir a esta pantalla: la respuesta sale solo de la bibliografía y muestra sus fuentes. Si no
+está en los libros, el asistente lo dice.
+
 ### Hacer una pregunta
 
 ![La consulta a la biblioteca, con el campo de la pregunta y el botón Enviar marcados](captura:consultar-biblioteca/preguntar)
