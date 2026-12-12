@@ -104,7 +104,7 @@
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
-			<scope>runtime</scope>
+			<!-- compile y no runtime: los cambios en vivo escuchan LISTEN/NOTIFY con PGConnection (modulo live). -->
 		</dependency>
 		<!-- Tipo vector de pgvector para la biblioteca (modulo knowledge): mapea float[] a vector(768)
 		     y registra los operadores de distancia. Version gestionada por el parent (Hibernate). -->
