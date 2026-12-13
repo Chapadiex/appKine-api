@@ -14,9 +14,9 @@ class EscuchaDeCambiosTest {
 	@Test
 	void lee_el_aviso_de_la_base() {
 		Cambio c = EscuchaDeCambios.leer(json.readTree(
-				"{\"o\":1,\"s\":3,\"t\":\"turnos\",\"op\":\"alta\",\"ids\":[7,8],\"n\":2,\"c\":9}"));
+				"{\"o\":1,\"s\":3,\"t\":\"turnos\",\"op\":\"alta\",\"ids\":[7,8],\"p\":[4],\"n\":2,\"c\":9}"));
 
-		assertThat(c).isEqualTo(new Cambio(1, 3, "turnos", "alta", java.util.List.of(7L, 8L), 9L));
+		assertThat(c).isEqualTo(new Cambio(1, 3, "turnos", "alta", java.util.List.of(7L, 8L), 9L, java.util.List.of(4L)));
 	}
 
 	@Test

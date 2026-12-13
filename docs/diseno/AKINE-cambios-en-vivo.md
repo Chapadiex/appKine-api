@@ -1,6 +1,6 @@
 # AKINE — Cambios en vivo (12/12/2026)
 
-Agenda y Caja se actualizan solas cuando otra persona, el asistente o el bot de Telegram graba algo.
+Agenda, Caja y las pantallas del paciente (ficha y cuenta corriente) se actualizan solas cuando otra persona, el asistente o el bot de Telegram graba algo.
 Maqueta aprobada: «Maqueta actualización en vivo AKINE 12-12-2026».
 
 ## Cómo viaja un cambio
@@ -41,3 +41,10 @@ servicio graba ──COMMIT──> trigger (V102) ──pg_notify('akine_cambios
   aviso sale de la base.
 - Los triggers son por sentencia: un insert de varias filas en una sola sentencia es un aviso por sede. Si se graban de a una (JPA), llegan varios avisos seguidos y la pantalla los junta antes de releer.
 - Sin nadie escuchando, `pg_notify` no acumula nada.
+
+## Pantallas del paciente (V103, 12/12/2026)
+
+- El aviso suma `p` (en el SSE, `personaIds`): los pacientes afectados, hasta 20. Lo llevan `turnos` y `cobros`; `caja` no.
+- Tema `cobros`: trigger en `cobro`; alta al registrarlo (cuenta: quien cobró) y cambio al anularlo o modificarlo (cuenta:
+  quien lo anuló). Llega solo a quien tiene `cobro:register`, el mismo permiso con el que se leen los cobros del paciente.
+- La ficha y la cuenta corriente reaccionan solo a los avisos cuyo `personaIds` incluye a su paciente.

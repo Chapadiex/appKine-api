@@ -14,7 +14,7 @@ class CambiosEnVivoTest {
 	private final CambiosEnVivo cambios = new CambiosEnVivo();
 
 	private static Cambio de(long sede, String tema) {
-		return new Cambio(1, sede, tema, "alta", List.of(5L), 9L);
+		return new Cambio(1, sede, tema, "alta", List.of(5L), 9L, List.of());
 	}
 
 	@Test
@@ -26,7 +26,7 @@ class CambiosEnVivoTest {
 
 		cambios.publicar(de(3, CambiosEnVivo.TURNOS));
 		cambios.publicar(de(4, CambiosEnVivo.TURNOS));
-		cambios.publicar(new Cambio(2, 3, CambiosEnVivo.TURNOS, "alta", List.of(), null));
+		cambios.publicar(new Cambio(2, 3, CambiosEnVivo.TURNOS, "alta", List.of(), null, List.of()));
 
 		assertThat(turnos).hasSize(1);
 		assertThat(caja).isEmpty();

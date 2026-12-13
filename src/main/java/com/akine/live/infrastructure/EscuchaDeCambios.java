@@ -147,9 +147,11 @@ class EscuchaDeCambios implements SmartLifecycle {
 		}
 		List<Long> ids = new ArrayList<>();
 		n.path("ids").forEach(id -> ids.add(id.asLong()));
+		List<Long> personas = new ArrayList<>();
+		n.path("p").forEach(id -> personas.add(id.asLong()));
 		JsonNode cuenta = n.path("c");
 		return new Cambio(n.path("o").asLong(), n.path("s").asLong(), n.path("t").asString(), n.path("op").asString(),
-				ids, cuenta.isNull() || cuenta.isMissingNode() ? null : cuenta.asLong());
+				ids, cuenta.isNull() || cuenta.isMissingNode() ? null : cuenta.asLong(), personas);
 	}
 
 	private static boolean dormir(Duration espera) {

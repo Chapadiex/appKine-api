@@ -8,7 +8,7 @@ info:
 
     Este artefacto es propiedad del repositorio backend. El frontend genera su cliente TypeScript desde una version fijada de este contrato y no define DTO manuales.
   title: AKINE API
-  version: 0.247.0
+  version: 0.248.0
 servers:
 - description: Servidor que sirve este contrato
   url: /
@@ -3863,12 +3863,15 @@ paths:
   /api/v1/consultorios/{consultorioId}/cambios:
     get:
       description: "Stream SSE. Al conectar llega `listo` (data `{}`); despues, `cambio`\
-        \ con data `{\"tema\":\"turnos\"|\"caja\",\"tipo\":\"alta\"|\"cambio\",\"\
-        ids\":[...],\"cuentaId\":n|null}` cada vez que se graba un turno, una llegada,\
-        \ un movimiento de caja o la jornada. Sin datos de negocio: la pantalla vuelve\
-        \ a pedir lo suyo. Comentarios de latido cada 25 s; el servidor corta a los\
-        \ 30 minutos y el cliente se reconecta. Solo llegan los temas que la cuenta\
-        \ puede ver en la sede."
+        \ con data `{\"tema\":\"turnos\"|\"caja\"|\"cobros\",\"tipo\":\"alta\"|\"\
+        cambio\",\"ids\":[...],\"personaIds\":[...],\"cuentaId\":n|null}` cada vez\
+        \ que se graba un turno, una llegada, un movimiento de caja, la jornada o\
+        \ un cobro (alta al registrarlo, cambio al anularlo). `personaIds` son los\
+        \ pacientes afectados (turnos y cobros). Sin datos de negocio: la pantalla\
+        \ vuelve a pedir lo suyo. Comentarios de latido cada 25 s; el servidor corta\
+        \ a los 30 minutos y el cliente se reconecta. Solo llegan los temas que la\
+        \ cuenta puede ver en la sede: turnos con `turno:read`, caja con `caja:operate`,\
+        \ cobros con `cobro:register`."
       operationId: cambios
       parameters:
       - in: path
@@ -3889,7 +3892,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Sin permiso de ver turnos ni caja en la sede
+          description: "Sin permiso de ver turnos, caja ni cobros en la sede"
         "404":
           content:
             application/problem+json:

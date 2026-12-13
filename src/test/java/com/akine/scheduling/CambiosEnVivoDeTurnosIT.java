@@ -69,7 +69,7 @@ class CambiosEnVivoDeTurnosIT {
 	void suscribir() {
 		fixture = new AgendaFixtures(jdbc).crear(1);
 		suscripcion = cambios.suscribir(fixture.organizationId(), fixture.consultorioId(),
-				Set.of(CambiosEnVivo.TURNOS, CambiosEnVivo.CAJA), llegados::add);
+				Set.of(CambiosEnVivo.TURNOS, CambiosEnVivo.CAJA, CambiosEnVivo.COBROS), llegados::add);
 	}
 
 	@AfterEach
@@ -87,6 +87,7 @@ class CambiosEnVivoDeTurnosIT {
 		assertThat(alta.ids()).containsExactly(turno.id());
 		assertThat(alta.cuentaId()).isEqualTo(fixture.actor().accountId());
 		assertThat(alta.organizationId()).isEqualTo(fixture.organizationId());
+		assertThat(alta.personaIds()).as("el paciente del turno").containsExactly(fixture.personaA());
 	}
 
 	@Test
@@ -101,6 +102,7 @@ class CambiosEnVivoDeTurnosIT {
 		Cambio cambio = esperar(c -> c.tipo().equals("cambio"));
 		assertThat(cambio.tema()).isEqualTo(CambiosEnVivo.TURNOS);
 		assertThat(cambio.ids()).contains(turno.id());
+		assertThat(cambio.personaIds()).containsExactly(fixture.personaA());
 	}
 
 	@Test
@@ -146,6 +148,31 @@ class CambiosEnVivoDeTurnosIT {
 		Cambio alta = esperar(c -> c.tema().equals(CambiosEnVivo.CAJA) && c.tipo().equals("alta"));
 		assertThat(alta.ids()).containsExactly(movimiento.id());
 		assertThat(alta.cuentaId()).isEqualTo(actor.accountId());
+	}
+
+	@Test
+	@DisplayName("un cobro avisa un alta de cobros con el paciente; anularlo avisa un cambio con quien lo anulo")
+	void el_cobro_avisa_con_el_paciente() throws InterruptedException {
+		long cuenta = fixture.actor().accountId();
+		Long cobroId = jdbc.queryForObject("""
+				INSERT INTO cobro (organization_id, consultorio_id, persona_id, total, moneda, comprobante_numero,
+				                   cobrado_en, cobrado_por_cuenta_id, created_at, updated_at, version)
+				VALUES (?, ?, ?, 4000, 'ARS', 990001, CURRENT_TIMESTAMP, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 0)
+				RETURNING id""", Long.class,
+				fixture.organizationId(), fixture.consultorioId(), fixture.personaA(), cuenta);
+
+		Cambio alta = esperar(c -> c.tema().equals(CambiosEnVivo.COBROS));
+		assertThat(alta.tipo()).isEqualTo("alta");
+		assertThat(alta.ids()).containsExactly(cobroId);
+		assertThat(alta.personaIds()).containsExactly(fixture.personaA());
+		assertThat(alta.cuentaId()).isEqualTo(cuenta);
+
+		jdbc.update("UPDATE cobro SET deleted_at = CURRENT_TIMESTAMP, anulado_por_cuenta_id = ?, "
+				+ "motivo_anulacion = 'prueba' WHERE id = ?", cuenta, cobroId);
+		Cambio anulacion = esperar(c -> c.tema().equals(CambiosEnVivo.COBROS));
+		assertThat(anulacion.tipo()).isEqualTo("cambio");
+		assertThat(anulacion.personaIds()).containsExactly(fixture.personaA());
+		assertThat(anulacion.cuentaId()).isEqualTo(cuenta);
 	}
 
 	private TurnoView reservar(int hora) {
