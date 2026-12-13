@@ -23,9 +23,8 @@ public class AsistenteConfig {
 
 	@Bean
 	public AsistenteAjustes asistenteAjustes(AsistenteProperties properties) {
-		return new AsistenteAjustes(properties.enabled(),
-				Duration.ofSeconds(properties.modelo().timeoutSegundos()), properties.sql().enabled(),
-				properties.acciones().enabled(), Duration.ofMinutes(properties.acciones().vigenciaMinutos()));
+		return new AsistenteAjustes(Duration.ofSeconds(properties.modelo().timeoutSegundos()),
+				properties.sql().enabled(), Duration.ofMinutes(properties.acciones().vigenciaMinutos()));
 	}
 
 	/**

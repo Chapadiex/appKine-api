@@ -1,5 +1,9 @@
 # AKINE — Asistente de datos: preguntarle a la aplicación en lenguaje natural
 
+> **12/12/2026:** los interruptores de servidor que este documento menciona (`akine.asistente.enabled`,
+> `akine.asistente.acciones.enabled`, `akine.evolucion.*enabled`, `akine.biblioteca.consulta.enabled`) ya no
+> existen: esas funciones las gobiernan el centro y los permisos. Ver `AKINE-ia-activable.md`.
+
 > Diseño del 15/11/2026. Plan de implementación en `AKINE-asistente-de-datos-plan.md`.
 > Estado: **en implementación** (B-1 hecho el 15/11). El usuario aceptó las recomendaciones de D-1 a D-4 (§10) el
 > 15/11. **No hay RF en `AKINE_Requerimientos_Integrados.md`**: es un pedido del usuario del 15/11, y este

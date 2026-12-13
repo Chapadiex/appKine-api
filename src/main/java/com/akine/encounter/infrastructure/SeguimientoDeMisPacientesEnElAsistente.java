@@ -10,7 +10,6 @@ import com.akine.encounter.application.SeguimientoDeMisPacientesService;
 import com.akine.encounter.application.SeguimientoDeMisPacientesService.CasoEnSeguimiento;
 import com.akine.encounter.application.SeguimientoDeMisPacientesService.Seguimiento;
 import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
-import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento;
 import com.akine.encounter.domain.evolucion.MarcasDeSeguimiento.Marca;
@@ -42,15 +41,12 @@ class SeguimientoDeMisPacientesEnElAsistente implements HerramientaDelAgente {
 
 	private final SeguimientoDeMisPacientesService servicio;
 	private final PermissionEvaluator evaluador;
-	private final ConfiguracionDeEvolucion configuracion;
 
 	SeguimientoDeMisPacientesEnElAsistente(
 			SeguimientoDeMisPacientesService servicio,
-			PermissionEvaluator evaluador,
-			ConfiguracionDeEvolucion configuracion) {
+			PermissionEvaluator evaluador) {
 		this.servicio = servicio;
 		this.evaluador = evaluador;
-		this.configuracion = configuracion;
 	}
 
 	@Override
@@ -81,7 +77,7 @@ class SeguimientoDeMisPacientesEnElAsistente implements HerramientaDelAgente {
 
 	@Override
 	public boolean disponiblePara(ActorDelAsistente actor) {
-		return configuracion.pacienteHabilitada() && actor.organizationId() != null
+		return actor.organizationId() != null
 				&& actor.consultorioId() != null && concedido(actor);
 	}
 

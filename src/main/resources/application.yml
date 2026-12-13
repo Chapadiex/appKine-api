@@ -232,34 +232,25 @@ akine:
 
   # Biblioteca de libros PDF con busqueda vectorial (M30). Apagada por defecto: apagada no crea
   # workers ni modelo y toda operacion responde 409 biblioteca-deshabilitada.
-  # Evolucion del caso clinico (M31). Apagada por defecto: responde 404. Los umbrales de las
-  # alertas (akine.evolucion.minimo-sesiones, dolor-ventana, ...) arrancan en los valores del
-  # diseno y esperan aprobacion clinica (RN-M31-004): ver EvolucionProperties.
+  # Evolucion del caso clinico (M31). Sin interruptor de servidor: el analisis y la pestana Evolucion
+  # del paciente estan siempre disponibles (con la puerta de la historia clinica) y las alertas
+  # dependen de la funcion de IA del centro. Los umbrales de las alertas
+  # (akine.evolucion.minimo-sesiones, dolor-ventana, ...) arrancan en los valores del diseno y esperan
+  # aprobacion clinica (RN-M31-004): ver EvolucionProperties.
   evolucion:
-    enabled: ${AKINE_EVOLUCION_ENABLED:false}
-    # Pestana Evolucion del paciente (D1). No es IA: con esta prendida, la evolucion del caso
-    # responde aunque evolucion.enabled o la funcion de IA del centro esten apagadas (sin alertas),
-    # y existen el resumen de la persona y la comparacion de episodios. Apagada: 404.
-    paciente:
-      enabled: ${AKINE_EVOLUCION_PACIENTE_ENABLED:false}
-    # Sugerencias de revision con respaldo de la biblioteca (M31 fase 2). Apagadas por defecto;
-    # exigen tambien evolucion.enabled y biblioteca.enabled: con cualquiera apagado, 404.
+    # Sugerencias de revision con respaldo de la biblioteca (M31 fase 2): exigen biblioteca.enabled y
+    # las funciones del centro; si no, 404.
     sugerencias:
-      enabled: ${AKINE_EVOLUCION_SUGERENCIAS_ENABLED:false}
       modelo:
         # Debajo de los 60 s con que el nginx del frontend corta /api/: pasado el plazo, 503.
         plazo-segundos: ${AKINE_EVOLUCION_SUGERENCIAS_PLAZO_SEGUNDOS:50}
   biblioteca:
     enabled: ${AKINE_BIBLIOTECA_ENABLED:false}
-    # Consulta con el servicio de IA del plan del centro (RF-M30-012). Exige tambien biblioteca.enabled.
-    consulta:
-      enabled: ${AKINE_BIBLIOTECA_CONSULTA_ENABLED:false}
 
   # Asistente de datos: preguntas en lenguaje natural sobre turnos, sesiones, clases y reportes
-  # (docs/diseno/AKINE-asistente-de-datos.md). Apagado por defecto: toda consulta responde 409
-  # asistente-deshabilitado. Independiente de la biblioteca.
+  # (docs/diseno/AKINE-asistente-de-datos.md). Sin interruptor de servidor: lo gobierna la funcion de IA
+  # del centro (apagada responde 409 asistente-deshabilitado). Independiente de la biblioteca.
   asistente:
-    enabled: ${AKINE_ASISTENTE_ENABLED:false}
     modelo:
       timeout-segundos: ${AKINE_ASISTENTE_TIMEOUT_SEGUNDOS:60}
     # Consultas libres: si la pregunta no entra en ninguna intencion, el modelo escribe un SELECT
@@ -269,10 +260,9 @@ akine:
       limite-filas: ${AKINE_ASISTENTE_SQL_LIMITE_FILAS:200}
       tiempo-maximo-ms: ${AKINE_ASISTENTE_SQL_TIEMPO_MAXIMO_MS:5000}
     # Acciones con confirmacion (docs/diseno/AKINE-asistente-acciones.md): el asistente propone
-    # asistencia, pago, atencion, llegada o datos de paciente y graba solo al confirmar. Ademas
-    # exige asistente:acciones.
+    # asistencia, pago, atencion, llegada o datos de paciente y graba solo al confirmar. Exige
+    # asistente:acciones.
     acciones:
-      enabled: ${AKINE_ASISTENTE_ACCIONES_ENABLED:false}
       vigencia-minutos: ${AKINE_ASISTENTE_ACCIONES_VIGENCIA_MINUTOS:15}
     # Clave del despliegue para cifrar las claves de Anthropic que carga cada centro
     # (docs/diseno/AKINE-ia-con-key-propia.md). Vacia, se deriva de AKINE_JWT_SECRET.
@@ -320,8 +310,8 @@ akine:
   # Carga por Telegram (docs/diseno/AKINE-telegram.md). Cada centro conecta su bot (@BotFather) y
   # el backend lee sus mensajes por polling, sin URL publica. Los mensajes entran al asistente con
   # la cuenta vinculada de cada profesional, y las acciones se confirman solas. Apagado: la API
-  # responde 409 telegram-deshabilitado y no se sondea nada. Necesita akine.asistente (y
-  # akine.dictado para las notas de voz).
+  # responde 409 telegram-deshabilitado y no se sondea nada. Necesita el asistente prendido en el
+  # centro (y akine.dictado para las notas de voz).
   telegram:
     enabled: ${AKINE_TELEGRAM_ENABLED:false}
     intervalo-ms: ${AKINE_TELEGRAM_INTERVALO_MS:3000}

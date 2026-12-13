@@ -1,5 +1,9 @@
 # AKINE — Acciones del asistente (etapa 1)
 
+> **12/12/2026:** los interruptores de servidor que este documento menciona (`akine.asistente.enabled`,
+> `akine.asistente.acciones.enabled`, `akine.evolucion.*enabled`, `akine.biblioteca.consulta.enabled`) ya no
+> existen: esas funciones las gobiernan el centro y los permisos. Ver `AKINE-ia-activable.md`.
+
 > Diseño aprobado en conversación el 19/11/2026. Rama `akine-asistente-acciones` (api) y
 > `akine-web-asistente-acciones` (web). Continúa `AKINE-asistente-de-datos.md` y
 > `AKINE-dictado-por-voz.md`: léanse antes.

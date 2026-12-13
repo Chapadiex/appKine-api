@@ -1,28 +1,20 @@
-# Perfil `ia`: prende las funciones de IA (asistente, evolucion, biblioteca). Cada centro las atiende con
+# Perfil `ia`: prende la biblioteca (modelo local de embeddings) y las consultas SQL del asistente; el
+# resto de las funciones de IA no tiene interruptor de servidor. Cada centro las atiende con
 # Claude y la credencial de su plan (docs/diseno/AKINE-ia-con-key-propia.md). Se suma a `local`:
 #
 #   ./mvnw spring-boot:run -Dspring-boot.run.profiles=local,ia
 #
 # Es lo que hace ops/levantar.ps1. No va en application-local.yml a proposito: 150 tests de integracion corren con `local`
-# y esperan la IA apagada (en el CI no hay credencial de IA ni el modelo ONNX).
+# y corren sin biblioteca (en el CI no hay credencial de IA ni el modelo ONNX).
 #
 # Cada centro puede apagar cualquiera en Organizacion -> Inteligencia artificial. Para apagar una en
-# esta maquina sin tocar el archivo: AKINE_ASISTENTE_ENABLED=false, etc.
+# esta maquina sin tocar el archivo: AKINE_BIBLIOTECA_ENABLED=false, AKINE_ASISTENTE_SQL_ENABLED=false.
 
 akine:
   asistente:
-    enabled: ${AKINE_ASISTENTE_ENABLED:true}
-    # Consultas libres en SQL y acciones con confirmacion: ademas exigen asistente:sql y asistente:acciones.
+    # Consultas libres en SQL: ademas exigen asistente:sql.
     sql:
       enabled: ${AKINE_ASISTENTE_SQL_ENABLED:true}
-    acciones:
-      enabled: ${AKINE_ASISTENTE_ACCIONES_ENABLED:true}
-  evolucion:
-    enabled: ${AKINE_EVOLUCION_ENABLED:true}
-    paciente:
-      enabled: ${AKINE_EVOLUCION_PACIENTE_ENABLED:true}
-    sugerencias:
-      enabled: ${AKINE_EVOLUCION_SUGERENCIAS_ENABLED:true}
   biblioteca:
     enabled: ${AKINE_BIBLIOTECA_ENABLED:true}
     # El modelo de embeddings ONNX vive en la carpeta modelos/ del workspace AKINE, al lado de
@@ -30,5 +22,3 @@ akine:
     modelo:
       ruta-modelo: ${AKINE_BIBLIOTECA_MODELO_RUTAMODELO:../modelos/e5-base/model.onnx}
       ruta-tokenizer: ${AKINE_BIBLIOTECA_MODELO_RUTATOKENIZER:../modelos/e5-base/tokenizer.json}
-    consulta:
-      enabled: ${AKINE_BIBLIOTECA_CONSULTA_ENABLED:true}

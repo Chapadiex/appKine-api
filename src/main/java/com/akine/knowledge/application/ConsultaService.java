@@ -2,7 +2,6 @@ package com.akine.knowledge.application;
 
 import com.akine.knowledge.application.Interpretacion.Aclarar;
 import com.akine.knowledge.application.Interpretacion.Buscar;
-import com.akine.knowledge.domain.BibliotecaAjustes;
 import com.akine.knowledge.domain.exception.BibliotecaDeshabilitadaException;
 import com.akine.platform.spi.modelo.OpcionesGeneracion;
 import com.akine.platform.spi.texto.Extracto;
@@ -48,7 +47,6 @@ public class ConsultaService {
 	public static final OpcionesGeneracion OPCIONES_PROFUNDO = new OpcionesGeneracion(new BigDecimal("0.2"), 450);
 
 	private final BibliotecaAcceso acceso;
-	private final BibliotecaAjustes ajustes;
 	private final Interpretador interpretador;
 	private final BusquedaHibrida busqueda;
 	private final BusquedaHibrida.Ajustes busquedaAjustes;
@@ -57,12 +55,10 @@ public class ConsultaService {
 
 	public ConsultaService(
 			BibliotecaAcceso acceso,
-			BibliotecaAjustes ajustes,
 			Interpretador interpretador,
 			BusquedaHibrida busqueda,
 			BusquedaHibrida.Ajustes busquedaAjustes) {
 		this.acceso = acceso;
-		this.ajustes = ajustes;
 		this.interpretador = interpretador;
 		this.busqueda = busqueda;
 		this.busquedaAjustes = busquedaAjustes;
@@ -71,13 +67,10 @@ public class ConsultaService {
 	}
 
 	/**
-	 * @throws BibliotecaDeshabilitadaException si la biblioteca o la consulta estan apagadas (409)
+	 * @throws BibliotecaDeshabilitadaException si la biblioteca esta apagada (409)
 	 * @throws IllegalArgumentException si la pregunta, el historial o los libros pasan los limites (400)
 	 */
 	public void validar(OperatingActor actor, long orgId, ConsultaPedido pedido) {
-		if (!ajustes.habilitada() || !ajustes.consultaHabilitada()) {
-			throw new BibliotecaDeshabilitadaException();
-		}
 		acceso.exigirConsulta(actor, orgId);
 		String pregunta = pedido == null ? null : pedido.pregunta();
 		if (pregunta == null || pregunta.isBlank() || pregunta.length() > PREGUNTA_MAXIMA) {

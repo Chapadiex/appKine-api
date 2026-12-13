@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Las dos capas de las funciones de IA contra PostgreSQL: la fila que nace en la primera edicion, el
  * default prendido sin fila, la dependencia de las sugerencias y el despliegue que manda. El perfil
- * {@code local} deja la IA apagada en el despliegue: es justamente el caso "el centro la quiere y el
+ * {@code local} no carga la biblioteca en el despliegue: es justamente el caso "el centro la quiere y el
  * servidor no la ofrece".
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
@@ -33,7 +33,7 @@ class FuncionesIaDeOrganizacionIT {
 	@Autowired private JdbcTemplate jdbc;
 
 	@Test
-	@DisplayName("sin fila: el centro tiene todo prendido, leer no escribe, y nada queda activo si el despliegue no lo ofrece")
+	@DisplayName("sin fila: el centro tiene todo prendido, leer no escribe, y la biblioteca depende del despliegue")
 	void sin_fila_todo_prendido() {
 		long org = insertarOrganizacion();
 
@@ -44,8 +44,10 @@ class FuncionesIaDeOrganizacionIT {
 		assertThat(vista.version()).isZero();
 		assertThat(vista.funciones()).hasSize(4).allSatisfy(f -> {
 			assertThat(f.centro()).isTrue();
-			assertThat(f.despliegue()).as("el perfil local no ofrece IA").isFalse();
-			assertThat(f.activa()).as("activa exige el despliegue").isFalse();
+			// El perfil local no carga el modelo de la biblioteca: ni ella ni las sugerencias existen.
+			boolean ofrecida = f.funcion() == FuncionIa.ASISTENTE || f.funcion() == FuncionIa.EVOLUCION;
+			assertThat(f.despliegue()).as(f.funcion().name()).isEqualTo(ofrecida);
+			assertThat(f.activa()).as("activa exige el despliegue: " + f.funcion()).isEqualTo(ofrecida);
 		});
 		assertThat(filas(org)).as("leer no crea la fila").isZero();
 	}

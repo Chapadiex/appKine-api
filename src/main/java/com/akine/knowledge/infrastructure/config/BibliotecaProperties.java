@@ -56,11 +56,10 @@ public record BibliotecaProperties(
 
 	/**
 	 * Consulta a la biblioteca con el servicio de IA del plan del centro
-	 * ({@code akine.biblioteca.consulta.*}). Apagada por defecto; ademas exige
-	 * {@code akine.biblioteca.enabled}.
+	 * ({@code akine.biblioteca.consulta.*}). Sin interruptor propio: la gobiernan
+	 * {@code akine.biblioteca.enabled} y la funcion de IA {@code BIBLIOTECA} del centro.
 	 */
 	public record Consulta(
-			@DefaultValue("false") boolean enabled,
 			@DefaultValue("90") int timeoutSegundos,
 			@DefaultValue("3") int maxEnEspera,
 			@DefaultValue Busqueda busqueda) {

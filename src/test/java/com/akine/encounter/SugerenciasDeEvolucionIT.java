@@ -3,6 +3,7 @@ package com.akine.encounter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.akine.organization.application.FuncionesIaService;
 import com.akine.TestcontainersConfiguration;
 import com.akine.encounter.application.SugerenciasDeEvolucionService;
 import com.akine.encounter.application.SugerenciasView;
@@ -62,13 +63,11 @@ import java.util.function.Function;
 
 /**
  * M31 fase 2 contra PostgreSQL: los tres tramos de la generacion, el candado por cuenta, la respuesta con
- * control optimista, la puerta clinica y los interruptores. El modelo es el de prueba y la biblioteca un
+ * control optimista, la puerta clinica y lo que las apaga (biblioteca del despliegue y funciones del centro). El modelo es el de prueba y la biblioteca un
  * doble que contesta segun la consulta: lo que se prueba son las reglas que no dependen del modelo real.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
 		properties = {
-				"akine.evolucion.enabled=true",
-				"akine.evolucion.sugerencias.enabled=true",
 				"akine.ia.modelo-de-prueba=true",
 				"akine.biblioteca.enabled=true",
 				"akine.biblioteca.modelo.tipo=prueba",
@@ -91,6 +90,7 @@ class SugerenciasDeEvolucionIT {
 			 {"hallazgo":"DOLOR_SIN_MEJORA","texto":"Revisar el programa de ejercicios.",
 			  "fundamento":"El pasaje habla de una medición estancada.","citas":["P2"]}]}""";
 
+	@Autowired private FuncionesIaService funciones;
 	@Autowired private SugerenciasDeEvolucionService servicio;
 	@Autowired private JdbcTemplate jdbc;
 	@Autowired private BibliotecaDePrueba biblioteca;
@@ -312,7 +312,22 @@ class SugerenciasDeEvolucionIT {
 		assertThat(servicio.generar(m.actor(), m.consultorioId(), caso, null).sugerencias()).hasSize(1);
 	}
 
-	/** Con la biblioteca apagada no hay sugerencias, aunque su interruptor este encendido: 404, no SIN_MATERIAL. */
+	@Test
+	@DisplayName("con las sugerencias apagadas por el centro, las tres operaciones responden 404")
+	void apagadas_por_el_centro_404() {
+		Mundo m = fixtures.crearMundo();
+		long caso = fixtures.crearCaso(m, 1);
+		funciones.actualizar(m.organizationId(), true, true, false, true, 0, null);
+
+		assertThatThrownBy(() -> servicio.generar(m.actor(), m.consultorioId(), caso, null))
+				.isInstanceOf(EvolucionDeshabilitadaException.class);
+		assertThatThrownBy(() -> servicio.listar(m.actor(), m.consultorioId(), caso, null, PageRequest.of(0, 10)))
+				.isInstanceOf(EvolucionDeshabilitadaException.class);
+		assertThatThrownBy(() -> servicio.responder(m.actor(), m.consultorioId(), caso, 1L, Respuesta.ACEPTADA,
+				null, 0, null)).isInstanceOf(EvolucionDeshabilitadaException.class);
+	}
+
+	/** Sin biblioteca en el despliegue no hay sugerencias: 404, no SIN_MATERIAL. */
 	@Nested
 	@TestPropertySource(properties = "akine.biblioteca.enabled=false")
 	class ConLaBibliotecaApagada {

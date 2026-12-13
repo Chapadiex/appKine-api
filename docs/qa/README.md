@@ -293,12 +293,10 @@ la flexión QA, que nace con `mejoraCuando=SUBE`, grupo `MOVILIDAD` y cambio imp
 actividades y 5 sesiones cerradas del caso con EVA, flexión, LEFS en la 1, la 3 y la 5, y el valor
 de las actividades. Las sesiones se abren **sin turno**, así que quedan todas con la fecha de hoy
 (la API no deja fecharlas antes); los ids quedan en `<estado.json>` (`meta_lefs`, `meta_flexion`,
-`actividad_escaleras`, `actividad_caminar`, `sesiones_evolucion`). Para ver la pestaña en la
-pantalla, el backend tiene que correr con `AKINE_EVOLUCION_PACIENTE_ENABLED=true`. El pre-QA suma
+`actividad_escaleras`, `actividad_caminar`, `sesiones_evolucion`). El pre-QA suma
 `CLI-18` al final de la corrida (en `pre-qa/99-final.mjs`): abre un caso propio (Hombro izquierdo)
 con 2 metas, 2 actividades y 3 atenciones particulares con LEFS en dos, para no cambiar los
-conteos que verifican los circuitos anteriores; con la pestaña apagada, la lectura de la
-evolución queda como nota.
+conteos que verifican los circuitos anteriores.
 
 **Cuándo revalidar:** cada migración nueva que toque una tabla que la guía consulta. El script
 falla si un bloque tiene un error de sintaxis, de tabla o de columna, o si escribe en la base. Que

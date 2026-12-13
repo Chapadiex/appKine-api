@@ -1,7 +1,6 @@
 package com.akine.assistant.application;
 
 import com.akine.assistant.application.RespuestaDelAsistente.Resultado;
-import com.akine.assistant.domain.AsistenteAjustes;
 import com.akine.assistant.domain.exception.AsistenteSinServicioException;
 import com.akine.assistant.domain.exception.ModeloNoDisponibleException;
 import com.akine.assistant.spi.ActorDelAsistente;
@@ -467,7 +466,7 @@ class AgenteDelAsistenteTest {
 		};
 		ObjectProvider<CatalogoDeHerramientas> proveedorDelCatalogo = mock(ObjectProvider.class);
 		ProponerAccionHerramienta proponer = new ProponerAccionHerramienta(
-				new AsistenteAjustes(true, Duration.ofSeconds(5), false, true, Duration.ofMinutes(15)), permisos,
+				permisos,
 				acciones, proveedorDelCatalogo);
 		CatalogoDeHerramientas catalogo = new CatalogoDeHerramientas(List.of(buscarPersona, datosPersona, proponer));
 		when(proveedorDelCatalogo.getIfAvailable()).thenReturn(catalogo);

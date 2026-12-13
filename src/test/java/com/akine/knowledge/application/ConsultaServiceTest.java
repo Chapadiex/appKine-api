@@ -2,7 +2,6 @@ package com.akine.knowledge.application;
 
 import com.akine.knowledge.application.Interpretacion.Aclarar;
 import com.akine.knowledge.application.Interpretacion.Buscar;
-import com.akine.knowledge.domain.BibliotecaAjustes;
 import com.akine.knowledge.domain.exception.BibliotecaDeshabilitadaException;
 import com.akine.platform.spi.modelo.MensajeChat.Rol;
 import com.akine.knowledge.spi.CaminoBusqueda;
@@ -23,6 +22,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -46,12 +46,7 @@ class ConsultaServiceTest {
 		acceso = mock(BibliotecaAcceso.class);
 		interpretador = mock(Interpretador.class);
 		busqueda = mock(BusquedaHibrida.class);
-		servicio = servicio(true);
-	}
-
-	private ConsultaService servicio(boolean consultaHabilitada) {
-		return new ConsultaService(acceso, new BibliotecaAjustes(true, 1000, 2000, consultaHabilitada),
-				interpretador, busqueda, AJUSTES);
+		servicio = new ConsultaService(acceso, interpretador, busqueda, AJUSTES);
 	}
 
 	private void interpreta(Interpretacion interpretacion) {
@@ -221,10 +216,10 @@ class ConsultaServiceTest {
 	}
 
 	@Test
-	void conLaConsultaApagadaNoInterpretaNiBusca() {
-		ConsultaService apagada = servicio(false);
+	void conLaBibliotecaApagadaPorElCentroNoInterpretaNiBusca() {
+		doThrow(new BibliotecaDeshabilitadaException()).when(acceso).exigirConsulta(ACTOR, 1L);
 
-		assertThatThrownBy(() -> apagada.validar(ACTOR, 1L, new ConsultaPedido("hola", List.of())))
+		assertThatThrownBy(() -> servicio.validar(ACTOR, 1L, new ConsultaPedido("hola", List.of())))
 				.isInstanceOf(BibliotecaDeshabilitadaException.class);
 		verifyNoInteractions(interpretador, busqueda);
 	}

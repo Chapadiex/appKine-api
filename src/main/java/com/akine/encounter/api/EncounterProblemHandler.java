@@ -139,8 +139,8 @@ public class EncounterProblemHandler {
 
 	@ExceptionHandler(EvolucionDeshabilitadaException.class)
 	public ProblemDetail handleEvolucionDeshabilitada(EvolucionDeshabilitadaException exception) {
-		log.debug("Evolucion del caso pedida con la funcion apagada");
-		return noEncontrado("La evolucion del caso no esta disponible.");
+		log.debug("Sugerencias de evolucion pedidas sin estar disponibles");
+		return noEncontrado("Las sugerencias de evolucion no estan disponibles.");
 	}
 
 	@ExceptionHandler(HistoriaNoAccesibleException.class)

@@ -3,6 +3,7 @@ package com.akine.encounter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.akine.organization.application.FuncionesIaService;
 import com.akine.TestcontainersConfiguration;
 import com.akine.clinical.domain.exception.AccesoClinicoNoJustificadoException;
 import com.akine.encounter.application.EvolucionDelCasoService;
@@ -39,11 +40,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * La pestana Evolucion del paciente contra PostgreSQL (D1): la evolucion del caso sin M31, el
+ * La pestana Evolucion del paciente contra PostgreSQL (D1): la evolucion del caso sin alertas, el
  * resumen de la persona, la comparacion de episodios, la puerta clinica, el tenant y la auditoria.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
-		properties = {"akine.evolucion.enabled=false", "akine.evolucion.paciente.enabled=true"})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("local")
 @Import(TestcontainersConfiguration.class)
 class EvolucionDelPacienteIT {
@@ -55,6 +55,7 @@ class EvolucionDelPacienteIT {
 	@Autowired private EvolucionDelPacienteService evolucionDelPaciente;
 	@Autowired private SeguimientoDeMisPacientesService seguimiento;
 	@Autowired private JdbcTemplate jdbc;
+	@Autowired private FuncionesIaService funciones;
 
 	private EncounterFixtures fixtures;
 	private final AtomicInteger numeroDeSesion = new AtomicInteger();
@@ -66,9 +67,10 @@ class EvolucionDelPacienteIT {
 	}
 
 	@Test
-	@DisplayName("con la pestana prendida y M31 apagada, la evolucion del caso trae la lectura sin alertas")
-	void evolucion_del_caso_sin_m31() {
+	@DisplayName("con la funcion de IA del centro apagada, la evolucion del caso trae la lectura sin alertas")
+	void evolucion_del_caso_sin_alertas() {
 		Mundo m = fixtures.crearMundo();
+		funciones.actualizar(m.organizationId(), true, false, true, true, 0, null);
 		long caso = fixtures.crearCaso(m, 1);
 		plan(m, caso, AHORA.minus(50, ChronoUnit.DAYS), 16);
 		int[] dolor = {7, 7, 6, 5, 4, 3};

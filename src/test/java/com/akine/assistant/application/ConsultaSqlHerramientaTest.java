@@ -31,7 +31,7 @@ class ConsultaSqlHerramientaTest {
 	private final LectorDeVistas lector = (sql, org, sede, zona, limite) -> List.of(Map.of("pacientes", 4));
 	private final AuditoriaDelAsistente auditoria = new AuditoriaDelAsistente(e -> {
 	});
-	private final AsistenteAjustes ajustes = new AsistenteAjustes(true, Duration.ofSeconds(5), true);
+	private final AsistenteAjustes ajustes = new AsistenteAjustes(Duration.ofSeconds(5), true, Duration.ofMinutes(15));
 
 	/** Concede lo que pide cada actor: el profesional nada; el admin asistente:sql, y hc:read con el alcance dado. */
 	private PermissionEvaluator permisos(String alcanceHc) {

@@ -10,13 +10,11 @@ import com.akine.encounter.application.EvolucionDelPacienteService;
 import com.akine.encounter.application.EvolucionDelPacienteService.CasoResumido;
 import com.akine.encounter.application.EvolucionDelPacienteService.ResumenDeLaPersona;
 import com.akine.encounter.domain.evolucion.AnalisisDeEvolucion;
-import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
 import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.Caso;
 import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.ResumenDeCaso;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso.ItemParaHoy;
 import com.akine.encounter.domain.evolucion.LecturaDelCaso.SesionLeida;
-import com.akine.encounter.domain.evolucion.UmbralesDeEvolucion;
 import com.akine.organization.spi.ConsultorioMembershipDirectory;
 import com.akine.organization.spi.ConsultorioMembershipSnapshot;
 import com.akine.organization.spi.DenialKind;
@@ -62,9 +60,8 @@ class EstadoDelPacienteEnElAsistenteTest {
 	private final ConsultorioMembershipDirectory memberships = mock(ConsultorioMembershipDirectory.class);
 	private final PermissionEvaluator evaluador = mock(PermissionEvaluator.class);
 
-	private EstadoDelPacienteEnElAsistente herramienta(boolean pestana) {
-		return new EstadoDelPacienteEnElAsistente(paciente, caso, historias, memberships, evaluador,
-				new ConfiguracionDeEvolucion(false, UmbralesDeEvolucion.porDefecto(), pestana));
+	private EstadoDelPacienteEnElAsistente herramienta() {
+		return new EstadoDelPacienteEnElAsistente(paciente, caso, historias, memberships, evaluador);
 	}
 
 	private void conPermiso(boolean concedido) {
@@ -134,7 +131,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 
 	@Test
 	void describe_la_herramienta_diferida() {
-		EstadoDelPacienteEnElAsistente h = herramienta(true);
+		EstadoDelPacienteEnElAsistente h = herramienta();
 		assertThat(h.nombre()).isEqualTo("estado_del_paciente");
 		assertThat(h.diferida()).isTrue();
 		assertThat(h.esquemaEntrada()).contains("persona_id", "caso_id", "\"additionalProperties\":false");
@@ -142,21 +139,20 @@ class EstadoDelPacienteEnElAsistenteTest {
 	}
 
 	@Test
-	void disponible_solo_con_hc_read_y_la_pestana_prendida() {
+	void disponible_solo_con_hc_read() {
 		conPermiso(true);
-		assertThat(herramienta(true).disponiblePara(ACTOR)).isTrue();
-		assertThat(herramienta(false).disponiblePara(ACTOR)).isFalse();
-		assertThat(herramienta(true).disponiblePara(new ActorDelAsistente(11L, false, ORG, null, "PROFESIONAL")))
+		assertThat(herramienta().disponiblePara(ACTOR)).isTrue();
+		assertThat(herramienta().disponiblePara(new ActorDelAsistente(11L, false, ORG, null, "PROFESIONAL")))
 				.isFalse();
 		conPermiso(false);
-		assertThat(herramienta(true).disponiblePara(ACTOR)).isFalse();
+		assertThat(herramienta().disponiblePara(ACTOR)).isFalse();
 	}
 
 	@Test
 	void sin_permiso_no_consulta_nada() {
 		conPermiso(false);
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
 
 		assertThat(r.sinPermiso()).isTrue();
 		assertThat(r.filas()).isEmpty();
@@ -166,7 +162,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 	@Test
 	void sin_persona_falla_la_entrada() {
 		conPermiso(true);
-		assertThatThrownBy(() -> herramienta(true).ejecutar(ACTOR, Map.of(), CTX))
+		assertThatThrownBy(() -> herramienta().ejecutar(ACTOR, Map.of(), CTX))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 
@@ -177,7 +173,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 		when(paciente.resumen(any(), eq(SEDE), eq(HISTORIA), anyString()))
 				.thenThrow(new AccessDeniedException("justificacion"));
 
-		assertThat(herramienta(true).ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX).sinPermiso()).isTrue();
+		assertThat(herramienta().ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX).sinPermiso()).isTrue();
 	}
 
 	@Test
@@ -185,7 +181,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 		conPermiso(true);
 		when(historias.idsDePersona(ORG, PERSONA)).thenReturn(List.of());
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
 
 		assertThat(r.filas()).isEmpty();
 		assertThat(r.advertencias()).containsExactly("No encontré esa persona");
@@ -196,7 +192,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 		conPermiso(true);
 		conCasos();
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
 
 		assertThat(r.filas()).isEmpty();
 		assertThat(r.advertencias()).containsExactly("La persona no tiene casos en la sede activa");
@@ -210,7 +206,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 		conCasos(resumen(41L, "ACTIVO", 6, 5), resumen(30L, "CERRADO", 8, 2));
 		when(caso.analizar(any(), eq(SEDE), eq(41L), anyString())).thenReturn(vista(41L));
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
 
 		assertThat(r.enlace()).isEqualTo("/historia-clinica/personas/20/evolucion");
 		assertThat(r.filas()).extracting(f -> f.get("tipo"))
@@ -262,7 +258,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 		when(memberships.findTodasDeLaCuenta(ORG, 11L)).thenReturn(List.of());
 		when(caso.analizar(any(), eq(SEDE), eq(41L), anyString())).thenReturn(vista(41L));
 
-		Map<String, Object> abierto = herramienta(true).ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX)
+		Map<String, Object> abierto = herramienta().ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX)
 				.filas().getFirst();
 
 		assertThat(abierto).containsEntry("sesiones_conmigo", 0).containsEntry("sesiones_del_caso", 4)
@@ -275,7 +271,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 		conCasos(resumen(41L, "ACTIVO", 6, 5), resumen(42L, "ACTIVO", 7, 7));
 		when(caso.analizar(any(), eq(SEDE), eq(42L), anyString())).thenReturn(vista(42L));
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR,
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR,
 				Map.of("persona_id", PERSONA, "caso_id", 42), CTX);
 
 		assertThat(r.filas()).first().satisfies(f -> assertThat(f).containsEntry("caso_id", 42L));
@@ -287,7 +283,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 		conPermiso(true);
 		conCasos(resumen(41L, "ACTIVO", 6, 5));
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR,
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR,
 				Map.of("persona_id", PERSONA, "caso_id", 99), CTX);
 
 		assertThat(r.filas()).isEmpty();
@@ -301,7 +297,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 				resumen(44L, "ACTIVO", 6, 5), resumen(45L, "ACTIVO", 6, 5), resumen(46L, "ACTIVO", 6, 5));
 		when(caso.analizar(any(), eq(SEDE), any(Long.class), anyString())).thenAnswer(inv -> vista(inv.getArgument(2)));
 
-		ResultadoDeHerramienta r = herramienta(true).ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
+		ResultadoDeHerramienta r = herramienta().ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
 
 		assertThat(r.filas()).filteredOn(f -> "CASO_ABIERTO".equals(f.get("tipo"))).hasSize(5);
 		assertThat(r.advertencias()).containsExactly("Tiene 6 casos abiertos; muestro los primeros 5");
@@ -314,7 +310,7 @@ class EstadoDelPacienteEnElAsistenteTest {
 		conCasos(resumen(41L, "ACTIVO", 6, 5));
 		when(caso.analizar(any(), eq(SEDE), eq(41L), anyString())).thenReturn(vista(41L));
 
-		herramienta(true).ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
+		herramienta().ejecutar(ACTOR, Map.of("persona_id", PERSONA), CTX);
 
 		verify(paciente).resumen(org.mockito.ArgumentMatchers.argThat(a -> a.consultorioId() == SEDE
 				&& a.contextOrganizationId() == ORG && a.accountId() == 11L), eq(SEDE), eq(HISTORIA), anyString());
