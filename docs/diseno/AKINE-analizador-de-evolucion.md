@@ -1,5 +1,9 @@
 # AKINE — Analizador de evolución: sugerencias sobre el tratamiento a partir de las sesiones
 
+> **12/12/2026:** los interruptores de servidor que este documento menciona (`akine.asistente.enabled`,
+> `akine.asistente.acciones.enabled`, `akine.evolucion.*enabled`, `akine.biblioteca.consulta.enabled`) ya no
+> existen: esas funciones las gobiernan el centro y los permisos. Ver `AKINE-ia-activable.md`.
+
 > Diseño del 15/11/2026. Estado: **fase 1 aprobada, sin código**. Plan en
 > `AKINE-analizador-de-evolucion-plan.md`. D-1, D-2 y D-4 resueltas el 15/11; el resto, en el §11.
 > Relacionados: `AKINE-biblioteca-rag.md`, `AKINE-biblioteca-consulta-v2.md` y

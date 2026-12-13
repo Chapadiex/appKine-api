@@ -1,5 +1,9 @@
 # AKINE — Consulta a la biblioteca con un modelo local (chat)
 
+> **12/12/2026:** los interruptores de servidor que este documento menciona (`akine.asistente.enabled`,
+> `akine.asistente.acciones.enabled`, `akine.evolucion.*enabled`, `akine.biblioteca.consulta.enabled`) ya no
+> existen: esas funciones las gobiernan el centro y los permisos. Ver `AKINE-ia-activable.md`.
+
 > Estado: diseño, 11/11/2026. Sigue a `AKINE-biblioteca-rag.md` (biblioteca, M30): la biblioteca ya
 > guarda, indexa y busca. Esto agrega el paso que redacta. Ramas: `akine-biblioteca-rag`
 > (`appKine-api`) y `akine-biblioteca-web` (`appKine-web`). Lo marcado **[decisión del agente]** lo

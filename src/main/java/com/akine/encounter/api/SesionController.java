@@ -580,7 +580,7 @@ public class SesionController {
 		return ResponseEntity.ok(SesionResponse.de(sesionService.enmendar(
 				apiActor.current(), consultorioId, sesionId,
 				request.aDominio(), request.tratamientosADominio(), request.medicionesADominio(),
-				request.motivo(), request.version())));
+				request.actividadesADominio(), request.motivo(), request.version())));
 	}
 
 	@GetMapping("/{sesionId}/versiones")

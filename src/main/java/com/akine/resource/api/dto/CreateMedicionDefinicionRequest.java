@@ -2,8 +2,10 @@ package com.akine.resource.api.dto;
 
 import com.akine.resource.domain.CatalogoAlcance;
 import com.akine.resource.spi.MedicionTipo;
+import com.akine.resource.spi.GrupoDeMedida;
 import com.akine.resource.spi.SentidoDeMejora;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -93,5 +95,22 @@ public record CreateMedicionDefinicionRequest(
 						+ "NUMERICO y ESCALA. Si se omite, la medida se muestra y no se califica",
 				example = "SUBE",
 				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
-		SentidoDeMejora mejoraCuando) {
+		SentidoDeMejora mejoraCuando,
+
+		@Schema(
+				description = "Grupo de la medida en la evolucion del paciente (0.239.0). Si se "
+						+ "omite, OTRO",
+				example = "MOVILIDAD",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+		GrupoDeMedida grupo,
+
+		@Schema(
+				description = "Cuanto tiene que moverse el valor para que el cambio se lea como "
+						+ "importante, en la unidad de la medida (0.239.0). Mayor que cero y solo "
+						+ "en NUMERICO y ESCALA. Sin el, la evolucion dice solo Mejora o Empeora",
+				example = "9",
+				requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+		@DecimalMin(value = "0", inclusive = false,
+				message = "La referencia de cambio importante tiene que ser mayor que cero")
+		BigDecimal cambioImportante) {
 }

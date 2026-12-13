@@ -11,7 +11,6 @@ import com.akine.clinical.spi.HistoriaClinicaSnapshot;
 import com.akine.encounter.domain.Asistencia;
 import com.akine.encounter.domain.Sesion;
 import com.akine.encounter.domain.SesionMedicion;
-import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
 import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente;
 import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.Caso;
 import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.Comparacion;
@@ -20,7 +19,6 @@ import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.SesionDeCaso;
 import com.akine.encounter.domain.evolucion.EpisodiosDelPaciente.Toma;
 import com.akine.encounter.domain.exception.CasoNoAsignableException;
 import com.akine.encounter.domain.exception.ConsultorioNoAccesibleException;
-import com.akine.encounter.domain.exception.EvolucionDeshabilitadaException;
 import com.akine.encounter.domain.exception.HistoriaNoAccesibleException;
 import com.akine.encounter.domain.port.SesionMedicionRepositoryPort;
 import com.akine.encounter.domain.port.SesionRepositoryPort;
@@ -49,7 +47,6 @@ import java.util.Map;
  * <h2>Orden, como la evolucion del caso</h2>
  *
  * <ol>
- *   <li>Pestana apagada ({@code akine.evolucion.paciente.enabled}) → 404 (D1).</li>
  *   <li>Sede, historia y casos de la organizacion del actor, o 404: un 403 confirmaria que existen.</li>
  *   <li>La puerta de la Historia Clinica: {@code hc:read} y relacion asistencial o justificacion.</li>
  *   <li>Pocas consultas agrupadas, calculo puro y auditoria sin texto clinico.</li>
@@ -67,7 +64,6 @@ public class EvolucionDelPacienteService {
 	private static final String ENTIDAD_HISTORIA = "HistoriaClinica";
 	private static final String ENTIDAD_CASO = "CasoClinico";
 
-	private final ConfiguracionDeEvolucion configuracion;
 	private final AccesoClinicoDirectory accesoClinico;
 	private final ConsultorioDirectory consultorios;
 	private final HistoriaClinicaDirectory historias;
@@ -81,7 +77,6 @@ public class EvolucionDelPacienteService {
 	@Autowired
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	public EvolucionDelPacienteService(
-			ConfiguracionDeEvolucion configuracion,
 			AccesoClinicoDirectory accesoClinico,
 			ConsultorioDirectory consultorios,
 			HistoriaClinicaDirectory historias,
@@ -90,13 +85,12 @@ public class EvolucionDelPacienteService {
 			SesionMedicionRepositoryPort mediciones,
 			ProfesionalesDeLaEvolucion nombres,
 			AuditTrail auditTrail) {
-		this(configuracion, accesoClinico, consultorios, historias, casos, sesiones, mediciones, nombres,
+		this(accesoClinico, consultorios, historias, casos, sesiones, mediciones, nombres,
 				auditTrail, Clock.systemUTC());
 	}
 
 	@SuppressWarnings("checkstyle:ParameterNumber")
 	EvolucionDelPacienteService(
-			ConfiguracionDeEvolucion configuracion,
 			AccesoClinicoDirectory accesoClinico,
 			ConsultorioDirectory consultorios,
 			HistoriaClinicaDirectory historias,
@@ -106,7 +100,6 @@ public class EvolucionDelPacienteService {
 			ProfesionalesDeLaEvolucion nombres,
 			AuditTrail auditTrail,
 			Clock clock) {
-		this.configuracion = configuracion;
 		this.accesoClinico = accesoClinico;
 		this.consultorios = consultorios;
 		this.historias = historias;
@@ -142,7 +135,7 @@ public class EvolucionDelPacienteService {
 	public ResumenDeLaPersona resumen(
 			OperatingActor actor, long consultorioId, long historiaClinicaId, String justificacion) {
 
-		long organizationId = exigirPestana(actor);
+		long organizationId = organizacionDe(actor);
 		ZoneId zona = exigirSede(organizationId, consultorioId);
 		HistoriaClinicaSnapshot historia = historias.findPorId(organizationId, historiaClinicaId)
 				.orElseThrow(() -> new HistoriaNoAccesibleException(historiaClinicaId));
@@ -175,7 +168,7 @@ public class EvolucionDelPacienteService {
 	public ComparacionDeEpisodios comparar(
 			OperatingActor actor, long consultorioId, long casoId, long otroCasoId, String justificacion) {
 
-		long organizationId = exigirPestana(actor);
+		long organizationId = organizacionDe(actor);
 		ZoneId zona = exigirSede(organizationId, consultorioId);
 		CasoDetalleSnapshot actual = casos.detalle(organizationId, casoId)
 				.orElseThrow(() -> new CasoNoAsignableException(casoId, CasoNoAsignableException.Motivo.NO_ACCESIBLE));
@@ -205,10 +198,7 @@ public class EvolucionDelPacienteService {
 
 	// =================================================================================
 
-	private long exigirPestana(OperatingActor actor) {
-		if (!configuracion.pacienteHabilitada()) {
-			throw new EvolucionDeshabilitadaException();
-		}
+	private long organizacionDe(OperatingActor actor) {
 		if (actor == null || actor.contextOrganizationId() == null) {
 			throw new AccessDeniedException("La evolucion del paciente requiere un contexto de trabajo activo");
 		}
@@ -230,7 +220,8 @@ public class EvolucionDelPacienteService {
 
 	private static Caso caso(CasoDeLaHistoriaSnapshot c) {
 		return new Caso(c.id(), c.numeroCaso(), c.estado(), c.diagnosticoPresuntivo(), c.abiertoEn(),
-				c.cerradoEn(), c.motivoCierre());
+				c.cerradoEn(), c.motivoCierre(), c.zona() == null ? null : c.zona().name(),
+				c.lateralidad() == null ? null : c.lateralidad().name());
 	}
 
 	/** Las sesiones en tipos planos, con sus tomas numericas: una consulta para todas las tomas. */

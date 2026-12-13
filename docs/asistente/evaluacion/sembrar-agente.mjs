@@ -49,8 +49,7 @@
 // Deja .estado/agente-siembra.json (ids, cuentas, fecha y montos leídos de vuelta) que lee evaluar-agente.mjs.
 // Las respuestas esperadas dicen "hoy": evaluar el MISMO día de la siembra.
 //
-// Requisitos: backend levantado con el asistente prendido en el despliegue (akine.asistente.enabled y el
-// proveedor del agente configurado), Mailpit (las cuentas se activan por correo) y la cuenta de plataforma
+// Requisitos: backend levantado con el proveedor del agente configurado, Mailpit (las cuentas se activan por correo) y la cuenta de plataforma
 // (DP-14, AKINE_BOOTSTRAP_ADMIN_EMAIL) para subir el plan. --dry-run imprime el plan y no llama a nada.
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

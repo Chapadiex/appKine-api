@@ -1,6 +1,7 @@
 package com.akine.assistant.api;
 
 import com.akine.TestcontainersConfiguration;
+import com.akine.organization.application.FuncionesIaService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,9 +21,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Con la configuracion por defecto el asistente esta apagado: 409 {@code asistente-deshabilitado},
- * aunque el actor tenga el permiso. Sin propiedades propias a proposito, para reusar el contexto de
- * Spring que comparten los demas IT y no pagar un arranque mas.
+ * Con el asistente apagado por el centro: 409 {@code asistente-deshabilitado}, aunque el actor tenga el
+ * permiso. Sin propiedades propias a proposito, para reusar el contexto de Spring que comparten los
+ * demas IT y no pagar un arranque mas.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = "akine.security.rate-limit.enabled=false")
@@ -35,6 +36,7 @@ class AsistenteApagadoIT {
 
 	@LocalServerPort int puerto;
 	@Autowired JdbcTemplate jdbc;
+	@Autowired FuncionesIaService funciones;
 
 	private final HttpClient http = HttpClient.newHttpClient();
 
@@ -52,6 +54,7 @@ class AsistenteApagadoIT {
 				.header("Authorization", "Bearer " + pre).GET().build(), HttpResponse.BodyHandlers.ofString()).body()).get(0);
 		long org = contexto.get("organizationId").asLong();
 		long sede = contexto.get("consultorioId").asLong();
+		funciones.actualizar(org, false, true, true, true, 0, null);
 		String token = JSON.readTree(post("/api/v1/auth/context", pre,
 				"{\"organizationId\":" + org + ",\"consultorioId\":" + sede + "}").body()).get("accessToken").asString();
 

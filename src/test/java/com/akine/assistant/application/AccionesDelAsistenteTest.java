@@ -59,7 +59,7 @@ class AccionesDelAsistenteTest {
 	private ResultadoDeAccion resultado = ResultadoDeAccion.confirmada("Listo.", "/pacientes/5", Map.of("cobroId", 90L));
 	private RuntimeException falla;
 
-	private AccionesDelAsistente servicio(boolean acciones) {
+	private AccionesDelAsistente servicio(boolean asistenteDelCentro) {
 		// doAnswer y no when(...): el test arma mas de un servicio y re-stubear invocaria la respuesta con null.
 		doAnswer(i -> {
 			PermissionQuery q = i.getArgument(0);
@@ -67,8 +67,8 @@ class AccionesDelAsistenteTest {
 					? new PermissionDecision(false, DenialKind.values()[1], null, false)
 					: new PermissionDecision(true, DenialKind.NONE, "ORGANIZACION", false);
 		}).when(permisos).evaluate(any());
-		return new AccionesDelAsistente(new AsistenteAjustes(true, Duration.ofSeconds(5), false, acciones,
-				Duration.ofMinutes(15)), permisos, (org, f) -> true, propuestas, mock(AuditoriaDelAsistente.class),
+		return new AccionesDelAsistente(new AsistenteAjustes(Duration.ofSeconds(5), false,
+				Duration.ofMinutes(15)), permisos, (org, f) -> asistenteDelCentro, propuestas, mock(AuditoriaDelAsistente.class),
 				List.of(accion(TipoDeAccion.PAGO), accion(TipoDeAccion.LLEGADA), accion(TipoDeAccion.ATENCION),
 						accion(TipoDeAccion.TURNO)),
 				reloj);
@@ -116,9 +116,7 @@ class AccionesDelAsistenteTest {
 	}
 
 	@Test
-	void con_las_acciones_apagadas_o_sin_el_permiso_no_se_propone_nada() {
-		assertThat(servicio(false).proponerPedido(ACTOR, ZONA, pagoDeJuan()).resultado())
-				.isEqualTo(Resultado.SIN_PERMISO);
+	void sin_el_permiso_no_se_propone_nada() {
 		negados.add("asistente:acciones");
 		assertThat(servicio(true).proponerPedido(ACTOR, ZONA, pagoDeJuan()).resultado())
 				.isEqualTo(Resultado.SIN_PERMISO);
@@ -294,7 +292,7 @@ class AccionesDelAsistenteTest {
 	}
 
 	@Test
-	void descartada_no_se_confirma_y_apagadas_responden_409() {
+	void descartada_no_se_confirma_y_con_el_asistente_apagado_responde_409() {
 		AccionesDelAsistente servicio = servicio(true);
 		long id = proponer(servicio);
 		servicio.descartar(ACTOR, SEDE, id);

@@ -19,9 +19,8 @@ public class SugerenciasDeEvolucionConfig {
 	@Bean
 	AjustesDeSugerencias ajustesDeSugerencias(
 			SugerenciasProperties properties,
-			@Value("${akine.evolucion.enabled:false}") boolean evolucion,
 			@Value("${akine.biblioteca.enabled:false}") boolean biblioteca) {
-		return new AjustesDeSugerencias(properties.enabled() && evolucion && biblioteca,
+		return new AjustesDeSugerencias(biblioteca,
 				Duration.ofSeconds(properties.modelo().plazoSegundos()));
 	}
 }

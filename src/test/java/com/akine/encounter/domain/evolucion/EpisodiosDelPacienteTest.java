@@ -89,6 +89,63 @@ class EpisodiosDelPacienteTest {
 		});
 	}
 
+	@Test
+	void conZonaDelCasoElProblemaYElLadoSalenDelCasoYNoDeLasSesiones() {
+		Caso conZona = new Caso(3L, 3, "ACTIVO", "Lumbalgia", BASE.plus(200, ChronoUnit.DAYS), null, null,
+				"LUMBAR", "NO_APLICA");
+		List<SesionDeCaso> sesiones = List.of(sesion(3L, 30, 210, true, 7, "rodilla", "DERECHA", 5L));
+
+		ResumenDeCaso resumen = EpisodiosDelPaciente.resumir(List.of(conZona), sesiones).getFirst();
+
+		assertThat(resumen.problema()).isEqualTo("Columna lumbar");
+		assertThat(resumen.lateralidad()).isNull();
+		assertThat(EpisodiosDelPaciente.comparar(conZona, sesiones, VIEJO, List.of()).actual().problema())
+				.isEqualTo("Columna lumbar");
+	}
+
+	@Test
+	void sinZonaDelCasoElProblemaSigueSaliendoDeLasSesiones() {
+		List<SesionDeCaso> sesiones = List.of(sesion(3L, 30, 210, true, 7, "rodilla", "IZQUIERDA", 5L));
+
+		ResumenDeCaso resumen = EpisodiosDelPaciente.resumir(List.of(ACTUAL), sesiones).getFirst();
+
+		assertThat(resumen.problema()).isEqualTo("Rodilla izquierda");
+		assertThat(resumen.lateralidad()).isEqualTo("IZQUIERDA");
+	}
+
+	@Test
+	void conZonaEnLosDosCasosComparableConComparaZonaYLado() {
+		Caso viejo = new Caso(1L, 1, "CERRADO", "Gonalgia", BASE, BASE.plus(60, ChronoUnit.DAYS), "Alta",
+				"RODILLA", "DERECHA");
+		Caso otroLado = new Caso(2L, 2, "CERRADO", "Gonalgia", BASE.plus(70, ChronoUnit.DAYS),
+				BASE.plus(90, ChronoUnit.DAYS), "Alta", "RODILLA", "IZQUIERDA");
+		Caso actual = new Caso(3L, 3, "ACTIVO", "Gonalgia", BASE.plus(200, ChronoUnit.DAYS), null, null,
+				"RODILLA", "DERECHA");
+		// Las sesiones dicen otra cosa: con zona en los dos casos, manda la zona.
+		List<SesionDeCaso> sesiones = List.of(
+				sesion(1L, 10, 10, true, 8, "pierna", "DERECHA", 5L),
+				sesion(2L, 20, 80, true, 6, "rodilla", "DERECHA", 5L),
+				sesion(3L, 30, 210, true, 7, "rodilla", "DERECHA", 5L));
+
+		List<ResumenDeCaso> resumen = EpisodiosDelPaciente.resumir(List.of(viejo, otroLado, actual), sesiones);
+
+		assertThat(resumen.getFirst().problema()).isEqualTo("Rodilla derecha");
+		assertThat(resumen.getFirst().comparableCon()).isEqualTo(1L);
+		assertThat(resumen.get(1).problema()).isEqualTo("Rodilla izquierda");
+		assertThat(resumen.get(1).comparableCon()).isNull();
+	}
+
+	@Test
+	void siUnoNoTieneZonaComparableConComparaElTextoDelProblema() {
+		Caso actual = new Caso(3L, 3, "ACTIVO", "Gonalgia", BASE.plus(200, ChronoUnit.DAYS), null, null,
+				"RODILLA", "DERECHA");
+		List<SesionDeCaso> sesiones = List.of(sesion(1L, 10, 10, true, 8, "rodilla", "DERECHA", 5L));
+
+		List<ResumenDeCaso> resumen = EpisodiosDelPaciente.resumir(List.of(VIEJO, actual), sesiones);
+
+		assertThat(resumen.getFirst().comparableCon()).isEqualTo(1L);
+	}
+
 	private static SesionDeCaso sesion(long caso, long id, int dia, boolean presente, Integer dolor, String zona,
 			String lado, Long profesional, Toma... tomas) {
 		return new SesionDeCaso(caso, id, BASE.plus(dia, ChronoUnit.DAYS), presente, dolor, zona, lado, profesional,

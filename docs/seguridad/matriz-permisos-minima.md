@@ -1025,7 +1025,7 @@ La biblioteca del centro (M30, `docs/producto/AKINE_Requerimientos_Integrados.md
 - **`PLATFORM_ADMIN` no lo tiene:** el soporte de plataforma no administra el material de un centro.
 - **Cross-tenant:** un libro de otra organización responde 404 `libro-no-encontrado`, nunca 403.
 - **Biblioteca apagada:** con el interruptor global apagado, toda operación responde 409 `biblioteca-deshabilitada` aunque el actor tenga el permiso.
-- **`biblioteca:consultar` (RF-M30-012):** consultar la biblioteca con el asistente. Por base para `ORG_ADMIN`, `CONSULTORIO_ADMIN`, `PROFESIONAL` y `ADMINISTRATIVO`, con alcance `ORGANIZACION`; no es otorgable por grant y `PACIENTE` y `PLATFORM_ADMIN` no lo tienen. La consulta exige además `akine.biblioteca.consulta.enabled`: apagado, 409 `biblioteca-deshabilitada`.
+- **`biblioteca:consultar` (RF-M30-012):** consultar la biblioteca con el asistente. Por base para `ORG_ADMIN`, `CONSULTORIO_ADMIN`, `PROFESIONAL` y `ADMINISTRATIVO`, con alcance `ORGANIZACION`; no es otorgable por grant y `PACIENTE` y `PLATFORM_ADMIN` no lo tienen. La consulta exige además `akine.biblioteca.enabled` y la función `BIBLIOTECA` del centro: apagada cualquiera, 409 `biblioteca-deshabilitada`.
 
 ## 23. Enmiendas — Asistente de datos (15/11/2026)
 
@@ -1038,7 +1038,7 @@ El asistente que responde preguntas sobre turnos, sesiones, clases y reportes (`
 
 - **Es sólo la puerta.** Cada respuesta la produce una herramienta que llama al servicio dueño del dato con el actor del usuario, y ese servicio exige su propio permiso (`turno:read`, `inscripcion:read`, `reporte:read`, `paciente:read`) con su alcance. Lo que muestra cada respuesta es lo mismo que ese rol ve en la pantalla correspondiente: un `PROFESIONAL` con alcance propio ve sólo sus turnos, una sección de reporte sin permiso de fuente queda omitida (y la respuesta lo advierte), y un `PACIENTE` no tiene la puerta. Cuando el servicio rechaza al actor, la respuesta es 200 con `resultado` SIN_PERMISO. Por eso el alcance de la puerta es `ORGANIZACION` para los cuatro roles: el recorte por sede o por actividad propia lo aplica cada servicio.
 - **No es otorgable por grant**, y `PACIENTE` y `PLATFORM_ADMIN` no lo tienen.
-- **Asistente apagado:** con `akine.asistente.enabled` en `false`, toda consulta responde 409 `asistente-deshabilitado` aunque el actor tenga el permiso.
+- **Asistente apagado:** con la función `ASISTENTE` apagada por el centro, toda consulta responde 409 `asistente-deshabilitado` aunque el actor tenga el permiso.
 - **`asistente:sql`, consultas libres** (`docs/diseno/AKINE-asistente-sql.md`): si la pregunta no entra en ninguna intención, el modelo escribe un `SELECT` sobre las vistas de `asistente_sql`, recortadas a la organización y a la sede. Las vistas **no** aplican el recorte por actividad propia del profesional, por eso el permiso es sólo de los dos roles de administración, que ya ven todo de la sede. No es otorgable por grant y exige además `akine.asistente.sql.enabled` (apagado por defecto); sin el permiso o apagado, la pregunta recibe la ayuda de siempre.
 
 ## 24. Enmiendas — Sugerencias de evolución (15/11/2026)
@@ -1051,7 +1051,7 @@ M31 fase 2: sugerencias de revisión del tratamiento sobre un Caso Clínico, res
 
 - **Se exige además de la puerta clínica:** `hc:read` y relación asistencial o justificación declarada, igual que la evolución de la fase 1. Pedir, listar y responder exigen las dos cosas, y las tres se auditan.
 - **Sólo el profesional**, con alcance `ORGANIZACION` (el caso es de la organización). No es otorgable por grant.
-- **Función apagada:** sin `akine.evolucion.sugerencias.enabled`, `akine.evolucion.enabled` y `akine.biblioteca.enabled` encendidos, las tres operaciones responden 404 antes de mirar permisos.
+- **Función apagada:** sin `akine.biblioteca.enabled` en el despliegue, o con las sugerencias, la evolución o la biblioteca apagadas por el centro, las tres operaciones responden 404 antes de mirar permisos.
 
 ## 25. Enmiendas — Dictado por voz (16/11/2026)
 
@@ -1075,7 +1075,7 @@ El asistente propone una accion y la graba solo al confirmar (`docs/diseno/AKINE
 
 - **Es sólo la puerta**: cada acción corre con el permiso del servicio que la ejecuta (`asistencia:manage`, `cobro:register`, `sesion:register`, `turno:manage`, `paciente:manage`). Lo que una pantalla no permite, el asistente tampoco.
 - **No es otorgable por grant**, y `PACIENTE` y `PLATFORM_ADMIN` no lo tienen.
-- **Apagado:** con `akine.asistente.acciones.enabled` en `false` el asistente sigue siendo sólo consulta.
+- **Sin el permiso** el asistente es sólo consulta. No hay interruptor de servidor: con la función `ASISTENTE` apagada por el centro tampoco hay acciones.
 
 ## 27. Enmiendas — plantilla de permisos por rol (04/12/2026)
 

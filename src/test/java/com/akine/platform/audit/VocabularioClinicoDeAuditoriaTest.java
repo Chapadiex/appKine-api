@@ -68,7 +68,15 @@ class VocabularioClinicoDeAuditoriaTest {
 			"SESION_INICIADA",
 			"SESION_ACCEDIDA",
 			"SESION_CERRADA",
-			"SESION_GRUPAL_CONSULTADA"
+			"SESION_GRUPAL_CONSULTADA",
+			// Evolucion del paciente (0.239.0): metas y actividades del caso y su valor por sesion.
+			"CASO_CLINICO_META_REGISTRADA",
+			"CASO_CLINICO_META_EDITADA",
+			"CASO_CLINICO_META_SACADA",
+			"CASO_CLINICO_ACTIVIDAD_REGISTRADA",
+			"CASO_CLINICO_ACTIVIDAD_EDITADA",
+			"CASO_CLINICO_ACTIVIDAD_SACADA",
+			"SESION_ACTIVIDADES_REGISTRADAS"
 	})
 	@DisplayName("reconoce cada evento que el modulo clinico emite hoy")
 	void reconoceElVocabularioConocido(String eventType) {

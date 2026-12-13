@@ -288,7 +288,9 @@ public class MedicionDefinicionController {
 						request.unidad(),
 						request.minimo(),
 						request.maximo(),
-						request.mejoraCuando()));
+						request.mejoraCuando(),
+						request.grupo(),
+						request.cambioImportante()));
 
 		return ResponseEntity
 				.created(URI.create("/api/v1/mediciones/definiciones/" + creada.id()))
@@ -378,7 +380,10 @@ public class MedicionDefinicionController {
 						Boolean.TRUE.equals(request.clearRango()),
 						request.mejoraCuando(),
 						Boolean.TRUE.equals(request.clearMejoraCuando()),
-						request.version()));
+						request.version(),
+						request.grupo(),
+						request.cambioImportante(),
+						Boolean.TRUE.equals(request.clearCambioImportante())));
 
 		return ResponseEntity.ok(MedicionDefinicionResponse.from(actualizada));
 	}

@@ -1,5 +1,9 @@
 # AKINE — Dictado por voz
 
+> **12/12/2026:** los interruptores de servidor que este documento menciona (`akine.asistente.enabled`,
+> `akine.asistente.acciones.enabled`, `akine.evolucion.*enabled`, `akine.biblioteca.consulta.enabled`) ya no
+> existen: esas funciones las gobiernan el centro y los permisos. Ver `AKINE-ia-activable.md`.
+
 > 16/11/2026. Pedido del usuario: desde la tablet, apretar un botón, hablar y que lo dicho quede
 > **exactamente** en ese campo. Sirve en cualquier campo de texto (el chat del asistente, las notas,
 > la evaluación de la sesión), y en la evaluación también para dictar todo de una vez.

@@ -11,8 +11,6 @@ import com.akine.clinical.spi.CasoDetalleSnapshot;
 import com.akine.clinical.spi.CasoDirectory;
 import com.akine.clinical.spi.HistoriaClinicaDirectory;
 import com.akine.clinical.spi.HistoriaClinicaSnapshot;
-import com.akine.encounter.domain.evolucion.ConfiguracionDeEvolucion;
-import com.akine.encounter.domain.evolucion.UmbralesDeEvolucion;
 import com.akine.encounter.domain.exception.CasoNoAsignableException;
 import com.akine.encounter.domain.port.SesionMedicionRepositoryPort;
 import com.akine.encounter.domain.port.SesionRepositoryPort;
@@ -59,7 +57,6 @@ class EvolucionDelPacienteServiceTest {
 		given(casos.detalle(ORGANIZACION, 42L))
 				.willReturn(Optional.of(new CasoDetalleSnapshot(42L, HISTORIA, 1, "CERRADO", "Gonalgia", null)));
 		service = new EvolucionDelPacienteService(
-				new ConfiguracionDeEvolucion(false, UmbralesDeEvolucion.porDefecto(), true),
 				acceso, consultorios, historias, casos, sesiones, mock(SesionMedicionRepositoryPort.class),
 				mock(ProfesionalesDeLaEvolucion.class), auditTrail, Clock.systemUTC());
 	}

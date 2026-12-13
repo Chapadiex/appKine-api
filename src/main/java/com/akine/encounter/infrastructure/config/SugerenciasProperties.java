@@ -4,13 +4,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * {@code akine.evolucion.sugerencias.*}: las sugerencias de evolucion de M31 fase 2. Apagadas por
- * defecto; funcionan solo si tambien estan encendidas {@code akine.evolucion.enabled} y
- * {@code akine.biblioteca.enabled}.
+ * {@code akine.evolucion.sugerencias.*}: las sugerencias de evolucion de M31 fase 2. Funcionan si la
+ * biblioteca existe en el despliegue ({@code akine.biblioteca.enabled}) y el centro las tiene
+ * prendidas.
  */
 @ConfigurationProperties(prefix = "akine.evolucion.sugerencias")
 public record SugerenciasProperties(
-		@DefaultValue("false") boolean enabled,
 		@DefaultValue Modelo modelo) {
 
 	/**

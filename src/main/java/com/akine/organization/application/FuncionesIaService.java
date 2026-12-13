@@ -30,9 +30,8 @@ import java.util.Optional;
  * Funciones de IA por centro. Dos capas: el despliegue decide si la funcion existe
  * ({@link IaDelDespliegue}) y el centro si la quiere ({@code organization_ia}). Activa = las dos.
  *
- * <p>Cada modulo de IA sigue chequeando su propio interruptor de despliegue y despues pregunta aca
- * por {@link FuncionesIaDelCentro}: apagada por el centro responde lo mismo que apagada por el
- * despliegue (409 o 404 segun el modulo), sin un tipo de error nuevo.
+ * <p>Cada modulo de IA pregunta aca por {@link FuncionesIaDelCentro}: apagada por el centro responde
+ * 409 o 404 segun el modulo.
  */
 @Service
 public class FuncionesIaService implements FuncionesIaDelCentro {

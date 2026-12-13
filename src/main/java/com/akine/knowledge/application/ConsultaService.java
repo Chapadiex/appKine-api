@@ -2,9 +2,9 @@ package com.akine.knowledge.application;
 
 import com.akine.knowledge.application.Interpretacion.Aclarar;
 import com.akine.knowledge.application.Interpretacion.Buscar;
-import com.akine.knowledge.domain.BibliotecaAjustes;
 import com.akine.knowledge.domain.exception.BibliotecaDeshabilitadaException;
 import com.akine.platform.spi.modelo.OpcionesGeneracion;
+import com.akine.platform.spi.texto.Extracto;
 import com.akine.knowledge.spi.CaminoBusqueda;
 import com.akine.knowledge.spi.PasajeRecuperado;
 import org.slf4j.Logger;
@@ -39,7 +39,7 @@ public class ConsultaService {
 	public static final int HISTORIAL_MAXIMO = 6;
 	public static final int TURNO_MAXIMO = 2000;
 	public static final int LIBROS_PREFERIDOS_MAXIMO = 10;
-	public static final int EXTRACTO_MAXIMO = 300;
+	public static final int EXTRACTO_MAXIMO = Extracto.MAXIMO;
 
 	/** Breve: 3 a 6 vinetas de una linea. */
 	public static final OpcionesGeneracion OPCIONES_BREVE = new OpcionesGeneracion(new BigDecimal("0.2"), 250);
@@ -47,7 +47,6 @@ public class ConsultaService {
 	public static final OpcionesGeneracion OPCIONES_PROFUNDO = new OpcionesGeneracion(new BigDecimal("0.2"), 450);
 
 	private final BibliotecaAcceso acceso;
-	private final BibliotecaAjustes ajustes;
 	private final Interpretador interpretador;
 	private final BusquedaHibrida busqueda;
 	private final BusquedaHibrida.Ajustes busquedaAjustes;
@@ -56,12 +55,10 @@ public class ConsultaService {
 
 	public ConsultaService(
 			BibliotecaAcceso acceso,
-			BibliotecaAjustes ajustes,
 			Interpretador interpretador,
 			BusquedaHibrida busqueda,
 			BusquedaHibrida.Ajustes busquedaAjustes) {
 		this.acceso = acceso;
-		this.ajustes = ajustes;
 		this.interpretador = interpretador;
 		this.busqueda = busqueda;
 		this.busquedaAjustes = busquedaAjustes;
@@ -70,13 +67,10 @@ public class ConsultaService {
 	}
 
 	/**
-	 * @throws BibliotecaDeshabilitadaException si la biblioteca o la consulta estan apagadas (409)
+	 * @throws BibliotecaDeshabilitadaException si la biblioteca esta apagada (409)
 	 * @throws IllegalArgumentException si la pregunta, el historial o los libros pasan los limites (400)
 	 */
 	public void validar(OperatingActor actor, long orgId, ConsultaPedido pedido) {
-		if (!ajustes.habilitada() || !ajustes.consultaHabilitada()) {
-			throw new BibliotecaDeshabilitadaException();
-		}
 		acceso.exigirConsulta(actor, orgId);
 		String pregunta = pedido == null ? null : pedido.pregunta();
 		if (pregunta == null || pregunta.isBlank() || pregunta.length() > PREGUNTA_MAXIMA) {
@@ -143,7 +137,7 @@ public class ConsultaService {
 		}
 		List<FuenteDeConsulta> fuentes = armado.pasajes().stream()
 				.map(p -> new FuenteDeConsulta(p.libroId(), p.titulo(), p.paginaDesde(), p.paginaHasta(),
-						primeros(p.texto(), EXTRACTO_MAXIMO)))
+						Extracto.de(p.texto())))
 				.toList();
 		log.info("Consulta a la biblioteca con material: pasajes={} profundo={} independiente={}",
 				armado.pasajes().size(), buscar.profundo(), buscar.independiente());
@@ -165,11 +159,7 @@ public class ConsultaService {
 
 	/** Hasta {@code n} caracteres del principio, sin partir un par sustituto en el corte. */
 	static String primeros(String texto, int n) {
-		if (texto.length() <= n) {
-			return texto;
-		}
-		int fin = Character.isHighSurrogate(texto.charAt(n - 1)) ? n - 1 : n;
-		return texto.substring(0, fin);
+		return Extracto.primeros(texto, n);
 	}
 
 	/** Hasta {@code n} caracteres del final, sin partir un par sustituto en el corte. */

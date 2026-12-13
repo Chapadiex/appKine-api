@@ -63,7 +63,20 @@ public record MedicionDefinicionSnapshot(
 
 		long version,
 
-		SentidoDeMejora mejoraCuando) {
+		SentidoDeMejora mejoraCuando,
+
+		GrupoDeMedida grupo,
+
+		BigDecimal cambioImportante) {
+
+	/** Sin grupo ni referencia: los caminos anteriores a V99. */
+	@SuppressWarnings("checkstyle:ParameterNumber")
+	public MedicionDefinicionSnapshot(long id, Long organizationId, String codigo, String nombre,
+			MedicionTipo tipo, String unidad, BigDecimal minimo, BigDecimal maximo, boolean activa,
+			long version, SentidoDeMejora mejoraCuando) {
+		this(id, organizationId, codigo, nombre, tipo, unidad, minimo, maximo, activa, version,
+				mejoraCuando, GrupoDeMedida.OTRO, null);
+	}
 
 	/** {@code true} si la definicion es del catalogo comun y la ve todo el SaaS. */
 	public boolean esGlobal() {

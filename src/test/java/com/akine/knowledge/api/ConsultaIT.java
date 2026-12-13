@@ -1,14 +1,13 @@
 package com.akine.knowledge.api;
 
+import com.akine.organization.application.FuncionesIaService;
 import com.akine.TestcontainersConfiguration;
 import com.akine.knowledge.application.ColaDeConsultas;
-import com.akine.knowledge.application.ConsultaService;
 import com.akine.knowledge.application.LibroService;
 import com.akine.knowledge.application.LibroService.ArchivoSubido;
 import com.akine.knowledge.application.LibroService.DatosDeLibro;
 import com.akine.knowledge.application.OperatingActor;
 import com.akine.knowledge.application.ProcesamientoDeLibroService;
-import com.akine.knowledge.domain.BibliotecaAjustes;
 import com.akine.platform.infrastructure.modelo.ModeloDeLenguajeDePrueba;
 import com.akine.organization.application.MembershipService;
 import com.akine.organization.spi.DirectMembershipCommand;
@@ -27,8 +26,6 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.util.AopTestUtils;
-import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -71,7 +68,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 				"akine.biblioteca.enabled=true",
 				"akine.biblioteca.modelo.tipo=prueba",
 				"akine.biblioteca.worker.enabled=false",
-				"akine.biblioteca.consulta.enabled=true",
 				"akine.ia.modelo-de-prueba=true"})
 @ActiveProfiles("local")
 @Import(TestcontainersConfiguration.class)
@@ -85,12 +81,12 @@ class ConsultaIT {
 			+ "movilidad y control motor progresivos segun la tolerancia del paciente.";
 
 	@LocalServerPort int puerto;
+	@Autowired FuncionesIaService funciones;
 	@Autowired JdbcTemplate jdbc;
 	@Autowired LibroService libros;
 	@Autowired ProcesamientoDeLibroService procesamiento;
 	@Autowired MembershipService membershipService;
 	@Autowired ColaDeConsultas cola;
-	@Autowired ConsultaService consultaService;
 	@Autowired ModeloDeLenguajeDePrueba modelo;
 
 	private final HttpClient http = HttpClient.newBuilder()
@@ -203,17 +199,11 @@ class ConsultaIT {
 		return respuesta;
 	}
 
-	/**
-	 * La consulta apagada con la biblioteca prendida. En vez de levantar un segundo contexto (otro
-	 * Tomcat y otro esquema), se le cambia a {@code ConsultaService} el ajuste que lee
-	 * {@code validar} durante este test y se restaura.
-	 */
+	/** La biblioteca apagada por el centro: la consulta responde 409 como si no existiera. */
 	@Test
-	void apagadaRecibe409() throws Exception {
-		Object servicio = AopTestUtils.getUltimateTargetObject(consultaService);
-		BibliotecaAjustes original = (BibliotecaAjustes) ReflectionTestUtils.getField(servicio, "ajustes");
-		ReflectionTestUtils.setField(servicio, "ajustes", new BibliotecaAjustes(
-				original.habilitada(), original.maxBytes(), original.maxPaginas(), false));
+	void apagadaPorElCentroRecibe409() throws Exception {
+		long version = funciones.actualizar(tenant.organizationId(), true, true, true, false,
+				funciones.ver(tenant.organizationId()).version(), null).version();
 		try {
 			Stream respuesta = consultar(tenant.token(), cuerpo(preguntaDelTema));
 
@@ -221,7 +211,7 @@ class ConsultaIT {
 			assertThat(respuesta.contentType()).startsWith("application/problem+json");
 			assertThat(JSON.readTree(respuesta.cuerpo()).get("type").asString()).endsWith("/biblioteca-deshabilitada");
 		} finally {
-			ReflectionTestUtils.setField(servicio, "ajustes", original);
+			funciones.actualizar(tenant.organizationId(), true, true, true, true, version, null);
 		}
 	}
 

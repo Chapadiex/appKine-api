@@ -1,5 +1,9 @@
 # AKINE — Analizador de evolución, fase 2: sugerencias con respaldo de la biblioteca
 
+> **12/12/2026:** los interruptores de servidor que este documento menciona (`akine.asistente.enabled`,
+> `akine.asistente.acciones.enabled`, `akine.evolucion.*enabled`, `akine.biblioteca.consulta.enabled`) ya no
+> existen: esas funciones las gobiernan el centro y los permisos. Ver `AKINE-ia-activable.md`.
+
 > Diseño del 15/11/2026. Estado: **borrador para aprobación, sin código**.
 > Parte de M31. La fase 1 (indicadores y alertas, sin modelo) está en `main` (api #203, web #176).
 > Este documento **reemplaza al §6 de `AKINE-analizador-de-evolucion.md`** donde se contradicen;

@@ -18,6 +18,7 @@ import java.util.Map;
  *                       numero; {@code null} en las demas
  * @param accion         con {@link Resultado#PROPUESTA}, la tarjeta para confirmar
  * @param herramientas   las herramientas que llamo el agente, en orden, para "Ver como lo resolvi"
+ * @param fuentes        los pasajes de la bibliografia del centro que respaldan la respuesta; vacio si no se usaron
  */
 public record RespuestaDelAsistente(
 		String texto,
@@ -29,7 +30,16 @@ public record RespuestaDelAsistente(
 		Resultado resultado,
 		String consulta,
 		AccionParaConfirmar accion,
-		List<LlamadaRegistrada> herramientas) {
+		List<LlamadaRegistrada> herramientas,
+		List<FuenteDelAsistente> fuentes) {
+
+	/** Sin bibliografia: la forma de casi todas las respuestas. */
+	public RespuestaDelAsistente(String texto, Interpretacion interpretacion, List<Map<String, Object>> filas,
+			List<OpcionDePersona> opciones, String enlace, List<String> advertencias, Resultado resultado,
+			String consulta, AccionParaConfirmar accion, List<LlamadaRegistrada> herramientas) {
+		this(texto, interpretacion, filas, opciones, enlace, advertencias, resultado, consulta, accion, herramientas,
+				List.of());
+	}
 
 	public RespuestaDelAsistente(String texto, Interpretacion interpretacion, List<Map<String, Object>> filas,
 			List<OpcionDePersona> opciones, String enlace, List<String> advertencias, Resultado resultado,
@@ -53,6 +63,7 @@ public record RespuestaDelAsistente(
 		opciones = opciones == null ? List.of() : List.copyOf(opciones);
 		advertencias = advertencias == null ? List.of() : List.copyOf(advertencias);
 		herramientas = herramientas == null ? List.of() : List.copyOf(herramientas);
+		fuentes = fuentes == null ? List.of() : List.copyOf(fuentes);
 		interpretacion = interpretacion == null ? Interpretacion.FUERA_DE_ALCANCE : interpretacion;
 	}
 

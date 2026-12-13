@@ -62,7 +62,22 @@ public class ClinicalCasoDirectory implements CasoDirectory {
 						caso.getNumeroCaso(),
 						caso.getEstado().name(),
 						caso.getDiagnosticoPresuntivo(),
-						caso.getObjetivoTerapeutico()));
+						caso.getObjetivoTerapeutico(),
+						caso.getZona(),
+						caso.getLateralidad()));
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<com.akine.clinical.spi.CasoDelEquipoSnapshot> activosDelEquipo(
+			long organizationId, long consultorioId, java.util.Collection<Long> membershipIds, int tope) {
+		if (membershipIds.isEmpty() || tope <= 0) {
+			return List.of();
+		}
+		return casos.buscarActivosDelEquipo(organizationId, consultorioId, membershipIds, tope).stream()
+				.map(c -> new com.akine.clinical.spi.CasoDelEquipoSnapshot(
+						c.getId(), c.getHistoriaClinicaId(), c.getNumeroCaso(), c.getAbiertoEn()))
+				.toList();
 	}
 
 	@Override
@@ -77,7 +92,9 @@ public class ClinicalCasoDirectory implements CasoDirectory {
 						c.getAbiertoEn(),
 						c.getCerradoEn(),
 						c.getMotivoCierre(),
-						c.getOfertaConsultorioId()))
+						c.getOfertaConsultorioId(),
+						c.getZona(),
+						c.getLateralidad()))
 				.toList();
 	}
 

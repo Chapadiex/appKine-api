@@ -46,6 +46,8 @@ public interface PasosDeLaConsulta {
 			Map.entry("datos_persona", "Abriendo los datos de la persona"),
 			Map.entry("ficha_paciente", "Abriendo la ficha del paciente"),
 			Map.entry("casos_persona", "Revisando sus casos clínicos"),
+			Map.entry("estado_del_paciente", "Revisando cómo viene en sus casos"),
+			Map.entry("seguimiento_de_mis_pacientes", "Revisando el seguimiento de tus pacientes"),
 			Map.entry("turnos", "Revisando la agenda"),
 			Map.entry("ausentes", "Revisando quién faltó"),
 			Map.entry("agenda_del_dia", "Revisando la agenda del día"),
@@ -70,6 +72,7 @@ public interface PasosDeLaConsulta {
 			Map.entry("portal", "Revisando el portal del paciente"),
 			Map.entry("reporte", "Armando el reporte"),
 			Map.entry("como_se_hace", MANUAL),
+			Map.entry("buscar_en_bibliografia", "Buscar en la bibliografía"),
 			Map.entry("consulta_sql", "Consultando los datos de la sede"),
 			Map.entry("consulta_sql_clinica", "Consultando los datos clínicos"));
 }
