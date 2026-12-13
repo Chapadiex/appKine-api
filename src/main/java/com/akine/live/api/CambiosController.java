@@ -58,6 +58,7 @@ class CambiosController {
 	static final long LATIDO_MS = 25_000L;
 	static final String TURNO_READ = "turno:read";
 	static final String CAJA_OPERATE = "caja:operate";
+	static final String COBRO_REGISTER = "cobro:register";
 
 	private final CambiosEnVivo cambios;
 	private final PermissionEvaluator permisos;
@@ -81,15 +82,18 @@ class CambiosController {
 	@Operation(summary = "Cambios en vivo de la sede",
 			description = """
 					Stream SSE. Al conectar llega `listo` (data `{}`); despues, `cambio` con data \
-					`{"tema":"turnos"|"caja","tipo":"alta"|"cambio","ids":[...],"cuentaId":n|null}` cada vez que se \
-					graba un turno, una llegada, un movimiento de caja o la jornada. Sin datos de negocio: la \
+					`{"tema":"turnos"|"caja"|"cobros","tipo":"alta"|"cambio","ids":[...],"personaIds":[...],"cuentaId":n|null}` \
+					cada vez que se graba un turno, una llegada, un movimiento de caja, la jornada o un cobro \
+					(alta al registrarlo, cambio al anularlo). `personaIds` son los pacientes afectados (turnos y \
+					cobros). Sin datos de negocio: la \
 					pantalla vuelve a pedir lo suyo. Comentarios de latido cada 25 s; el servidor corta a los 30 \
-					minutos y el cliente se reconecta. Solo llegan los temas que la cuenta puede ver en la sede.""")
+					minutos y el cliente se reconecta. Solo llegan los temas que la cuenta puede ver en la sede: \
+					turnos con `turno:read`, caja con `caja:operate`, cobros con `cobro:register`.""")
 	@ApiResponses({
 			@ApiResponse(responseCode = "200", description = "Stream de eventos",
 					content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE,
 							schema = @Schema(type = "string"))),
-			@ApiResponse(responseCode = "403", description = "Sin permiso de ver turnos ni caja en la sede",
+			@ApiResponse(responseCode = "403", description = "Sin permiso de ver turnos, caja ni cobros en la sede",
 					content = @Content(mediaType = "application/problem+json",
 							schema = @Schema(implementation = ProblemDetail.class))),
 			@ApiResponse(responseCode = "404", description = "La sede no es la del contexto actual",
@@ -112,8 +116,11 @@ class CambiosController {
 		if (puede(principal, CAJA_OPERATE, organizationId, consultorioId)) {
 			temas.add(CambiosEnVivo.CAJA);
 		}
+		if (puede(principal, COBRO_REGISTER, organizationId, consultorioId)) {
+			temas.add(CambiosEnVivo.COBROS);
+		}
 		if (temas.isEmpty()) {
-			throw new AccessDeniedException("Sin permiso de ver turnos ni caja en esta sede");
+			throw new AccessDeniedException("Sin permiso de ver turnos, caja ni cobros en esta sede");
 		}
 
 		response.setHeader(SIN_BUFFER_DEL_PROXY, "no");
@@ -145,6 +152,7 @@ class CambiosController {
 		datos.put("tema", cambio.tema());
 		datos.put("tipo", cambio.tipo());
 		datos.put("ids", cambio.ids());
+		datos.put("personaIds", cambio.personaIds());
 		datos.put("cuentaId", cambio.cuentaId());
 		try {
 			emitter.send(SseEmitter.event().name("cambio").data(datos, MediaType.APPLICATION_JSON));

@@ -91,4 +91,13 @@ class CambiosControllerTest {
 		assertThat(cambios.suscriptas()).isEqualTo(1);
 		assertThat(controller.abiertos()).isEqualTo(1);
 	}
+
+	@Test
+	void solo_con_permiso_de_cobros_tambien_escucha() {
+		concedidos = Set.of(CambiosController.COBRO_REGISTER);
+
+		controller.cambios(SEDE, new MockHttpServletResponse());
+
+		assertThat(cambios.suscriptas()).isEqualTo(1);
+	}
 }

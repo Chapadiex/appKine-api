@@ -25,17 +25,22 @@ public class CambiosEnVivo {
 
 	public static final String TURNOS = "turnos";
 	public static final String CAJA = "caja";
+	public static final String COBROS = "cobros";
 
 	private static final Logger log = LoggerFactory.getLogger(CambiosEnVivo.class);
 
 	private final Map<String, Set<Suscripcion>> porSede = new ConcurrentHashMap<>();
 
-	/** Algo cambio en {@code tema} ({@link #TURNOS} o {@link #CAJA}): {@code tipo} es "alta" o "cambio". */
+	/**
+	 * Algo cambio en {@code tema} ({@link #TURNOS}, {@link #CAJA} o {@link #COBROS}): {@code tipo} es "alta" o
+	 * "cambio". {@code personaIds} son los pacientes afectados (turnos y cobros; vacio en caja).
+	 */
 	public record Cambio(long organizationId, long consultorioId, String tema, String tipo, List<Long> ids,
-			Long cuentaId) {
+			Long cuentaId, List<Long> personaIds) {
 
 		public Cambio {
 			ids = ids == null ? List.of() : List.copyOf(ids);
+			personaIds = personaIds == null ? List.of() : List.copyOf(personaIds);
 		}
 	}
 
